@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#0F172A" />
+<title>Strive Monitor 가입 — 선수</title>
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<script>
+  // Supabase 설정 — player-form.html 과 동일 publishable key.
+  window.STRIVE_SUPABASE_URL = 'https://zxmminqdsmyoafpudtqr.supabase.co';
+  window.STRIVE_SUPABASE_ANON_KEY = 'sb_publishable__KqWDcJ_3-PIhwHIm6OzHg_9R2Fb6O5';
+</script>
+<style>
+  :root {
+    --bg: #0F172A;
+    --card: #ffffff;
+    --ink: #0F172A;
+    --muted: #64748B;
+    --accent: #10B981;
+    --accent-dark: #059669;
+    --warn: #F59E0B;
+    --rule: #E2E8F0;
+    --danger: #DC2626;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px 16px; min-height: 100vh;
+    background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
+    font-family: -apple-system, BlinkMacSystemFont, 'Pretendard', 'Apple SD Gothic Neo', Arial, sans-serif;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  .card {
+    max-width: 440px; margin: 0 auto;
+    background: var(--card); border-radius: 18px; padding: 28px 24px;
+    box-shadow: 0 25px 60px -15px rgba(0,0,0,0.4);
+  }
+  .brand {
+    display: flex; align-items: center; gap: 10px;
+    padding-bottom: 14px; border-bottom: 1px solid var(--rule); margin-bottom: 20px;
+  }
+  .brand .logo {
+    width: 36px; height: 36px; border-radius: 10px;
+    background: linear-gradient(135deg, #10B981 0%, #059669 100%);
+    display: flex; align-items: center; justify-content: center;
+    color: white; font-weight: 800; font-size: 18px;
+  }
+  .brand .title { font-size: 18px; font-weight: 700; line-height: 1.1; }
+  .brand .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  .section { display: none; }
+  .section.active { display: block; }
+
+  h2 { font-size: 16px; font-weight: 700; margin: 4px 0 12px; }
+  p.lede { font-size: 13.5px; color: var(--muted); margin: 0 0 16px; line-height: 1.55; }
+
+  .choice-grid { display: grid; gap: 8px; margin-bottom: 18px; }
+  .choice {
+    display: flex; align-items: center; gap: 10px;
+    padding: 14px; border: 1.5px solid var(--rule); border-radius: 10px;
+    background: white; cursor: pointer;
+    font-size: 14px; text-align: left;
+  }
+  .choice:hover { border-color: var(--accent); }
+  .choice.selected {
+    border-color: var(--accent); background: #ECFDF5;
+    box-shadow: 0 0 0 3px rgba(16,185,129,0.1);
+  }
+  .choice .icon { font-size: 22px; }
+  .choice .label { flex: 1; font-weight: 600; }
+  .choice .note { font-size: 11.5px; color: var(--muted); font-weight: 400; }
+
+  label.field { display: block; margin-bottom: 14px; }
+  label.field > .lab {
+    display: block; font-size: 12px; color: var(--muted); font-weight: 500; margin-bottom: 6px;
+  }
+  label.field > .lab .req { color: var(--danger); margin-left: 2px; }
+  label.field input, label.field select {
+    width: 100%; padding: 10px 12px;
+    border: 1px solid #CBD5E1; border-radius: 8px;
+    font-size: 14px; font-family: inherit; outline: none;
+  }
+  label.field input:focus, label.field select:focus {
+    border-color: var(--accent); box-shadow: 0 0 0 3px rgba(16,185,129,0.12);
+  }
+  label.field .help { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  button.cta {
+    width: 100%; padding: 12px;
+    background: var(--ink); color: white; border: none; border-radius: 10px;
+    font-size: 14.5px; font-weight: 600; cursor: pointer;
+    font-family: inherit;
+  }
+  button.cta:disabled { opacity: 0.5; cursor: not-allowed; }
+  button.cta:hover:not(:disabled) { background: #1E293B; }
+  button.cta.primary { background: var(--accent); }
+  button.cta.primary:hover:not(:disabled) { background: var(--accent-dark); }
+
+  button.link {
+    background: none; border: none; color: var(--accent); font-size: 12.5px;
+    cursor: pointer; padding: 6px; margin-top: 10px; font-family: inherit;
+  }
+  button.link:hover { text-decoration: underline; }
+
+  .alert {
+    padding: 10px 12px; border-radius: 8px; font-size: 12.5px;
+    margin-bottom: 14px; line-height: 1.5;
+  }
+  .alert.err { background: #FEE2E2; color: #991B1B; }
+  .alert.warn { background: #FFFBEB; color: #78350F; }
+  .alert.ok { background: #ECFDF5; color: #065F46; }
+
+  .done-icon { text-align: center; font-size: 52px; margin: 8px 0 12px; }
+
+  .qr-block {
+    text-align: center; padding: 18px 0;
+    border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
+    margin: 16px 0;
+  }
+  .qr-block canvas { background: white; border-radius: 10px; padding: 8px; }
+  .qr-block .hint { font-size: 11px; color: var(--muted); margin-top: 8px; }
+  .qr-block a {
+    display: inline-block; margin-top: 8px; font-size: 12.5px;
+    color: var(--accent); text-decoration: none;
+  }
+
+  .code-box {
+    background: #F8FAFC; border: 1px dashed var(--rule); border-radius: 8px;
+    padding: 10px 12px; margin: 12px 0; font-size: 12.5px;
+    font-family: 'SF Mono', Menlo, Consolas, monospace;
+    word-break: break-all;
+  }
+  .code-box .lab { font-family: inherit; font-size: 11px; color: var(--muted); display: block; margin-bottom: 4px; }
+
+  .steps-small { font-size: 12.5px; color: #475569; line-height: 1.7; padding-left: 18px; margin: 10px 0; }
+
+  .foot {
+    text-align: center; font-size: 11px; color: var(--muted);
+    margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--rule);
+  }
+</style>
+</head>
+<body>
+
+<div class="card">
+
+  <div class="brand">
+    <div class="logo">S</div>
+    <div>
+      <div class="title">Strive Monitor</div>
+      <div class="sub">선수 자가 가입</div>
+    </div>
+  </div>
+
+  <!-- Section 1 — 초대 코드 입력 -->
+  <section class="section" id="sec-code">
+    <h2>🎟 초대 코드 입력</h2>
+    <p class="lede">코치가 공유한 초대 코드를 입력하세요. URL 에 <code>?code=</code> 로 자동 채워질 수 있습니다.</p>
+    <div class="alert err" id="code-err" style="display:none"></div>
+    <label class="field">
+      <span class="lab">초대 코드 <span class="req">*</span></span>
+      <input type="text" id="input-code" placeholder="예: U16SELECT-A3F8C1" autocomplete="off" autocapitalize="characters" />
+    </label>
+    <button class="cta" id="btn-code-next">다음</button>
+  </section>
+
+  <!-- Section 2 — 환경 선택 (폰 + 시계) -->
+  <section class="section" id="sec-env">
+    <h2>📱 폰 종류를 선택하세요</h2>
+    <p class="lede">iPhone 과 Apple Watch 조합이면 네이티브 앱 설치 안내를 드려요.</p>
+    <div class="choice-grid" id="phone-choices">
+      <button class="choice" data-phone="ios"><span class="icon">📱</span><span class="label">iPhone <span class="note">(iOS)</span></span></button>
+      <button class="choice" data-phone="android"><span class="icon">🤖</span><span class="label">Android <span class="note">(Galaxy / Google Pixel 등)</span></span></button>
+    </div>
+    <h2 style="margin-top: 10px;">⌚ 시계 종류</h2>
+    <div class="choice-grid" id="watch-choices">
+      <button class="choice" data-watch="apple-watch"><span class="icon">⌚</span><span class="label">Apple Watch</span></button>
+      <button class="choice" data-watch="galaxy-watch"><span class="icon">⌚</span><span class="label">Galaxy Watch</span></button>
+      <button class="choice" data-watch="garmin"><span class="icon">⌚</span><span class="label">Garmin</span></button>
+      <button class="choice" data-watch="none"><span class="icon">🚫</span><span class="label">시계 없음</span></button>
+    </div>
+    <button class="cta" id="btn-env-next" disabled>다음</button>
+    <button class="link" onclick="goto('sec-code')">← 뒤로</button>
+  </section>
+
+  <!-- Section 3 — 가입 폼 -->
+  <section class="section" id="sec-form">
+    <h2>📝 선수 정보 입력</h2>
+    <p class="lede">가입 후 코치 승인이 완료되면 매일 입력 가능합니다.</p>
+    <div class="alert err" id="form-err" style="display:none"></div>
+    <label class="field">
+      <span class="lab">이메일 <span class="req">*</span></span>
+      <input type="email" id="input-email" autocomplete="email" />
+      <span class="help">앞으로 로그인에 사용. 본인 이메일 (또는 부모님 이메일).</span>
+    </label>
+    <label class="field">
+      <span class="lab">비밀번호 <span class="req">*</span></span>
+      <input type="password" id="input-password" autocomplete="new-password" minlength="6" />
+      <span class="help">6자 이상.</span>
+    </label>
+    <label class="field">
+      <span class="lab">이름 (한글) <span class="req">*</span></span>
+      <input type="text" id="input-name" placeholder="예: 김 민준" />
+      <span class="help">GPS 데이터 선수명과 똑같은 포맷 (공백 포함 OK).</span>
+    </label>
+    <label class="field">
+      <span class="lab">원 소속팀 <span class="req">*</span></span>
+      <input type="text" id="input-origin-team" placeholder="예: 울산HDU18" autocapitalize="off" />
+      <span class="help">평소 소속 (소집 전). GPS 매칭 시 사용.</span>
+    </label>
+    <label class="field">
+      <span class="lab">소집 연령 <span class="req">*</span></span>
+      <select id="input-age-group">
+        <option value="MU16">MU16</option>
+      </select>
+    </label>
+    <div class="row2">
+      <label class="field">
+        <span class="lab">등번호 <span class="req">*</span></span>
+        <input type="number" id="input-jersey" min="1" max="99" />
+      </label>
+      <label class="field">
+        <span class="lab">포지션 <span class="req">*</span></span>
+        <select id="input-position">
+          <option value="">선택</option>
+          <option value="GK">GK (골키퍼)</option>
+          <option value="CB">CB (센터백)</option>
+          <option value="FB">FB (풀백)</option>
+          <option value="MF">MF (미드필더)</option>
+          <option value="WF">WF (윙 포워드)</option>
+          <option value="CF">CF (센터 포워드)</option>
+        </select>
+      </label>
+    </div>
+    <label class="field">
+      <span class="lab">생년월일 (선택)</span>
+      <input type="date" id="input-birthdate" />
+    </label>
+    <button class="cta primary" id="btn-submit">가입 완료</button>
+    <button class="link" onclick="goto('sec-env')">← 뒤로</button>
+  </section>
+
+  <!-- Section 4a — 완료 (iOS + Apple Watch 조합) -->
+  <section class="section" id="sec-done-ios">
+    <div class="done-icon">🎉</div>
+    <h2 style="text-align:center;">가입 완료!</h2>
+    <p class="lede" style="text-align:center;">코치 승인 대기 중입니다. 승인되면 알림이 가요.</p>
+
+    <div class="alert warn">
+      <b>⌚ iPhone + Apple Watch 사용자</b><br/>
+      Apple Watch 자동 데이터 수집을 받으려면 <b>네이티브 앱 (TestFlight)</b> 설치가 필요합니다.
+    </div>
+
+    <h3 style="font-size:14px; margin-top:16px;">👇 TestFlight 설치</h3>
+    <div class="qr-block">
+      <canvas id="qr-testflight"></canvas>
+      <div class="hint">QR 스캔 또는 아래 링크</div>
+      <a href="https://testflight.apple.com/join/BwM4j5Hp">testflight.apple.com/join/BwM4j5Hp</a>
+    </div>
+    <ol class="steps-small">
+      <li>App Store 에서 TestFlight 앱 설치 (없으면)</li>
+      <li>위 QR 스캔 → Strive Monitor 설치</li>
+      <li>앱 열기 → 방금 만든 이메일/비번으로 로그인</li>
+      <li>Health 권한 전부 허용 → 자동 동기화 ON</li>
+    </ol>
+  </section>
+
+  <!-- Section 4b — 완료 (그 외 조합 — PWA) -->
+  <section class="section" id="sec-done-pwa">
+    <div class="done-icon">🎉</div>
+    <h2 style="text-align:center;">가입 완료!</h2>
+    <p class="lede" style="text-align:center;">코치 승인 대기 중입니다. 승인되면 알림이 가요.</p>
+
+    <div class="alert warn" id="pwa-watch-note" style="display:none">
+      <b>⌚ 시계 자동 유입은 아직 베타</b><br/>
+      Android 에서는 Galaxy Watch / Garmin 데이터 자동 유입이 안 됩니다.
+      매일 아침 시계값 (HRV, 수면) 을 폼에 손으로 입력해주세요.
+    </div>
+
+    <h3 style="font-size:14px; margin-top:16px;">📱 선수 폼 바로가기</h3>
+    <div class="qr-block">
+      <canvas id="qr-pwa"></canvas>
+      <div class="hint">홈 화면에 추가해두면 편해요</div>
+      <a href="https://strive-player.vercel.app/player-form.html">strive-player.vercel.app</a>
+    </div>
+    <ol class="steps-small">
+      <li>위 QR 스캔 또는 링크 열기</li>
+      <li>Chrome 메뉴 ⋮ → <b>"홈 화면에 추가"</b></li>
+      <li>승인 알림 받으면 홈화면 아이콘으로 열기</li>
+      <li>이메일/비번으로 로그인 → 매일 저녁 RPE 입력</li>
+    </ol>
+  </section>
+
+  <div class="foot">
+    Strive Athlete Monitor Alpha · kisuhw19@gmail.com
+  </div>
+
+</div>
+
+<script type="module">
+  import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.46.1';
+
+  const supabase = createClient(
+    window.STRIVE_SUPABASE_URL,
+    window.STRIVE_SUPABASE_ANON_KEY,
+    { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } }
+  );
+
+  const state = {
+    code: '',
+    phone: null,
+    watch: null,
+  };
+
+  // 섹션 전환
+  window.goto = function(sectionId) {
+    document.querySelectorAll('.section').forEach((s) => s.classList.remove('active'));
+    document.getElementById(sectionId).classList.add('active');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // ───── Section 1 — 초대 코드 ─────
+  const urlCode = new URLSearchParams(location.search).get('code');
+  if (urlCode) {
+    document.getElementById('input-code').value = urlCode.toUpperCase();
+  }
+  document.getElementById('btn-code-next').addEventListener('click', () => {
+    const code = document.getElementById('input-code').value.trim().toUpperCase();
+    const err = document.getElementById('code-err');
+    err.style.display = 'none';
+    if (!code || code.length < 4) {
+      err.textContent = '초대 코드가 너무 짧습니다.';
+      err.style.display = 'block';
+      return;
+    }
+    state.code = code;
+    goto('sec-env');
+  });
+
+  // ───── Section 2 — 환경 선택 ─────
+  function updateEnvNext() {
+    const btn = document.getElementById('btn-env-next');
+    btn.disabled = !(state.phone && state.watch);
+  }
+  document.querySelectorAll('#phone-choices .choice').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#phone-choices .choice').forEach((b) => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      state.phone = btn.dataset.phone;
+      updateEnvNext();
+    });
+  });
+  document.querySelectorAll('#watch-choices .choice').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#watch-choices .choice').forEach((b) => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      state.watch = btn.dataset.watch;
+      updateEnvNext();
+    });
+  });
+  document.getElementById('btn-env-next').addEventListener('click', () => {
+    goto('sec-form');
+  });
+
+  // ───── Section 3 — 가입 ─────
+  document.getElementById('btn-submit').addEventListener('click', async () => {
+    const err = document.getElementById('form-err');
+    err.style.display = 'none';
+    const submit = document.getElementById('btn-submit');
+
+    const email = document.getElementById('input-email').value.trim();
+    const password = document.getElementById('input-password').value;
+    const displayName = document.getElementById('input-name').value.trim();
+    const originTeam = document.getElementById('input-origin-team').value.trim();
+    const ageGroup = document.getElementById('input-age-group').value;
+    const jersey = parseInt(document.getElementById('input-jersey').value, 10);
+    const position = document.getElementById('input-position').value;
+    const birthdate = document.getElementById('input-birthdate').value || null;
+
+    if (!email || !password || !displayName || !originTeam || !ageGroup || !jersey || !position) {
+      err.textContent = '필수 항목을 모두 채워주세요.';
+      err.style.display = 'block';
+      return;
+    }
+    if (password.length < 6) {
+      err.textContent = '비밀번호는 6자 이상이어야 합니다.';
+      err.style.display = 'block';
+      return;
+    }
+    if (originTeam.length < 2) {
+      err.textContent = '원 소속팀 2자 이상.';
+      err.style.display = 'block';
+      return;
+    }
+    if (jersey < 1 || jersey > 99) {
+      err.textContent = '등번호는 1~99 사이.';
+      err.style.display = 'block';
+      return;
+    }
+
+    submit.disabled = true;
+    submit.textContent = '가입 중...';
+
+    try {
+      // 1. Supabase Auth sign up
+      const { data: signUpData, error: signUpErr } = await supabase.auth.signUp({ email, password });
+      if (signUpErr) throw new Error(`로그인 실패: ${signUpErr.message}`);
+      if (!signUpData.session) {
+        // 이메일 확인 필수 설정이면 session 없음 → 바로 sign-in 시도
+        const { error: signInErr } = await supabase.auth.signInWithPassword({ email, password });
+        if (signInErr) throw new Error(`자동 로그인 실패: ${signInErr.message}. 이메일 확인 후 수동 로그인하세요.`);
+      }
+
+      // 2. alpha_self_register RPC
+      const { data: regData, error: regErr } = await supabase.rpc('alpha_self_register', {
+        p_code: state.code,
+        p_display_name: displayName,
+        p_origin_team: originTeam,
+        p_age_group: ageGroup,
+        p_jersey: jersey,
+        p_position: position,
+        p_birthdate: birthdate,
+      });
+      if (regErr) throw new Error(`가입 저장 실패: ${regErr.message}`);
+      if (!regData?.ok) {
+        const errorMessages = {
+          'invalid_code': '유효하지 않은 초대 코드.',
+          'code_revoked': '만료된 코드.',
+          'code_expired': '코드 유효기간 만료.',
+          'code_exhausted': '코드 사용 수 초과.',
+          'already_registered': '이미 가입된 계정.',
+          'missing_origin_team': '원 소속팀을 입력하세요.',
+          'missing_age_group': '소집 연령을 선택하세요.',
+          'invalid_jersey': '등번호는 1~99.',
+          'invalid_position': '포지션 선택 오류.',
+          'not_authenticated': '로그인 세션 없음.',
+        };
+        throw new Error(errorMessages[regData?.error] || regData?.message || '가입 실패');
+      }
+
+      // 3. 완료 — 환경에 따라 다른 완료 화면
+      if (state.phone === 'ios' && state.watch === 'apple-watch') {
+        // TestFlight QR 생성
+        const canvas = document.getElementById('qr-testflight');
+        if (window.QRCode) {
+          window.QRCode.toCanvas(canvas, 'https://testflight.apple.com/join/BwM4j5Hp', {
+            width: 180, margin: 1, color: { dark: '#0F172A', light: '#ffffff' },
+          });
+        }
+        goto('sec-done-ios');
+      } else {
+        // PWA QR + Android+Watch 는 추가 안내
+        const canvas = document.getElementById('qr-pwa');
+        if (window.QRCode) {
+          window.QRCode.toCanvas(canvas, 'https://strive-player.vercel.app/player-form.html', {
+            width: 180, margin: 1, color: { dark: '#0F172A', light: '#ffffff' },
+          });
+        }
+        if (state.phone === 'android' && state.watch !== 'none') {
+          document.getElementById('pwa-watch-note').style.display = 'block';
+        }
+        goto('sec-done-pwa');
+      }
+    } catch (e) {
+      err.textContent = e.message || '알 수 없는 오류';
+      err.style.display = 'block';
+      submit.disabled = false;
+      submit.textContent = '가입 완료';
+    }
+  });
+
+  // 시작
+  goto('sec-code');
+</script>
+
+</body>
+</html>

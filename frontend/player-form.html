@@ -1,0 +1,1238 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no" />
+  <meta name="theme-color" content="#0F172A" />
+  <title>Strive · 오늘 컨디션</title>
+
+  <!-- PWA -->
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Strive" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+
+  <!-- Supabase 실 DB 와이어업 + Auth (Phase 7-2차-δ-3) -->
+  <script>
+    window.STRIVE_SUPABASE_URL = 'https://zxmminqdsmyoafpudtqr.supabase.co';
+    window.STRIVE_SUPABASE_ANON_KEY = 'sb_publishable__KqWDcJ_3-PIhwHIm6OzHg_9R2Fb6O5';
+  </script>
+  <!-- 공용 매퍼 (frontend/mapper.js) — Node 테스트와 동일 로직 -->
+  <script src="./mapper.js"></script>
+  <!-- Auth 클라이언트 — supabase-js 로그인/세션 관리 -->
+  <script type="module" src="./auth-client.js"></script>
+
+  <style>
+    :root {
+      --slate-900: #0F172A;
+      --slate-800: #1E293B;
+      --slate-700: #334155;
+      --slate-500: #64748B;
+      --slate-400: #94A3B8;
+      --slate-300: #CBD5E1;
+      --slate-200: #E2E8F0;
+      --slate-100: #F1F5F9;
+      --slate-50:  #F8FAFC;
+      --blue-500:  #3B82F6;
+      --blue-50:   #EFF6FF;
+      --emerald:   #10B981;
+      --emerald-50:#ECFDF5;
+      --amber:     #F59E0B;
+      --amber-50:  #FFFBEB;
+      --red-500:   #EF4444;
+      --red-50:    #FEF2F2;
+      --violet:    #8B5CF6;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Pretendard', Roboto, 'Apple SD Gothic Neo', Arial, sans-serif;
+      color: var(--slate-900);
+      background: var(--slate-100);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overscroll-behavior: none;
+    }
+    .app {
+      max-width: 420px;
+      margin: 0 auto;
+      min-height: 100vh;
+      background: white;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Header */
+    .topbar {
+      background: var(--slate-900);
+      color: white;
+      padding: 14px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .topbar .logo {
+      width: 32px; height: 32px; border-radius: 8px;
+      background: linear-gradient(135deg, var(--blue-500), var(--violet));
+      color: white; display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 16px;
+    }
+    .topbar .title {
+      flex: 1; font-size: 14px; font-weight: 700; margin-left: 10px;
+    }
+    .topbar .date {
+      font-size: 11px; color: var(--slate-400);
+      font-family: ui-monospace, monospace;
+    }
+
+    /* Player selector */
+    .selector {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--slate-100);
+    }
+    .selector label {
+      font-size: 11px; color: var(--slate-500); font-weight: 700;
+      letter-spacing: 0.08em; text-transform: uppercase;
+      display: block; margin-bottom: 6px;
+    }
+    .selector select {
+      width: 100%;
+      font-size: 16px; font-weight: 600;
+      padding: 10px 12px;
+      border: 1px solid var(--slate-300);
+      border-radius: 10px;
+      background: white;
+      color: var(--slate-900);
+      -webkit-appearance: none;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%2364748B' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 14px center;
+      background-size: 10px;
+      padding-right: 32px;
+    }
+    .selector .meta {
+      display: flex; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--slate-500);
+      align-items: center;
+    }
+    .tier-pill {
+      display: inline-block; padding: 2px 8px; border-radius: 4px;
+      font-size: 10px; font-weight: 800; color: white; letter-spacing: 0.04em;
+    }
+    .tier-T1 { background: var(--blue-500); }
+    .tier-T2 { background: var(--emerald); }
+    .tier-T3 { background: var(--amber); }
+    .tier-T4 { background: var(--slate-500); }
+    .wearable-pill {
+      display: inline-block; padding: 2px 8px; border-radius: 4px;
+      font-size: 11px; font-weight: 600;
+      background: var(--slate-100); color: var(--slate-700);
+    }
+
+    /* Form sections */
+    .form {
+      flex: 1;
+      padding: 10px 18px 100px;
+    }
+    .section {
+      margin-top: 18px;
+    }
+    .section .sec-head {
+      display: flex; justify-content: space-between; align-items: baseline;
+      margin-bottom: 8px;
+    }
+    .section .sec-head h3 {
+      margin: 0; font-size: 14px; font-weight: 700; color: var(--slate-800);
+    }
+    .section .sec-head .optional {
+      font-size: 10px; font-weight: 500; color: var(--slate-400);
+    }
+
+    /* RPE */
+    .rpe-grid {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 4px;
+    }
+    .rpe-cell {
+      aspect-ratio: 1 / 1;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px; font-weight: 800;
+      border-radius: 8px;
+      cursor: pointer;
+      user-select: none;
+      border: 1px solid transparent;
+      transition: transform 0.08s, box-shadow 0.08s;
+    }
+    .rpe-cell[data-v="1"], .rpe-cell[data-v="2"] { background: #DBEAFE; color: #1D4ED8; }
+    .rpe-cell[data-v="3"], .rpe-cell[data-v="4"] { background: #BAE6FD; color: #0369A1; }
+    .rpe-cell[data-v="5"], .rpe-cell[data-v="6"] { background: #FDE68A; color: #92400E; }
+    .rpe-cell[data-v="7"]                       { background: #FCA5A5; color: white; }
+    .rpe-cell[data-v="8"]                       { background: #F87171; color: white; }
+    .rpe-cell[data-v="9"], .rpe-cell[data-v="10"] { background: #DC2626; color: white; }
+    .rpe-cell.selected {
+      border: 2px solid var(--slate-900);
+      transform: scale(1.1);
+      box-shadow: 0 4px 8px rgba(0,0,0,0.18);
+    }
+    .rpe-labels {
+      display: flex; justify-content: space-between;
+      font-size: 10px; color: var(--slate-500);
+      margin-top: 4px;
+    }
+
+    /* Session chips */
+    .chip-row {
+      display: flex; flex-wrap: wrap; gap: 6px;
+    }
+    .chip {
+      padding: 10px 14px;
+      font-size: 14px; font-weight: 600;
+      background: var(--slate-100);
+      color: var(--slate-700);
+      border-radius: 10px;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.1s;
+    }
+    .chip.selected {
+      background: var(--blue-500);
+      color: white;
+    }
+
+    /* Duration input */
+    .duration-row {
+      display: grid; grid-template-columns: 1fr auto; gap: 8px;
+      align-items: center;
+    }
+    .duration-row input[type="number"] {
+      width: 100%;
+      font-size: 18px; font-weight: 700;
+      padding: 10px 12px;
+      border: 1px solid var(--slate-300);
+      border-radius: 10px;
+      font-family: ui-monospace, monospace;
+      text-align: right;
+      color: var(--slate-900);
+    }
+    .duration-row .unit {
+      font-size: 13px; color: var(--slate-500); font-weight: 600;
+    }
+
+    /* Wellness 4문항 (T3) */
+    .wellness-item { margin-bottom: 14px; }
+    .wellness-item:last-child { margin-bottom: 0; }
+    .wellness-item .q {
+      font-size: 13px; color: var(--slate-800); font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .likert-row {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px;
+    }
+    .likert-cell {
+      padding: 10px 0;
+      text-align: center;
+      font-size: 13px; font-weight: 700;
+      border-radius: 8px;
+      background: var(--slate-100);
+      color: var(--slate-700);
+      cursor: pointer;
+      user-select: none;
+    }
+    .likert-cell.selected {
+      background: var(--violet);
+      color: white;
+    }
+    .likert-hint {
+      display: flex; justify-content: space-between;
+      font-size: 10px; color: var(--slate-400);
+      margin-top: 4px;
+    }
+
+    /* Sleep hours */
+    .sleep-row input[type="number"] {
+      width: 100%;
+      font-size: 20px; font-weight: 800;
+      padding: 10px 12px;
+      border: 1px solid var(--slate-300);
+      border-radius: 10px;
+      font-family: ui-monospace, monospace;
+      text-align: center;
+    }
+
+    /* Pain areas */
+    .pain-row {
+      display: flex; flex-wrap: wrap; gap: 6px;
+    }
+
+    /* Submit */
+    .submit-bar {
+      position: fixed; left: 0; right: 0; bottom: 0;
+      max-width: 420px; margin: 0 auto;
+      padding: 12px 18px env(safe-area-inset-bottom, 12px);
+      background: white;
+      border-top: 1px solid var(--slate-100);
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px;
+    }
+    .timer {
+      font-size: 11px; color: var(--slate-500);
+      font-family: ui-monospace, monospace;
+    }
+    .submit-btn {
+      flex: 1;
+      padding: 14px 20px;
+      background: var(--emerald);
+      color: white;
+      font-size: 16px; font-weight: 800;
+      border: none; border-radius: 12px;
+      cursor: pointer;
+      transition: transform 0.08s;
+    }
+    .submit-btn:disabled { background: var(--slate-300); cursor: not-allowed; }
+    .submit-btn:active { transform: scale(0.98); }
+
+    /* History */
+    .history {
+      padding: 10px 18px 20px;
+      border-top: 1px solid var(--slate-100);
+      background: var(--slate-50);
+    }
+    .history h3 {
+      font-size: 11px; color: var(--slate-500); font-weight: 700;
+      letter-spacing: 0.08em; text-transform: uppercase;
+      margin: 0 0 8px;
+    }
+    .history-item {
+      padding: 8px 10px;
+      background: white;
+      border-radius: 8px;
+      margin-bottom: 6px;
+      font-size: 12.5px;
+      color: var(--slate-700);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .history-item .time { color: var(--slate-500); font-family: ui-monospace, monospace; font-size: 11px; }
+    .history-empty { color: var(--slate-400); font-size: 12px; text-align: center; padding: 10px 0; }
+    .sync-badge {
+      display: inline-block; font-size: 10.5px; padding: 1px 6px; border-radius: 999px;
+      margin-left: 6px; vertical-align: middle; font-weight: 500;
+    }
+    .sync-ok { background: #DCFCE7; color: #166534; }
+    .sync-err { background: #FEE2E2; color: #991B1B; cursor: help; }
+    .sync-queued { background: #DBEAFE; color: #1E40AF; }
+
+    /* Weekly summary */
+    .weekly {
+      padding: 14px 18px;
+      border-top: 1px solid var(--slate-100);
+      background: white;
+    }
+    .weekly h3 {
+      font-size: 11px; color: var(--slate-500); font-weight: 700;
+      letter-spacing: 0.08em; text-transform: uppercase;
+      margin: 0 0 10px;
+    }
+    .weekly .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .weekly .stat {
+      padding: 8px 10px;
+      background: var(--slate-50);
+      border-radius: 8px;
+      text-align: center;
+    }
+    .weekly .stat .label {
+      font-size: 9.5px;
+      color: var(--slate-500);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+    .weekly .stat .value {
+      font-size: 20px;
+      font-weight: 800;
+      font-family: ui-monospace, monospace;
+      color: var(--slate-900);
+      margin-top: 2px;
+    }
+    .weekly .stat .unit {
+      font-size: 10px;
+      color: var(--slate-500);
+      font-weight: 500;
+      margin-left: 2px;
+    }
+    .weekly .stat.danger .value { color: var(--red-500); }
+    .rpe-trend {
+      display: flex;
+      align-items: flex-end;
+      gap: 4px;
+      height: 56px;
+      padding: 4px 0;
+    }
+    .rpe-trend .bar {
+      flex: 1;
+      position: relative;
+      background: var(--slate-100);
+      border-radius: 4px 4px 2px 2px;
+      min-height: 4px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .rpe-trend .bar .fill {
+      width: 100%;
+      border-radius: 4px 4px 0 0;
+    }
+    .rpe-trend .bar .label {
+      position: absolute; bottom: -16px;
+      font-size: 9px; color: var(--slate-500);
+      font-family: ui-monospace, monospace;
+      white-space: nowrap;
+    }
+    .rpe-trend .bar.today { outline: 2px solid var(--slate-900); outline-offset: 1px; }
+    .rpe-trend .bar.empty { background: transparent; border: 1px dashed var(--slate-200); }
+    .rpe-trend-wrap {
+      padding-bottom: 20px;  /* 날짜 라벨 공간 */
+    }
+    .weekly-empty {
+      text-align: center;
+      font-size: 12px;
+      color: var(--slate-400);
+      padding: 20px 0;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%; bottom: 100px;
+      transform: translateX(-50%);
+      background: var(--slate-900);
+      color: white;
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-size: 13.5px; font-weight: 600;
+      z-index: 50;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+    .toast.visible { opacity: 1; transform: translateX(-50%) translateY(-4px); }
+
+    /* Offline pill */
+    .offline-indicator {
+      display: none;
+      font-size: 11px; font-weight: 700;
+      background: var(--amber);
+      color: #92400E;
+      padding: 3px 8px; border-radius: 999px;
+      margin-left: 6px;
+    }
+    .offline-indicator.visible { display: inline-block; }
+  </style>
+</head>
+<body>
+
+<div class="app">
+  <header class="topbar">
+    <div class="logo">S</div>
+    <div class="title">
+      오늘 컨디션
+      <span class="offline-indicator" id="offlineIndicator">오프라인</span>
+    </div>
+    <div class="date" id="todayDate">—</div>
+  </header>
+
+  <!-- 승인 대기 블록 (자가 가입 선수 — 코치 승인 전) -->
+  <section id="pendingBlock" style="display:none; margin: 16px 0; padding: 20px; background: #FFFBEB; border: 1px solid #F59E0B; border-radius: 12px; color: #78350F;">
+    <h3 style="margin: 0 0 8px; font-size: 16px;">⏳ 코치 승인 대기 중</h3>
+    <p style="margin: 0 0 10px; font-size: 13.5px; line-height: 1.55;">
+      가입하신 정보가 코치에게 전달되었습니다. <b>코치가 승인하면 매일 입력 폼이 열립니다.</b>
+    </p>
+    <div id="pendingInfo" style="background: rgba(255,255,255,0.6); padding: 10px 12px; border-radius: 8px; font-size: 12.5px; margin-bottom: 12px;"></div>
+    <button type="button" id="pendingRefresh" style="background: #F59E0B; color: white; border: none; padding: 8px 14px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;">🔄 승인 상태 다시 확인</button>
+    <button type="button" id="pendingLogout" style="background: none; color: #78350F; border: 1px solid #F59E0B; padding: 8px 14px; border-radius: 6px; font-size: 13px; margin-left: 6px; cursor: pointer;">로그아웃</button>
+  </section>
+
+  <section class="selector">
+    <label>선수 선택</label>
+    <select id="playerSelect"></select>
+    <div class="meta" id="playerMeta">—</div>
+  </section>
+
+  <section class="form" id="form">
+    <!-- 동적 렌더 -->
+  </section>
+
+  <section class="history">
+    <h3>오늘 이미 보낸 입력</h3>
+    <div id="historyList"></div>
+  </section>
+
+  <section class="weekly">
+    <h3>이번 주 요약</h3>
+    <div id="weeklyContent"></div>
+  </section>
+
+  <div class="submit-bar">
+    <div class="timer" id="timer">—</div>
+    <button class="submit-btn" id="submitBtn">제출</button>
+  </div>
+
+</div>
+
+<div class="toast" id="toast">저장됨 · 코치에게 전송됨</div>
+
+<script id="players-data" type="application/json">
+[
+  {
+    "player_id": "A-Minjun",
+    "tier": "T1",
+    "wearable_source": "whoop"
+  },
+  {
+    "player_id": "B-Chanhee",
+    "tier": "T1",
+    "wearable_source": "garmin"
+  },
+  {
+    "player_id": "C-Jihoo",
+    "tier": "T2",
+    "wearable_source": "apple_health"
+  },
+  {
+    "player_id": "D-Mongyu",
+    "tier": "T3",
+    "wearable_source": null
+  },
+  {
+    "player_id": "E-Woosung",
+    "tier": "T4",
+    "wearable_source": null
+  },
+  {
+    "player_id": "F-Minsoo",
+    "tier": "T1",
+    "wearable_source": "whoop"
+  },
+  {
+    "player_id": "G-Taewoong",
+    "tier": "T2",
+    "wearable_source": "garmin"
+  },
+  {
+    "player_id": "H-Seungwoo",
+    "tier": "T2",
+    "wearable_source": "whoop"
+  },
+  {
+    "player_id": "I-Hyunwoo",
+    "tier": "T2",
+    "wearable_source": "whoop"
+  },
+  {
+    "player_id": "J-Donghyun",
+    "tier": "T4",
+    "wearable_source": "whoop"
+  },
+  {
+    "player_id": "K-Sungmin",
+    "tier": "T2",
+    "wearable_source": "whoop"
+  }
+]
+</script>
+
+<script>
+(function(){
+  'use strict';
+
+  const PLAYERS = JSON.parse(document.getElementById('players-data').textContent);
+  const QUEUE_KEY = 'strive_input_queue';
+  const TODAY = new Date().toISOString().slice(0, 10);
+  document.getElementById('todayDate').textContent = TODAY;
+
+  const SESSION_TYPES = [
+    { value: 'field',      label: '⚽ 필드' },
+    { value: 'gym',        label: '🏋 짐' },
+    { value: 'match',      label: '🥅 경기' },
+    { value: 'rehab',      label: '🩹 재활' },
+    { value: 'technical',  label: '🧠 전술' },
+    { value: 'recovery',   label: '🧘 회복' },
+  ];
+  const PAIN_AREAS = [
+    '없음', '허벅지 앞', '햄스트링', '종아리', '발목',
+    '무릎', '허리', '어깨', '기타',
+  ];
+
+  // State
+  let selectedPlayer = null;
+  let state = resetState();
+  let formOpenedAt = performance.now();
+
+  function resetState() {
+    return {
+      rpe: null,
+      session_type: null,
+      duration_min: null,
+      pain_areas: [],
+      wellness: { sleep_hours: null, mood: null, muscle_soreness: null, stress: null },
+    };
+  }
+
+  // Player dropdown
+  function initPlayers() {
+    const sel = document.getElementById('playerSelect');
+    for (const p of PLAYERS) {
+      const opt = document.createElement('option');
+      opt.value = p.player_id;
+      opt.textContent = `${p.player_id} (${p.tier})`;
+      sel.appendChild(opt);
+    }
+    sel.addEventListener('change', (e) => selectPlayer(e.target.value));
+    if (PLAYERS.length > 0) selectPlayer(PLAYERS[0].player_id);
+  }
+
+  function selectPlayer(id) {
+    selectedPlayer = PLAYERS.find((p) => p.player_id === id);
+    document.getElementById('playerSelect').value = id;
+    state = resetState();
+    formOpenedAt = performance.now();
+    renderPlayerMeta();
+    renderForm();
+    renderHistory();
+    renderWeekly();
+    updateSubmit();
+  }
+
+  function renderPlayerMeta() {
+    const meta = document.getElementById('playerMeta');
+    const wearable = selectedPlayer.wearable_source
+      ? `<span class="wearable-pill">⌚ ${wearableBrand(selectedPlayer.wearable_source)}</span>`
+      : '';
+    meta.innerHTML = `<span class="tier-pill tier-${selectedPlayer.tier}">${selectedPlayer.tier}</span> ${wearable}`;
+  }
+
+  function wearableBrand(source) {
+    return {
+      whoop: 'WHOOP',
+      apple_health: 'Apple Watch',
+      garmin: 'Garmin',
+      samsung_health: 'Galaxy Watch',
+      oura: 'Oura',
+      manual: '수동',
+    }[source] || source;
+  }
+
+  // ───── Form ─────
+  function renderForm() {
+    const form = document.getElementById('form');
+    form.innerHTML = '';
+    const tier = selectedPlayer.tier;
+
+    // 1) RPE (모든 Tier)
+    form.appendChild(buildRpeSection());
+
+    // 2) Session type (T1-T3)
+    if (tier !== 'T4') form.appendChild(buildSessionSection());
+
+    // 3) Duration (T4만, 다른 Tier 는 WHOOP/GPS 자동 추정)
+    if (tier === 'T4') form.appendChild(buildDurationSection());
+
+    // 4) Wellness 4문항 (T3만)
+    if (tier === 'T3') form.appendChild(buildWellnessSection());
+
+    // 5) Pain areas (모든 Tier)
+    form.appendChild(buildPainSection());
+  }
+
+  function buildRpeSection() {
+    const sec = document.createElement('div');
+    sec.className = 'section';
+    sec.innerHTML = `
+      <div class="sec-head">
+        <h3>오늘 훈련 강도 (RPE)</h3>
+        <span class="optional">1 ~ 10</span>
+      </div>
+      <div class="rpe-grid" id="rpeGrid"></div>
+      <div class="rpe-labels">
+        <span>매우 가볍다</span>
+        <span>매우 힘들다</span>
+      </div>
+    `;
+    const grid = sec.querySelector('#rpeGrid');
+    for (let v = 1; v <= 10; v++) {
+      const cell = document.createElement('div');
+      cell.className = 'rpe-cell';
+      cell.dataset.v = v;
+      cell.textContent = v;
+      cell.addEventListener('click', () => {
+        state.rpe = v;
+        grid.querySelectorAll('.rpe-cell').forEach((c) =>
+          c.classList.toggle('selected', +c.dataset.v === v));
+        updateSubmit();
+      });
+      grid.appendChild(cell);
+    }
+    return sec;
+  }
+
+  function buildSessionSection() {
+    const sec = document.createElement('div');
+    sec.className = 'section';
+    sec.innerHTML = `
+      <div class="sec-head"><h3>세션 종류</h3></div>
+      <div class="chip-row" id="sessionRow"></div>
+    `;
+    const row = sec.querySelector('#sessionRow');
+    for (const s of SESSION_TYPES) {
+      const chip = document.createElement('div');
+      chip.className = 'chip';
+      chip.dataset.v = s.value;
+      chip.textContent = s.label;
+      chip.addEventListener('click', () => {
+        state.session_type = s.value;
+        row.querySelectorAll('.chip').forEach((c) =>
+          c.classList.toggle('selected', c.dataset.v === s.value));
+        updateSubmit();
+      });
+      row.appendChild(chip);
+    }
+    return sec;
+  }
+
+  function buildDurationSection() {
+    const sec = document.createElement('div');
+    sec.className = 'section';
+    sec.innerHTML = `
+      <div class="sec-head"><h3>훈련 시간</h3></div>
+      <div class="duration-row">
+        <input type="number" id="durationInput" placeholder="예: 60" min="0" max="300" inputmode="numeric" />
+        <span class="unit">분</span>
+      </div>
+    `;
+    sec.querySelector('#durationInput').addEventListener('input', (e) => {
+      const v = parseInt(e.target.value, 10);
+      state.duration_min = Number.isFinite(v) && v > 0 ? v : null;
+      updateSubmit();
+    });
+    return sec;
+  }
+
+  function buildWellnessSection() {
+    const sec = document.createElement('div');
+    sec.className = 'section';
+    sec.innerHTML = `
+      <div class="sec-head"><h3>오늘의 몸 상태 (4문항)</h3></div>
+      <div class="wellness-item">
+        <div class="q">① 어젯밤 몇 시간 주무셨나요?</div>
+        <div class="sleep-row">
+          <input type="number" id="sleepInput" placeholder="예: 7.5" step="0.5" min="0" max="16" inputmode="decimal" />
+        </div>
+      </div>
+      ${likertBlock('mood', '② 지금 기분은 어때요?', ['매우 나쁨', '나쁨', '보통', '좋음', '매우 좋음'])}
+      ${likertBlock('muscle_soreness', '③ 근육통 정도는?', ['없음', '약간', '보통', '심함', '매우 심함'])}
+      ${likertBlock('stress', '④ 스트레스 정도는?', ['없음', '약간', '보통', '높음', '매우 높음'])}
+    `;
+    sec.querySelector('#sleepInput').addEventListener('input', (e) => {
+      const v = parseFloat(e.target.value);
+      state.wellness.sleep_hours = Number.isFinite(v) && v >= 0 ? v : null;
+      updateSubmit();
+    });
+    sec.querySelectorAll('.likert-row').forEach((row) => {
+      const key = row.dataset.key;
+      row.querySelectorAll('.likert-cell').forEach((cell) => {
+        cell.addEventListener('click', () => {
+          const v = +cell.dataset.v;
+          state.wellness[key] = v;
+          row.querySelectorAll('.likert-cell').forEach((c) =>
+            c.classList.toggle('selected', +c.dataset.v === v));
+          updateSubmit();
+        });
+      });
+    });
+    return sec;
+  }
+
+  function likertBlock(key, question, labels) {
+    const cells = [1, 2, 3, 4, 5].map((v) =>
+      `<div class="likert-cell" data-v="${v}">${v}</div>`).join('');
+    return `
+      <div class="wellness-item">
+        <div class="q">${question}</div>
+        <div class="likert-row" data-key="${key}">${cells}</div>
+        <div class="likert-hint">
+          <span>${labels[0]}</span>
+          <span>${labels[4]}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  function buildPainSection() {
+    const sec = document.createElement('div');
+    sec.className = 'section';
+    sec.innerHTML = `
+      <div class="sec-head">
+        <h3>어디 아프신 곳</h3>
+        <span class="optional">선택</span>
+      </div>
+      <div class="pain-row" id="painRow"></div>
+    `;
+    const row = sec.querySelector('#painRow');
+    for (const area of PAIN_AREAS) {
+      const chip = document.createElement('div');
+      chip.className = 'chip';
+      chip.dataset.v = area;
+      chip.textContent = area;
+      chip.addEventListener('click', () => {
+        if (area === '없음') {
+          state.pain_areas = [];
+          row.querySelectorAll('.chip').forEach((c) =>
+            c.classList.toggle('selected', c.dataset.v === '없음'));
+        } else {
+          if (state.pain_areas.includes(area)) {
+            state.pain_areas = state.pain_areas.filter((a) => a !== area);
+          } else {
+            state.pain_areas.push(area);
+          }
+          row.querySelectorAll('.chip').forEach((c) => {
+            if (c.dataset.v === '없음') c.classList.remove('selected');
+            else c.classList.toggle('selected', state.pain_areas.includes(c.dataset.v));
+          });
+        }
+      });
+      row.appendChild(chip);
+    }
+    return sec;
+  }
+
+  // ───── Validation / Submit ─────
+  function isValid() {
+    if (state.rpe == null) return false;
+    const tier = selectedPlayer.tier;
+    if (tier === 'T4') return state.duration_min != null;
+    if (tier !== 'T4') {
+      if (state.session_type == null) return false;
+    }
+    if (tier === 'T3') {
+      const w = state.wellness;
+      const filled = [w.sleep_hours, w.mood, w.muscle_soreness, w.stress]
+        .filter((v) => v != null).length;
+      if (filled < 2) return false;
+    }
+    return true;
+  }
+
+  function updateSubmit() {
+    document.getElementById('submitBtn').disabled = !isValid();
+    const sec = Math.floor((performance.now() - formOpenedAt) / 1000);
+    document.getElementById('timer').textContent = `입력 소요 ${sec}초`;
+  }
+  setInterval(updateSubmit, 1000);
+
+  document.getElementById('submitBtn').addEventListener('click', submit);
+
+  // ───── Supabase 와이어업 (Phase 8) ─────
+  // 매퍼는 frontend/mapper.js 가 window.StriveMapper 로 노출.
+  const { mapStateToDailyInputPayload } = window.StriveMapper;
+
+  const SUPABASE_URL = window.STRIVE_SUPABASE_URL || null;
+  const SUPABASE_ANON_KEY = window.STRIVE_SUPABASE_ANON_KEY || null;
+  const SUPABASE_ENABLED = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
+
+  async function postToSupabase(entry) {
+    if (!SUPABASE_ENABLED) throw new Error('supabase_not_configured');
+    const jwt = window.STRIVE_USER_JWT;
+    if (!jwt) throw new Error('not_logged_in');
+    const { payload, injury_reported } = mapStateToDailyInputPayload(
+      entry.state,
+      entry.player_tier,
+    );
+    // Phase 7-2차-δ-3: JWT 로 submit_my_daily_input — player_id 는 team_members 매핑으로 자동 결정.
+    const resp = await fetch(`${SUPABASE_URL}/rest/v1/rpc/submit_my_daily_input`, {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${jwt}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        p_date: entry.date,
+        p_payload: payload,
+        p_injury_reported: injury_reported,
+        p_is_test_day: false,
+      }),
+    });
+    if (!resp.ok) throw new Error(`http_${resp.status}`);
+    const body = await resp.json();
+    if (body && body.ok === false) throw new Error(body.error || 'rpc_error');
+    return body;
+  }
+
+  function submit() {
+    if (!isValid()) return;
+    const elapsedSec = (performance.now() - formOpenedAt) / 1000;
+    const id = `${selectedPlayer.player_id}-${TODAY}-${Date.now()}`;
+    const entry = {
+      id,
+      player_id: selectedPlayer.player_id,
+      player_tier: selectedPlayer.tier,
+      date: TODAY,
+      submitted_at: new Date().toISOString(),
+      elapsed_sec: +elapsedSec.toFixed(1),
+      // UI 용 요약 (history 렌더링에 그대로 씀)
+      rpe: state.rpe,
+      session_type: state.session_type,
+      duration_min: state.duration_min,
+      pain_areas: state.pain_areas,
+      wellness:
+        selectedPlayer.tier === 'T3' ? {
+          sleep_hours: state.wellness.sleep_hours,
+          mood: state.wellness.mood,
+          muscle_soreness: state.wellness.muscle_soreness,
+          stress: state.wellness.stress,
+        } : null,
+      // Supabase 변환용 raw state
+      state: JSON.parse(JSON.stringify(state)),
+      sync_status: 'queued',
+      sync_error: null,
+    };
+    const queue = loadQueue();
+    queue.push(entry);
+    saveQueue(queue);
+
+    // 즉시 sync 시도 (성공/실패 UI 는 flushQueue 에서 갱신)
+    flushQueue();
+
+    showToast(
+      SUPABASE_ENABLED
+        ? `저장됨 · ${Math.round(elapsedSec)}초 · 전송 중…`
+        : `로컬 저장 · ${Math.round(elapsedSec)}초 (Supabase 미설정)`,
+    );
+    state = resetState();
+    formOpenedAt = performance.now();
+    renderForm();
+    renderHistory();
+    renderWeekly();
+    updateSubmit();
+  }
+
+  async function flushQueue() {
+    if (!SUPABASE_ENABLED || !navigator.onLine) return;
+    const queue = loadQueue();
+    let changed = false;
+    for (const entry of queue) {
+      if (entry.sync_status === 'synced') continue;
+      if (!entry.state) continue; // 구버전 엔트리 (상태 없음) 건너뛰기
+      try {
+        await postToSupabase(entry);
+        entry.sync_status = 'synced';
+        entry.sync_error = null;
+        changed = true;
+      } catch (err) {
+        entry.sync_status = 'error';
+        entry.sync_error = err && err.message ? err.message : String(err);
+        changed = true;
+      }
+    }
+    if (changed) {
+      saveQueue(queue);
+      renderHistory();
+    }
+  }
+
+  // 온라인 복귀 시 자동 flush + 주기 재시도 (30초)
+  window.addEventListener('online', () => { flushQueue(); });
+  setInterval(() => { flushQueue(); }, 30_000);
+  // 페이지 로드 직후에도 한 번
+  setTimeout(() => { flushQueue(); }, 500);
+
+  function loadQueue() {
+    try {
+      const raw = localStorage.getItem(QUEUE_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch { return []; }
+  }
+  function saveQueue(q) {
+    try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch {}
+  }
+
+  function renderHistory() {
+    const list = document.getElementById('historyList');
+    const queue = loadQueue().filter(
+      (e) => e.player_id === selectedPlayer.player_id && e.date === TODAY,
+    );
+    if (queue.length === 0) {
+      list.innerHTML = `<div class="history-empty">오늘 아직 보낸 입력 없음</div>`;
+      return;
+    }
+    list.innerHTML = queue.map((e) => {
+      const t = e.submitted_at.slice(11, 16);
+      const sessionLabel = e.session_type
+        ? (SESSION_TYPES.find((s) => s.value === e.session_type)?.label ?? e.session_type)
+        : '';
+      const syncBadge = renderSyncBadge(e);
+      return `
+        <div class="history-item">
+          <div>
+            <b>RPE ${e.rpe}</b> ${sessionLabel}
+            ${e.pain_areas.length ? '· 통증 ' + e.pain_areas.join(',') : ''}
+            ${syncBadge}
+          </div>
+          <div class="time">${t} (${e.elapsed_sec}s)</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderSyncBadge(entry) {
+    if (!SUPABASE_ENABLED) return '';
+    const s = entry.sync_status;
+    if (s === 'synced') {
+      return ' <span class="sync-badge sync-ok" title="Supabase 동기화 완료">✓ 동기화</span>';
+    }
+    if (s === 'error') {
+      return ` <span class="sync-badge sync-err" title="${entry.sync_error || 'error'}">⚠ 재시도 대기</span>`;
+    }
+    return ' <span class="sync-badge sync-queued" title="전송 대기 중">⏳ 전송 중</span>';
+  }
+
+  // ───── Weekly summary (지난 7일 셀프 체크) ─────
+  function shiftDateStr(base, offset) {
+    const [y, m, d] = base.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d + offset));
+    const yy = dt.getUTCFullYear();
+    const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+    const dd = String(dt.getUTCDate()).padStart(2, '0');
+    return `${yy}-${mm}-${dd}`;
+  }
+
+  function rpeColor(rpe) {
+    if (rpe <= 2) return '#BAE6FD';
+    if (rpe <= 4) return '#93C5FD';
+    if (rpe <= 6) return '#FCD34D';
+    if (rpe <= 7) return '#FCA5A5';
+    if (rpe <= 8) return '#F87171';
+    return '#DC2626';
+  }
+
+  function renderWeekly() {
+    const target = document.getElementById('weeklyContent');
+    const all = loadQueue().filter(
+      (e) => e.player_id === selectedPlayer.player_id,
+    );
+    // 지난 7일 (오늘 포함) 날짜 리스트
+    const dates = [];
+    for (let i = 6; i >= 0; i--) dates.push(shiftDateStr(TODAY, -i));
+    // 날짜별로 그 날의 가장 최근 제출만 집계 (하루 여러 번 제출 가능성 → 최신 우선)
+    const byDate = new Map();
+    for (const e of all) {
+      if (!dates.includes(e.date)) continue;
+      const prev = byDate.get(e.date);
+      if (!prev || prev.submitted_at < e.submitted_at) byDate.set(e.date, e);
+    }
+    if (byDate.size === 0) {
+      target.innerHTML = `<div class="weekly-empty">아직 이번 주 데이터 없음 — 하루라도 입력하면 여기 추세가 나타나요</div>`;
+      return;
+    }
+    // 통계
+    const entries = [...byDate.values()];
+    const rpes = entries.map((e) => e.rpe).filter((v) => Number.isFinite(v));
+    const avgRpe = rpes.reduce((a, b) => a + b, 0) / rpes.length;
+    const sessionCount = entries.filter((e) => e.session_type).length;
+    const painDays = entries.filter((e) => (e.pain_areas || []).length > 0).length;
+
+    // RPE 7일 바 차트
+    const bars = dates.map((d) => {
+      const e = byDate.get(d);
+      const dayLabel = d.slice(5).replace('-', '/');
+      if (!e) {
+        return `<div class="bar empty"><span class="label">${dayLabel}</span></div>`;
+      }
+      const h = (e.rpe / 10) * 100;
+      const color = rpeColor(e.rpe);
+      const isToday = d === TODAY;
+      return `
+        <div class="bar ${isToday ? 'today' : ''}" title="${d} · RPE ${e.rpe}">
+          <div class="fill" style="height:${h}%; background:${color};"></div>
+          <span class="label">${dayLabel}</span>
+        </div>
+      `;
+    }).join('');
+
+    target.innerHTML = `
+      <div class="stats">
+        <div class="stat">
+          <div class="label">평균 RPE</div>
+          <div class="value">${avgRpe.toFixed(1)}</div>
+        </div>
+        <div class="stat">
+          <div class="label">훈련 세션</div>
+          <div class="value">${sessionCount}<span class="unit">회</span></div>
+        </div>
+        <div class="stat ${painDays > 0 ? 'danger' : ''}">
+          <div class="label">통증 일수</div>
+          <div class="value">${painDays}<span class="unit">일</span></div>
+        </div>
+      </div>
+      <div class="rpe-trend-wrap">
+        <div class="rpe-trend">${bars}</div>
+      </div>
+    `;
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('visible');
+    setTimeout(() => t.classList.remove('visible'), 2200);
+  }
+
+  // 승인 대기 화면 — 입력 폼 숨기고 안내만 노출
+  function showPendingScreen(status) {
+    const pendingBlock = document.getElementById('pendingBlock');
+    if (!pendingBlock) return;
+    const info = document.getElementById('pendingInfo');
+    if (info) {
+      info.innerHTML = `
+        <div><b>선수 ID</b>: ${status.player_id || '-'}</div>
+        <div><b>이름</b>: ${status.display_name || '-'}</div>
+        <div><b>소속 팀</b>: ${status.team_id || '-'}</div>
+      `;
+    }
+    pendingBlock.style.display = 'block';
+    // 주요 섹션 숨기기
+    ['.selector', '.form', '.history', '.weekly'].forEach((sel) => {
+      const el = document.querySelector(sel);
+      if (el) el.style.display = 'none';
+    });
+    // 버튼 핸들러
+    const refreshBtn = document.getElementById('pendingRefresh');
+    if (refreshBtn && !refreshBtn.dataset.wired) {
+      refreshBtn.dataset.wired = '1';
+      refreshBtn.addEventListener('click', () => location.reload());
+    }
+    const logoutBtn = document.getElementById('pendingLogout');
+    if (logoutBtn && !logoutBtn.dataset.wired) {
+      logoutBtn.dataset.wired = '1';
+      logoutBtn.addEventListener('click', async () => {
+        if (window.StriveAuth) await window.StriveAuth.signOut();
+        else location.reload();
+      });
+    }
+  }
+
+  // Offline indicator
+  function updateOnlineStatus() {
+    document.getElementById('offlineIndicator').classList.toggle('visible', !navigator.onLine);
+  }
+  window.addEventListener('online', updateOnlineStatus);
+  window.addEventListener('offline', updateOnlineStatus);
+  updateOnlineStatus();
+
+  // Init — 로그인 가드 후 player 자동 결정
+  (async function initWithAuth() {
+    let tries = 0;
+    while (!window.StriveAuth && tries < 40) {
+      await new Promise((r) => setTimeout(r, 50));
+      tries++;
+    }
+    if (window.StriveAuth) {
+      const session = await window.StriveAuth.ensureSession();
+      if (session) {
+        window.STRIVE_USER_JWT = session.access_token;
+        // 내 player_id 조회
+        try {
+          const resp = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_my_player_id`, {
+            method: 'POST',
+            headers: {
+              apikey: SUPABASE_ANON_KEY,
+              Authorization: `Bearer ${session.access_token}`,
+              'Content-Type': 'application/json',
+            },
+            body: '{}',
+          });
+          const myId = await resp.json();  // string | null
+          if (myId) {
+            // 승인 상태 체크 — 자가 가입 선수는 처음엔 pending
+            let isPending = false;
+            try {
+              const statusResp = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_my_approval_status`, {
+                method: 'POST',
+                headers: {
+                  apikey: SUPABASE_ANON_KEY,
+                  Authorization: `Bearer ${session.access_token}`,
+                  'Content-Type': 'application/json',
+                },
+                body: '{}',
+              });
+              const status = await statusResp.json();
+              if (status?.ok && status.pending_approval === true) {
+                isPending = true;
+                showPendingScreen(status);
+              }
+            } catch (e) {
+              console.warn('[player-form] approval status check failed (관련 함수 아직 없을 수 있음)', e);
+            }
+            if (!isPending) {
+              initPlayers();
+              selectPlayer(myId);
+              const pSel = document.getElementById('playerSelect');
+              if (pSel) {
+                pSel.disabled = true;
+                pSel.style.pointerEvents = 'none';
+                pSel.style.opacity = '0.6';
+              }
+            }
+          } else {
+            // 로그인은 됐지만 team_members 에 player 매핑 없음 (예: 코치 계정)
+            // → 다시 로그인 유도
+            const email = session.user?.email || '';
+            if (confirm(`현재 계정(${email})은 선수 계정이 아닙니다.\n선수 계정으로 다시 로그인 하시겠습니까?\n(취소 시 데모 모드로 작동)`)) {
+              await window.StriveAuth.signOut();
+              // signOut 은 location.reload() 함
+              return;
+            }
+            initPlayers();
+            showToast('⚠ 선수 매핑 없음 — 데모 모드');
+          }
+        } catch (err) {
+          console.warn('[player-form] get_my_player_id 실패', err);
+          initPlayers();
+        }
+      } else {
+        initPlayers();
+      }
+    } else {
+      initPlayers();
+    }
+  })();
+})();
+</script>
+
+<script>
+// Service Worker 등록 — file:// 에서는 등록 실패 (HTTPS 또는 localhost 필요)
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker
+      .register('./sw.js')
+      .then((reg) => {
+        if (reg && reg.update) reg.update().catch(() => {});
+      })
+      .catch((err) => {
+        // file:// 환경에서는 조용히 무시 (폼 자체는 작동)
+        console.info('SW 등록 스킵 (localhost/https 필요):', err && err.message);
+      });
+  });
+}
+</script>
+
+</body>
+</html>

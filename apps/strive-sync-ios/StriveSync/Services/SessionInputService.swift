@@ -1,0 +1,107 @@
+// SessionInputService.swift — 선수 본인 세션 입력 (간소화 버전).
+// 입력 3가지: 오전/오후, RPE (1-10), 특이사항.
+// RPC: submit_my_daily_input(p_date, p_payload, ...)
+
+import Foundation
+
+struct SessionInputResponse: Codable {
+    let ok: Bool
+    let player_id: String?
+    let date: String?
+    let error: String?
+    let message: String?
+}
+
+enum SessionPeriod: String, CaseIterable, Identifiable {
+    case morning = "morning"
+    case afternoon = "afternoon"
+
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .morning: return "오전"
+        case .afternoon: return "오후"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .morning: return "sun.max.fill"
+        case .afternoon: return "sun.horizon.fill"
+        }
+    }
+}
+
+final class SessionInputService {
+    static let shared = SessionInputService()
+
+    enum ServiceError: LocalizedError {
+        case notLoggedIn
+        case networkError(String)
+        case apiError(String)
+
+        var errorDescription: String? {
+            switch self {
+            case .notLoggedIn: return "로그인이 필요합니다."
+            case .networkError(let m): return "네트워크 오류: \(m)"
+            case .apiError(let m): return "서버 오류: \(m)"
+            }
+        }
+    }
+
+    /// 선수가 오늘 세션 저장. 날짜는 서울 기준 오늘.
+    func submit(
+        date: Date,
+        period: SessionPeriod,
+        rpe: Int,
+        note: String?
+    ) async throws -> SessionInputResponse {
+        guard let token = await SupabaseAuth.shared.validAccessToken() else {
+            throw ServiceError.notLoggedIn
+        }
+        guard let url = URL(string: "\(Config.supabaseURL)/rest/v1/rpc/submit_my_daily_input") else {
+            throw ServiceError.networkError("invalid URL")
+        }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue(Config.anonKey, forHTTPHeaderField: "apikey")
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        f.timeZone = TimeZone(identifier: "Asia/Seoul") ?? .current
+        let dateStr = f.string(from: date)
+
+        var session: [String: Any] = [
+            "session_period": period.rawValue,
+            "rpe": rpe,
+        ]
+        if let n = note, !n.isEmpty {
+            session["note"] = n
+        }
+        let payload: [String: Any] = [
+            "session": session,
+            "internal_load": [
+                "rpe": rpe,
+                "session_period": period.rawValue,
+            ],
+            "submitted_source": "ios_native",
+        ]
+
+        let body: [String: Any] = [
+            "p_date": dateStr,
+            "p_payload": payload,
+        ]
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        guard let http = resp as? HTTPURLResponse else {
+            throw ServiceError.networkError("응답 없음")
+        }
+        if http.statusCode != 200 {
+            let b = String(data: data, encoding: .utf8) ?? "status \(http.statusCode)"
+            throw ServiceError.apiError(b.prefix(200).description)
+        }
+        return try JSONDecoder().decode(SessionInputResponse.self, from: data)
+    }
+}

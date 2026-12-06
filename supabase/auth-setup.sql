@@ -1,0 +1,47 @@
+-- Strive Athlete Monitor — Supabase Auth 셋업 (Phase 7-2차-δ-1)
+--
+-- 사전 작업:
+--   1. Supabase Dashboard → Authentication → Users → Add user
+--      · Email: coach@fc-strive.local  (또는 원하는 이메일)
+--      · Password: 임시 비밀번호
+--      · Auto Confirm User: ✅ 체크
+--      → 생성 후 사용자 UUID 복사 (Users 리스트에서 해당 행의 user id)
+--
+--   2. 아래 블록의 '<COACH_UUID>' 를 실제 UUID 로 바꾸고 SQL Editor 에서 실행.
+--
+-- 적용 후:
+--   · JWT (사용자 로그인) 로 요청하면 current_user_is_coach_of('fc-strive') = true
+--   · RLS 가 자동 통과 → service_role fallback 불필요
+
+-- =========================================================================
+-- coach ↔ team 매핑
+-- =========================================================================
+-- insert into public.team_members (user_id, team_id, role, player_id) values
+--   ('<COACH_UUID>'::uuid, 'fc-strive', 'coach', null);
+
+-- =========================================================================
+-- 선수 계정 매핑 (Phase 7-2차-δ-3)
+-- =========================================================================
+-- 각 선수마다 Supabase Auth 대시보드에서 계정 생성 → UUID 복사 →
+-- 아래 템플릿의 '<...UUID>' 를 실제 값으로 교체 후 실행.
+--
+-- 권장 이메일 규칙: player-a@fc-strive.local 처럼 로컬 도메인 사용.
+-- insert into public.team_members (user_id, team_id, role, player_id) values
+--   ('<player-a-UUID>'::uuid, 'fc-strive', 'player', 'A-Minjun'),
+--   ('<player-b-UUID>'::uuid, 'fc-strive', 'player', 'B-Chanhee'),
+--   ('<player-c-UUID>'::uuid, 'fc-strive', 'player', 'C-Jihoo'),
+--   ('<player-d-UUID>'::uuid, 'fc-strive', 'player', 'D-Mongyu'),
+--   ('<player-e-UUID>'::uuid, 'fc-strive', 'player', 'E-Woosung');
+
+-- =========================================================================
+-- 확인 쿼리
+-- =========================================================================
+-- JWT 전송 후 Postgres 내부에서:
+--   select auth.uid();                      -- coach uuid 가 떠야
+--   select auth.role();                     -- 'authenticated'
+--   select public.current_user_is_coach_of('fc-strive');  -- true
+--
+-- 직접 확인 예:
+--   select user_id, team_id, role, player_id
+--   from public.team_members
+--   order by created_at desc;

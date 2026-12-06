@@ -1,0 +1,12 @@
+// Config.swift — Strive Sync iOS 앱 상수.
+// Supabase 프로젝트 URL + anon key + background task identifier.
+
+import Foundation
+
+enum Config {
+    static let supabaseURL = "https://zxmminqdsmyoafpudtqr.supabase.co"
+    static let anonKey = "sb_publishable__KqWDcJ_3-PIhwHIm6OzHg_9R2Fb6O5"
+
+    // BGTaskSchedulerPermittedIdentifiers (Info.plist) 와 동일해야 함
+    static let backgroundTaskIdentifier = "com.strive.athletemonitor.daily-sync"
+}

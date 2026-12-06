@@ -1,0 +1,13 @@
+{
+  "name": "strive-athlete-monitor",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@9.12.0",
+  "scripts": {
+    "test": "pnpm --recursive test",
+    "build": "pnpm --recursive build"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15"
+  }
+}

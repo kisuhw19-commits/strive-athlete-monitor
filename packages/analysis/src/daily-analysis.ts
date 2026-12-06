@@ -1,0 +1,293 @@
+// computeDailyAnalysis — 하루치 분석 조립 오케스트레이터
+// §7.1 입력 블록들을 받아 §7.2 출력 YAML 구조를 돌려준다.
+// 공식 레벨 결정(Tier, load fallback, ACWR 등)은 @strive/formulas 에 위임하고
+// 여기서는 조합·null 안전·플래그 집계만 담당.
+
+import {
+  computeAcwr,
+  computeDualAcwrDiscrepancy,
+  computeHrvWithPersistence,
+  computeMonotony,
+  computeSrpe,
+  computeTestFitnessIndex,
+  computeTier,
+  computeTrimp,
+  computeWellness,
+  resolveLoadMetricSource,
+} from "@strive/formulas";
+
+import type {
+  AnalysisFlag,
+  DailyAnalysisInput,
+  DailyAnalysisResult,
+} from "./types.js";
+
+function nonNull<T>(v: T | null | undefined): v is T {
+  return v != null;
+}
+
+export function computeDailyAnalysis(
+  input: DailyAnalysisInput,
+): DailyAnalysisResult {
+  const flags: AnalysisFlag[] = [];
+
+  // ────────────────────────────────
+  // 1) Tier 자동 판정
+  // ────────────────────────────────
+  const tierResult = computeTier({
+    external_load: (input.external_load ?? null) as Record<string, unknown> | null,
+    whoop: (input.whoop ?? null) as Record<string, unknown> | null,
+    internal_load: input.internal_load ?? null,
+    has_recent_test_within_30d: input.has_recent_test_within_30d ?? false,
+    default_tier_cap: input.player_config.default_tier_cap ?? null,
+    days_accumulated: input.days_accumulated ?? null,
+  });
+
+  // T0 — 분석 불가 조기 리턴
+  if (tierResult.tier === "T0") {
+    flags.push({
+      type: "tier_zero_no_data",
+      severity: "info",
+      evidence: { reason: tierResult.reason },
+    });
+    return {
+      player_id: input.player_id,
+      date: input.date,
+      tier: "T0",
+      tier_variant: null,
+      confidence: null,
+      load_metric_source: {
+        primary: null,
+        cross_check: null,
+        dual_acwr_discrepancy_pct: null,
+        downgraded: false,
+        downgrade_reason: null,
+      },
+      computed: {
+        srpe_au: null,
+        acwr_rolling: null,
+        acwr_ewma: null,
+        cross_check_acwr_rolling: null,
+        cross_check_acwr_ewma: null,
+        monotony_7d: null,
+        strain_7d: null,
+        hrv_baseline_ln: null,
+        hrv_swc_ln: null,
+        hrv_vs_baseline_delta: null,
+        session_wellness_score: null,
+        test_fitness_index: null,
+        trimp_au: null,
+      },
+      flags,
+      diagnostics: {
+        tier_reason: tierResult.reason,
+        tier_before_cap: tierResult.tier_before_cap,
+        cap_applied: tierResult.cap_applied,
+        hrv_baseline_valid_count: null,
+        hrv_mean7_valid_count: null,
+        test_fitness_missing: [],
+      },
+    };
+  }
+
+  // ────────────────────────────────
+  // 2) sRPE (당일) — 모든 Tier 공통. 입력 결측 시 null.
+  // ────────────────────────────────
+  const srpe_au =
+    computeSrpe(
+      input.internal_load?.rpe ?? null,
+      input.internal_load?.duration_min ?? null,
+    );
+
+  // ────────────────────────────────
+  // 3) Load primary 결정 + ACWR
+  // ────────────────────────────────
+  const loadResolved = resolveLoadMetricSource({
+    tier: tierResult.tier,
+    internal_duration_min: input.history.internal_duration_min,
+    srpe_au: input.history.srpe_au,
+    gps_acd_load: input.history.gps_acd_load,
+    gps_hsr_sprint: input.history.gps_hsr_sprint,
+    whoop_day_strain_load: input.history.whoop_day_strain_load,
+  });
+
+  if (loadResolved.downgraded) {
+    flags.push({
+      type: "load_downgrade",
+      severity: "info",
+      evidence: {
+        from: tierResult.tier,
+        reason: loadResolved.downgrade_reason ?? "coverage insufficient",
+      },
+    });
+  }
+
+  const acwrPrimary = computeAcwr(loadResolved.primary_series);
+  acwrPrimary.flags.forEach((f) =>
+    flags.push({
+      type: f.type,
+      severity: f.severity,
+      evidence: f.evidence ?? undefined,
+    }),
+  );
+
+  // Cross-check ACWR + Dual discrepancy (T1-T2 cross_check=srpe 또는 whoop)
+  let cross_check_acwr_rolling: number | null = null;
+  let cross_check_acwr_ewma: number | null = null;
+  let dual_acwr_discrepancy_pct: number | null = null;
+  if (loadResolved.cross_check_series != null) {
+    const crossAcwr = computeAcwr(loadResolved.cross_check_series);
+    cross_check_acwr_rolling = crossAcwr.acwr_rolling;
+    cross_check_acwr_ewma = crossAcwr.acwr_ewma;
+    if (acwrPrimary.acwr_rolling != null && crossAcwr.acwr_rolling != null) {
+      const dualRes = computeDualAcwrDiscrepancy(
+        acwrPrimary.acwr_rolling,
+        crossAcwr.acwr_rolling,
+        input.options?.dual_acwr_threshold_pct,
+      );
+      dual_acwr_discrepancy_pct = dualRes.discrepancy_pct;
+      if (dualRes.flag_triggered) {
+        dualRes.flags.forEach((f) =>
+          flags.push({
+            type: "dual_acwr_mismatch",
+            severity: f.severity,
+            evidence: f.evidence as Record<string, unknown>,
+          }),
+        );
+      }
+    }
+  }
+
+  // ────────────────────────────────
+  // 4) Monotony / Strain — 최근 7일 primary_series
+  // ────────────────────────────────
+  const last7 = loadResolved.primary_series.slice(-7);
+  let monotony_7d: number | null = null;
+  let strain_7d: number | null = null;
+  if (last7.length === 7) {
+    const m = computeMonotony(last7);
+    monotony_7d = m.monotony;
+    strain_7d = m.strain;
+    m.flags.forEach((f) =>
+      flags.push({
+        type: "monotony_high",
+        severity: f.severity,
+        evidence: f.evidence as Record<string, unknown>,
+      }),
+    );
+  }
+
+  // ────────────────────────────────
+  // 5) HRV — T1-T2 만, rmssd_history 있을 때
+  // ────────────────────────────────
+  let hrv_baseline_ln: number | null = null;
+  let hrv_swc_ln: number | null = null;
+  let hrv_vs_baseline_delta: number | null = null;
+  let hrv_baseline_valid_count: number | null = null;
+  let hrv_mean7_valid_count: number | null = null;
+  if (
+    (tierResult.tier === "T1" || tierResult.tier === "T2") &&
+    input.history.rmssd_history != null
+  ) {
+    const hrv = computeHrvWithPersistence(input.history.rmssd_history, {
+      persistence_days: input.options?.hrv_persistence_days,
+    });
+    hrv_baseline_ln = hrv.baseline_ln;
+    hrv_swc_ln = hrv.swc_ln;
+    hrv_vs_baseline_delta = hrv.hrv_vs_baseline_delta_ln;
+    hrv_baseline_valid_count = hrv.baseline_valid_count;
+    hrv_mean7_valid_count = hrv.mean7_valid_count;
+    hrv.flags.forEach((f) =>
+      flags.push({
+        type: f.type,
+        severity: f.severity,
+        evidence: f.evidence ?? undefined,
+      }),
+    );
+  }
+
+  // ────────────────────────────────
+  // 6) Wellness — T3-T4 readiness proxy
+  // ────────────────────────────────
+  let session_wellness_score: number | null = null;
+  if (
+    (tierResult.tier === "T3" || tierResult.tier === "T4") &&
+    input.wellness_self_report != null
+  ) {
+    const w = computeWellness({
+      sleep_hours: input.wellness_self_report.sleep_hours ?? null,
+      mood: input.wellness_self_report.mood ?? null,
+      muscle_soreness: input.wellness_self_report.muscle_soreness ?? null,
+      stress: input.wellness_self_report.stress ?? null,
+    });
+    session_wellness_score = w.score;
+  }
+
+  // ────────────────────────────────
+  // 7) TRIMP — T1-T2 보조 표시용
+  // ────────────────────────────────
+  let trimp_au: number | null = null;
+  if (
+    (tierResult.tier === "T1" || tierResult.tier === "T2") &&
+    input.trimp_input != null
+  ) {
+    const t = computeTrimp(input.trimp_input);
+    trimp_au = t.trimp;
+  }
+
+  // ────────────────────────────────
+  // 8) Test fitness index (월별 체력 base)
+  // ────────────────────────────────
+  let test_fitness_index: number | null = null;
+  let test_fitness_missing: string[] = [];
+  if (
+    nonNull(input.test_fitness_components) &&
+    input.test_fitness_components.length > 0 &&
+    tierResult.tier !== "T4"  // §5.3 테스트 Tier: T1-T3
+  ) {
+    const tfi = computeTestFitnessIndex({
+      components: input.test_fitness_components,
+    });
+    test_fitness_index = tfi.index;
+    test_fitness_missing = tfi.missing;
+  }
+
+  return {
+    player_id: input.player_id,
+    date: input.date,
+    tier: tierResult.tier,
+    tier_variant: tierResult.tier_variant,
+    confidence: tierResult.confidence,
+    load_metric_source: {
+      primary: loadResolved.primary,
+      cross_check: loadResolved.cross_check,
+      dual_acwr_discrepancy_pct,
+      downgraded: loadResolved.downgraded,
+      downgrade_reason: loadResolved.downgrade_reason,
+    },
+    computed: {
+      srpe_au,
+      acwr_rolling: acwrPrimary.acwr_rolling,
+      acwr_ewma: acwrPrimary.acwr_ewma,
+      cross_check_acwr_rolling,
+      cross_check_acwr_ewma,
+      monotony_7d,
+      strain_7d,
+      hrv_baseline_ln,
+      hrv_swc_ln,
+      hrv_vs_baseline_delta,
+      session_wellness_score,
+      test_fitness_index,
+      trimp_au,
+    },
+    flags,
+    diagnostics: {
+      tier_reason: tierResult.reason,
+      tier_before_cap: tierResult.tier_before_cap,
+      cap_applied: tierResult.cap_applied,
+      hrv_baseline_valid_count,
+      hrv_mean7_valid_count,
+      test_fitness_missing,
+    },
+  };
+}

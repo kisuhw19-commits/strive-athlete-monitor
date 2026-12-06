@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Strive Monitor — iOS 선수 셋업 가이드</title>
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<style>
+  :root {
+    --bg: #0F172A;
+    --card: #ffffff;
+    --ink: #0F172A;
+    --muted: #64748B;
+    --accent: #10B981;
+    --warn: #F59E0B;
+    --rule: #E2E8F0;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px 16px; min-height: 100vh;
+    background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
+    font-family: -apple-system, BlinkMacSystemFont, 'Pretendard', 'Apple SD Gothic Neo', Arial, sans-serif;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  .card {
+    max-width: 480px; margin: 0 auto;
+    background: var(--card); border-radius: 18px; padding: 28px 24px;
+    box-shadow: 0 25px 60px -15px rgba(0,0,0,0.4);
+  }
+  .brand {
+    display: flex; align-items: center; gap: 10px;
+    padding-bottom: 14px; border-bottom: 1px solid var(--rule); margin-bottom: 20px;
+  }
+  .brand .logo {
+    width: 36px; height: 36px; border-radius: 10px;
+    background: linear-gradient(135deg, #10B981 0%, #059669 100%);
+    display: flex; align-items: center; justify-content: center;
+    color: white; font-weight: 800; font-size: 18px;
+  }
+  .brand .title { font-size: 18px; font-weight: 700; line-height: 1.1; }
+  .brand .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  h2 {
+    font-size: 15px; font-weight: 700; margin: 22px 0 10px;
+    color: var(--ink); display: flex; align-items: center; gap: 6px;
+  }
+  h2 .pill {
+    display: inline-block; padding: 2px 8px; border-radius: 999px;
+    background: #ECFDF5; color: var(--accent); font-size: 11px; font-weight: 600;
+  }
+
+  ol.steps { padding-left: 0; list-style: none; margin: 0; }
+  ol.steps li {
+    display: flex; gap: 12px; padding: 12px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  ol.steps li:last-child { border-bottom: none; }
+  ol.steps .num {
+    flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%;
+    background: var(--ink); color: white;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700;
+  }
+  ol.steps .body { flex: 1; font-size: 13.5px; line-height: 1.55; }
+  ol.steps .body b { color: var(--ink); }
+  ol.steps .body .note { display: block; font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+
+  .qr-block {
+    text-align: center; padding: 18px 0 10px;
+    border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
+    margin: 20px 0 16px;
+  }
+  .qr-block canvas { background: white; border-radius: 10px; padding: 8px; }
+  .qr-block .hint { font-size: 11px; color: var(--muted); margin-top: 8px; }
+  .qr-block a {
+    display: block; margin-top: 10px; font-size: 12.5px;
+    color: var(--accent); word-break: break-all; text-decoration: none;
+  }
+  .qr-block a:hover { text-decoration: underline; }
+
+  .credentials {
+    background: #F8FAFC; border: 1px dashed var(--rule); border-radius: 10px;
+    padding: 12px 14px; margin: 10px 0 20px; font-size: 12.5px;
+  }
+  .credentials .row { display: flex; justify-content: space-between; padding: 3px 0; }
+  .credentials .row span:first-child { color: var(--muted); }
+  .credentials .row span:last-child { font-family: 'SF Mono', Menlo, Consolas, monospace; color: var(--ink); font-weight: 600; }
+
+  .daily {
+    background: #ECFDF5; border-radius: 10px; padding: 14px 16px; margin: 16px 0;
+  }
+  .daily h3 { margin: 0 0 6px; font-size: 13px; color: #065F46; font-weight: 700; }
+  .daily ul { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.6; color: #047857; }
+
+  .auto {
+    background: #EFF6FF; border-radius: 10px; padding: 14px 16px; margin-bottom: 16px;
+  }
+  .auto h3 { margin: 0 0 6px; font-size: 13px; color: #1E40AF; font-weight: 700; }
+  .auto ul { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.6; color: #1D4ED8; }
+
+  .warn-box {
+    background: #FFFBEB; border-radius: 10px; padding: 12px 14px; margin-bottom: 8px;
+    border-left: 3px solid var(--warn);
+    font-size: 12.5px; line-height: 1.55; color: #78350F;
+  }
+
+  .foot {
+    text-align: center; font-size: 11px; color: var(--muted);
+    margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--rule);
+  }
+
+  @media print {
+    body { background: white; padding: 0; }
+    .card { box-shadow: none; max-width: none; border-radius: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="card">
+
+  <div class="brand">
+    <div class="logo">S</div>
+    <div>
+      <div class="title">Strive Monitor 설치 가이드</div>
+      <div class="sub">iOS + Apple Watch 선수용 · 1회만 셋업</div>
+    </div>
+  </div>
+
+  <h2>🚀 1회성 셋업 <span class="pill">약 5분</span></h2>
+
+  <ol class="steps">
+    <li>
+      <div class="num">1</div>
+      <div class="body">
+        아이폰 App Store 에서 <b>TestFlight</b> 설치
+        <span class="note">애플에서 제공하는 베타 앱 설치용 공식 앱. 이미 있으면 skip.</span>
+      </div>
+    </li>
+    <li>
+      <div class="num">2</div>
+      <div class="body">
+        아래 <b>QR 코드 스캔</b> 또는 링크 탭 → "설치" 누름 → <b>Strive Monitor</b> 홈 화면에 생김
+      </div>
+    </li>
+    <li>
+      <div class="num">3</div>
+      <div class="body">
+        Strive Monitor 열고 <b>코치가 준 이메일/비번</b> 으로 로그인
+        <span class="note">첫 로그인 후 꼭 비밀번호 변경 (설정 → 비밀번호).</span>
+      </div>
+    </li>
+    <li>
+      <div class="num">4</div>
+      <div class="body">
+        <b>"Health 연결"</b> 눌러서 권한 요청 팝업 → 모두 켜기 → "허용"
+        <span class="note">HRV · RHR · 수면 · 운동 · 에너지 소모 전부 ON. 하나라도 빠지면 분석 품질 떨어짐.</span>
+      </div>
+    </li>
+    <li>
+      <div class="num">5</div>
+      <div class="body">
+        메인 화면에서 <b>"자동 동기화"</b> 토글 ON → <b>"지금 동기화"</b> 한번 눌러 테스트
+        <span class="note">"마지막 동기화: 방금 전" 뜨면 성공 ✓</span>
+      </div>
+    </li>
+  </ol>
+
+  <div class="qr-block">
+    <canvas id="qr"></canvas>
+    <div class="hint">QR 스캔 또는 아래 링크 탭</div>
+    <a href="https://testflight.apple.com/join/BwM4j5Hp">testflight.apple.com/join/BwM4j5Hp</a>
+  </div>
+
+  <div class="credentials">
+    <div class="row"><span>로그인 이메일</span><span>_______________________</span></div>
+    <div class="row"><span>임시 비밀번호</span><span>_______________________</span></div>
+    <div class="row"><span>소속 팀</span><span>U16 소집팀</span></div>
+  </div>
+
+  <div class="auto">
+    <h3>✨ Apple Watch 로 자동 수집 (신경 안 써도 됨)</h3>
+    <ul>
+      <li>HRV (심박변이도) — 수면 중 측정</li>
+      <li>안정 시 심박수 (RHR)</li>
+      <li>수면 시간/품질</li>
+      <li>운동 중 평균/최대 HR</li>
+    </ul>
+    <div style="font-size:11.5px; color:#1D4ED8; margin-top:8px;">
+      ⏱ 약 8시간 간격으로 백그라운드 자동 동기화. 수동으로 "지금 동기화" 아무때나 눌러도 OK.
+    </div>
+  </div>
+
+  <div class="daily">
+    <h3>📅 매일 1분 — 훈련 당일 저녁</h3>
+    <ul>
+      <li>훈련 끝나고 10분 내에 앱 열기</li>
+      <li>"오늘 세션" 탭 → <b>RPE</b> (1-10) 입력</li>
+      <li>아픈 데 있으면 <b>통증 부위</b> 체크</li>
+      <li>저장 → 끝</li>
+    </ul>
+  </div>
+
+  <div class="warn-box">
+    <b>⚠️ 반드시 지킬 것</b><br/>
+    • Apple Watch <b>잠잘 때도 차기</b> (샤워·충전만 빼고 24시간)<br/>
+    • 자기 전 30분 또는 낮에 충전 — 수면 데이터 수집 위해 밤에는 꼭 차있어야 함<br/>
+    • iPhone 설정 → Health → "Strive Monitor" 권한 끊지 않기
+  </div>
+
+  <div class="foot">
+    문제 있으면 코치 (kisuhw19@gmail.com) 에게 연락 · Strive Athlete Monitor Alpha
+  </div>
+
+</div>
+
+<script>
+  // TestFlight Public Link QR 생성
+  const link = 'https://testflight.apple.com/join/BwM4j5Hp';
+  const canvas = document.getElementById('qr');
+  if (window.QRCode) {
+    window.QRCode.toCanvas(canvas, link, { width: 180, margin: 1, color: { dark: '#0F172A', light: '#ffffff' } });
+  }
+</script>
+
+</body>
+</html>

@@ -1,0 +1,147 @@
+import { describe, expect, it } from "vitest";
+import { computePrescription } from "../src/index.js";
+import type { PrescriptionInput } from "../src/index.js";
+import {
+  getPrescriptionCase,
+  loadPrescriptionFixtures,
+  type PrescriptionRuleCase,
+} from "./prescription-fixture-loader.js";
+
+// qa/fixtures/prescription_rules.yaml 의 case 를 computePrescription 입력으로 변환
+function caseToInput(c: PrescriptionRuleCase): PrescriptionInput {
+  return {
+    tier: c.tier,
+    confidence: c.confidence,
+    acwr: c.input_state.acwr_ewma,
+    active_flags: c.input_state.flags_active,
+    injury_reported: c.input_state.injury_reported,
+    danger_days_in_last_7: c.input_state.danger_days_in_last_7,
+    is_test_day: c.input_state.is_test_day,
+  };
+}
+
+describe("prescription_rules.yaml meta", () => {
+  it("spec_version 일치 (1.0.1)", () => {
+    expect(loadPrescriptionFixtures().meta.spec_version).toBe(
+      "sports-science-advisor@1.0.1",
+    );
+  });
+
+  it("rule_cases 6행 로드", () => {
+    const f = loadPrescriptionFixtures();
+    const ids = f.rule_cases.map((r) => r.id).sort();
+    expect(ids).toEqual(["R-01", "R-02", "R-03", "R-04", "R-05", "R-06"]);
+  });
+
+  it("known_delta 섹션 — 해소 후 빈 배열", () => {
+    const f = loadPrescriptionFixtures();
+    expect(f.known_delta).toBeDefined();
+    expect(f.known_delta).toEqual([]);
+  });
+});
+
+describe("처방 룰 regression (R-01 ~ R-06)", () => {
+  // R-01: 가장 단순 — 전부 엄격 일치
+  it("R-01: T1 sweet / no flags → regular, 0%, high", () => {
+    const c = getPrescriptionCase("R-01");
+    const r = computePrescription(caseToInput(c));
+    expect(r.state).toBe(c.expected_prescription.state);
+    expect(r.volume_adjustment_pct).toBe(c.expected_prescription.volume_adjustment_pct);
+    expect(r.intensity_cap).toBe(c.expected_prescription.intensity_cap);
+    expect(r.medical_consult_recommended).toBe(
+      c.expected_prescription.medical_referral_banner,
+    );
+    expect(r.confidence_disclaimer != null).toBe(
+      c.expected_prescription.confidence_disclaimer_shown,
+    );
+  });
+
+  // R-02: ACWR caution — flags 없는 상태 (HRV 2일만으론 미발동)
+  it("R-02: T2 caution / no active flag → technical, -15%, moderate", () => {
+    const c = getPrescriptionCase("R-02");
+    const r = computePrescription(caseToInput(c));
+    expect(r.state).toBe("technical");
+    expect(r.volume_adjustment_pct).toBe(-15);
+    expect(r.intensity_cap).toBe("moderate");
+    expect(r.medical_consult_recommended).toBe(false);
+    expect(r.confidence_disclaimer).toBeNull();
+  });
+
+  // R-03: ACWR danger + wellness_low + T3 low confidence
+  it("R-03: T3 danger + wellness_low → recovery, -30%, low + disclaimer", () => {
+    const c = getPrescriptionCase("R-03");
+    const r = computePrescription(caseToInput(c));
+    // 명세: single flag (wellness_low) + ACWR danger → §6.3 E분기(danger) → recovery
+    expect(r.state).toBe("recovery");
+    expect(r.volume_adjustment_pct).toBe(-30);
+    expect(r.intensity_cap).toBe("low");
+    expect(r.medical_consult_recommended).toBe(false);
+    expect(r.confidence_disclaimer).not.toBeNull();
+    expect(r.confidence_disclaimer).toContain("참고");
+  });
+
+  // R-04: injury 단독 + ACWR sweet → 완만한 recovery (-20% override)
+  it("R-04: T1 sweet + injury → recovery + medical + volume -20%", () => {
+    const c = getPrescriptionCase("R-04");
+    const r = computePrescription(caseToInput(c));
+    expect(r.state).toBe("recovery");
+    expect(r.medical_consult_recommended).toBe(true);
+    expect(r.confidence_disclaimer).toBeNull();
+    expect(r.decision_path).toContain("injury_reported");
+    expect(r.decision_path).toContain("injury_mild_recovery");
+    expect(r.volume_adjustment_pct).toBe(-20);
+  });
+
+  // R-05: medical trigger + flags ≥ 2 → off_day (분기 C-1)
+  it("R-05: T2 danger + 2 flags + danger_days=3 → off_day + medical 배너", () => {
+    const c = getPrescriptionCase("R-05");
+    const r = computePrescription(caseToInput(c));
+    expect(r.state).toBe("off_day");
+    expect(r.medical_consult_recommended).toBe(true);
+    expect(r.decision_path).toContain("medical_plus_flags_ge_2");
+    expect(r.volume_adjustment_pct).toBe(-100);
+  });
+
+  // R-06: T4 danger + monotony_high + advisory_only disclaimer
+  it("R-06: T4 danger + monotony_high → recovery + T4 disclaimer", () => {
+    const c = getPrescriptionCase("R-06");
+    const r = computePrescription(caseToInput(c));
+    expect(r.state).toBe("recovery");
+    expect(r.volume_adjustment_pct).toBe(-30);
+    expect(r.intensity_cap).toBe("low");
+    expect(r.medical_consult_recommended).toBe(false);
+    expect(r.confidence_disclaimer).not.toBeNull();
+    expect(r.confidence_disclaimer).toContain("참고");
+  });
+});
+
+describe("처방 룰 — 공통 invariant", () => {
+  it("모든 case 에서 confidence_disclaimer 노출 여부가 expected 와 일치", () => {
+    const cases = loadPrescriptionFixtures().rule_cases;
+    for (const c of cases) {
+      const r = computePrescription(caseToInput(c));
+      expect(r.confidence_disclaimer != null).toBe(
+        c.expected_prescription.confidence_disclaimer_shown,
+      );
+    }
+  });
+
+  it("모든 case 에서 medical_referral_banner 가 expected 와 일치", () => {
+    const cases = loadPrescriptionFixtures().rule_cases;
+    for (const c of cases) {
+      const r = computePrescription(caseToInput(c));
+      expect(r.medical_consult_recommended).toBe(
+        c.expected_prescription.medical_referral_banner,
+      );
+    }
+  });
+
+  it("모든 case 에서 state 가 'regular/technical/recovery/off_day' 중 하나", () => {
+    const cases = loadPrescriptionFixtures().rule_cases;
+    const valid = new Set(["regular", "technical", "recovery", "off_day"]);
+    for (const c of cases) {
+      const r = computePrescription(caseToInput(c));
+      expect(valid.has(r.state)).toBe(true);
+    }
+  });
+});
