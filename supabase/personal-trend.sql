@@ -1,0 +1,166 @@
+-- Strive Athlete Monitor — PERSONAL DATA TREND RPC
+-- 선수 1명 N일 (기본 90) 복합 지표 시계열.
+-- GPS (TD/HSR/Sprint/Max.V/ACC/DEC) + 웨어러블 (HRV/RHR/Sleep + source 추적) + 세션 메타.
+-- 적용: Supabase SQL Editor → 전체 실행 (idempotent).
+
+create or replace function public.get_personal_trend(
+  p_player text,
+  p_days   integer default 90
+)
+returns jsonb
+language plpgsql
+security invoker
+stable
+as $$
+declare
+  v_today date := (now() at time zone 'Asia/Seoul')::date;
+  v_from  date := v_today - greatest(p_days, 7) + 1;
+  v_player_row record;
+  v_result jsonb;
+begin
+  -- 권한
+  if not public.current_user_can_read_player(p_player) then
+    return jsonb_build_object('ok', false, 'error', 'forbidden_player',
+      'message', '권한 없음 (팀 코치 또는 본인만 조회 가능)');
+  end if;
+
+  select id, display_name, team_id, position into v_player_row
+    from public.players where id = p_player;
+  if v_player_row.id is null then
+    return jsonb_build_object('ok', false, 'error', 'player_not_found');
+  end if;
+
+  with matches as (
+    select match_date
+      from public.match_schedule
+     where team_id = v_player_row.team_id
+       and match_date between v_from - interval '30 days' and v_today + interval '30 days'
+  ),
+  series_rows as (
+    select di.date as raw_date,
+           to_char(di.date, 'YYYY-MM-DD') as date,
+           -- 세션 메타
+           coalesce(
+             nullif(di.payload->'internal_load'->>'session_type', ''),
+             nullif(di.payload->'session'->>'session_type', '')
+           ) as session_type,
+           (di.payload->'internal_load'->>'rpe')::numeric          as rpe,
+           (di.payload->'internal_load'->>'duration_min')::numeric as duration_min,
+           di.srpe_au as training_load,
+           -- GPS
+           nullif(di.payload->'external_load'->>'total_distance_m',   '')::numeric as td_m,
+           nullif(di.payload->'external_load'->>'hsr_distance_m',     '')::numeric as hsr_m,
+           nullif(di.payload->'external_load'->>'sprint_distance_m',  '')::numeric as sprint_m,
+           nullif(di.payload->'external_load'->>'max_velocity_kph',   '')::numeric as max_v_kph,
+           nullif(di.payload->'external_load'->>'acc_count',          '')::numeric as acc_count,
+           nullif(di.payload->'external_load'->>'dec_count',          '')::numeric as dec_count,
+           -- 웨어러블 — apple_health → whoop → wearable 폴백 체인 + source 추적
+           coalesce(
+             (di.payload->'apple_health'->>'hrv_sdnn_ms')::numeric,
+             (di.payload->'whoop'->>'hrv_rmssd_ms')::numeric,
+             (di.payload->'wearable'->>'hrv_ms')::numeric
+           ) as hrv_ms,
+           case
+             when (di.payload->'apple_health'->>'hrv_sdnn_ms') is not null then 'apple_health'
+             when (di.payload->'whoop'->>'hrv_rmssd_ms')       is not null then 'whoop'
+             when (di.payload->'wearable'->>'hrv_ms')          is not null then 'wearable'
+             else null
+           end as hrv_source,
+           coalesce(
+             (di.payload->'apple_health'->>'resting_hr_bpm')::numeric,
+             (di.payload->'whoop'->>'resting_hr_bpm')::numeric,
+             (di.payload->'wearable'->>'resting_hr_bpm')::numeric
+           ) as rhr_bpm,
+           case
+             when (di.payload->'apple_health'->>'resting_hr_bpm') is not null then 'apple_health'
+             when (di.payload->'whoop'->>'resting_hr_bpm')        is not null then 'whoop'
+             when (di.payload->'wearable'->>'resting_hr_bpm')     is not null then 'wearable'
+             else null
+           end as rhr_source,
+           coalesce(
+             (di.payload->'apple_health'->>'sleep_hours')::numeric,
+             (di.payload->'whoop'->>'sleep_hours')::numeric,
+             (di.payload->'wearable'->>'sleep_hours')::numeric,
+             (di.payload->'wellness_self_report'->>'sleep_hours')::numeric
+           ) as sleep_hours,
+           case
+             when (di.payload->'apple_health'->>'sleep_hours')        is not null then 'apple_health'
+             when (di.payload->'whoop'->>'sleep_hours')               is not null then 'whoop'
+             when (di.payload->'wearable'->>'sleep_hours')            is not null then 'wearable'
+             when (di.payload->'wellness_self_report'->>'sleep_hours') is not null then 'self_report'
+             else null
+           end as sleep_source,
+           di.wellness_score,
+           di.injury_reported
+      from public.daily_inputs di
+     where di.player_id = p_player
+       and di.date between v_from and v_today
+  ),
+  with_md as (
+    select s.*,
+           (
+             -- s.raw_date - m.match_date → 음수 = 경기 전 (MD-N), 양수 = 경기 후 (MD+N)
+             select (s.raw_date - m.match_date)::int
+               from matches m
+              order by abs(m.match_date - s.raw_date) asc
+              limit 1
+           ) as md_offset
+      from series_rows s
+  ),
+  latest_report as (
+    -- 최신 daily_report (processed) — 오늘 처방 요약용
+    select report
+      from public.daily_reports
+     where player_id = p_player
+     order by date desc
+     limit 1
+  )
+  select jsonb_build_object(
+    'ok',        true,
+    'player',    jsonb_build_object(
+                   'player_id',    v_player_row.id,
+                   'display_name', coalesce(v_player_row.display_name, v_player_row.id),
+                   'team_id',      v_player_row.team_id,
+                   'position',     v_player_row.position
+                 ),
+    'from_date', to_char(v_from,  'YYYY-MM-DD'),
+    'to_date',   to_char(v_today, 'YYYY-MM-DD'),
+    'days',      p_days,
+    'latest_report', coalesce((select report from latest_report), null),
+    'series',    (select coalesce(jsonb_agg(
+                    jsonb_build_object(
+                      'date',           date,
+                      'session_type',   session_type,
+                      'md_offset',      md_offset,
+                      'duration_min',   duration_min,
+                      'rpe',            rpe,
+                      'training_load',  training_load,
+                      'td_m',           td_m,
+                      'hsr_m',          hsr_m,
+                      'sprint_m',       sprint_m,
+                      'max_v_kph',      max_v_kph,
+                      'acc_count',      acc_count,
+                      'dec_count',      dec_count,
+                      'hrv_ms',         hrv_ms,
+                      'hrv_source',     hrv_source,
+                      'rhr_bpm',        rhr_bpm,
+                      'rhr_source',     rhr_source,
+                      'sleep_hours',    sleep_hours,
+                      'sleep_source',   sleep_source,
+                      'wellness_score', wellness_score,
+                      'injury_reported', injury_reported
+                    )
+                    order by date asc
+                  ), '[]'::jsonb) from with_md)
+  ) into v_result;
+
+  return v_result;
+end;
+$$;
+
+revoke all on function public.get_personal_trend(text, integer) from public, anon;
+grant execute on function public.get_personal_trend(text, integer) to authenticated, service_role;
+
+-- 사용 예
+--  select public.get_personal_trend('A-Minjun', 90);
+--  select public.get_personal_trend('SoloKim', 30);

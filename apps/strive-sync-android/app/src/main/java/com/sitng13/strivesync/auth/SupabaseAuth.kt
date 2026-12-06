@@ -1,0 +1,154 @@
+package com.sitng13.strivesync.auth
+
+import android.content.Context
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.sitng13.strivesync.config.Config
+import io.ktor.client.*
+import io.ktor.client.call.*
+import io.ktor.client.engine.okhttp.*
+import io.ktor.client.plugins.contentnegotiation.*
+import io.ktor.client.request.*
+import io.ktor.client.statement.*
+import io.ktor.http.*
+import io.ktor.serialization.kotlinx.json.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+private val Context.authDataStore by preferencesDataStore(name = "strive_auth")
+private val SESSION_KEY = stringPreferencesKey("session_json")
+
+/**
+ * Email/password 로그인 + JWT 자동 갱신 + DataStore 세션 저장.
+ * iOS SupabaseAuth.swift 와 구조 동일.
+ */
+class SupabaseAuth(private val appContext: Context) {
+
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+
+    private val client = HttpClient(OkHttp) {
+        install(ContentNegotiation) {
+            json(Json { ignoreUnknownKeys = true })
+        }
+    }
+
+    private val _session = MutableStateFlow<AuthSession?>(null)
+    val session: StateFlow<AuthSession?> = _session
+
+    private val _error = MutableStateFlow<String?>(null)
+    val error: StateFlow<String?> = _error
+
+    private val _isAuthenticating = MutableStateFlow(false)
+    val isAuthenticating: StateFlow<Boolean> = _isAuthenticating
+
+    suspend fun bootstrap() {
+        // DataStore 에서 저장된 세션 로드
+        val stored = appContext.authDataStore.data
+            .map { prefs -> prefs[SESSION_KEY] }
+            .first()
+        if (stored != null) {
+            try {
+                _session.value = json.decodeFromString<AuthSession>(stored)
+            } catch (e: Exception) {
+                // 포맷 변경됐거나 깨짐 → 삭제
+                clearSession()
+            }
+        }
+    }
+
+    suspend fun signIn(email: String, password: String): Boolean {
+        _isAuthenticating.value = true
+        _error.value = null
+        try {
+            val resp = client.post("${Config.SUPABASE_URL}/auth/v1/token?grant_type=password") {
+                header("apikey", Config.SUPABASE_ANON_KEY)
+                contentType(ContentType.Application.Json)
+                setBody(mapOf("email" to email, "password" to password))
+            }
+            if (resp.status != HttpStatusCode.OK) {
+                val errBody = runCatching { resp.body<SupabaseErrorResponse>() }.getOrNull()
+                _error.value = errBody?.errorDescription ?: errBody?.msg ?: errBody?.message
+                    ?: "로그인 실패 (${resp.status.value})"
+                return false
+            }
+            val token: TokenResponse = resp.body()
+            val s = AuthSession(
+                accessToken = token.accessToken,
+                refreshToken = token.refreshToken,
+                expiresAt = System.currentTimeMillis() + token.expiresIn * 1000,
+                userId = token.user?.id ?: "",
+                email = token.user?.email ?: email
+            )
+            saveSession(s)
+            _session.value = s
+            return true
+        } catch (e: Exception) {
+            _error.value = "네트워크 오류: ${e.localizedMessage}"
+            return false
+        } finally {
+            _isAuthenticating.value = false
+        }
+    }
+
+    suspend fun signOut() {
+        clearSession()
+        _session.value = null
+    }
+
+    /**
+     * 백그라운드 sync 등에서 호출 — 만료 5분 전이면 refresh.
+     */
+    suspend fun validAccessToken(): String? {
+        val s = _session.value ?: return null
+        if (s.expiresAt - System.currentTimeMillis() < 5 * 60 * 1000) {
+            refresh()
+        }
+        return _session.value?.accessToken
+    }
+
+    private suspend fun refresh() {
+        val s = _session.value ?: return
+        try {
+            val resp = client.post("${Config.SUPABASE_URL}/auth/v1/token?grant_type=refresh_token") {
+                header("apikey", Config.SUPABASE_ANON_KEY)
+                contentType(ContentType.Application.Json)
+                setBody(mapOf("refresh_token" to s.refreshToken))
+            }
+            if (resp.status != HttpStatusCode.OK) {
+                clearSession()
+                _session.value = null
+                return
+            }
+            val token: TokenResponse = resp.body()
+            val fresh = AuthSession(
+                accessToken = token.accessToken,
+                refreshToken = token.refreshToken,
+                expiresAt = System.currentTimeMillis() + token.expiresIn * 1000,
+                userId = s.userId,
+                email = s.email
+            )
+            saveSession(fresh)
+            _session.value = fresh
+        } catch (_: Exception) {
+            // refresh 실패 → 세션 유지 (다음 call 에서 401 뜨면 사용자가 재로그인)
+        }
+    }
+
+    private suspend fun saveSession(s: AuthSession) {
+        val str = json.encodeToString(s)
+        appContext.authDataStore.edit { prefs ->
+            prefs[SESSION_KEY] = str
+        }
+    }
+
+    private suspend fun clearSession() {
+        appContext.authDataStore.edit { prefs ->
+            prefs.remove(SESSION_KEY)
+        }
+    }
+}

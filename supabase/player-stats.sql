@@ -1,0 +1,122 @@
+-- Strive Athlete Monitor — 선수 본인 자기 데이터 조회 RPC
+-- 선수 PWA/iOS 앱 '내 상태' 화면에서 호출.
+-- §6.2 Q8: 처방 결정은 포함하지 않음. Tier/raw 지표/추세만.
+-- 적용: Supabase SQL Editor → 전체 실행 (idempotent).
+
+create or replace function public.get_my_stats()
+returns jsonb
+language plpgsql
+security invoker
+stable
+as $$
+declare
+  v_player_id text;
+  v_today date := (now() at time zone 'Asia/Seoul')::date;
+  v_result jsonb;
+begin
+  -- 호출자의 player_id 결정 (team_members 에서 role='player')
+  select tm.player_id into v_player_id
+  from public.team_members tm
+  where tm.user_id = auth.uid() and tm.role = 'player'
+  limit 1;
+
+  if v_player_id is null then
+    return jsonb_build_object('ok', false, 'error', 'no_player_mapping');
+  end if;
+
+  with
+  p as (
+    select id, display_name, team_id, position
+    from public.players
+    where id = v_player_id and coalesce(pending_approval, false) = false
+  ),
+  cfg as (
+    select coalesce(config->>'jersey', '') as jersey
+    from public.player_configs where player_id = v_player_id
+  ),
+  today_input as (
+    select
+      (di.payload->'apple_health'->>'hrv_sdnn_ms')::numeric as hrv,
+      (di.payload->'apple_health'->>'resting_hr_bpm')::numeric as rhr,
+      (di.payload->'apple_health'->>'sleep_hours')::numeric as sleep,
+      (di.payload->'wearable'->>'hrv_ms')::numeric as hrv_wearable,
+      (di.payload->'wearable'->>'resting_hr_bpm')::numeric as rhr_wearable,
+      (di.payload->'wearable'->>'sleep_hours')::numeric as sleep_wearable,
+      di.payload->'session'->>'session_type' as session_type,
+      (di.payload->'session'->>'rpe')::numeric as rpe,
+      (di.payload->'session'->>'duration_min')::numeric as duration_min,
+      di.srpe_au,
+      di.injury_reported,
+      (di.payload->'pain_areas') as pain_areas
+    from public.daily_inputs di
+    where di.player_id = v_player_id and di.date = v_today
+  ),
+  today_report as (
+    select
+      report->>'tier' as tier,
+      report->>'confidence' as confidence,
+      (report->>'acwr_rolling')::numeric as acwr,
+      (report->>'monotony_7d')::numeric as monotony,
+      (report->>'session_wellness_score')::numeric as wellness_score
+    from public.daily_reports
+    where player_id = v_player_id and date = v_today
+    limit 1
+  ),
+  last7 as (
+    select
+      to_char(di.date, 'YYYY-MM-DD') as date,
+      coalesce(
+        (di.payload->'apple_health'->>'hrv_sdnn_ms')::numeric,
+        (di.payload->'wearable'->>'hrv_ms')::numeric,
+        (di.payload->'whoop'->>'hrv_rmssd_ms')::numeric
+      ) as hrv,
+      coalesce(
+        (di.payload->'apple_health'->>'resting_hr_bpm')::numeric,
+        (di.payload->'wearable'->>'resting_hr_bpm')::numeric
+      ) as rhr,
+      coalesce(
+        (di.payload->'apple_health'->>'sleep_hours')::numeric,
+        (di.payload->'wearable'->>'sleep_hours')::numeric,
+        (di.payload->'whoop'->>'sleep_hours')::numeric
+      ) as sleep,
+      (di.payload->'session'->>'rpe')::numeric as rpe,
+      di.srpe_au
+    from public.daily_inputs di
+    where di.player_id = v_player_id
+      and di.date between v_today - 6 and v_today
+    order by di.date
+  ),
+  injuries_30d as (
+    select to_char(di.date, 'YYYY-MM-DD') as date,
+           di.payload->'pain_areas' as pain_areas
+    from public.daily_inputs di
+    where di.player_id = v_player_id
+      and di.date between v_today - 29 and v_today
+      and di.injury_reported = true
+    order by di.date desc
+    limit 10
+  )
+  select jsonb_build_object(
+    'ok', true,
+    'today_iso', to_char(v_today, 'YYYY-MM-DD'),
+    'player', jsonb_build_object(
+      'id', (select id from p),
+      'display_name', (select display_name from p),
+      'team_id', (select team_id from p),
+      'position', (select position from p),
+      'jersey', (select jersey from cfg)
+    ),
+    'today', (select to_jsonb(today_input.*) from today_input),
+    'report_today', (select to_jsonb(today_report.*) from today_report),
+    'last_7d', coalesce((select jsonb_agg(to_jsonb(last7.*)) from last7), '[]'::jsonb),
+    'injuries_30d', coalesce((select jsonb_agg(to_jsonb(injuries_30d.*)) from injuries_30d), '[]'::jsonb)
+  ) into v_result;
+
+  return v_result;
+end;
+$$;
+
+grant execute on function public.get_my_stats() to authenticated, service_role;
+
+-- 사용 예 (선수 JWT 로):
+--   select public.get_my_stats();

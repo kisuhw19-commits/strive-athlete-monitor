@@ -1,0 +1,21 @@
+{
+  "name": "Strive Athlete Monitor",
+  "short_name": "Strive",
+  "description": "선수 일일 컨디션 입력 · Tier-aware 훈련 부하 모니터링",
+  "start_url": "./player-form.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#0F172A",
+  "background_color": "#F1F5F9",
+  "lang": "ko",
+  "categories": ["health", "sports", "fitness"],
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,268 @@
+// computePrescription — §6.1-6.4 처방 룰 엔진
+// sports-science-advisor §6 전체 + §7.2 prescription 블록 출력
+//
+// 핵심 플로우:
+//   1) ACWR 1차 분류 (§6.1)           — under / sweet / caution / danger
+//   2) 다변량 플래그 다운그레이드 (§6.2)   — HRV/Sleep/Monotony/통증 etc
+//   3) 세션 타입 매트릭스 (§6.3)        — regular / technical / recovery / off_day
+//   4) 주기화 오버레이 (§6.4)          — TP / FP / Concurrent / Microdosing
+//   5) confidence disclaimer (§6.0)   — low 이하면 "참고 권고" 로 격하
+//
+// 우선순위 (상위 매칭 시 하위 무시):
+//   A. tier=T0 → 처방 불가
+//   B. 테스트 당일 → off_day + 저부하
+//   C-1. medical trigger AND flags ≥ 2 → off_day + medical banner (가장 보수적)
+//   C-2. injury 또는 danger_days_in_last_7 ≥ 3 → recovery + medical_consult (§D-02)
+//        └─ injury 단독 + ACWR 비-danger/caution + 플래그 없음 → volume_adj −20% (완만)
+//   D. active_flags ≥ 2 → off_day
+//   E. acwr_danger OR hrv_low 플래그 → recovery
+//   F. acwr_caution → technical (볼륨 −15%)
+//   G. acwr_under_training → regular + 점진 증가 메모 (주당 +10% 상한)
+//   H. default (sweet + all green) → regular
+//
+// 플래그 지속일 집계(HRV 3일·Sleep 2일·Wellness 3일 등)는 호출 측 책임.
+// 이 함수는 "이미 집계되어 활성화된 플래그 이름 리스트" + "danger 7일 카운트" 를 받는다.
+
+import type { Confidence, TierBase } from "@strive/formulas";
+import type {
+  PrescriptionInput,
+  PrescriptionResult,
+  PrescriptionState,
+  AcwrLabel,
+} from "./types.js";
+
+function classifyAcwr(acwr: number | null): AcwrLabel | null {
+  if (acwr == null || !Number.isFinite(acwr)) return null;
+  if (acwr < 0.8) return "under_training";
+  if (acwr <= 1.3) return "sweet";
+  if (acwr <= 1.5) return "caution";
+  return "danger";
+}
+
+const PERIODIZATION_OVERLAY: Record<string, string> = {
+  TP: "Tactical Periodization (Bordonau): Morphocycle 요일 특성 유지, 볼륨만 조정.",
+  FP: "Football Periodisation (Verheijen): 경기 다음날 D+1 회복 세션 보호.",
+  Concurrent: "Concurrent: Interference 최소화 — 근력·유산소 같은 날 피하기.",
+  Microdosing:
+    "Micro-dosing (Liu 2024, Rubio 2024): 플래그 발동 시 자극 수만 줄이고 횟수 유지.",
+  None: "주기화 모델 미설정 — 기본 가드레일만 적용.",
+};
+
+function overlayFor(model: string | undefined): string {
+  if (!model) return PERIODIZATION_OVERLAY.None!;
+  return PERIODIZATION_OVERLAY[model] ?? PERIODIZATION_OVERLAY.None!;
+}
+
+function stateDefaults(
+  state: PrescriptionState,
+): { volume_adjustment_pct: number; intensity_cap: "low" | "moderate" | "high"; avoid: string[] } {
+  switch (state) {
+    case "regular":
+      return { volume_adjustment_pct: 0, intensity_cap: "high", avoid: [] };
+    case "technical":
+      return {
+        volume_adjustment_pct: -15,
+        intensity_cap: "moderate",
+        avoid: ["high_hsr", "sprint_max"],
+      };
+    case "recovery":
+      return {
+        volume_adjustment_pct: -30,
+        intensity_cap: "low",
+        avoid: ["strength", "high_hsr", "sprint_max"],
+      };
+    case "off_day":
+      return {
+        volume_adjustment_pct: -100,
+        intensity_cap: "low",
+        avoid: ["strength", "high_hsr", "sprint_max", "match"],
+      };
+  }
+}
+
+function disclaimerFor(confidence: Confidence | null): string | null {
+  if (confidence == null) return null;
+  if (confidence === "low" || confidence === "advisory_only") {
+    return "데이터 축적 부족 — 본 처방은 **참고 권고** 로만 사용하세요. 단정적 결정 금지.";
+  }
+  return null;
+}
+
+function tierT0Result(input: PrescriptionInput): PrescriptionResult {
+  return {
+    state: "off_day",
+    volume_adjustment_pct: 0,
+    intensity_cap: "low",
+    avoid: [],
+    rationale: "Tier T0 (데이터 결측) — 처방 산출 불가, 입력 요청 안내.",
+    periodization_overlay: overlayFor(input.periodization_model),
+    confidence_disclaimer: "분석 데이터 없음 — 본 응답은 처방이 아닙니다.",
+    acwr_label: null,
+    active_flag_count: 0,
+    medical_consult_recommended: false,
+    decision_path: ["tier_T0"],
+  };
+}
+
+export function computePrescription(
+  input: PrescriptionInput,
+): PrescriptionResult {
+  // A. Tier T0 → 처방 불가
+  if (input.tier === "T0") return tierT0Result(input);
+
+  const acwrLabel = classifyAcwr(input.acwr ?? null);
+  const flags = input.active_flags ?? [];
+  const injury = input.injury_reported === true;
+  const dangerDays = input.danger_days_in_last_7 ?? 0;
+  const isTestDay = input.is_test_day === true;
+  const path: string[] = [];
+
+  const medicalConsult = injury || dangerDays >= 3;
+  // injury_reported 는 medicalConsult 트리거로 이미 처리 → flag count 중복 방지
+  const otherFlags = flags.filter((f) => f !== "injury_reported");
+
+  let state: PrescriptionState;
+  let rationale: string;
+  // injury 단독 완만한 recovery(-20%) override — R-04 명세
+  let volumeOverride: number | null = null;
+
+  // B. 테스트 당일 → off_day (전·당일 저부하 §6.3)
+  if (isTestDay) {
+    state = "off_day";
+    rationale = "피지컬 테스트 당일 — 전일·당일 저부하 (§6.3).";
+    path.push("test_day");
+  }
+  // C-1. medical trigger + 다변량 복합 플래그 → off_day (가장 보수적, 명세 R-05)
+  // otherFlags (injury_reported 제외) 기준 — injury 는 medicalConsult 에 이미 포함됐으므로 중복 카운트 X
+  else if (medicalConsult && otherFlags.length >= 2) {
+    state = "off_day";
+    rationale = `의료진 상담 트리거 + 활성 플래그 ${otherFlags.length}개 — 완전 off day + 의료진 상담 (§D-02).`;
+    path.push("medical_plus_flags_ge_2");
+  }
+  // C-2. 부상 또는 의료 상담 기준 → recovery + medical flag
+  else if (medicalConsult) {
+    state = "recovery";
+    rationale = injury
+      ? "통증·부상 부위 입력 — 회복 세션 전환, 코치에게 의료진 상담 권고 (§D-02)."
+      : `직전 7일 중 danger 플래그 ${dangerDays}일 (비연속 합계) — 의료진 상담 권고 (§D-02).`;
+    path.push(injury ? "injury_reported" : "danger_days_ge_3");
+
+    // injury 단독 + 과훈련 아님 + 심각한 회복 플래그 없음 → 완만한 recovery (명세 R-04)
+    // critical 플래그: HRV/수면/Recovery/Wellness/Strain — 이들이 켜져 있으면 full recovery(-30%).
+    // monotony_high / nordic_imbalance 는 info-grade 라 mild 분기 유지.
+    const CRITICAL_FLAGS_FOR_MILD = new Set([
+      "hrv_low",
+      "sleep_low",
+      "self_sleep_low",
+      "recovery_red",
+      "wellness_low",
+      "resting_hr_high",
+      "strain_high",
+    ]);
+    const hasCriticalFlag = otherFlags.some((f) =>
+      CRITICAL_FLAGS_FOR_MILD.has(f),
+    );
+    const isMildInjury =
+      injury &&
+      dangerDays < 3 &&
+      !hasCriticalFlag &&
+      acwrLabel !== "danger" &&
+      acwrLabel !== "caution";
+    if (isMildInjury) {
+      volumeOverride = -20;
+      path.push("injury_mild_recovery");
+    }
+  }
+  // D. 2개 이상 active flag → off_day (injury 제외 카운트)
+  else if (otherFlags.length >= 2) {
+    state = "off_day";
+    rationale = `활성 플래그 ${otherFlags.length}개 (${otherFlags.join(", ")}) — off day + 능동적 회복.`;
+    path.push("flags_ge_2");
+  }
+  // E. ACWR danger OR HRV deviation → recovery
+  else if (acwrLabel === "danger" || flags.includes("hrv_low")) {
+    state = "recovery";
+    const reasons: string[] = [];
+    if (acwrLabel === "danger") reasons.push("ACWR danger (>1.5)");
+    if (flags.includes("hrv_low")) reasons.push("HRV 회복 부족");
+    rationale = `${reasons.join(" / ")} — 회복 세션 (저강도 유산소 30min + 가동성).`;
+    path.push("acwr_danger_or_hrv");
+  }
+  // F. ACWR caution → technical, 볼륨 -15%
+  else if (acwrLabel === "caution") {
+    state = "technical";
+    rationale = "ACWR caution (1.3~1.5) — 기술/전술 중심, 볼륨 10~20% 감소 (§6.1).";
+    path.push("acwr_caution");
+  }
+  // G. ACWR under_training → regular + 점진 증가 메모
+  else if (acwrLabel === "under_training") {
+    state = "regular";
+    rationale =
+      "ACWR under-training (<0.8) — 정규 훈련 재개, 주당 +10% 상한 점진 증가 (§6.1).";
+    path.push("acwr_under_training");
+  }
+  // H. default
+  else {
+    state = "regular";
+    rationale =
+      acwrLabel === "sweet"
+        ? "ACWR sweet spot (0.8~1.3), 플래그 없음 — 주기화 모델이 지정한 요일 세션 정상 진행."
+        : "플래그 없음 — 정상 훈련 진행.";
+    path.push("default_regular");
+  }
+
+  // Tier 별 하한 (§6.0)
+  // T4 는 Monotony/Strain 만 활성화 — hrv_low 등 전달되어도 Tier 상 비활성이므로 호출 측에서 걸러주는 걸 전제.
+  // 여기서는 그대로 신뢰.
+
+  const defaults = stateDefaults(state);
+  const finalVolume =
+    volumeOverride != null ? volumeOverride : defaults.volume_adjustment_pct;
+
+  return {
+    state,
+    ...defaults,
+    volume_adjustment_pct: finalVolume,
+    rationale,
+    periodization_overlay: overlayFor(input.periodization_model),
+    confidence_disclaimer: disclaimerFor(input.confidence ?? null),
+    acwr_label: acwrLabel,
+    active_flag_count: flags.length,
+    medical_consult_recommended: medicalConsult,
+    decision_path: path,
+  };
+}
+
+// Tier 기반으로 명세 §6.0 룰셋에서 금지된 플래그를 필터링해주는 헬퍼.
+// T3/T4 에서 HRV/Recovery/GPS 기반 플래그가 잘못 올라온 걸 거르고 싶을 때 사용.
+const TIER_INACTIVE_FLAGS: Record<TierBase, ReadonlyArray<string>> = {
+  T0: [],
+  T1: [],
+  T2: [],  // GPS 특이 룰 제외 — 현재 enum 에 명시된 GPS 전용 flag 없음
+  T3: [
+    "hrv_low",
+    "hrv_insufficient_baseline",
+    "hrv_insufficient_mean7",
+    "recovery_red",
+    "resting_hr_high",
+    "sleep_low",
+  ],
+  T4: [
+    "hrv_low",
+    "hrv_insufficient_baseline",
+    "hrv_insufficient_mean7",
+    "recovery_red",
+    "resting_hr_high",
+    "sleep_low",
+    "wellness_low",
+    "dual_acwr_mismatch",
+  ],
+};
+
+export function filterFlagsByTier(
+  tier: TierBase,
+  flags: ReadonlyArray<string>,
+): string[] {
+  const inactive = new Set(TIER_INACTIVE_FLAGS[tier]);
+  return flags.filter((f) => !inactive.has(f));
+}

@@ -1,0 +1,1104 @@
+# formulas.yaml
+# sports-science-advisor v1.0.1 §5 + §5.5 공식의 단일 진실 fixture
+# 변경 시: spec 버전 범프 → 이 파일 갱신 → PR 머지 순서 필수
+
+meta:
+  spec_version: "sports-science-advisor@1.0.1"
+  last_updated: "2026-11-16"
+  authoritative_source: "agents/sports-science-advisor.md §5 + §5.5"
+
+formulas:
+  # ---------------------------------------------------------------------------
+  # sRPE (§5.1)
+  # ---------------------------------------------------------------------------
+  - id: srpe-basic
+    name: "sRPE = RPE × duration_min"
+    section: "§5.1"
+    tier_required: [T1, T2, T3, T4]
+    version: "1.0.1"
+    inputs:
+      rpe:
+        value: 7
+        unit: "CR-10 (0-10)"
+        source: "가상 입력 — 현장 CR-10 중간 강도"
+      duration_min:
+        value: 75.5
+        unit: minutes
+        source: "DAILY_GPS_DEMO.csv row 2 (강몽규, 뛴 시간 75.5분)"
+    expected_output:
+      srpe_au:
+        value: 528.5
+        unit: AU
+        tolerance: 0.01
+        tolerance_type: absolute
+    notes: |
+      7 × 75.5 = 528.5 AU. RPE 또는 duration_min이 null이면 sRPE=null 반환.
+
+  # ---------------------------------------------------------------------------
+  # Monotony / Strain (§5.3 + §5.5 B-01 모집단 SD + D-01 SD=0 처리)
+  # 단일 지표 시계열 (§5.5 D-05 시계열 일관성)
+  # ---------------------------------------------------------------------------
+  - id: monotony-7d-srpe
+    name: "Monotony — 단일 sRPE 시계열 1주"
+    section: "§5.3 + §5.5 B-01/D-05"
+    tier_required: [T1, T2, T3, T4]
+    version: "1.0.1"
+    inputs:
+      daily_loads_7d:
+        value: [500, 800, 300, 850, 200, 650, 100]
+        unit: AU
+        source: |
+          T4 선수 가상 1주 (단일 지표 시계열):
+          월 500 / 화 800 / 수 300 (회복) / 목 850 (경기) /
+          금 200 (짐 라이트) / 토 650 / 일 100 (능동 회복)
+    expected_output:
+      sum_7d:
+        value: 3400
+        tolerance: 0
+      mean_7d:
+        value: 485.714
+        tolerance: 0.001
+      sd_7d:
+        value: 273.488
+        tolerance: 0.01
+      monotony:
+        value: 1.7760
+        tolerance: 0.001
+      strain_7d:
+        value: 6038.57
+        tolerance: 0.5
+      monotony_high_flag_triggered:
+        value: false
+    notes: |
+      sum=3400, mean=485.714, pop variance=74795.918, SD=273.488
+      monotony=485.714/273.488=1.7760 (<2.0 임계 → 플래그 미발생)
+      strain=3400×1.7760=6038.57
+
+  - id: monotony-sd-zero
+    name: "SD=0 엣지 (매일 동일 부하)"
+    section: "§5.5 D-01"
+    tier_required: [T1, T2, T3, T4]
+    version: "1.0.1"
+    inputs:
+      daily_loads_7d:
+        value: [500, 500, 500, 500, 500, 500, 500]
+        unit: AU
+    expected_output:
+      mean_7d: { value: 500, tolerance: 0 }
+      sd_7d: { value: 0, tolerance: 0 }
+      monotony: { value: null }
+      strain_7d: { value: null }
+    expected_flag:
+      type: monotony_high
+      severity: warn
+      evidence: { reason: sd_zero }
+    notes: |
+      D-01: SD=0 & mean>0 → monotony/strain null + warn 플래그 (sd_zero).
+      Infinity 저장·전송 금지.
+
+  - id: monotony-all-zero
+    name: "7일 전부 0 (훈련 없음)"
+    section: "§5.5 D-01"
+    tier_required: [T1, T2, T3, T4]
+    version: "1.0.1"
+    inputs:
+      daily_loads_7d:
+        value: [0, 0, 0, 0, 0, 0, 0]
+        unit: AU
+    expected_output:
+      mean_7d: { value: 0 }
+      sd_7d: { value: 0 }
+      monotony: { value: null }
+      strain_7d: { value: 0 }
+    expected_flag: null
+    notes: "D-01: sum=0 → strain=0 (훈련 없음), monotony null, 플래그 없음"
+
+  - id: monotony-missing-3
+    name: "결측일 ≥ 3일"
+    section: "§5.5 D-01"
+    tier_required: [T1, T2, T3, T4]
+    version: "1.0.1"
+    inputs:
+      daily_loads_7d:
+        value: [500, null, null, 850, null, 650, 100]
+        unit: AU
+    expected_output:
+      monotony: { value: null }
+      strain_7d: { value: null }
+    notes: "D-01: 결측 3일 이상 → 산출 불가 → 모두 null"
+
+  # ---------------------------------------------------------------------------
+  # Nordic L/R Max Force 불균형 (§6.2 Q9 + §5.5 B-05)
+  # ---------------------------------------------------------------------------
+  - id: nordic-imbalance-normal
+    name: "Nordic 정상 (이찬희 2026-06-08)"
+    section: "§6.2 Q9 + §5.5 B-05"
+    tier_required: [T1, T2, T3]
+    version: "1.0.1"
+    inputs:
+      l_max_force_n:
+        value: 385
+        unit: N
+        source: "Nordboard.csv row 2 (이찬희, L Max Force)"
+      r_max_force_n:
+        value: 398.25
+        unit: N
+        source: "Nordboard.csv row 2 (이찬희, R Max Force)"
+    expected_output:
+      imbalance_pct:
+        value: 3.33
+        unit: "%"
+        tolerance: 0.05
+      flag_triggered: { value: false }
+    notes: |
+      |385-398.25| / max(385, 398.25) × 100 = 13.25/398.25 × 100 = 3.327%
+      < 10% 임계 → 플래그 미발생
+
+  - id: nordic-imbalance-flagged
+    name: "Nordic 10% 초과 가상 케이스"
+    section: "§6.2 Q9 + §5.5 B-05"
+    tier_required: [T1, T2, T3]
+    version: "1.0.1"
+    inputs:
+      l_max_force_n: { value: 300, unit: N }
+      r_max_force_n: { value: 340, unit: N }
+    expected_output:
+      imbalance_pct:
+        value: 11.76
+        unit: "%"
+        tolerance: 0.05
+      flag_triggered: { value: true }
+      threshold_used: { value: 10.0 }
+    notes: |
+      |300-340| / 340 × 100 = 40/340 × 100 = 11.76%
+      > 10% 임계 → 플래그 발생
+
+  # ---------------------------------------------------------------------------
+  # ACWR Rolling + EWMA (§5.3 + §5.5 B-02 + §5.5 D-05)
+  # 시계열은 단일 지표. 아래 fixture는 전부 sRPE AU 가정 (T3 선수 시나리오).
+  # ---------------------------------------------------------------------------
+  - id: acwr-rolling-ewma-step-spike
+    name: "28일 step spike (400×21 + 700×7) → acute 급증"
+    section: "§5.3 + §5.5 B-02"
+    tier_required: [T1, T2, T3, T4]
+    version: "1.0.1"
+    inputs:
+      loads_history:
+        value: [
+          400, 400, 400, 400, 400, 400, 400,
+          400, 400, 400, 400, 400, 400, 400,
+          400, 400, 400, 400, 400, 400, 400,
+          700, 700, 700, 700, 700, 700, 700,
+        ]
+        unit: AU
+        source: |
+          가상 T3 선수 — 안정 3주(sRPE 400) 후 1주 급증(sRPE 700).
+          전형적 "testing week → competition week" 급증 시나리오.
+    expected_output:
+      d: { value: 28 }
+      acute_7_sum: { value: 4900, tolerance: 0 }
+      chronic_daily_avg: { value: 475, tolerance: 0.001 }  # 13300/28
+      acwr_rolling: { value: 1.47368, tolerance: 0.001 }   # (4900/7)/475 = 700/475
+      ewma_a: { value: 659.9548, tolerance: 0.001 }
+      ewma_c: { value: 518.0797, tolerance: 0.001 }
+      acwr_ewma: { value: 1.27385, tolerance: 0.001 }
+      confidence_adjust: { value: 0 }
+    expected_flag: null
+    notes: |
+      Rolling: acute_7=4900, chronic_28_sum=13300, chronic_daily_avg=475,
+              ACWR = (acute_7/7) / chronic_daily_avg = 700/475 = 1.47368
+      EWMA (λ_A=2/8, λ_C=2/29, seed=mean(day1..7)=400):
+        day8..21: load=400 → EWMA_A, EWMA_C 400 유지
+        day22..28: load=700 7회 점화 (수렴식)
+          EWMA_A = 700 − (0.75)^7 × 300 = 700 − 40.0452 = 659.9548
+          EWMA_C = 700 − (27/29)^7 × 300 = 700 − 181.920 = 518.0797
+          ACWR_EWMA = 659.9548 / 518.0797 ≈ 1.27385
+      Rolling > 1.3 (danger 경계 근처) vs EWMA 1.27 (caution) — 지표 차이 시연용.
+
+  - id: acwr-constant-28d
+    name: "28일 전 구간 동일 부하 (500 AU)"
+    section: "§5.3 (sanity check)"
+    tier_required: [T1, T2, T3, T4]
+    version: "1.0.1"
+    inputs:
+      loads_history:
+        value: [
+          500, 500, 500, 500, 500, 500, 500,
+          500, 500, 500, 500, 500, 500, 500,
+          500, 500, 500, 500, 500, 500, 500,
+          500, 500, 500, 500, 500, 500, 500,
+        ]
+        unit: AU
+    expected_output:
+      acwr_rolling: { value: 1.0, tolerance: 0.0001 }
+      acwr_ewma: { value: 1.0, tolerance: 0.0001 }
+      ewma_a: { value: 500, tolerance: 0.0001 }
+      ewma_c: { value: 500, tolerance: 0.0001 }
+      confidence_adjust: { value: 0 }
+    expected_flag: null
+    notes: "정상 상태 — acute=chronic → ACWR=1.0, EWMA도 500 고정."
+
+  - id: acwr-partial-history-14d
+    name: "14일 데이터 (부분계산, confidence 하향)"
+    section: "§5.5 B-02"
+    tier_required: [T1, T2, T3, T4]
+    version: "1.0.1"
+    inputs:
+      loads_history:
+        value: [
+          500, 500, 500, 500, 500, 500, 500,
+          500, 500, 500, 500, 500, 500, 500,
+        ]
+        unit: AU
+    expected_output:
+      d: { value: 14 }
+      acwr_rolling: { value: 1.0, tolerance: 0.0001 }
+      acwr_ewma: { value: 1.0, tolerance: 0.0001 }
+      confidence_adjust: { value: -1 }
+    expected_flag:
+      type: acwr_partial_history
+      severity: info
+      evidence: { d: 14, required: 28 }
+    notes: |
+      14 ≤ d < 28 → Rolling 부분계산: acute_7=3500, chronic_sum_14=7000
+      ACWR = (3500/7) / (7000/14) = 500/500 = 1.0
+      confidence 1단계 하향 + acwr_partial_history (info)
+
+  - id: acwr-insufficient-13d
+    name: "13일 데이터 → null"
+    section: "§5.5 B-02 (d<14)"
+    tier_required: [T1, T2, T3, T4]
+    version: "1.0.1"
+    inputs:
+      loads_history:
+        value: [500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500]
+        unit: AU
+    expected_output:
+      d: { value: 13 }
+      acwr_rolling: { value: null }
+      acwr_ewma: { value: null }
+      confidence_adjust: { value: 0 }
+    expected_flag: null
+    notes: "d<14 → 모두 null. '데이터 축적 중 (13/14일)' 표시 (호출 측 책임)."
+
+  - id: acwr-acute-missing-3
+    name: "최근 7일 중 결측 3일 → null"
+    section: "§5.5 B-02"
+    tier_required: [T1, T2, T3, T4]
+    version: "1.0.1"
+    inputs:
+      loads_history:
+        value: [
+          500, 500, 500, 500, 500, 500, 500,
+          500, 500, 500, 500, 500, 500, 500,
+          500, 500, 500, 500, 500, 500, 500,
+          500, null, null, 500, null, 500, 500,
+        ]
+        unit: AU
+    expected_output:
+      acwr_rolling: { value: null }
+      acwr_ewma: { value: null }
+    expected_flag:
+      type: acwr_missing_acute
+      severity: warn
+      evidence: { missing_days: 3 }
+    notes: "acute 창 결측 ≥3 → 해당일 ACWR null + acwr_missing_acute warn."
+
+  - id: acwr-chronic-zero
+    name: "28일 전 구간 0 → chronic=0 → null"
+    section: "§5.5 B-02 (chronic=0)"
+    tier_required: [T1, T2, T3, T4]
+    version: "1.0.1"
+    inputs:
+      loads_history:
+        value: [
+          0, 0, 0, 0, 0, 0, 0,
+          0, 0, 0, 0, 0, 0, 0,
+          0, 0, 0, 0, 0, 0, 0,
+          0, 0, 0, 0, 0, 0, 0,
+        ]
+        unit: AU
+    expected_output:
+      acwr_rolling: { value: null }
+      acwr_ewma: { value: null }
+    expected_flag:
+      type: acwr_chronic_zero
+      severity: warn
+      evidence: { chronic_window_days: 28 }
+    notes: "chronic sum=0 → divide-by-zero 방지 null + acwr_chronic_zero warn."
+
+  # ---------------------------------------------------------------------------
+  # Dual ACWR cross-check (§5.3 + §6.2)
+  # T1-T2: GPS/Strain ACWR vs sRPE ACWR 차이 >30% → dual_acwr_mismatch
+  # ---------------------------------------------------------------------------
+  - id: dual-acwr-mismatch-flagged
+    name: "GPS 1.4 vs sRPE 0.9 → 35.7% 불일치"
+    section: "§5.3 + §6.2 (QA Scenario 4)"
+    tier_required: [T1, T2]
+    version: "1.0.1"
+    inputs:
+      acwr_primary: { value: 1.4 }
+      acwr_cross_check: { value: 0.9 }
+    expected_output:
+      discrepancy_pct: { value: 35.71, tolerance: 0.05 }
+      flag_triggered: { value: true }
+      threshold_used: { value: 30 }
+    expected_flag:
+      type: dual_acwr_mismatch
+      severity: warn
+    notes: "|1.4-0.9|/max(1.4,0.9)×100 = 0.5/1.4×100 = 35.714%. QA Scenario 4 경고 케이스."
+
+  - id: dual-acwr-ok
+    name: "GPS 1.2 vs sRPE 1.0 → 16.7% (OK)"
+    section: "§5.3 + §6.2 (QA Scenario 4)"
+    tier_required: [T1, T2]
+    version: "1.0.1"
+    inputs:
+      acwr_primary: { value: 1.2 }
+      acwr_cross_check: { value: 1.0 }
+    expected_output:
+      discrepancy_pct: { value: 16.67, tolerance: 0.05 }
+      flag_triggered: { value: false }
+      threshold_used: { value: 30 }
+    expected_flag: null
+    notes: "|1.2-1.0|/1.2×100 = 0.2/1.2×100 = 16.667%. 30% 임계 미만 → 플래그 없음."
+
+  # ---------------------------------------------------------------------------
+  # WHOOP Day Strain → load (§5.3 Composite, Q13)
+  # 공식: (day_strain / 21) × 100 × (duration_min / 60)
+  # duration 폴백: input → workout_sum → 60min 가정(+confidence 하향)
+  # ---------------------------------------------------------------------------
+  - id: whoop-strain-to-load-basic
+    name: "WHOOP Strain → AU — duration_min 입력 있음 (F-02)"
+    section: "§5.3 Composite, Q13"
+    tier_required: [T2]
+    version: "1.0.1"
+    inputs:
+      day_strain:
+        value: 14.7
+        unit: "WHOOP 0-21"
+        source: "ASSUMPTION — 대표적 T2 중강도 훈련일 Strain (QA F-02)"
+      duration_min:
+        value: 75.5
+        unit: minutes
+        source: "DAILY_GPS_DEMO.csv row 2 뛴 시간 (QA F-02)"
+    expected_output:
+      load_au:
+        value: 88.0833
+        unit: AU
+        tolerance: 0.001
+      duration_source: { value: "input" }
+      confidence_adjust: { value: 0 }
+    expected_flag: null
+    notes: |
+      (14.7/21) × 100 × (75.5/60) = 0.7 × 100 × 1.258333 = 88.0833 AU
+
+  - id: whoop-strain-to-load-workout-fallback
+    name: "duration_min 결측 → Workout duration 합산 사용"
+    section: "§5.3 Composite, Q13 + §5.5 B-04"
+    tier_required: [T2]
+    version: "1.0.1"
+    inputs:
+      day_strain: { value: 12.0, unit: "WHOOP 0-21" }
+      duration_min: { value: null }
+      workout_duration_min: { value: 50, unit: minutes }
+    expected_output:
+      load_au:
+        value: 47.619
+        unit: AU
+        tolerance: 0.001
+      duration_source: { value: "workout_sum" }
+      confidence_adjust: { value: 0 }
+    expected_flag: null
+    notes: |
+      B-04: duration_min 결측 → Workout 합(50min) 사용 (confidence 유지).
+      (12/21) × 100 × (50/60) = 57.1429 × 0.8333 = 47.619 AU
+
+  - id: whoop-strain-to-load-default-60min
+    name: "duration/workout 전부 결측 → 60min 가정 + confidence -1 (F-02 supplemental)"
+    section: "§5.3 Composite, Q13 + §5.5 B-04"
+    tier_required: [T2]
+    version: "1.0.1"
+    inputs:
+      day_strain: { value: 10.0, unit: "WHOOP 0-21" }
+      duration_min: { value: null }
+      workout_duration_min: { value: null }
+    expected_output:
+      load_au:
+        value: 47.619
+        unit: AU
+        tolerance: 0.01
+      duration_source: { value: "default_60min" }
+      confidence_adjust: { value: -1 }
+    expected_flag: null
+    notes: |
+      B-04: 둘 다 결측 → 60min 가정 + confidence 1단계 하향.
+      (10/21) × 100 × (60/60) = 47.619 AU
+
+  # ---------------------------------------------------------------------------
+  # Session Wellness Score W-01 (§5.1 + §5.5 W-01)
+  # wellness = mean((점수 − 1)/4) × 100, 응답 <2 → null
+  # ---------------------------------------------------------------------------
+  - id: wellness-4field-example
+    name: "Wellness 4문항 예제 (§5.5 W-01 예시)"
+    section: "§5.1 + §5.5 W-01"
+    tier_required: [T3, T4]
+    version: "1.0.1"
+    inputs:
+      sleep_hours: { value: 7.5, unit: hours }
+      mood: { value: 4, unit: "1-5" }
+      muscle_soreness: { value: 2, unit: "1(없음)-5(매우 심함), 역변환" }
+      stress: { value: 3, unit: "1(없음)-5(매우 높음), 역변환" }
+    expected_output:
+      score:
+        value: 68.75
+        unit: "0-100"
+        tolerance: 0.001
+      responded_count: { value: 4 }
+      normalized_sleep: { value: 4 }
+      normalized_mood: { value: 4 }
+      normalized_muscle_soreness: { value: 4 }  # 6 - 2
+      normalized_stress: { value: 3 }           # 6 - 3
+    expected_flag: null
+    notes: |
+      sleep 7.5h → bin 4 (7-<8)
+      soreness 2 → 역변환 4, stress 3 → 역변환 3
+      normalized: (4-1)/4=0.75, (4-1)/4=0.75, (4-1)/4=0.75, (3-1)/4=0.5
+      mean = 2.75/4 = 0.6875 → ×100 = 68.75
+      명세 §5.5 W-01 예시와 일치.
+
+  - id: wellness-2field-m6-fallback
+    name: "Wellness M6 폴백 (수면+기분 2문항만)"
+    section: "§5.5 W-01"
+    tier_required: [T3, T4]
+    version: "1.0.1"
+    inputs:
+      sleep_hours: { value: 6.5, unit: hours }
+      mood: { value: 4, unit: "1-5" }
+      muscle_soreness: { value: null }
+      stress: { value: null }
+    expected_output:
+      score:
+        value: 62.5
+        unit: "0-100"
+        tolerance: 0.001
+      responded_count: { value: 2 }
+    expected_flag: null
+    notes: |
+      M6 입력 피로도 완화 모드 (R1 fallback).
+      sleep 6.5h → bin 3, mood 4
+      normalized: (3-1)/4=0.5, (4-1)/4=0.75
+      mean = 1.25/2 = 0.625 → ×100 = 62.5
+
+  - id: wellness-insufficient-1field
+    name: "1문항만 응답 → null"
+    section: "§5.5 W-01 (응답 < 2 → null)"
+    tier_required: [T3, T4]
+    version: "1.0.1"
+    inputs:
+      sleep_hours: { value: 7, unit: hours }
+      mood: { value: null }
+      muscle_soreness: { value: null }
+      stress: { value: null }
+    expected_output:
+      score: { value: null }
+      responded_count: { value: 1 }
+    expected_flag: null
+    notes: "응답 1개 → null. UI는 '응답 2개 이상 필요' 안내 (호출 측)."
+
+  - id: wellness-sleep-boundary-8h
+    name: "수면 경계값 — 정확히 8시간"
+    section: "§5.5 W-01 (sleep binning)"
+    tier_required: [T3, T4]
+    version: "1.0.1"
+    inputs:
+      sleep_hours: { value: 8.0, unit: hours }
+      mood: { value: 5, unit: "1-5" }
+      muscle_soreness: { value: 1, unit: "1-5 (역변환 → 5)" }
+      stress: { value: 1, unit: "1-5 (역변환 → 5)" }
+    expected_output:
+      score: { value: 100, tolerance: 0 }
+      responded_count: { value: 4 }
+      normalized_sleep: { value: 5 }  # ≥8 → 5
+    notes: "8.0h 정확히 → bin 5 (≥8). 전부 최상 → 100. 하한 경계 테스트는 unit test."
+
+  # ---------------------------------------------------------------------------
+  # TRIMP Edwards (§5.1 + §5.5 D-04)
+  # Z1 50-<60% → 1, Z2 60-<70% → 2, Z3 70-<80% → 3, Z4 80-<90% → 4, Z5 ≥90% → 5
+  # <50% 는 TRIMP 에서 제외. HRmax 우선순위: 실측 > 웨어러블 > Tanaka(208-0.7·age, confidence -1)
+  # ---------------------------------------------------------------------------
+  - id: trimp-zone-minutes-direct
+    name: "TRIMP — WHOOP Workout 존별 분 직접 입력"
+    section: "§5.5 D-04"
+    tier_required: [T1, T2]
+    version: "1.0.1"
+    inputs:
+      zone_minutes:
+        value: { z1: 10, z2: 15, z3: 20, z4: 10, z5: 5 }
+        unit: minutes
+        source: "WHOOP Workout 매핑 가상 예시 — 60분 세션"
+    expected_output:
+      trimp:
+        value: 165
+        unit: AU
+        tolerance: 0
+      hrmax_source: { value: "direct_zone_minutes" }
+      confidence_adjust: { value: 0 }
+    notes: |
+      1·10 + 2·15 + 3·20 + 4·10 + 5·5 = 10+30+60+40+25 = 165
+      직접 입력 모드에서는 HRmax 불필요, confidence 변화 없음.
+
+  - id: trimp-hr-samples-measured-hrmax
+    name: "TRIMP — HR 샘플 + 실측 HRmax 200"
+    section: "§5.5 D-04 (HRmax ① 실측)"
+    tier_required: [T1, T2]
+    version: "1.0.1"
+    inputs:
+      measured_hrmax:
+        value: 200
+        unit: bpm
+      hr_samples:
+        value:
+          - { bpm: 170, duration_min: 10 }  # 85% → Z4
+          - { bpm: 150, duration_min: 20 }  # 75% → Z3
+          - { bpm: 100, duration_min: 15 }  # 50% → Z1
+          - { bpm: 90,  duration_min: 5 }   # 45% → excluded
+        unit: "bpm × minutes"
+    expected_output:
+      trimp:
+        value: 115
+        unit: AU
+        tolerance: 0
+      zone_minutes:
+        value: { z1: 15, z2: 0, z3: 20, z4: 10, z5: 0 }
+      excluded_below_50pct_min:
+        value: 5
+        unit: minutes
+      hrmax_used: { value: 200, tolerance: 0 }
+      hrmax_source: { value: "measured" }
+      confidence_adjust: { value: 0 }
+    notes: |
+      HRmax 200 기준 percent 분류:
+        170→85%(Z4·10), 150→75%(Z3·20), 100→50%(Z1·15), 90→45%(제외·5)
+      TRIMP = 4·10 + 3·20 + 1·15 = 40+60+15 = 115. 제외시간 5분.
+
+  - id: trimp-tanaka-fallback-age25
+    name: "TRIMP — Tanaka 폴백 (age=25, HRmax=190.5), confidence -1"
+    section: "§5.5 D-04 (HRmax ③ 208−0.7·age)"
+    tier_required: [T2]
+    version: "1.0.1"
+    inputs:
+      age:
+        value: 25
+        unit: years
+      hr_samples:
+        value:
+          - { bpm: 120, duration_min: 30 }  # 63.0% → Z2
+          - { bpm: 160, duration_min: 20 }  # 84.0% → Z4
+    expected_output:
+      trimp:
+        value: 140
+        unit: AU
+        tolerance: 0
+      zone_minutes:
+        value: { z1: 0, z2: 30, z3: 0, z4: 20, z5: 0 }
+      hrmax_used: { value: 190.5, tolerance: 0.01 }
+      hrmax_source: { value: "tanaka_age" }
+      confidence_adjust: { value: -1 }
+    notes: |
+      Tanaka: 208 − 0.7·25 = 190.5
+      120 / 190.5 = 62.99% → Z2 (30분), 160 / 190.5 = 83.99% → Z4 (20분)
+      TRIMP = 2·30 + 4·20 = 60+80 = 140. age 사용 → confidence 1단계 하향.
+
+  - id: trimp-zone-boundaries-exact
+    name: "TRIMP — 존 경계 정확 샘플 (각 10분)"
+    section: "§5.5 D-04 (존 경계)"
+    tier_required: [T1]
+    version: "1.0.1"
+    inputs:
+      measured_hrmax:
+        value: 200
+        unit: bpm
+      hr_samples:
+        value:
+          - { bpm: 100, duration_min: 10 }  # 50% → Z1 (하한 포함)
+          - { bpm: 120, duration_min: 10 }  # 60% → Z2
+          - { bpm: 140, duration_min: 10 }  # 70% → Z3
+          - { bpm: 160, duration_min: 10 }  # 80% → Z4
+          - { bpm: 180, duration_min: 10 }  # 90% → Z5
+    expected_output:
+      trimp:
+        value: 150
+        unit: AU
+        tolerance: 0
+      zone_minutes:
+        value: { z1: 10, z2: 10, z3: 10, z4: 10, z5: 10 }
+      excluded_below_50pct_min:
+        value: 0
+    notes: |
+      각 존 하한 bpm에서 다음 존으로 승격되는지 확인.
+      TRIMP = (1+2+3+4+5) × 10 = 150. 제외시간 0.
+
+  # ---------------------------------------------------------------------------
+  # HRV ln-RMSSD baseline / SWC / readiness (§5.1 + §5.5 D-03)
+  # 계산 순서: ln(RMSSD) 먼저 → baseline=mean, SWC=0.5×모집단 SD
+  # baseline 창: 당일 제외 28일, 유효 ≥14. mean7 창: 당일 포함 7일, 유효 ≥3.
+  # 지속일(기본 3일) 모두 mean7 < baseline−SWC 충족 시 hrv_low 발동.
+  # ---------------------------------------------------------------------------
+  - id: hrv-stable-29d
+    name: "HRV — 29일 상수 RMSSD 40ms (sanity, SWC=0, delta=0)"
+    section: "§5.5 D-03"
+    tier_required: [T1, T2]
+    version: "1.0.1"
+    inputs:
+      rmssd_history:
+        # 29개 (28일 baseline + 당일) = 모두 40
+        value: [40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40]
+        unit: ms
+    expected_output:
+      baseline_ln:
+        value: 3.688879
+        tolerance: 0.000001
+      swc_ln:
+        value: 0
+        tolerance: 0
+      mean7_ln:
+        value: 3.688879
+        tolerance: 0.000001
+      hrv_vs_baseline_delta_ln:
+        value: 0
+        tolerance: 0.000001
+      flag_today_triggered:
+        value: false
+      baseline_valid_count: { value: 28 }
+      mean7_valid_count: { value: 7 }
+    notes: |
+      ln(40) = 3.68887945... SD=0 → SWC=0, mean7=baseline → delta=0.
+      mean7 < baseline−SWC 는 strict "<" 이므로 (동일) false.
+
+  - id: hrv-insufficient-baseline
+    name: "HRV — baseline 유효 측정 13개 < 14 → null"
+    section: "§5.5 D-03"
+    tier_required: [T1, T2]
+    version: "1.0.1"
+    inputs:
+      rmssd_history:
+        # 29개 중 당일 1개 + baseline 창 28개 중 유효 13개 (나머지 15개 null)
+        value: [40,40,40,40,40,40,40,40,40,40,40,40,40,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,40]
+        unit: ms
+    expected_output:
+      baseline_ln: { value: null }
+      swc_ln: { value: null }
+      mean7_ln: { value: null }  # mean7 창도 7일 중 1개만 유효 (마지막 40)
+      flag_today_triggered: { value: false }
+      baseline_valid_count: { value: 13 }
+      mean7_valid_count: { value: 1 }
+    expected_flag: "hrv_insufficient_baseline, hrv_insufficient_mean7"
+    notes: "baseline 창 유효 13 < 14 → baseline/SWC null. mean7 창도 유효 1 < 3 → null."
+
+  - id: hrv-today-flag-triggered
+    name: "HRV — 단일 시점 플래그 발동 (mean7 < baseline − SWC)"
+    section: "§5.5 D-03"
+    tier_required: [T1, T2]
+    version: "1.0.1"
+    inputs:
+      rmssd_history:
+        # length 29: indices 0..27 = baseline 창 (28개, [40,50] 교대, 짝수 인덱스=40)
+        # index 28 = 당일 25.
+        # mean7 창 = indices [22..28] = [40,50,40,50,40,50,25]
+        value: [
+          40,50,40,50,40,50,40,50,40,50,40,50,40,50,
+          40,50,40,50,40,50,40,50,40,50,40,50,40,50,
+          25,
+        ]
+        unit: ms
+        source: "D-03 flag 발동 검증 — 안정 baseline 후 당일 낮은 HRV"
+    expected_output:
+      baseline_ln:
+        # mean(ln 40, ln 50) = (3.6888795 + 3.9120230)/2 = 3.8004512
+        value: 3.800451
+        tolerance: 0.00001
+      swc_ln:
+        # pop SD = |3.6888795 − 3.8004512| = 0.1115718 → SWC = 0.5 × 0.1115718 = 0.0557859
+        value: 0.055786
+        tolerance: 0.00001
+      mean7_ln:
+        # (3×ln40 + 3×ln50 + ln25)/7 = (11.0666384 + 11.7360690 + 3.2188758)/7 = 3.7173690
+        value: 3.717369
+        tolerance: 0.00001
+      hrv_vs_baseline_delta_ln:
+        # 3.7173690 − 3.8004512 = −0.0830823
+        value: -0.083082
+        tolerance: 0.00001
+      flag_today_triggered:
+        # 3.7173690 < 3.8004512 − 0.0557859 = 3.7446653 → true
+        value: true
+      baseline_valid_count: { value: 28 }
+      mean7_valid_count: { value: 7 }
+    notes: |
+      수기 재검증: ln(40)=3.6888795, ln(50)=3.9120230, ln(25)=3.2188758
+      baseline: mean=(3.6888795+3.9120230)/2=3.8004512
+      pop SD = |3.6888795 − 3.8004512| = 0.1115718 (모든 편차 동일값)
+      SWC = 0.5 × 0.1115718 = 0.0557859
+      baseline−SWC = 3.7446653
+      mean7 창은 indices 22..28 = [40,50,40,50,40,50,25] → (3·ln40+3·ln50+ln25)/7 = 3.7173690
+      mean7 < baseline−SWC → trigger. delta = −0.0830823.
+
+  # ---------------------------------------------------------------------------
+  # Tier 자동 판정 + default_tier_cap + confidence (§4.5.2 + §4.5.4 + §4.5.5)
+  # 판정 서열: T0 < T4 < T3 < T2 < T1 (T1' 는 T1 과 동급, variant 로 분리)
+  # ---------------------------------------------------------------------------
+  - id: tier-T1-full
+    name: "Tier — external_load + whoop → T1 full"
+    section: "§4.5.2"
+    tier_required: [T1]
+    version: "1.0.1"
+    inputs:
+      external_load: { value: { acd_load: 2129, hsr_distance_m: 420 } }
+      whoop: { value: { day_strain: 14.7, hrv_rmssd_ms: 42 } }
+      internal_load: { value: { rpe: 7, duration_min: 75 } }
+      has_recent_test_within_30d: { value: true }
+      days_accumulated: { value: 25 }
+    expected_output:
+      tier: { value: T1 }
+      tier_variant: { value: null }
+      cap_applied: { value: false }
+      confidence: { value: high }  # T1 + 25일 ≥21
+    notes: "external_load + whoop 모두 존재 → T1. 25일 축적 → confidence=high."
+
+  - id: tier-T1-prime-gps-only
+    name: "Tier — external_load만, whoop 없음 → T1 + variant T1'"
+    section: "§4.5.2"
+    tier_required: [T1]
+    version: "1.0.1"
+    inputs:
+      external_load: { value: { acd_load: 1800 } }
+      whoop: { value: null }
+      internal_load: { value: { rpe: 6, duration_min: 60 } }
+      days_accumulated: { value: 15 }
+    expected_output:
+      tier: { value: T1 }
+      tier_variant: { value: T1_prime }
+      cap_applied: { value: false }
+      confidence: { value: medium }  # T1 + 15일 <21
+    notes: "GPS만 있고 WHOOP 결측 → T1' (HRV 결측 명시). 축적 <21일 → medium."
+
+  - id: tier-T2-wearable
+    name: "Tier — whoop만 (external_load 없음) → T2"
+    section: "§4.5.2"
+    tier_required: [T2]
+    version: "1.0.1"
+    inputs:
+      external_load: { value: null }
+      whoop: { value: { day_strain: 12.0, recovery_score: 65 } }
+      internal_load: { value: { rpe: 6, duration_min: 55 } }
+      days_accumulated: { value: 20 }
+    expected_output:
+      tier: { value: T2 }
+      tier_variant: { value: null }
+      cap_applied: { value: false }
+      confidence: { value: medium }  # T2 + 20일 ≥14
+    notes: "웨어러블만 → T2. 20일 ≥14 → medium."
+
+  - id: tier-T3-selfreport-test
+    name: "Tier — rpe + 최근 30일 내 테스트 → T3"
+    section: "§4.5.2"
+    tier_required: [T3]
+    version: "1.0.1"
+    inputs:
+      external_load: { value: null }
+      whoop: { value: null }
+      internal_load: { value: { rpe: 6, duration_min: 60 } }
+      has_recent_test_within_30d: { value: true }
+      days_accumulated: { value: 18 }
+    expected_output:
+      tier: { value: T3 }
+      tier_variant: { value: null }
+      cap_applied: { value: false }
+      confidence: { value: low }  # T3 + 18일 ≥14
+    notes: "sRPE + 테스트 보유 → T3. 18일 ≥14 → low."
+
+  - id: tier-T4-minimal
+    name: "Tier — rpe + duration 만 (테스트 없음) → T4"
+    section: "§4.5.2"
+    tier_required: [T4]
+    version: "1.0.1"
+    inputs:
+      external_load: { value: null }
+      whoop: { value: null }
+      internal_load: { value: { rpe: 7, duration_min: 75 } }
+      has_recent_test_within_30d: { value: false }
+      days_accumulated: { value: 30 }
+    expected_output:
+      tier: { value: T4 }
+      tier_variant: { value: null }
+      cap_applied: { value: false }
+      confidence: { value: advisory_only }  # T4 는 항상 advisory_only
+    notes: "최소 입력 → T4. 축적 일수와 무관하게 advisory_only."
+
+  - id: tier-T0-no-data
+    name: "Tier — 전 블록 결측 → T0"
+    section: "§4.5.2"
+    tier_required: [T0]
+    version: "1.0.1"
+    inputs:
+      external_load: { value: null }
+      whoop: { value: null }
+      internal_load: { value: null }
+      has_recent_test_within_30d: { value: false }
+    expected_output:
+      tier: { value: T0 }
+      tier_variant: { value: null }
+      confidence: { value: null }
+    notes: "분석 자체 불가. confidence=null, UI는 데이터 요청 안내."
+
+  - id: tier-cap-applied-t1-to-t2
+    name: "Tier — 자동 T1 이지만 cap=T2 → T2 로 하향"
+    section: "§4.5.5"
+    tier_required: [T2]
+    version: "1.0.1"
+    inputs:
+      external_load: { value: { acd_load: 2000 } }
+      whoop: { value: { day_strain: 13.0 } }
+      internal_load: { value: { rpe: 7, duration_min: 70 } }
+      default_tier_cap: { value: T2 }
+      days_accumulated: { value: 25 }
+    expected_output:
+      tier: { value: T2 }
+      tier_variant: { value: null }  # cap 적용으로 T1 variant 소실
+      tier_before_cap: { value: T1 }
+      cap_applied: { value: true }
+      confidence: { value: medium }  # T2 + 25일 ≥14
+    notes: "cap 하향: T1→T2. variant 소실. confidence 는 하향된 T2 기준으로 산출."
+
+  # ---------------------------------------------------------------------------
+  # Load 폴백 체인 + D-05 coverage (§4.5.3 + §5.5 D-05)
+  # acute 7일 100%, chronic 28일 ≥90% 요구. 불충족 시 sRPE 강등.
+  # ---------------------------------------------------------------------------
+  - id: load-T1-acd-ok
+    name: "Load — T1 ACD Load 정상 운영 (coverage 100%/100%)"
+    section: "§4.5.3"
+    tier_required: [T1]
+    version: "1.0.1"
+    inputs:
+      tier: { value: T1 }
+      internal_duration_min:
+        value: [60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60]
+      gps_acd_load:
+        value: [2000,2000,2000,2000,2000,2000,2000,2000,2000,2000,2000,2000,2000,2000,2000,2000,2000,2000,2000,2000,2000,2000,2000,2000,2000,2000,2000,2000]
+      srpe_au:
+        value: [500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500]
+    expected_output:
+      primary: { value: gps_acd_load }
+      cross_check: { value: srpe }
+      downgraded: { value: false }
+      acute_coverage_pct: { value: 1.0, tolerance: 0.0001 }
+      chronic_coverage_pct: { value: 1.0, tolerance: 0.0001 }
+    notes: "28일 전부 훈련 + ACD 전부 존재 → acute 7/7=100%, chronic 28/28=100%. 정상 운영."
+
+  - id: load-T1-acd-downgrade-chronic-coverage
+    name: "Load — T1 ACD chronic 10/28=35.7% → sRPE 강등 (HSR 미제공)"
+    section: "§5.5 D-05"
+    tier_required: [T1]
+    version: "1.0.1"
+    inputs:
+      tier: { value: T1 }
+      internal_duration_min:
+        value: [60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60]
+      gps_acd_load:
+        # 처음 10일만 ACD 값, 나머지 18일 (당일 포함 최근 7일 포함) null
+        value: [2000,2000,2000,2000,2000,2000,2000,2000,2000,2000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null]
+      srpe_au:
+        value: [500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500]
+    expected_output:
+      primary: { value: srpe }
+      cross_check: { value: null }   # T1 enum 제약
+      downgraded: { value: true }
+      acute_coverage_pct: { value: 1.0, tolerance: 0.0001 }  # sRPE acute coverage
+      chronic_coverage_pct: { value: 1.0, tolerance: 0.0001 }  # sRPE chronic coverage
+    notes: |
+      ACD coverage: acute 0/7=0%, chronic 10/28=35.7% → 실패.
+      HSR 시리즈 미제공 → 역시 실패.
+      → sRPE 강등. T1 강등 시 cross_check=null (§7.2 enum 에 gps_* 없음).
+      downgrade_reason 에 ACD coverage + HSR not provided 기록.
+
+  - id: load-T1-hsr-fallback
+    name: "Load — T1 ACD 미제공 → HSR+Sprint 폴백"
+    section: "§4.5.3"
+    tier_required: [T1]
+    version: "1.0.1"
+    inputs:
+      tier: { value: T1 }
+      internal_duration_min:
+        value: [60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60]
+      # gps_acd_load 는 아예 미제공
+      gps_hsr_sprint:
+        value: [800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800]
+      srpe_au:
+        value: [500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500]
+    expected_output:
+      primary: { value: gps_hsr }
+      cross_check: { value: srpe }
+      downgraded: { value: false }
+    notes: "ACD 시리즈 자체가 없음 → HSR+Sprint 합산으로 폴백. §4.5.3 'ACD 또는 HSR+Sprint 가중합'."
+
+  - id: load-T2-whoop-ok
+    name: "Load — T2 WHOOP Day Strain→load 정상 운영"
+    section: "§4.5.3"
+    tier_required: [T2]
+    version: "1.0.1"
+    inputs:
+      tier: { value: T2 }
+      internal_duration_min:
+        value: [60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60]
+      whoop_day_strain_load:
+        value: [300,300,300,300,300,300,300,300,300,300,300,300,300,300,300,300,300,300,300,300,300,300,300,300,300,300,300,300]
+      srpe_au:
+        value: [500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500]
+    expected_output:
+      primary: { value: whoop_day_strain }
+      cross_check: { value: srpe }
+      downgraded: { value: false }
+    notes: "WHOOP strain→load coverage 100%/100%. Dual ACWR 교차검증 위해 cross_check=srpe."
+
+  - id: load-T2-whoop-downgrade
+    name: "Load — T2 WHOOP chronic 20/28=71.4% → sRPE 강등 (cross_check=whoop)"
+    section: "§5.5 D-05"
+    tier_required: [T2]
+    version: "1.0.1"
+    inputs:
+      tier: { value: T2 }
+      internal_duration_min:
+        value: [60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60]
+      whoop_day_strain_load:
+        # 처음 20일 OK, 최근 8일(=acute 7일 포함) null → chronic 20/28=71.4%, acute 0/7=0%
+        value: [300,300,300,300,300,300,300,300,300,300,300,300,300,300,300,300,300,300,300,300,null,null,null,null,null,null,null,null]
+      srpe_au:
+        value: [500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500]
+    expected_output:
+      primary: { value: srpe }
+      cross_check: { value: whoop_day_strain }   # T2 강등은 whoop 를 cross_check 로 유지
+      downgraded: { value: true }
+    notes: "T2 강등 시 enum 상 whoop_day_strain 가 cross_check 로 허용 (§7.2)."
+
+  - id: load-T3-srpe-only
+    name: "Load — T3 (sRPE 단일, 강등 개념 없음)"
+    section: "§4.5.3"
+    tier_required: [T3]
+    version: "1.0.1"
+    inputs:
+      tier: { value: T3 }
+      internal_duration_min:
+        value: [60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60]
+      srpe_au:
+        value: [500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500]
+    expected_output:
+      primary: { value: srpe }
+      cross_check: { value: null }
+      downgraded: { value: false }
+    notes: "T3/T4 는 sRPE 가 처음부터 primary. '강등'이 아니라 '기본 운영'."
+
+  # ---------------------------------------------------------------------------
+  # Test-based fitness index (§5.3 B-07 + §7.1.1 Q11)
+  # CMJ·Nordic·30m_sprint·IMTP 개인 z-score 가중합. 월별 체력 base.
+  # direction: higher_is_better(CMJ/Nordic/IMTP), lower_is_better(30m_sprint)
+  # ---------------------------------------------------------------------------
+  - id: tfi-4test-full
+    name: "Test fitness — 4종 완비, 가중치 동일"
+    section: "§5.3 B-07"
+    tier_required: [T1, T2, T3]
+    version: "1.0.1"
+    inputs:
+      components:
+        value:
+          - { test_type: CMJ,        baseline_mean: 35,   baseline_sd: 3,   latest_value: 38,   direction: higher_is_better }
+          - { test_type: Nordic,     baseline_mean: 350,  baseline_sd: 25,  latest_value: 360,  direction: higher_is_better }
+          - { test_type: 30m_sprint, baseline_mean: 4.5,  baseline_sd: 0.1, latest_value: 4.4,  direction: lower_is_better }
+          - { test_type: IMTP,       baseline_mean: 2000, baseline_sd: 150, latest_value: 2150, direction: higher_is_better }
+    expected_output:
+      index:
+        # CMJ z=+1.0, Nordic z=+0.4, 30m z=-1.0→반전 +1.0, IMTP z=+1.0
+        # mean = (1.0 + 0.4 + 1.0 + 1.0) / 4 = 0.85
+        value: 0.85
+        tolerance: 0.0001
+      components_used: { value: 4 }
+      missing: { value: [] }
+    notes: |
+      CMJ: (38-35)/3 = +1.0 (higher ok → +1.0)
+      Nordic: (360-350)/25 = +0.4 (higher ok → +0.4)
+      30m: (4.4-4.5)/0.1 = -1.0 (lower ok → +1.0)
+      IMTP: (2150-2000)/150 = +1.0 (higher ok → +1.0)
+      index = 0.85.
+
+  - id: tfi-3test-subset-missing-imtp
+    name: "Test fitness — IMTP 결측 (3종만)"
+    section: "§5.3 B-07"
+    tier_required: [T1, T2, T3]
+    version: "1.0.1"
+    inputs:
+      components:
+        value:
+          - { test_type: CMJ,        baseline_mean: 35,   baseline_sd: 3,   latest_value: 38,  direction: higher_is_better }
+          - { test_type: Nordic,     baseline_mean: 350,  baseline_sd: 25,  latest_value: 360, direction: higher_is_better }
+          - { test_type: 30m_sprint, baseline_mean: 4.5,  baseline_sd: 0.1, latest_value: 4.4, direction: lower_is_better }
+    expected_output:
+      index:
+        # (1.0 + 0.4 + 1.0) / 3 = 0.8
+        value: 0.8
+        tolerance: 0.0001
+      components_used: { value: 3 }
+      missing: { value: [IMTP] }
+    notes: "IMTP 결측 → missing 배열에 기록. 3종만으로 계산."
+
+  - id: tfi-sprint-slower-penalty
+    name: "Test fitness — 30m 느려짐 → direction 반전으로 음의 기여"
+    section: "§5.3 B-07 (direction 처리)"
+    tier_required: [T1, T2, T3]
+    version: "1.0.1"
+    inputs:
+      components:
+        value:
+          - { test_type: CMJ,        baseline_mean: 35,  baseline_sd: 3,   latest_value: 35,  direction: higher_is_better }
+          - { test_type: 30m_sprint, baseline_mean: 4.5, baseline_sd: 0.1, latest_value: 4.6, direction: lower_is_better }
+    expected_output:
+      index:
+        # CMJ z=0, 30m z=+1.0(느려짐, 나쁨) → 반전 -1.0. mean = (0 + -1.0)/2 = -0.5
+        value: -0.5
+        tolerance: 0.0001
+      components_used: { value: 2 }
+    notes: "30m 느려지면 z 양수지만 direction=lower_is_better → direction_adjusted_z 는 음수. 체력 저하 반영."
+
+  - id: tfi-sd-zero-drop
+    name: "Test fitness — SD=0 컴포넌트 drop"
+    section: "§5.3 B-07 edge"
+    tier_required: [T1, T2, T3]
+    version: "1.0.1"
+    inputs:
+      components:
+        value:
+          - { test_type: CMJ,        baseline_mean: 35,   baseline_sd: 0,   latest_value: 36,  direction: higher_is_better }
+          - { test_type: Nordic,     baseline_mean: 350,  baseline_sd: 25,  latest_value: 375, direction: higher_is_better }
+          - { test_type: 30m_sprint, baseline_mean: 4.5,  baseline_sd: 0.1, latest_value: 4.4, direction: lower_is_better }
+    expected_output:
+      index:
+        # CMJ SD=0 → drop. Nordic z=(375-350)/25=+1.0. 30m z=-1.0 반전 +1.0. mean=1.0
+        value: 1.0
+        tolerance: 0.0001
+      components_used: { value: 2 }
+      dropped_count: { value: 1 }
+    notes: "SD=0 → z 계산 불가. drop 리스트에 reason=baseline_sd=0 기록."
+
+  - id: tfi-insufficient-single-component
+    name: "Test fitness — 1종만 입력 → min_components=2 미만 → null"
+    section: "§5.3 B-07 edge"
+    tier_required: [T1, T2, T3]
+    version: "1.0.1"
+    inputs:
+      components:
+        value:
+          - { test_type: CMJ, baseline_mean: 35, baseline_sd: 3, latest_value: 38, direction: higher_is_better }
+    expected_output:
+      index: { value: null }
+      components_used: { value: 1 }
+      missing: { value: [Nordic, 30m_sprint, IMTP] }
+    notes: "min_components 기본 2. 1종만으론 신뢰도 부족 → null, UI는 '테스트 수집 중' 라벨."

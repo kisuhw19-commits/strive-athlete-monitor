@@ -1,0 +1,49 @@
+package com.sitng13.strivesync
+
+import android.app.Application
+import com.sitng13.strivesync.auth.SupabaseAuth
+import com.sitng13.strivesync.health.HealthConnectService
+import com.sitng13.strivesync.stats.PlayerStatsService
+import com.sitng13.strivesync.sync.SyncService
+import com.sitng13.strivesync.sync.SyncScheduler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+/**
+ * 앱 전체 서비스 싱글턴 보관.
+ * Hilt/Koin 없이 순수 lazy DI (알파 단계).
+ */
+class StriveSyncApp : Application() {
+
+    lateinit var auth: SupabaseAuth
+    lateinit var health: HealthConnectService
+    lateinit var sync: SyncService
+    lateinit var stats: PlayerStatsService
+
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+
+        auth = SupabaseAuth(applicationContext)
+        health = HealthConnectService(applicationContext)
+        sync = SyncService(auth, health)
+        stats = PlayerStatsService(auth)
+
+        // 저장된 세션 복원 → 로그인 상태면 자동 동기화 스케줄 등록
+        appScope.launch {
+            auth.bootstrap()
+            if (auth.session.value != null) {
+                SyncScheduler.enqueuePeriodic(applicationContext)
+            }
+        }
+    }
+
+    companion object {
+        lateinit var instance: StriveSyncApp
+            private set
+    }
+}

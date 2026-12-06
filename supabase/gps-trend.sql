@@ -1,0 +1,122 @@
+-- Strive Athlete Monitor — GPS DATA TREND RPC (v2, 테이블용 컬럼 확장)
+-- 적용: Supabase SQL Editor → 전체 실행 (idempotent; CREATE OR REPLACE).
+--
+-- v2 변경 (2026-11-30):
+--   - 기본 days 14 → 90
+--   - md_offset  : 최근 경기 대비 상대일 (음수 D-N / 0 경기당일 / 양수 D+N)
+--   - duration_min, rpe, training_load (srpe_au), acc, dec 필드 추가
+--   - m/min 은 프론트에서 (td_m / duration_min) 으로 계산
+
+create or replace function public.get_gps_trend(
+  p_team_id    text,
+  p_days       integer default 90,
+  p_player_ids text[] default null
+)
+returns jsonb
+language plpgsql
+security invoker
+stable
+as $$
+declare
+  v_today date := (now() at time zone 'Asia/Seoul')::date;
+  v_from  date := v_today - greatest(p_days, 7) + 1;
+  v_result jsonb;
+begin
+  -- 팀 멤버 체크
+  if not exists (
+    select 1 from public.team_members tm
+     where tm.team_id = p_team_id and tm.user_id = auth.uid()
+  ) and (select auth.role()) != 'service_role' then
+    return jsonb_build_object('ok', false, 'error', 'forbidden_team',
+      'message', '팀 멤버만 조회 가능');
+  end if;
+
+  with team_players as (
+    select id as player_id, coalesce(display_name, id) as display_name
+      from public.players
+     where team_id = p_team_id
+       and (p_player_ids is null or id = any(p_player_ids))
+  ),
+  matches as (
+    select match_date
+      from public.match_schedule
+     where team_id = p_team_id
+       and match_date between v_from - interval '30 days' and v_today + interval '30 days'
+  ),
+  series_rows as (
+    select di.player_id,
+           to_char(di.date, 'YYYY-MM-DD') as date,
+           di.date as raw_date,
+           -- external_load (GPS)
+           nullif(di.payload->'external_load'->>'total_distance_m',  '')::numeric as td_m,
+           nullif(di.payload->'external_load'->>'hsr_distance_m',    '')::numeric as hsr_m,
+           nullif(di.payload->'external_load'->>'sprint_distance_m', '')::numeric as sprint_m,
+           nullif(di.payload->'external_load'->>'max_velocity_kph',  '')::numeric as max_v_kph,
+           nullif(di.payload->'external_load'->>'acc_count',         '')::numeric as acc_count,
+           nullif(di.payload->'external_load'->>'dec_count',         '')::numeric as dec_count,
+           -- internal_load
+           (di.payload->'internal_load'->>'rpe')::numeric          as rpe,
+           (di.payload->'internal_load'->>'duration_min')::numeric as duration_min,
+           di.srpe_au as training_load,
+           coalesce(
+             nullif(di.payload->'internal_load'->>'session_type', ''),
+             nullif(di.payload->'session'->>'session_type', '')
+           ) as session_type
+      from public.daily_inputs di
+     where di.player_id in (select player_id from team_players)
+       and di.date between v_from and v_today
+  ),
+  with_md as (
+    select s.*,
+           (
+             -- s.raw_date - m.match_date → 음수 = MD-N (경기 전), 양수 = MD+N (경기 후)
+             select (s.raw_date - m.match_date)::int
+               from matches m
+              order by abs(m.match_date - s.raw_date) asc
+              limit 1
+           ) as md_offset
+      from series_rows s
+  )
+  select jsonb_build_object(
+    'ok',        true,
+    'team_id',   p_team_id,
+    'days',      p_days,
+    'from_date', to_char(v_from,  'YYYY-MM-DD'),
+    'to_date',   to_char(v_today, 'YYYY-MM-DD'),
+    'players',   (select coalesce(jsonb_agg(
+                    jsonb_build_object(
+                      'player_id',    player_id,
+                      'display_name', display_name
+                    )
+                    order by display_name
+                  ), '[]'::jsonb) from team_players),
+    'series',    (select coalesce(jsonb_agg(
+                    jsonb_build_object(
+                      'date',           date,
+                      'player_id',      player_id,
+                      'session_type',   session_type,
+                      'md_offset',      md_offset,
+                      'duration_min',   duration_min,
+                      'rpe',            rpe,
+                      'training_load',  training_load,
+                      'td_m',           td_m,
+                      'hsr_m',          hsr_m,
+                      'sprint_m',       sprint_m,
+                      'max_v_kph',      max_v_kph,
+                      'acc_count',      acc_count,
+                      'dec_count',      dec_count
+                    )
+                    order by date asc, player_id asc
+                  ), '[]'::jsonb) from with_md)
+  ) into v_result;
+
+  return v_result;
+end;
+$$;
+
+revoke all on function public.get_gps_trend(text, integer, text[]) from public, anon;
+grant execute on function public.get_gps_trend(text, integer, text[]) to authenticated, service_role;
+
+-- 사용 예
+--  select public.get_gps_trend('fc-strive', 90, null);
+--  select public.get_gps_trend('fc-strive', 30, array['A-Minjun']);

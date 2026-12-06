@@ -1,0 +1,39 @@
+package com.sitng13.strivesync.auth
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/**
+ * Supabase Auth 세션 — JWT 액세스 토큰 + refresh 토큰 + 만료 시각.
+ */
+@Serializable
+data class AuthSession(
+    val accessToken: String,
+    val refreshToken: String,
+    val expiresAt: Long,  // epoch millis
+    val userId: String,
+    val email: String
+)
+
+@Serializable
+data class TokenResponse(
+    @SerialName("access_token") val accessToken: String,
+    @SerialName("refresh_token") val refreshToken: String,
+    @SerialName("expires_in") val expiresIn: Long = 3600,
+    @SerialName("token_type") val tokenType: String = "bearer",
+    val user: SupabaseUser? = null
+)
+
+@Serializable
+data class SupabaseUser(
+    val id: String,
+    val email: String? = null
+)
+
+@Serializable
+data class SupabaseErrorResponse(
+    val error: String? = null,
+    @SerialName("error_description") val errorDescription: String? = null,
+    val msg: String? = null,
+    val message: String? = null
+)

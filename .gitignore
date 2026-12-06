@@ -1,0 +1,75 @@
+# 환경변수 (절대 커밋 금지)
+.env
+.env.local
+.env.*.local
+
+# Node
+node_modules/
+*.tsbuildinfo
+dist/
+.vite/
+
+# Vitest
+coverage/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# 로컬 Supabase CLI 아티팩트
+.supabase/
+supabase/.temp/
+
+# ─── Android — strive-sync-android ──────────────────
+apps/strive-sync-android/.gradle/
+apps/strive-sync-android/build/
+apps/strive-sync-android/app/build/
+apps/strive-sync-android/local.properties
+apps/strive-sync-android/.cxx/
+apps/strive-sync-android/captures/
+apps/strive-sync-android/*.iml
+apps/strive-sync-android/app/*.iml
+*.apk
+*.ap_
+*.aab
+*.dex
+# 키스토어 절대 커밋 금지 (Phase 3 Play Store 올릴 때 생성됨)
+apps/strive-sync-android/*.jks
+apps/strive-sync-android/*.keystore
+apps/strive-sync-android/keystore.properties
+
+# ─── iOS — strive-sync-ios ──────────────────────────
+apps/strive-sync-ios/**/DerivedData/
+apps/strive-sync-ios/**/xcuserdata/
+apps/strive-sync-ios/**/*.xcuserstate
+apps/strive-sync-ios/.swiftpm/
+apps/strive-sync-ios/Pods/
+apps/strive-sync-ios/*.ipa
+apps/strive-sync-ios/*.dSYM.zip
+apps/strive-sync-ios/*.dSYM/
+apps/strive-sync-ios/build/
+
+# ─── 추가 민감파일 ──────────────────────────────────
+*.key
+*.pem
+credentials.json
+secrets/
+
+# ─── 기타 빌드 산출물 ───────────────────────────────
+.next/
+.vercel/
+.turbo/
+pnpm-debug.log*
+*.log
+logs/
+
+# ─── bkit framework 런타임 (매초 churn) ─────────────
+.bkit/runtime/
+.bkit/state/
+apps/*/.bkit/runtime/
+apps/*/.bkit/state/

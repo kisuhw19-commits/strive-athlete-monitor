@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Strive Monitor</string>
+    <string name="health_connect_rationale">Strive Monitor 는 HRV, 안정 시 심박수, 수면 데이터를 읽어 소속 팀 코치에게 자동 동기화합니다. 읽기 전용이며 쓰기는 하지 않습니다.</string>
+</resources>

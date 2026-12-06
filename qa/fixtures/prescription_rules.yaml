@@ -1,0 +1,143 @@
+# prescription_rules.yaml
+# sports-science-advisor v1.0.1 §6.1 (ACWR 구간) + §6.2 (다변량 플래그) + §6.0 (Tier별 활성 룰셋)
+# 변경 시: spec 버전 범프 → 이 파일 갱신 → PR 머지 순서 필수
+
+meta:
+  spec_version: "sports-science-advisor@1.0.1"
+  last_updated: "2026-11-22"
+  authoritative_source: "agents/sports-science-advisor.md §6 + qa/qa-strategy.md §3"
+
+# 엄격 검증 필드: state, medical_referral_banner, confidence_disclaimer_shown
+# 참고용 필드 (명세 권장값 — 현재 구현과 정확히 일치하지 않을 수 있음):
+#   volume_adjustment_pct, intensity_cap
+# 구현과의 격차는 `notes` 에 기록. known_delta 섹션에 요약.
+
+rule_cases:
+  - id: R-01
+    description: "T1 sweet spot — 플래그 없음 → 정규 훈련 (기본값)"
+    tier: T1
+    confidence: high
+    input_state:
+      acwr_ewma: 1.1
+      flags_active: []
+      consecutive_flag_days: 0
+      injury_reported: false
+      is_test_day: false
+      danger_days_in_last_7: 0
+    expected_prescription:
+      state: regular
+      volume_adjustment_pct: 0
+      intensity_cap: high
+      medical_referral_banner: false
+      confidence_disclaimer_shown: false
+    notes: "§6.3 매트릭스 1행 — ACWR sweet + all green → regular."
+
+  - id: R-02
+    description: "T2 caution — HRV 2일 지속 (아직 3일 임계 미달, flag 미활성) → caution 처리만"
+    tier: T2
+    confidence: medium
+    input_state:
+      acwr_ewma: 1.42
+      flags_active: []   # HRV 2일만으론 플래그 미발동 (§6.2 임계 3일)
+      consecutive_flag_days: 2
+      injury_reported: false
+      is_test_day: false
+      danger_days_in_last_7: 0
+    expected_prescription:
+      state: technical
+      volume_adjustment_pct: -15
+      intensity_cap: moderate
+      medical_referral_banner: false
+      confidence_disclaimer_shown: false
+    notes: |
+      §6.3: ACWR caution + HRV OK → technical.
+      QA 명세표에는 hrv_low 표기됐지만, §6.2 임계(3일 연속) 를 아직 못 넘긴 상태라 flag 미활성이 맞음.
+
+  - id: R-03
+    description: "T3 danger + wellness_low 3일 → recovery + 신뢰도 낮아 disclaimer"
+    tier: T3
+    confidence: low
+    input_state:
+      acwr_ewma: 1.6
+      flags_active: [wellness_low]
+      consecutive_flag_days: 3
+      injury_reported: false
+      is_test_day: false
+      danger_days_in_last_7: 0
+    expected_prescription:
+      state: recovery
+      volume_adjustment_pct: -30
+      intensity_cap: low
+      medical_referral_banner: false
+      confidence_disclaimer_shown: true
+    notes: "§6.1 danger → recovery. T3 low confidence → '참고 권고' disclaimer 필수."
+
+  - id: R-04
+    description: "T1 sweet + 통증 입력 → 의료진 상담 즉시 (§D-02) + 완만한 recovery (-20%)"
+    tier: T1
+    confidence: high
+    input_state:
+      acwr_ewma: 1.1
+      flags_active: []
+      consecutive_flag_days: 0
+      injury_reported: true   # 통증(무릎) 입력 1회
+      is_test_day: false
+      danger_days_in_last_7: 0
+    expected_prescription:
+      state: recovery
+      volume_adjustment_pct: -20   # injury 단독 + 과훈련 아님 → 완만한 recovery
+      intensity_cap: low
+      medical_referral_banner: true
+      confidence_disclaimer_shown: false
+    notes: |
+      §6.2 Q8: 통증 입력 → 코치 UI 의료진 상담 배너 (선수 미노출).
+      injury 단독 + ACWR 비-danger/caution + 플래그 없음 → volume_adj -20% override (injury_mild_recovery 분기).
+      부하 자체는 OK 라 완전 회복(-30%)이 아닌 완만한 조정.
+
+  - id: R-05
+    description: "T2 danger + recovery_red + monotony_high + danger 7일 중 3회 → off_day + 의료 배너"
+    tier: T2
+    confidence: medium
+    input_state:
+      acwr_ewma: 1.6
+      flags_active: [recovery_red, monotony_high]   # 2개
+      consecutive_flag_days: 0
+      injury_reported: false
+      is_test_day: false
+      danger_days_in_last_7: 3   # §D-02 트리거
+    expected_prescription:
+      state: off_day
+      volume_adjustment_pct: -100
+      intensity_cap: low
+      medical_referral_banner: true
+      confidence_disclaimer_shown: false
+    notes: |
+      medical trigger + flags ≥ 2 동시 발생 → off_day (가장 보수적, 분기 C-1).
+      완전 휴식 + 의료진 상담 배너 동시 노출.
+
+  - id: R-06
+    description: "T4 danger + monotony_high → recovery + T4 advisory_only disclaimer"
+    tier: T4
+    confidence: advisory_only
+    input_state:
+      acwr_ewma: 2.1
+      flags_active: [monotony_high]
+      consecutive_flag_days: 0
+      injury_reported: false
+      is_test_day: false
+      danger_days_in_last_7: 0
+    expected_prescription:
+      state: recovery
+      volume_adjustment_pct: -30
+      intensity_cap: low
+      medical_referral_banner: false
+      confidence_disclaimer_shown: true
+    notes: "T4 는 항상 advisory_only → disclaimer 필수. ACWR danger → recovery."
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 명세·구현 격차 (known_delta) — 현재 비어 있음 (2026-11-22 해소)
+# ─────────────────────────────────────────────────────────────────────────────
+# 2026-11-22 해소 기록:
+#   - injury-mild-recovery  → computePrescription 분기 injury_mild_recovery 추가 (R-04 -20%)
+#   - offday-vs-recovery-when-medical → 분기 C-1 (medical+flags≥2 → off_day) 추가 (R-05 off_day)
+known_delta: []

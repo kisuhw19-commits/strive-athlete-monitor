@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 세션 토큰은 DataStore 에 저장되지만 백업 대상에서 제외 (보안). -->
+<full-backup-content>
+    <exclude domain="file" path="datastore/" />
+</full-backup-content>

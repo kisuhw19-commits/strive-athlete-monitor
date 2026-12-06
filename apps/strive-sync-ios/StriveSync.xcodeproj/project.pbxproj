@@ -1,0 +1,426 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		00D9FACADCAF05B2F6E332E9 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CE831F398D2D1AD4B92DB0B1 /* Assets.xcassets */; };
+		07BE9782F289103AAB9879E7 /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 769369481024685E4B83A8A4 /* LoginView.swift */; };
+		162132D4693E4C6E6AC3FBF6 /* PushService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C56AA1C8AE9DB93CCB4A7AA /* PushService.swift */; };
+		1624305356D7ADF228B8C3BC /* CoachTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF3FF3AB07791C5F251EC2C3 /* CoachTabView.swift */; };
+		1C833C5DFEEE36B665A3155F /* MainView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5F172B5822A5D9580A2B454 /* MainView.swift */; };
+		1EBD3B09859494E8902B4F33 /* HealthKitService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F7BE803917853A8850C401 /* HealthKitService.swift */; };
+		23DC4C00B2679C156ADFE2D4 /* SessionInputView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAAE7BA71C860FC4EBDDBD58 /* SessionInputView.swift */; };
+		334B40ACC8DFB3DCA8FD91F6 /* StriveSyncApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFF14E292E0A62AF30801210 /* StriveSyncApp.swift */; };
+		3A5DEB31163DB6E8E1FF8209 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CDF9584C0FF943EF50C85A2 /* RootView.swift */; };
+		6114DF2F4FFF5B845718AD46 /* MappingCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = E278D353410FF34E7C3C542A /* MappingCache.swift */; };
+		71D648CB9C2E53CA97C449DC /* MyStatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8CF326632DC026448F11B12 /* MyStatsView.swift */; };
+		79CC7D9A853F94CC3C1A06C6 /* GpsUploadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 913742BB3BC1193852122922 /* GpsUploadView.swift */; };
+		8053D1FD8940B14E13044B59 /* Config.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBD3EDD2B8288AD3A447750A /* Config.swift */; };
+		8618705C895AA8689D77FC30 /* BackgroundSyncScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AF151B1ED97F648A4513A20 /* BackgroundSyncScheduler.swift */; };
+		8A39E0AD80B8B76A9196D0BE /* SyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F7DCF1E6BA8719A63822FEB /* SyncService.swift */; };
+		9A91816F1F611E990ABE2E97 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87214D1521D16BCB35A7C2DA /* AppDelegate.swift */; };
+		AA0B820A6EC96FA6DCC0EAC6 /* SessionInputService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6AA221EFFE6F99070A8F32F /* SessionInputService.swift */; };
+		AA61B9C5D4846946CA8E1BCE /* GpsMatchingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55DF053C6DE51489EFF58200 /* GpsMatchingView.swift */; };
+		AD7C36F1DAF174807E2C257E /* PlayerStatsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6959A6C381F68786BF5F3EBA /* PlayerStatsService.swift */; };
+		C332D3A123BCF1909C5004BA /* SupabaseAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6429859C518A2FF5294C98D /* SupabaseAuth.swift */; };
+		DE1B0E76E533074EC2BEAD0F /* RoleService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E87BC87970974C3D480C734A /* RoleService.swift */; };
+		E99986AEC12A3712E97055A5 /* GpsCsvParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 610093236B201576C953717A /* GpsCsvParser.swift */; };
+		EF03A6212D1B39AEF009F3D0 /* TeamRosterService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60870B37265C75E5A11DCFEF /* TeamRosterService.swift */; };
+		FD7C40DFAF9F571C30B78E35 /* AuthSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 197E1EDC3C655C8118C28E1A /* AuthSession.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		197E1EDC3C655C8118C28E1A /* AuthSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthSession.swift; sourceTree = "<group>"; };
+		2C56AA1C8AE9DB93CCB4A7AA /* PushService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushService.swift; sourceTree = "<group>"; };
+		432980909A0C242C609F132B /* StriveSync.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = StriveSync.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		4AF151B1ED97F648A4513A20 /* BackgroundSyncScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundSyncScheduler.swift; sourceTree = "<group>"; };
+		55DF053C6DE51489EFF58200 /* GpsMatchingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GpsMatchingView.swift; sourceTree = "<group>"; };
+		60870B37265C75E5A11DCFEF /* TeamRosterService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeamRosterService.swift; sourceTree = "<group>"; };
+		610093236B201576C953717A /* GpsCsvParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GpsCsvParser.swift; sourceTree = "<group>"; };
+		6959A6C381F68786BF5F3EBA /* PlayerStatsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerStatsService.swift; sourceTree = "<group>"; };
+		6CDF9584C0FF943EF50C85A2 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		769369481024685E4B83A8A4 /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
+		87214D1521D16BCB35A7C2DA /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		8F7DCF1E6BA8719A63822FEB /* SyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncService.swift; sourceTree = "<group>"; };
+		913742BB3BC1193852122922 /* GpsUploadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GpsUploadView.swift; sourceTree = "<group>"; };
+		A1F7BE803917853A8850C401 /* HealthKitService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitService.swift; sourceTree = "<group>"; };
+		A5F172B5822A5D9580A2B454 /* MainView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainView.swift; sourceTree = "<group>"; };
+		A6429859C518A2FF5294C98D /* SupabaseAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseAuth.swift; sourceTree = "<group>"; };
+		BBD3EDD2B8288AD3A447750A /* Config.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Config.swift; sourceTree = "<group>"; };
+		C6AA221EFFE6F99070A8F32F /* SessionInputService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionInputService.swift; sourceTree = "<group>"; };
+		CAAE7BA71C860FC4EBDDBD58 /* SessionInputView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionInputView.swift; sourceTree = "<group>"; };
+		CE831F398D2D1AD4B92DB0B1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		CFF14E292E0A62AF30801210 /* StriveSyncApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StriveSyncApp.swift; sourceTree = "<group>"; };
+		E278D353410FF34E7C3C542A /* MappingCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MappingCache.swift; sourceTree = "<group>"; };
+		E87BC87970974C3D480C734A /* RoleService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoleService.swift; sourceTree = "<group>"; };
+		EF3FF3AB07791C5F251EC2C3 /* CoachTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachTabView.swift; sourceTree = "<group>"; };
+		F8CF326632DC026448F11B12 /* MyStatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyStatsView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		518409BE721CA2B626322B60 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				197E1EDC3C655C8118C28E1A /* AuthSession.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		73405C97DC50EB530720AE6D /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				EF3FF3AB07791C5F251EC2C3 /* CoachTabView.swift */,
+				55DF053C6DE51489EFF58200 /* GpsMatchingView.swift */,
+				913742BB3BC1193852122922 /* GpsUploadView.swift */,
+				769369481024685E4B83A8A4 /* LoginView.swift */,
+				A5F172B5822A5D9580A2B454 /* MainView.swift */,
+				F8CF326632DC026448F11B12 /* MyStatsView.swift */,
+				6CDF9584C0FF943EF50C85A2 /* RootView.swift */,
+				CAAE7BA71C860FC4EBDDBD58 /* SessionInputView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		803EE7B0CDBDA940E9CD6F0D /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				4AF151B1ED97F648A4513A20 /* BackgroundSyncScheduler.swift */,
+				610093236B201576C953717A /* GpsCsvParser.swift */,
+				A1F7BE803917853A8850C401 /* HealthKitService.swift */,
+				E278D353410FF34E7C3C542A /* MappingCache.swift */,
+				6959A6C381F68786BF5F3EBA /* PlayerStatsService.swift */,
+				2C56AA1C8AE9DB93CCB4A7AA /* PushService.swift */,
+				E87BC87970974C3D480C734A /* RoleService.swift */,
+				C6AA221EFFE6F99070A8F32F /* SessionInputService.swift */,
+				A6429859C518A2FF5294C98D /* SupabaseAuth.swift */,
+				8F7DCF1E6BA8719A63822FEB /* SyncService.swift */,
+				60870B37265C75E5A11DCFEF /* TeamRosterService.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		954393F2AE87A0B31044A9DA /* StriveSync */ = {
+			isa = PBXGroup;
+			children = (
+				87214D1521D16BCB35A7C2DA /* AppDelegate.swift */,
+				CE831F398D2D1AD4B92DB0B1 /* Assets.xcassets */,
+				BBD3EDD2B8288AD3A447750A /* Config.swift */,
+				CFF14E292E0A62AF30801210 /* StriveSyncApp.swift */,
+				518409BE721CA2B626322B60 /* Models */,
+				803EE7B0CDBDA940E9CD6F0D /* Services */,
+				73405C97DC50EB530720AE6D /* Views */,
+			);
+			path = StriveSync;
+			sourceTree = "<group>";
+		};
+		9549FEC608B9CE310D78304C = {
+			isa = PBXGroup;
+			children = (
+				954393F2AE87A0B31044A9DA /* StriveSync */,
+				E44183A294701FF578629AF1 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		E44183A294701FF578629AF1 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				432980909A0C242C609F132B /* StriveSync.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		E25B2F4CE35B11AC0694AAA7 /* StriveSync */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0D45E588485643D30D25C3C9 /* Build configuration list for PBXNativeTarget "StriveSync" */;
+			buildPhases = (
+				14CC7C7E4C27551FFC76C186 /* Sources */,
+				FB84C5CB3F5663A8D6825A3D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = StriveSync;
+			packageProductDependencies = (
+			);
+			productName = StriveSync;
+			productReference = 432980909A0C242C609F132B /* StriveSync.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		97852196FA13E106FE031CE2 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					E25B2F4CE35B11AC0694AAA7 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = C3FA1A60BE680C44F107E05F /* Build configuration list for PBXProject "StriveSync" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 9549FEC608B9CE310D78304C;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = E44183A294701FF578629AF1 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				E25B2F4CE35B11AC0694AAA7 /* StriveSync */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		FB84C5CB3F5663A8D6825A3D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				00D9FACADCAF05B2F6E332E9 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		14CC7C7E4C27551FFC76C186 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9A91816F1F611E990ABE2E97 /* AppDelegate.swift in Sources */,
+				FD7C40DFAF9F571C30B78E35 /* AuthSession.swift in Sources */,
+				8618705C895AA8689D77FC30 /* BackgroundSyncScheduler.swift in Sources */,
+				1624305356D7ADF228B8C3BC /* CoachTabView.swift in Sources */,
+				8053D1FD8940B14E13044B59 /* Config.swift in Sources */,
+				E99986AEC12A3712E97055A5 /* GpsCsvParser.swift in Sources */,
+				AA61B9C5D4846946CA8E1BCE /* GpsMatchingView.swift in Sources */,
+				79CC7D9A853F94CC3C1A06C6 /* GpsUploadView.swift in Sources */,
+				1EBD3B09859494E8902B4F33 /* HealthKitService.swift in Sources */,
+				07BE9782F289103AAB9879E7 /* LoginView.swift in Sources */,
+				1C833C5DFEEE36B665A3155F /* MainView.swift in Sources */,
+				6114DF2F4FFF5B845718AD46 /* MappingCache.swift in Sources */,
+				71D648CB9C2E53CA97C449DC /* MyStatsView.swift in Sources */,
+				AD7C36F1DAF174807E2C257E /* PlayerStatsService.swift in Sources */,
+				162132D4693E4C6E6AC3FBF6 /* PushService.swift in Sources */,
+				DE1B0E76E533074EC2BEAD0F /* RoleService.swift in Sources */,
+				3A5DEB31163DB6E8E1FF8209 /* RootView.swift in Sources */,
+				AA0B820A6EC96FA6DCC0EAC6 /* SessionInputService.swift in Sources */,
+				23DC4C00B2679C156ADFE2D4 /* SessionInputView.swift in Sources */,
+				334B40ACC8DFB3DCA8FD91F6 /* StriveSyncApp.swift in Sources */,
+				C332D3A123BCF1909C5004BA /* SupabaseAuth.swift in Sources */,
+				8A39E0AD80B8B76A9196D0BE /* SyncService.swift in Sources */,
+				EF03A6212D1B39AEF009F3D0 /* TeamRosterService.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		5870411AB0E18C25D7377030 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 7;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.9;
+			};
+			name = Release;
+		};
+		89AEFC64B681AD0EB8F2EDD2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = StriveSync/StriveSync.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = TPPUDML9SA;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = StriveSync/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.sitng13.StriveSync2026;
+				PRODUCT_NAME = StriveSync;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		E2E0D08150903F9C125D4C02 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = StriveSync/StriveSync.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = TPPUDML9SA;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = StriveSync/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.sitng13.StriveSync2026;
+				PRODUCT_NAME = StriveSync;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		F5EE4C9559D5F55621C3A9F8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 7;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.9;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		0D45E588485643D30D25C3C9 /* Build configuration list for PBXNativeTarget "StriveSync" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E2E0D08150903F9C125D4C02 /* Debug */,
+				89AEFC64B681AD0EB8F2EDD2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		C3FA1A60BE680C44F107E05F /* Build configuration list for PBXProject "StriveSync" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F5EE4C9559D5F55621C3A9F8 /* Debug */,
+				5870411AB0E18C25D7377030 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 97852196FA13E106FE031CE2 /* Project object */;
+}

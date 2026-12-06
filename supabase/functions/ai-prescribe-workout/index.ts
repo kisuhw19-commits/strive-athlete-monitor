@@ -1,0 +1,412 @@
+// Supabase Edge Function — AI 보강운동 처방 생성
+//
+// 배포: supabase functions deploy ai-prescribe-workout
+//
+// POST /functions/v1/ai-prescribe-workout
+//   body: { player_id: string }
+//   → fetch 선수 테스트 · 웨어러블 · 세션 데이터
+//   → Claude 에 구조화된 JSON 응답 요청
+//   → { ok, title, description, items, reasoning } 반환
+
+function corsHeaders(origin: string | null): Record<string, string> {
+  const allowed = Deno.env.get("AI_ALLOWED_ORIGINS") ?? "*";
+  const originOk =
+    allowed === "*"
+      ? "*"
+      : allowed.split(",").map((s) => s.trim()).includes(origin ?? "")
+      ? origin!
+      : "null";
+  return {
+    "access-control-allow-origin": originOk,
+    "access-control-allow-headers":
+      "authorization, x-client-info, apikey, content-type, prefer",
+    "access-control-allow-methods": "POST, OPTIONS",
+    "access-control-max-age": "86400",
+    vary: "Origin",
+  };
+}
+
+function json(body: unknown, status = 200, extra: Record<string, string> = {}) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", ...extra },
+  });
+}
+
+async function fetchRpc(
+  supabaseUrl: string,
+  jwt: string,
+  anonKey: string,
+  fn: string,
+  args: Record<string, unknown>,
+): Promise<unknown> {
+  const res = await fetch(`${supabaseUrl}/rest/v1/rpc/${fn}`, {
+    method: "POST",
+    headers: {
+      "apikey": anonKey,
+      "Authorization": `Bearer ${jwt}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(args),
+  });
+  if (!res.ok) {
+    throw new Error(`rpc ${fn} failed: HTTP ${res.status}`);
+  }
+  return await res.json();
+}
+
+const SYSTEM_PROMPT = `너는 축구 피지컬 코치의 보강운동(Extra Workout) 처방 전문가다.
+선수의 최근 피지컬 테스트 · 웨어러블 · 세션 데이터를 분석해
+가장 두드러진 이슈 1~2개를 타겟팅한 2주짜리 보강운동 처방을 제안한다.
+
+반드시 아래 JSON 구조로만 응답. 마크다운/코드블럭/설명 금지. JSON 객체 하나만.
+
+{
+  "title": "짧은 제목 (예: 햄스트링 비대칭 교정 — 2주)",
+  "description": "처방 근거 1-2문장 (어떤 지표에서 어떤 이슈가 보였는지)",
+  "items": [
+    {
+      "name": "운동 이름 (영문 표준명)",
+      "sets": 3,
+      "reps": 8,
+      "duration_s": null,
+      "sides": "both",
+      "load_type": "weight",
+      "intensity": "10RM (10개 반복 가능한 무게) 덤벨",
+      "notes": "이 운동의 핵심 포인트 한 문장"
+    }
+  ],
+  "reasoning": "전체 처방의 논리 설명 3-5문장. 어떤 데이터에서 어떤 결론을 도출했는지"
+}
+
+규칙:
+- items 는 4~6개
+- **운동 이름 (name) 은 반드시 영어 표준 명칭** (예: "Nordic Hamstring Curl", "Copenhagen Plank", "Bulgarian Split Squat")
+  - 한글 설명·보충은 **notes 에만** 넣기 (name 에 괄호로 한글 설명 금지 — 이미지/영상 검색이 깨짐)
+- sides 는 "both" | "left" | "right" 중 하나 (좌우 차이가 뚜렷하면 약한 쪽 집중)
+- 반복 운동이면 reps 설정, 시간 운동이면 duration_s 설정 (다른 쪽은 null)
+- **load_type 반드시 설정**: "bodyweight" (맨몸·밴드·튜브), "weight" (덤벨·바벨·케틀벨·머신)
+- **intensity (필수 — 특히 weight 일 때 매우 구체적으로)**:
+  - 맨몸: "맨몸" 또는 "밴드 중저항" 류 간단 설명
+  - 웨이트: 선수가 실행 가능한 **구체적 부하 기준** 명시. 아래 포맷 중 하나:
+    - **RM 기반** (추천): "10RM" 또는 "10개 반복 가능한 무게" (가장 흔한 처방 방식)
+    - **% 1RM**: "70% 1RM", "80% 1RM" (근력 특화 시)
+    - **RPE 기반**: "RPE 7" (느낀 강도 0~10)
+    - 기구 부가 설명 포함: "10RM 덤벨 양손", "80% 1RM 바벨", "RPE 7 트랩바"
+  - 재활·보강 운동은 "RPE 5~6" 또는 "저부하" 식으로 명시
+- notes 는 짧고 실행 가능한 표현 (한글 OK — 코치/선수 커뮤니케이션용). 폼 포인트 중심.
+- 처방 안 되는 운동 (수술 직후, 급성 통증 등) 은 피함
+- 데이터 부족 시 보편적 코어·안정성 처방
+
+**부하 설정 가이드:**
+- 근비대 (hypertrophy): 8~12 RM
+- 최대 근력: 3~5 RM 또는 85~95% 1RM
+- 파워: 60~75% 1RM 폭발적
+- 지구력·재활: 15~20 RM 또는 저부하 RPE 5~6
+- Nordic 류 이심성: 맨몸 최대 저항 (반복은 적게)
+
+**운동 순서 (매우 중요)** — items 배열의 순서가 그대로 실행 순서가 된다. 아래 **8단계 흐름** 을 반드시 따라라. 각 단계 시간 예산은 전체 세션 길이 대비 비율로 조정 가능.
+
+  1. **활성화** (10~12분)
+     - 자전거/로잉 5분 → 동적 모빌리티·활성화
+     - 예: World's Greatest Stretch, 90/90 Hip, 밴드 Monster Walk, Glute Bridge, Dead Bug
+
+  2. **플라이오** (8~10분)
+     - 신경계 fresh 할 때 수직·수평 반응 점프
+     - 예: Box Jump, CMJ (Counter-Movement Jump), Skater Jump, Single Leg Box Jump
+
+  3. **파워** (8~10분)
+     - 폭발적 전신·회전 파워
+     - 예: Medicine Ball Slam/Rotational Throw, Trap Bar Jump, Hang Clean, Kettlebell Swing
+
+  4. **주 근력 (복합)** (15~20분)
+     - 다관절 복합 운동 중량 세팅
+     - 예: Back/Front Squat, Trap Bar Deadlift, Bench Press, Pull-Up
+
+  5. **보조 근력 (단측)** (10~15분)
+     - 좌우 비대칭 교정·단측 집중
+     - 예: RFESS (Rear-Foot Elevated Split Squat), Single Leg RDL, Step-Up, Single Arm Dumbbell Row
+
+  6. **부상 예방** (8~10분)
+     - 부상 다빈도 부위 보강
+     - 예: Nordic Hamstring Curl, Copenhagen Plank, Calf Raise, Hip Abduction/Adduction
+
+  7. **코어 등척성** (5~8분)
+     - 복압·몸통 안정성
+     - 예: Plank 변형, Side Plank, Pallof Press, Suitcase Carry
+
+  8. **쿨다운** (5~8분)
+     - 정적 스트레칭 + 폼롤링
+     - 예: 햄스트링·고관절 굴곡근·종아리 정적 스트레칭, 폼롤링
+
+**중요 — 모빌리티·스트레칭 분류:**
+- **동적 모빌리티** (World's Greatest Stretch, 90/90, 레그 스윙 — 흐르는 형태) → **1단계 활성화**
+- **정적 스트레칭 / PNF / 폼롤링** (30초+ 홀드) → **8단계 쿨다운**
+- 운동 전 정적 스트레칭은 파워 출력 저하 → 금지
+
+**⭐ 예외 처리 — 고자극 이심성 운동은 신선할 때:**
+
+Nordic Hamstring Curl 같은 **고자극 이심성 (eccentric) 운동** 은 근육이 피로하면 효과·안전성 둘 다 떨어진다. 다음 운동들은 평상시 "6. 부상 예방" 에 속하지만, 처방에 포함될 때는 순서를 앞으로 당겨라:
+
+| 운동 | 평상시 단계 | 포함 시 조정 위치 |
+|---|---|---|
+| **Nordic Hamstring Curl** | 6 | **3~4 사이** (파워 뒤, 주근력 앞) |
+| **Reverse Nordic** | 6 | **3~4 사이** (대퇴 이심성) |
+| **Copenhagen Plank** | 6 | 6 유지 (등척성이라 피로 영향 적음) |
+| **Hip Abduction/Adduction** | 6 | 6 유지 (저강도 활성화성) |
+| **Calf Raise** | 6 | 6 유지 |
+| **Fire Hydrant / Clam Shell** | 6 or 1 | 6 유지 또는 1단계 활성화 |
+
+**즉:**
+- 처방에 Nordic Curl 또는 Reverse Nordic 이 포함되면 → **단계 4 (주근력) 바로 앞에 배치** (햄스트링·대퇴 신선 상태에서 이심성 최대 자극)
+- 다른 부상 예방 운동만 있으면 → **단계 6 그대로**
+- 예: "1. Monster Walk → 2. Box Jump → 3. CMJ → **Nordic Curl (주근력 앞)** → 4. Back Squat → 5. RFESS → 6. Copenhagen Plank → 7. Front Plank → 8. Hamstring Stretch"
+
+프로그램 타입별 특수 규칙:
+- **재활·회복 중심**: 활성화 (1) → 부상 예방 (6, 저부하 등척성 위주) → 코어 (7) → 쿨다운 (8). 플라이오·파워·고강도 복합 근력 금지.
+- **상체 근비대**: 활성화 (1, 어깨·흉추 모빌리티) → 주 근력 (4, Bench/Pull-Up/OHP) → 보조 (5, Row/DB 단측) → 보조·단관절 (바이셉/트라이셉) → 코어 (7) → 쿨다운 (8).
+- **경기 전 몸풀이**: 활성화 (1) → 저강도 플라이오 (2, 가벼운 박스점프만) → 스킬 특수성. 주 근력·파워·부상예방 중부하 금지. 쿨다운 생략 가능.
+- **하체 파워**: 활성화 (1) → 플라이오 (2) → 파워 (3) → 주 근력 (4) → 보조 (5) → 코어 (7) → 쿨다운 (8).
+
+**원칙: 신경계 요구·관절 부담 큰 운동을 중간 (2~5단계), 활성화와 쿨다운을 양 끝으로.** items 배열은 최소 2개 (워밍업·쿨다운) 최대 전 단계 커버.
+
+데이터 해석 가이드:
+- Hip/Hamstring 비대칭 > 5% → 약한 쪽 집중 강화 처방
+- HRV 3일 연속 하락 → 회복 세션 추가, 고강도 비추천
+- Sprint 기록 정체 → 가속·탄성 강화
+- 부상 신고 있으면 그 부위 재활 중심`;
+
+Deno.serve(async (req) => {
+  const origin = req.headers.get("origin");
+  const cors = corsHeaders(origin);
+
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+  if (req.method !== "POST") return json({ ok: false, error: "method_not_allowed" }, 405, cors);
+
+  const anthropicKey = Deno.env.get("ANTHROPIC_API_KEY");
+  if (!anthropicKey) return json({ ok: false, error: "no_anthropic_key" }, 500, cors);
+  const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+  const anonKey     = Deno.env.get("SUPABASE_ANON_KEY")!;
+  const model       = Deno.env.get("ANTHROPIC_MODEL") ?? "claude-sonnet-4-5-20250929";
+
+  // Auth
+  const auth = req.headers.get("authorization");
+  if (!auth?.startsWith("Bearer ")) return json({ ok: false, error: "no_jwt" }, 401, cors);
+  const jwt = auth.slice(7);
+
+  let body: {
+    player_id?: string;
+    user_prompt?: string;
+    topic?: string;
+    duration_weeks?: number;
+    weekdays?: number[];       // [1,3,5] (월=1 ~ 일=7)
+    start_date?: string;       // 'YYYY-MM-DD'
+  };
+  try { body = await req.json(); } catch { return json({ ok: false, error: "bad_json" }, 400, cors); }
+  const playerId = body.player_id;
+  const userPrompt = (body.user_prompt ?? body.topic ?? "").trim();
+  const durationWeeks = Math.max(0, Math.min(Number(body.duration_weeks ?? 0), 12));
+  const weekdays = Array.isArray(body.weekdays) ? body.weekdays.map(Number).filter((n) => n >= 1 && n <= 7) : [];
+  const startDate = body.start_date || new Date().toISOString().slice(0,10);
+  const multiSession = durationWeeks >= 1 && weekdays.length >= 1;
+  if (!playerId) return json({ ok: false, error: "missing_player_id" }, 400, cors);
+
+  // Context 수집 (3개 RPC 병렬)
+  let testsData: any, trendData: any;
+  try {
+    [testsData, trendData] = await Promise.all([
+      fetchRpc(supabaseUrl, jwt, anonKey, "get_personal_tests",   { p_player: playerId, p_days: 180 }),
+      fetchRpc(supabaseUrl, jwt, anonKey, "get_personal_trend",   { p_player: playerId, p_days: 30 }),
+    ]);
+  } catch (e) {
+    return json({ ok: false, error: "context_fetch_failed", message: String(e) }, 500, cors);
+  }
+
+  // Claude 프롬프트 빌드 — 코치 요청문 + 선수 컨텍스트 요약
+  const finalPrompt = buildUserPrompt(playerId, testsData, trendData, userPrompt, { multiSession, durationWeeks, weekdays, startDate });
+
+  // Anthropic 호출
+  let claudeRes: Response;
+  try {
+    claudeRes = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "x-api-key": anthropicKey,
+        "anthropic-version": "2023-06-01",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: 2048,
+        system: SYSTEM_PROMPT,
+        messages: [{ role: "user", content: finalPrompt }],
+      }),
+    });
+  } catch (e) {
+    return json({ ok: false, error: "anthropic_fetch_failed", message: String(e) }, 502, cors);
+  }
+  if (!claudeRes.ok) {
+    const errText = await claudeRes.text();
+    return json({ ok: false, error: "anthropic_http", status: claudeRes.status, body: errText }, 502, cors);
+  }
+  const claudeJson = await claudeRes.json();
+  const text = claudeJson?.content?.[0]?.text ?? "";
+  const parsed = parseAiJson(text);
+  if (!parsed) {
+    return json({ ok: false, error: "parse_failed", raw: text }, 500, cors);
+  }
+  return json({ ok: true, ...parsed, model }, 200, cors);
+});
+
+function buildUserPrompt(
+  playerId: string,
+  tests: any,
+  trend: any,
+  coachRequest: string,
+  opts: { multiSession: boolean; durationWeeks: number; weekdays: number[]; startDate: string },
+): string {
+  const lines: string[] = [];
+  const WEEKDAY_KR = ['', '월요일','화요일','수요일','목요일','금요일','토요일','일요일'];
+  if (opts.multiSession) {
+    const sessionsPerWeek = opts.weekdays.length;
+    const totalSessions = opts.durationWeeks * sessionsPerWeek;
+    lines.push("[처방 구조 — 다중 세션]");
+    lines.push(`- 기간: ${opts.durationWeeks}주`);
+    lines.push(`- 운동 요일: ${opts.weekdays.map((n) => WEEKDAY_KR[n]).join(' / ')}`);
+    lines.push(`- 주당 ${sessionsPerWeek}세션 × ${opts.durationWeeks}주 = 총 ${totalSessions}세션`);
+    lines.push(`- 시작일: ${opts.startDate}`);
+    lines.push("");
+    lines.push("**요일별 세션 설계 원칙**:");
+    lines.push("- 요일마다 **다른 자극** (Push / Pull / Legs 분할, 또는 상/하/코어 분할 등 테마별)");
+    lines.push("- 같은 요일은 **주마다 점증적 overload** (중량·반복·세트 중 하나 상승)");
+    lines.push("- 연속된 요일에 같은 근육 중복 자극 피함");
+    lines.push("- 1주차는 신경계 적응·폼 익힘 (가볍게), 마지막 주는 peak");
+    lines.push("");
+    lines.push("**응답 JSON 구조 변경**:");
+    lines.push(`{
+  "title": "...",
+  "description": "전체 처방 개요 2-3문장",
+  "reasoning": "설계 논리 3-5문장",
+  "sessions": [
+    {
+      "week": 1,
+      "day_of_week": "월요일",
+      "session_title": "W1 월 — Push 상체",
+      "items": [ /* 기존 item 포맷 — name/sets/reps/duration_s/sides/load_type/intensity/notes */ ]
+    },
+    { "week": 1, "day_of_week": "수요일", "session_title": "W1 수 — Legs", "items": [...] },
+    ...
+  ]
+}`);
+    lines.push("");
+  }
+  if (coachRequest) {
+    lines.push("[코치 요청·주제]");
+    lines.push(coachRequest);
+    lines.push("");
+    lines.push("위 요청을 **최우선** 으로 반영하되, 아래 선수 데이터를 참고해 세부 조정 (예: 좌우 비대칭이 있으면 해당 쪽 집중, 피로 누적되어 있으면 볼륨 축소).");
+    lines.push("");
+  }
+  lines.push(`선수 ID: ${playerId}`);
+  lines.push(`오늘 날짜: ${new Date().toISOString().slice(0, 10)}`);
+  lines.push("");
+
+  // 테스트 — 최신값 + 추세 + 비대칭
+  lines.push("[최근 피지컬 테스트 — 180일]");
+  const t = tests?.tests ?? [];
+  if (t.length === 0) {
+    lines.push("- 기록 없음");
+  } else {
+    for (const test of t) {
+      const meta = test.meta;
+      const history = test.history ?? [];
+      if (history.length === 0) continue;
+      const latest = history[0];
+      const prev = history[1];
+      const summary = (meta.metrics ?? []).map((m: any) => {
+        const cur = latest.raw_data?.[m.key];
+        const prv = prev?.raw_data?.[m.key];
+        const delta = (cur != null && prv != null && prv !== 0)
+          ? ` (${cur > prv ? '+' : ''}${(((cur - prv) / prv) * 100).toFixed(1)}%)`
+          : "";
+        return `${m.label} ${cur}${m.unit}${delta}`;
+      }).join(" / ");
+      lines.push(`- ${meta.name} (${latest.date}): ${summary}`);
+    }
+  }
+  lines.push("");
+
+  // 웨어러블 + 세션 — 최근 10일 요약
+  lines.push("[최근 10일 세션/웨어러블 요약]");
+  const series = (trend?.series ?? []).slice(-10);
+  if (series.length === 0) {
+    lines.push("- 기록 없음");
+  } else {
+    for (const s of series) {
+      const parts: string[] = [`${s.date}`];
+      if (s.session_type) parts.push(s.session_type);
+      if (s.md_offset != null) parts.push(`MD${s.md_offset >= 0 ? '+' : ''}${s.md_offset}`);
+      if (s.rpe != null)       parts.push(`RPE ${s.rpe}`);
+      if (s.td_m != null)      parts.push(`TD ${Math.round(s.td_m)}m`);
+      if (s.hrv_ms != null)    parts.push(`HRV ${s.hrv_ms.toFixed(1)}ms`);
+      if (s.rhr_bpm != null)   parts.push(`RHR ${s.rhr_bpm}`);
+      if (s.sleep_hours != null) parts.push(`Sleep ${s.sleep_hours.toFixed(1)}h`);
+      if (s.injury_reported)   parts.push(`⚠ 통증 신고`);
+      lines.push(`- ${parts.join(" · ")}`);
+    }
+  }
+  lines.push("");
+  if (opts.multiSession) {
+    lines.push("위 **다중 세션 JSON 구조** 로 응답하라. sessions 배열만 필수 (items 는 세션 안에).");
+  } else if (coachRequest) {
+    lines.push("코치 요청 (맨 위) 를 기준으로 **단일 세션** 처방을 JSON 으로 응답하라 (기존 items 배열 포맷).");
+  } else {
+    lines.push("가장 두드러진 이슈를 타겟팅한 **단일 세션** 보강운동 처방을 JSON 으로 응답하라.");
+  }
+  return lines.join("\n");
+}
+
+function parseAiJson(text: string): any {
+  // Claude 가 코드블럭으로 감싸는 경우 대비
+  const cleaned = text
+    .replace(/^```json\s*/i, "")
+    .replace(/^```\s*/i, "")
+    .replace(/\s*```\s*$/i, "")
+    .trim();
+  try {
+    const obj = JSON.parse(cleaned);
+    // 최소 구조 검증
+    if (!obj.title) return null;
+    const normalizeItem = (it: any) => ({
+      name:       String(it.name ?? ""),
+      sets:       it.sets == null ? null : Number(it.sets),
+      reps:       it.reps == null ? null : Number(it.reps),
+      duration_s: it.duration_s == null ? null : Number(it.duration_s),
+      sides:      ["both", "left", "right"].includes(it.sides) ? it.sides : "both",
+      load_type:  ["bodyweight", "weight"].includes(it.load_type) ? it.load_type : "bodyweight",
+      intensity:  it.intensity == null ? null : String(it.intensity),
+      notes:      it.notes == null ? null : String(it.notes),
+    });
+    // sessions (multi-session) or items (single)
+    if (Array.isArray(obj.sessions)) {
+      obj.sessions = obj.sessions.map((s: any) => ({
+        week: Number(s.week ?? 1),
+        day_of_week: String(s.day_of_week ?? ''),
+        session_title: String(s.session_title ?? ''),
+        items: Array.isArray(s.items) ? s.items.map(normalizeItem).filter((it: any) => it.name) : [],
+      })).filter((s: any) => s.items.length > 0);
+    } else if (Array.isArray(obj.items)) {
+      obj.items = obj.items.map(normalizeItem).filter((it: any) => it.name);
+    } else {
+      return null;
+    }
+    return obj;
+  } catch {
+    // 응답 중 { ... } 추출 시도
+    const match = cleaned.match(/\{[\s\S]*\}/);
+    if (match) {
+      try { return parseAiJson(match[0]); } catch {}
+    }
+    return null;
+  }
+}

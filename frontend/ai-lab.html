@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Strive · AI Lab (학습 워크벤치)</title>
+
+  <script>
+    window.STRIVE_SUPABASE_URL = 'https://zxmminqdsmyoafpudtqr.supabase.co';
+    window.STRIVE_SUPABASE_ANON_KEY = 'sb_publishable__KqWDcJ_3-PIhwHIm6OzHg_9R2Fb6O5';
+    window.STRIVE_AI_ENDPOINT = window.STRIVE_SUPABASE_URL + '/functions/v1/ai-query';
+  </script>
+  <script type="module" src="./auth-client.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.11/dist/purify.min.js"></script>
+
+  <style>
+    :root {
+      --slate-900:#0F172A; --slate-800:#1E293B; --slate-700:#334155;
+      --slate-500:#64748B; --slate-400:#94A3B8; --slate-300:#CBD5E1;
+      --slate-100:#F1F5F9; --slate-50:#F8FAFC;
+      --blue-500:#3B82F6; --blue-50:#EFF6FF;
+      --emerald:#10B981; --emerald-50:#ECFDF5;
+      --amber:#F59E0B;  --red:#EF4444;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin:0; padding:0; background:#ECEEF1;
+      font-family:-apple-system, BlinkMacSystemFont, 'Pretendard', 'Apple SD Gothic Neo', Arial, sans-serif;
+      color: var(--slate-900); -webkit-font-smoothing:antialiased;
+    }
+    a { color: var(--blue-500); text-decoration: none; }
+
+    .app { display: grid; grid-template-columns: 340px 1fr; min-height: 100vh; }
+    @media (max-width: 1024px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar { position: static; width: auto; border-right: none; border-bottom: 1px solid var(--slate-300); max-height: 300px; }
+    }
+
+    /* Sidebar — history */
+    .sidebar {
+      background: white; border-right: 1px solid var(--slate-300);
+      position: sticky; top: 0; max-height: 100vh; overflow-y: auto;
+    }
+    .sidebar-head {
+      padding: 16px 18px; border-bottom: 1px solid var(--slate-200, #E2E8F0);
+      position: sticky; top: 0; background: white; z-index: 1;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand .logo {
+      width: 32px; height: 32px; border-radius: 8px; background: var(--slate-900);
+      color: white; display: flex; align-items: center; justify-content: center; font-weight: 700;
+    }
+    .brand .name { font-weight: 700; font-size: 15px; }
+    .brand .sub { font-size: 11px; color: var(--slate-500); margin-top: 2px; }
+    .refresh-btn {
+      margin-top: 10px; width: 100%; padding: 6px 10px; border-radius: 6px;
+      border: 1px solid var(--slate-300); background: var(--slate-50); cursor: pointer; font-size: 12px;
+    }
+    .refresh-btn:hover { background: var(--slate-100); }
+
+    .history-list { padding: 8px; }
+    .history-item {
+      padding: 10px 12px; margin-bottom: 6px; border-radius: 8px;
+      cursor: pointer; border: 1px solid transparent; transition: all .12s;
+    }
+    .history-item:hover { background: var(--slate-50); }
+    .history-item.selected { background: #EFF6FF; border-color: var(--blue-500); }
+    .history-item .q { font-size: 12.5px; color: var(--slate-900); font-weight: 500;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .history-item .meta { font-size: 10.5px; color: var(--slate-500); margin-top: 4px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .history-item .pill {
+      font-size: 9.5px; padding: 1px 6px; border-radius: 999px; font-weight: 500;
+    }
+    .pill-tool  { background: #F1F5F9; color: var(--slate-700); }
+    .pill-iter  { background: #FFF7ED; color: #9A3412; }
+    .pill-good  { background: #DCFCE7; color: #166534; }
+    .pill-bad   { background: #FEE2E2; color: #991B1B; }
+    .pill-mid   { background: #FEF9C3; color: #854D0E; }
+    .pill-none  { background: #F1F5F9; color: var(--slate-500); }
+
+    /* Main */
+    .main { padding: 24px 32px 48px; max-width: 1200px; }
+    .page-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 18px; }
+    .page-head h1 { font-size: 22px; margin: 0; letter-spacing: -0.01em; }
+    .page-head .hint { font-size: 12.5px; color: var(--slate-500); }
+
+    .card {
+      background: white; border-radius: 12px; padding: 20px 22px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03); margin-bottom: 18px;
+    }
+    .card h2 { font-size: 15px; margin: 0 0 12px; color: var(--slate-700); font-weight: 600; }
+    .card h2 .tag { font-size: 11px; color: var(--slate-500); font-weight: 400; margin-left: 6px; }
+
+    label { display: block; font-size: 12.5px; color: var(--slate-600, #475569); margin-bottom: 6px; font-weight: 500; }
+    input[type="text"], textarea, select {
+      width: 100%; padding: 9px 12px; border: 1px solid var(--slate-300); border-radius: 8px;
+      font-size: 14px; font-family: inherit; outline: none; background: white;
+    }
+    input[type="text"]:focus, textarea:focus, select:focus {
+      border-color: var(--blue-500); box-shadow: 0 0 0 3px rgba(59,130,246,0.12);
+    }
+    textarea { resize: vertical; min-height: 60px; }
+
+    .ask-form .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px; }
+    .ask-form .question-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; }
+    .toggle-row { display: flex; gap: 14px; align-items: center; font-size: 12px; color: var(--slate-600, #475569); margin-top: 8px; }
+    .toggle-row label { display: flex; align-items: center; gap: 6px; margin: 0; cursor: pointer; }
+
+    .btn-primary {
+      padding: 10px 18px; background: var(--slate-900); color: white; border: none; border-radius: 8px;
+      font-weight: 600; cursor: pointer; font-size: 14px;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--slate-800); }
+    .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-secondary {
+      padding: 7px 14px; border-radius: 6px; border: 1px solid var(--slate-300); background: white;
+      cursor: pointer; font-size: 12.5px; color: var(--slate-700);
+    }
+    .btn-secondary:hover { background: var(--slate-50); }
+
+    .status-line {
+      font-size: 12px; color: var(--slate-500); padding: 8px 12px; background: var(--slate-50);
+      border-radius: 6px; margin: 10px 0;
+    }
+    .status-line.error { color: #991B1B; background: #FEF2F2; }
+
+    .answer {
+      padding: 16px 18px; background: linear-gradient(90deg, #F0F9FF 0%, #ECFDF5 100%);
+      border: 1px solid #93C5FD; border-radius: 10px; font-size: 14px; line-height: 1.6;
+      color: var(--slate-900);
+    }
+    .answer > :first-child { margin-top: 0; }
+    .answer > :last-child { margin-bottom: 0; }
+    .answer h3, .answer h4 { margin: 14px 0 6px; font-weight: 700; }
+    .answer table { width: 100%; border-collapse: collapse; margin: 10px 0; background: rgba(255,255,255,0.7); font-size: 13.5px; }
+    .answer th, .answer td { padding: 7px 10px; text-align: left; border-bottom: 1px solid rgba(100,116,139,0.25); }
+    .answer th { background: rgba(30,41,59,0.06); font-weight: 600; }
+    .answer code { background: rgba(15,23,42,0.08); padding: 1px 6px; border-radius: 4px; font-size: 12.5px; font-family: ui-monospace, Menlo, monospace; }
+    .answer pre { background: var(--slate-900); color: #E2E8F0; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: 12px; margin: 10px 0; }
+    .answer pre code { background: transparent; padding: 0; color: inherit; }
+    .answer blockquote { margin: 10px 0; padding: 8px 14px; border-left: 3px solid var(--blue-500); background: rgba(59,130,246,0.08); border-radius: 0 6px 6px 0; }
+    .answer ul, .answer ol { padding-left: 20px; margin: 8px 0; }
+
+    .tool-calls { font-size: 12.5px; color: var(--slate-600, #475569); margin-top: 12px; }
+    .tool-calls summary { cursor: pointer; padding: 4px 0; color: var(--slate-700); font-weight: 500; }
+    .tool-calls pre { background: var(--slate-900); color: #94A3B8; padding: 12px; border-radius: 8px; font-size: 11px; overflow-x: auto; margin-top: 6px; }
+
+    /* Annotation panel */
+    .rating-row { display: flex; gap: 8px; margin-bottom: 14px; }
+    .rating-btn {
+      flex: 1; padding: 10px; border: 2px solid var(--slate-300); background: white;
+      border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500;
+      transition: all 0.12s; display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .rating-btn:hover { background: var(--slate-50); }
+    .rating-btn.good.active { border-color: var(--emerald); background: #DCFCE7; color: #166534; }
+    .rating-btn.mid.active { border-color: var(--amber); background: #FEF9C3; color: #854D0E; }
+    .rating-btn.bad.active { border-color: var(--red); background: #FEE2E2; color: #991B1B; }
+
+    .ann-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+    .ann-full { margin-bottom: 12px; }
+    .save-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .save-hint { font-size: 11.5px; color: var(--slate-500); }
+
+    .annotation-done {
+      margin-left: 8px; font-size: 10.5px; padding: 2px 8px; border-radius: 999px;
+      background: var(--emerald-50); color: #166534; font-weight: 500;
+    }
+    .hidden { display: none !important; }
+    .muted { color: var(--slate-500); }
+
+    .empty-state {
+      padding: 40px 20px; text-align: center; color: var(--slate-500); font-size: 13px;
+    }
+
+    code.query-id {
+      font-family: ui-monospace, Menlo, monospace; font-size: 10.5px;
+      background: var(--slate-50); padding: 2px 6px; border-radius: 4px;
+      color: var(--slate-500);
+    }
+  </style>
+</head>
+<body>
+
+<div class="app">
+  <!-- SIDEBAR : HISTORY -->
+  <aside class="sidebar">
+    <div class="sidebar-head">
+      <div class="brand">
+        <div class="logo">S</div>
+        <div>
+          <div class="name">AI Lab</div>
+          <div class="sub">학습 워크벤치 · 질문 로그</div>
+        </div>
+      </div>
+      <button class="refresh-btn" id="refreshBtn" type="button">새로고침</button>
+    </div>
+    <div class="history-list" id="historyList">
+      <div class="empty-state">로딩 중…</div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <div class="page-head">
+      <div>
+        <h1>AI 쿼리 랩</h1>
+        <div class="hint">질문 → 응답 → 평가·수정 → 로그 축적. 다음 semantic 함수 후보를 여기서 발굴합니다.</div>
+      </div>
+      <div class="hint">
+        <span id="authChip"></span>
+        <a href="./coach-dashboard.html">코치 대시보드 →</a>
+      </div>
+    </div>
+
+    <!-- 질문 입력 -->
+    <section class="card">
+      <h2>1. 질문</h2>
+      <form class="ask-form" id="askForm">
+        <div class="row">
+          <div>
+            <label for="playerSelect">대상 선수</label>
+            <select id="playerSelect">
+              <option value="" selected>자동 추출 / 팀 전체 (추천)</option>
+              <option value="A-Minjun">A-Minjun</option>
+              <option value="B-Chanhee">B-Chanhee</option>
+              <option value="C-Jihoo">C-Jihoo</option>
+              <option value="D-Mongyu">D-Mongyu</option>
+              <option value="E-Woosung">E-Woosung</option>
+            </select>
+          </div>
+          <div>
+            <label for="roleSelect">역할</label>
+            <select id="roleSelect">
+              <option value="coach">coach</option>
+              <option value="player">player</option>
+              <option value="parent">parent</option>
+              <option value="medical">medical</option>
+            </select>
+          </div>
+        </div>
+        <label for="questionInput">자연어 질문</label>
+        <div class="question-row">
+          <input type="text" id="questionInput" maxlength="1000" placeholder="예: A-Minjun 오늘 뭐 했어? / 지난 7일 평균 이동거리 / 최근 3경기 HRV 추이" autocomplete="off" />
+          <button class="btn-primary" type="submit" id="askBtn">전송</button>
+        </div>
+        <div class="toggle-row">
+          <label><input type="checkbox" id="enableSql" /> 자유 SQL fallback 허용 (Text-to-SQL)</label>
+          <span class="muted">· <code class="query-id" id="pendingQueryId">(새 UUID)</code></span>
+        </div>
+      </form>
+    </section>
+
+    <!-- 응답 -->
+    <section class="card" id="answerCard">
+      <h2>2. AI 응답 <span class="tag" id="answerMeta">—</span></h2>
+      <div id="statusLine" class="status-line hidden"></div>
+      <div id="answerBox" class="answer hidden"></div>
+      <details class="tool-calls hidden" id="toolCallsDetails">
+        <summary>Tool calls · 디버그 (전체 SQL/결과 포함)</summary>
+        <pre id="toolCallsPre"></pre>
+      </details>
+      <div class="empty-state" id="answerEmpty">위에서 질문을 보내면 응답이 여기 표시됩니다.</div>
+    </section>
+
+    <!-- 평가/주석 -->
+    <section class="card" id="annotationCard">
+      <h2>3. 평가 · 기대한 답 <span class="tag" id="annotationStatus">(응답이 있어야 평가 가능)</span></h2>
+      <div id="annotationForm" class="hidden">
+        <label>평가</label>
+        <div class="rating-row">
+          <button type="button" class="rating-btn bad" data-rating="-1">👎 나쁨</button>
+          <button type="button" class="rating-btn mid" data-rating="0">😐 애매</button>
+          <button type="button" class="rating-btn good" data-rating="1">👍 좋음</button>
+        </div>
+
+        <div class="ann-row">
+          <div>
+            <label for="expectedTool">어떤 tool 이 쓰였어야?</label>
+            <select id="expectedTool">
+              <option value="">— (선택 안 함) —</option>
+              <option value="get_day_activity">get_day_activity (오늘/어제 요약)</option>
+              <option value="get_distance_stats">get_distance_stats (이동거리 통계)</option>
+              <option value="get_hrv_on_days_before_matches">get_hrv_on_days_before_matches (경기전 HRV)</option>
+              <option value="exec_readonly_sql">exec_readonly_sql (자유 SQL)</option>
+              <option value="__needed_new__">⚠️ 전용 새 tool 필요</option>
+              <option value="__none__">tool 없이 바로 답했어야 (일반 대화)</option>
+            </select>
+          </div>
+          <div>
+            <label for="annotatedBy">평가자 (선택)</label>
+            <input type="text" id="annotatedBy" placeholder="이름 또는 ID" maxlength="100" />
+          </div>
+        </div>
+
+        <div class="ann-full">
+          <label for="expectedAnswer">기대했던 답 (서술형)</label>
+          <textarea id="expectedAnswer" placeholder="예: RPE 5, gym 세션, 햄스트링 통증만 알려주면 됐어"></textarea>
+        </div>
+
+        <div class="ann-full">
+          <label for="notes">자유 메모</label>
+          <textarea id="notes" placeholder="예: 이 질문 자주 와요. / '오늘 뭐했어' 류는 get_day_activity 로 바로 가야 함."></textarea>
+        </div>
+
+        <div class="save-row">
+          <div class="save-hint">저장하면 `ai_query_log` 의 이 row (queryId) 가 업데이트됩니다. 재편집 가능.</div>
+          <button type="button" class="btn-primary" id="saveAnnBtn">평가 저장</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+(function () {
+  const AI_ENDPOINT = window.STRIVE_AI_ENDPOINT;
+  const ANON = window.STRIVE_SUPABASE_ANON_KEY;
+  function authHeaders() {
+    const jwt = window.STRIVE_USER_JWT;
+    return { apikey: ANON, Authorization: `Bearer ${jwt || ANON}` };
+  }
+  // 하위 호환 — 기존 코드가 참조하는 변수 (JWT 로드되면 교체됨)
+  const AUTH_HEADERS = { apikey: ANON, Authorization: `Bearer ${ANON}` };
+
+  // 현재 응답 context
+  let current = {
+    queryId: crypto.randomUUID(),
+    row: null, // history row 또는 방금 응답
+    rating: null,
+  };
+
+  function setPendingQueryId() {
+    current.queryId = crypto.randomUUID();
+    document.getElementById('pendingQueryId').textContent = current.queryId.slice(0, 8) + '…';
+  }
+  setPendingQueryId();
+
+  // ───── History load / render ─────
+  async function loadHistory() {
+    const list = document.getElementById('historyList');
+    list.innerHTML = '<div class="empty-state">로딩 중…</div>';
+    try {
+      const resp = await fetch(`${AI_ENDPOINT}/history?limit=30`, { headers: authHeaders() });
+      const j = await resp.json();
+      if (!j.ok) throw new Error(j.error || 'fetch_failed');
+      renderHistory(j.rows);
+    } catch (err) {
+      list.innerHTML = `<div class="empty-state">로드 실패: ${err.message}</div>`;
+    }
+  }
+
+  function renderHistory(rows) {
+    const list = document.getElementById('historyList');
+    if (!rows || rows.length === 0) {
+      list.innerHTML = '<div class="empty-state">아직 질문이 없어요.</div>';
+      return;
+    }
+    list.innerHTML = rows.map((r) => {
+      const tool = (r.tool_calls && r.tool_calls[0] && r.tool_calls[0].name) || '—';
+      const ratingPill =
+        r.rating === 1 ? '<span class="pill pill-good">👍</span>' :
+        r.rating === -1 ? '<span class="pill pill-bad">👎</span>' :
+        r.rating === 0 ? '<span class="pill pill-mid">😐</span>' :
+        r.annotated_at ? '<span class="pill pill-none">평가 없음</span>' : '';
+      const t = (r.created_at || '').slice(11, 16);
+      const iter = r.iterations != null ? `<span class="pill pill-iter">iter ${r.iterations}</span>` : '';
+      return `
+        <div class="history-item" data-id="${r.id}">
+          <div class="q">${escapeHtml(r.question)}</div>
+          <div class="meta">
+            <span>${t}</span>
+            <span class="pill pill-tool">${escapeHtml(tool)}</span>
+            ${iter}
+            ${ratingPill}
+          </div>
+        </div>
+      `;
+    }).join('');
+    for (const el of list.querySelectorAll('.history-item')) {
+      el.addEventListener('click', () => loadHistoryItem(el.dataset.id, rows));
+    }
+  }
+
+  function loadHistoryItem(id, rows) {
+    const row = rows.find((r) => r.id === id);
+    if (!row) return;
+    for (const el of document.querySelectorAll('.history-item')) {
+      el.classList.toggle('selected', el.dataset.id === id);
+    }
+    current.queryId = id;
+    current.row = row;
+    document.getElementById('pendingQueryId').textContent = id.slice(0, 8) + '…';
+    document.getElementById('questionInput').value = row.question;
+    if (row.player_id) document.getElementById('playerSelect').value = row.player_id;
+    if (row.role) document.getElementById('roleSelect').value = row.role;
+
+    // 응답 렌더
+    renderResponse({
+      finalText: row.final_text || '(응답 없음)',
+      toolCalls: row.tool_calls || [],
+      stopReason: row.stop_reason,
+      iterations: row.iterations,
+      usage: { input_tokens: row.input_tokens, output_tokens: row.output_tokens },
+      mode: row.mode || '—',
+      authContext: '(history)',
+    });
+
+    // 주석 폼 pre-fill
+    openAnnotationForm({
+      rating: row.rating,
+      expectedAnswer: row.expected_answer,
+      expectedTool: row.expected_tool,
+      notes: row.notes,
+      annotatedBy: row.annotated_by,
+      alreadyAnnotated: !!row.annotated_at,
+    });
+  }
+
+  function escapeHtml(s) {
+    if (s == null) return '';
+    return String(s).replace(/[&<>"']/g, (c) =>
+      ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  // ───── Ask ─────
+  async function ask(question) {
+    const btn = document.getElementById('askBtn');
+    const status = document.getElementById('statusLine');
+    btn.disabled = true;
+    setStatus('요청 중…', false);
+    document.getElementById('answerEmpty').classList.add('hidden');
+    document.getElementById('answerBox').classList.add('hidden');
+    document.getElementById('toolCallsDetails').classList.add('hidden');
+
+    try {
+      const selectedPlayer = document.getElementById('playerSelect').value;
+      const body = {
+        queryId: current.queryId,
+        question,
+        role: document.getElementById('roleSelect').value,
+        enableTextToSql: document.getElementById('enableSql').checked,
+      };
+      // 자동 추출 모드일 때는 playerId 생략 — 시스템 프롬프트가 teamRoster 로 처리
+      if (selectedPlayer) body.playerId = selectedPlayer;
+      const resp = await fetch(AI_ENDPOINT, {
+        method: 'POST',
+        headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const j = await resp.json();
+      if (!j.ok) {
+        setStatus(`오류: ${j.error} — ${j.message || ''}`, true);
+        return;
+      }
+      current.queryId = j.queryId || current.queryId;
+      current.row = null; // 새 응답은 history fetch 전까지 null
+      renderResponse(j);
+      openAnnotationForm({ alreadyAnnotated: false });
+      setTimeout(loadHistory, 1500); // 로그 insert 완료 대기 후 사이드바 갱신
+    } catch (err) {
+      setStatus(`네트워크 오류: ${err.message}`, true);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function renderResponse(j) {
+    document.getElementById('answerEmpty').classList.add('hidden');
+    document.getElementById('answerMeta').textContent =
+      `mode=${j.mode} · iter=${j.iterations} · stop=${j.stopReason} · tokens(in/out)=${j.usage.input_tokens}/${j.usage.output_tokens} · auth=${j.authContext}`;
+    const html = (window.marked && window.DOMPurify)
+      ? window.DOMPurify.sanitize(window.marked.parse(j.finalText))
+      : escapeHtml(j.finalText);
+    const box = document.getElementById('answerBox');
+    box.innerHTML = html;
+    box.classList.remove('hidden');
+    if (j.toolCalls && j.toolCalls.length > 0) {
+      document.getElementById('toolCallsPre').textContent = JSON.stringify(j.toolCalls, null, 2);
+      document.getElementById('toolCallsDetails').classList.remove('hidden');
+    }
+    setStatus('', false);
+  }
+
+  function setStatus(text, isError) {
+    const s = document.getElementById('statusLine');
+    if (!text) { s.classList.add('hidden'); return; }
+    s.textContent = text;
+    s.classList.remove('hidden');
+    s.classList.toggle('error', isError);
+  }
+
+  // ───── Annotation ─────
+  function openAnnotationForm({ rating, expectedAnswer, expectedTool, notes, annotatedBy, alreadyAnnotated }) {
+    document.getElementById('annotationForm').classList.remove('hidden');
+    const status = document.getElementById('annotationStatus');
+    status.innerHTML = alreadyAnnotated
+      ? '<span class="annotation-done">✓ 이미 평가됨 — 수정 가능</span>'
+      : '(평가 전)';
+    // 평점 복원
+    current.rating = rating ?? null;
+    for (const btn of document.querySelectorAll('.rating-btn')) {
+      btn.classList.toggle('active', Number(btn.dataset.rating) === rating);
+    }
+    document.getElementById('expectedAnswer').value = expectedAnswer || '';
+    document.getElementById('expectedTool').value = expectedTool || '';
+    document.getElementById('notes').value = notes || '';
+    document.getElementById('annotatedBy').value = annotatedBy || '';
+  }
+
+  for (const btn of document.querySelectorAll('.rating-btn')) {
+    btn.addEventListener('click', () => {
+      const r = Number(btn.dataset.rating);
+      current.rating = r;
+      for (const b of document.querySelectorAll('.rating-btn')) {
+        b.classList.toggle('active', Number(b.dataset.rating) === r);
+      }
+    });
+  }
+
+  async function saveAnnotation() {
+    const btn = document.getElementById('saveAnnBtn');
+    btn.disabled = true;
+    try {
+      const body = {
+        queryId: current.queryId,
+        rating: current.rating == null ? undefined : current.rating,
+        expectedAnswer: document.getElementById('expectedAnswer').value || undefined,
+        expectedTool: document.getElementById('expectedTool').value || undefined,
+        notes: document.getElementById('notes').value || undefined,
+        annotatedBy: document.getElementById('annotatedBy').value || undefined,
+      };
+      const resp = await fetch(`${AI_ENDPOINT}/feedback`, {
+        method: 'POST',
+        headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const j = await resp.json();
+      if (!j.ok) throw new Error(j.error + ' ' + (j.message || ''));
+      document.getElementById('annotationStatus').innerHTML =
+        '<span class="annotation-done">✓ 저장됨 — ' + new Date().toLocaleTimeString() + '</span>';
+      loadHistory();
+    } catch (err) {
+      alert('저장 실패: ' + err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // ───── Wire up ─────
+  document.getElementById('askForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const q = document.getElementById('questionInput').value.trim();
+    if (!q) return;
+    setPendingQueryId(); // 새 질문 = 새 queryId
+    ask(q);
+  });
+  document.getElementById('saveAnnBtn').addEventListener('click', saveAnnotation);
+  document.getElementById('refreshBtn').addEventListener('click', loadHistory);
+
+  // Initial load — 세션 획득 후
+  (async function initWithAuth() {
+    let tries = 0;
+    while (!window.StriveAuth && tries < 40) {
+      await new Promise((r) => setTimeout(r, 50));
+      tries++;
+    }
+    if (window.StriveAuth) {
+      const session = await window.StriveAuth.ensureSession();
+      if (session) {
+        window.STRIVE_USER_JWT = session.access_token;
+        const chip = document.getElementById('authChip');
+        if (chip) {
+          chip.innerHTML = window.StriveAuth.userChipHtml(session.user.email || '사용자');
+          window.StriveAuth.bindLogoutHandler(chip);
+        }
+      }
+    }
+    loadHistory();
+  })();
+})();
+</script>
+
+</body>
+</html>
