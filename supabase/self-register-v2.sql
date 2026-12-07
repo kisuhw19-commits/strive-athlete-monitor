@@ -166,9 +166,18 @@ begin
     v_action := 'created_new';
 
     -- display_name — 기본은 "이름" (깔끔). 팀 내 동명 선수 있으면 "이름(소속팀)" 으로.
+    -- 추가: 기존 "이름" 1명과 충돌 시 그 선수도 "이름(그선수의소속팀)" 으로 소급 업데이트.
     if exists(select 1 from public.players p
                where p.team_id = v_invite.team_id
                  and regexp_replace(coalesce(p.display_name, ''), '\s+', '', 'g') = v_name_clean) then
+      -- 기존 동명 선수들의 display_name 을 "이름(그선수의origin_team)" 으로 일괄 소급
+      update public.players p
+         set display_name = v_name_clean || '(' || coalesce(pc.config->>'origin_team', '팀미상') || ')'
+        from public.player_configs pc
+       where pc.player_id = p.id
+         and p.team_id = v_invite.team_id
+         and regexp_replace(coalesce(p.display_name, ''), '\s+', '', 'g') = v_name_clean;
+      -- 신규 선수도 "이름(소속팀)" 형식으로
       v_display := v_name_clean || '(' || trim(p_origin_team) || ')';
     else
       v_display := v_name_clean;
