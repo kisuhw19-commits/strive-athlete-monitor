@@ -177,52 +177,46 @@
     <li>
       <div class="num">2</div>
       <div class="body">
-        아래 <b>QR 스캔</b> 또는 링크 탭 → <b>KFA_MU16</b> 설치
+        아래 <b>QR 스캔</b> 또는 링크 탭 → TestFlight 에서 <b>KFA_MU16</b> 설치
       </div>
     </li>
     <li>
       <div class="num">3</div>
       <div class="body">
-        <b>가입 페이지</b> 열기 (QR 또는 링크) → 이름 · 원 소속팀 · 등번호 · 포지션 · 생년월일 · 이메일 · 비밀번호 입력 → <b>초대코드</b> 넣고 가입
-        <span class="note">이메일+비밀번호가 앱 로그인 정보가 됩니다. 꼭 기억해두세요.</span>
+        <b>KFA_MU16 앱 실행</b> → 로그인 화면 하단 <b>"처음 사용하시나요? 회원가입"</b> 탭
       </div>
     </li>
     <li>
       <div class="num">4</div>
       <div class="body">
-        <b>코치 승인 대기</b> — 코치가 승인하면 알림. 보통 30분 내.
+        <b>이메일 · 비밀번호 · 이름(한글) · 영문이름 · 원 소속팀 · 등번호 · 포지션 · 생년월일</b> 입력 → <b>가입 완료</b>
+        <span class="note">이메일/비밀번호는 다음에 로그인할 때 쓰므로 꼭 기억해두세요.</span>
       </div>
     </li>
     <li>
       <div class="num">5</div>
       <div class="body">
-        KFA_MU16 앱 열고 가입한 <b>이메일/비밀번호</b> 로 로그인
+        자동으로 로그인됨 → 앱이 <b>Health 권한 + 알림 권한</b> 요청 → 둘 다 허용
+        <span class="note">HRV · 수면 · 안정시 심박 자동 수집용. 알림 허용 안 하면 승인 알림 못 받음.</span>
       </div>
     </li>
     <li>
       <div class="num">6</div>
       <div class="body">
-        앱이 요청하는 <b>Health 권한 전부 허용</b> → <b>알림 허용</b>
-        <span class="note">HRV · 수면 · 안정시 심박 자동 수집용. 하나라도 거절하면 분석 품질 떨어짐.</span>
+        <b>코치 승인 대기</b> — 승인되면 <b>"🎉 가입 승인 완료"</b> 푸시 알림 수신 (보통 30분 내)
       </div>
     </li>
   </ol>
 
   <div class="qr-block">
     <img id="qrAppInstall" width="180" height="180" alt="TestFlight QR" />
-    <div class="hint">① TestFlight 앱 설치 (한 번만)</div>
+    <div class="hint">앱 설치 — TestFlight 공개 링크</div>
     <a href="https://testflight.apple.com/join/BwM4j5Hp">testflight.apple.com/join/BwM4j5Hp</a>
   </div>
 
-  <div class="qr-block">
-    <img id="qrJoin" width="180" height="180" alt="가입 QR" />
-    <div class="hint">② 가입 페이지</div>
-    <a id="joinLink" href="#">코치가 제공한 가입 URL</a>
-  </div>
-
-  <div class="code-box">
-    <div class="lab">초대 코드</div>
-    <span id="inviteCode">________________</span>
+  <div style="background:#ECFDF5;border-radius:10px;padding:14px 16px;margin:14px 0;font-size:12.5px;color:#065F46;line-height:1.55;">
+    <b>✨ 초대 코드 불필요</b><br/>
+    <span style="color:#047857;">앱 안에서 바로 가입하면 됩니다. 코치가 승인할 때까지만 대기.</span>
   </div>
 
 </div>
@@ -307,11 +301,6 @@
 </div>
 
 <script>
-  // URL 파라미터 처리: ?join=<URL>&code=<CODE>
-  const params = new URLSearchParams(window.location.search);
-  const joinUrl = params.get('join') || 'https://kisuhw19-commits.github.io/strive-athlete-monitor/frontend/join.html';
-  const code = params.get('code');
-
   function setQrImg(imgId, text) {
     const img = document.getElementById(imgId);
     if (!img) return;
@@ -320,29 +309,15 @@
         .then((url) => { img.src = url; })
         .catch((err) => {
           console.warn('[qr fallback]', err);
-          // Google Chart 서버 폴백
           img.src = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(text)}`;
         });
     } else {
-      // 라이브러리 로드 실패 시 서버 폴백 사용
       img.src = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(text)}`;
     }
   }
 
-  // TestFlight QR
+  // TestFlight 공개 링크 QR
   setQrImg('qrAppInstall', 'https://testflight.apple.com/join/BwM4j5Hp');
-
-  // 가입 URL QR (코드 포함)
-  const fullJoin = code ? `${joinUrl}?code=${encodeURIComponent(code)}` : joinUrl;
-  setQrImg('qrJoin', fullJoin);
-
-  const joinLink = document.getElementById('joinLink');
-  joinLink.href = fullJoin;
-  joinLink.textContent = fullJoin;
-
-  if (code) {
-    document.getElementById('inviteCode').textContent = code;
-  }
 </script>
 
 </body>
