@@ -54,39 +54,45 @@ begin
            nullif(di.payload->'external_load'->>'max_velocity_kph',   '')::numeric as max_v_kph,
            nullif(di.payload->'external_load'->>'acc_count',          '')::numeric as acc_count,
            nullif(di.payload->'external_load'->>'dec_count',          '')::numeric as dec_count,
-           -- 웨어러블 — apple_health → whoop → wearable 폴백 체인 + source 추적
+           -- 웨어러블 — apple_health → samsung_health → whoop → wearable 폴백 체인 + source 추적
            coalesce(
              (di.payload->'apple_health'->>'hrv_sdnn_ms')::numeric,
+             (di.payload->'samsung_health'->>'hrv_rmssd_ms')::numeric,
              (di.payload->'whoop'->>'hrv_rmssd_ms')::numeric,
              (di.payload->'wearable'->>'hrv_ms')::numeric
            ) as hrv_ms,
            case
-             when (di.payload->'apple_health'->>'hrv_sdnn_ms') is not null then 'apple_health'
-             when (di.payload->'whoop'->>'hrv_rmssd_ms')       is not null then 'whoop'
-             when (di.payload->'wearable'->>'hrv_ms')          is not null then 'wearable'
+             when (di.payload->'apple_health'->>'hrv_sdnn_ms')     is not null then 'apple_health'
+             when (di.payload->'samsung_health'->>'hrv_rmssd_ms')  is not null then 'samsung_health'
+             when (di.payload->'whoop'->>'hrv_rmssd_ms')           is not null then 'whoop'
+             when (di.payload->'wearable'->>'hrv_ms')              is not null then 'wearable'
              else null
            end as hrv_source,
            coalesce(
              (di.payload->'apple_health'->>'resting_hr_bpm')::numeric,
+             (di.payload->'samsung_health'->>'resting_hr_bpm')::numeric,
              (di.payload->'whoop'->>'resting_hr_bpm')::numeric,
              (di.payload->'wearable'->>'resting_hr_bpm')::numeric
            ) as rhr_bpm,
            case
-             when (di.payload->'apple_health'->>'resting_hr_bpm') is not null then 'apple_health'
-             when (di.payload->'whoop'->>'resting_hr_bpm')        is not null then 'whoop'
-             when (di.payload->'wearable'->>'resting_hr_bpm')     is not null then 'wearable'
+             when (di.payload->'apple_health'->>'resting_hr_bpm')    is not null then 'apple_health'
+             when (di.payload->'samsung_health'->>'resting_hr_bpm')  is not null then 'samsung_health'
+             when (di.payload->'whoop'->>'resting_hr_bpm')           is not null then 'whoop'
+             when (di.payload->'wearable'->>'resting_hr_bpm')        is not null then 'wearable'
              else null
            end as rhr_source,
            coalesce(
              (di.payload->'apple_health'->>'sleep_hours')::numeric,
+             (di.payload->'samsung_health'->>'sleep_hours')::numeric,
              (di.payload->'whoop'->>'sleep_hours')::numeric,
              (di.payload->'wearable'->>'sleep_hours')::numeric,
              (di.payload->'wellness_self_report'->>'sleep_hours')::numeric
            ) as sleep_hours,
            case
-             when (di.payload->'apple_health'->>'sleep_hours')        is not null then 'apple_health'
-             when (di.payload->'whoop'->>'sleep_hours')               is not null then 'whoop'
-             when (di.payload->'wearable'->>'sleep_hours')            is not null then 'wearable'
+             when (di.payload->'apple_health'->>'sleep_hours')         is not null then 'apple_health'
+             when (di.payload->'samsung_health'->>'sleep_hours')       is not null then 'samsung_health'
+             when (di.payload->'whoop'->>'sleep_hours')                is not null then 'whoop'
+             when (di.payload->'wearable'->>'sleep_hours')             is not null then 'wearable'
              when (di.payload->'wellness_self_report'->>'sleep_hours') is not null then 'self_report'
              else null
            end as sleep_source,

@@ -5,7 +5,7 @@
 --
 -- 변경 요점:
 --   semantic 함수들이 HRV/RHR/Sleep 조회 시
---   payload.whoop.* (legacy) → payload.apple_health.* → payload.wearable.* 순으로 fallback
+--   payload.whoop.* (legacy) → payload.apple_health.* → payload.samsung_health.* → payload.wearable.* 순으로 fallback
 --
 --   HRV 우선순위:
 --     1. whoop.hrv_value_ms
@@ -61,30 +61,34 @@ begin
     'hsr_distance_m', nullif(payload->'external_load'->>'hsr_distance_m', '')::numeric,
     'sprint_distance_m', nullif(payload->'external_load'->>'sprint_distance_m', '')::numeric,
     'acd_load', nullif(payload->'external_load'->>'acd_load', '')::numeric,
-    -- HRV: whoop → apple_health → wearable
+    -- HRV: whoop → apple_health → samsung_health → wearable
     'hrv_value_ms', coalesce(
       nullif(payload->'whoop'->>'hrv_value_ms', '')::numeric,
       nullif(payload->'whoop'->>'hrv_rmssd_ms', '')::numeric,
       nullif(payload->'apple_health'->>'hrv_sdnn_ms', '')::numeric,
+      nullif(payload->'samsung_health'->>'hrv_rmssd_ms', '')::numeric,
       nullif(payload->'wearable'->>'hrv_ms', '')::numeric
     ),
     'hrv_source', case
       when payload->'whoop'->>'hrv_value_ms' is not null then 'whoop'
       when payload->'whoop'->>'hrv_rmssd_ms' is not null then 'whoop'
       when payload->'apple_health'->>'hrv_sdnn_ms' is not null then 'apple_health'
+      when payload->'samsung_health'->>'hrv_rmssd_ms' is not null then 'samsung_health'
       when payload->'wearable'->>'hrv_ms' is not null then 'wearable'
       else null
     end,
-    -- RHR: whoop → apple_health → wearable
+    -- RHR: whoop → apple_health → samsung_health → wearable
     'resting_hr_bpm', coalesce(
       nullif(payload->'whoop'->>'resting_hr_bpm', '')::numeric,
       nullif(payload->'apple_health'->>'resting_hr_bpm', '')::numeric,
+      nullif(payload->'samsung_health'->>'resting_hr_bpm', '')::numeric,
       nullif(payload->'wearable'->>'resting_hr_bpm', '')::numeric
     ),
     'recovery_score', nullif(payload->'whoop'->>'recovery_score', '')::numeric,
     'sleep_performance', nullif(payload->'whoop'->>'sleep_performance', '')::numeric,
     'sleep_hours', coalesce(
       nullif(payload->'apple_health'->>'sleep_hours', '')::numeric,
+      nullif(payload->'samsung_health'->>'sleep_hours', '')::numeric,
       nullif(payload->'wellness_self_report'->>'sleep_hours', '')::numeric,
       nullif(payload->'wearable'->>'sleep_hours', '')::numeric
     ),
@@ -142,17 +146,20 @@ begin
         nullif(di.payload->'whoop'->>'hrv_value_ms', '')::numeric,
         nullif(di.payload->'whoop'->>'hrv_rmssd_ms', '')::numeric,
         nullif(di.payload->'apple_health'->>'hrv_sdnn_ms', '')::numeric,
+        nullif(di.payload->'samsung_health'->>'hrv_rmssd_ms', '')::numeric,
         nullif(di.payload->'wearable'->>'hrv_ms', '')::numeric
       ) as hrv_ms,
       coalesce(
         nullif(di.payload->'whoop'->>'resting_hr_bpm', '')::numeric,
         nullif(di.payload->'apple_health'->>'resting_hr_bpm', '')::numeric,
+        nullif(di.payload->'samsung_health'->>'resting_hr_bpm', '')::numeric,
         nullif(di.payload->'wearable'->>'resting_hr_bpm', '')::numeric
       ) as rhr_bpm,
       nullif(di.payload->'whoop'->>'recovery_score', '')::numeric as recovery_score,
       nullif(di.payload->'whoop'->>'sleep_performance', '')::numeric as sleep_perf,
       coalesce(
         nullif(di.payload->'apple_health'->>'sleep_hours', '')::numeric,
+        nullif(di.payload->'samsung_health'->>'sleep_hours', '')::numeric,
         nullif(di.payload->'wellness_self_report'->>'sleep_hours', '')::numeric,
         nullif(di.payload->'wearable'->>'sleep_hours', '')::numeric
       ) as self_sleep_hours,
@@ -164,6 +171,7 @@ begin
         when di.payload->'whoop'->>'hrv_value_ms' is not null then 'whoop'
         when di.payload->'whoop'->>'hrv_rmssd_ms' is not null then 'whoop'
         when di.payload->'apple_health'->>'hrv_sdnn_ms' is not null then 'apple_health'
+        when di.payload->'samsung_health'->>'hrv_rmssd_ms' is not null then 'samsung_health'
         when di.payload->'wearable'->>'hrv_ms' is not null then 'wearable'
         else null
       end as hrv_source
@@ -178,11 +186,13 @@ begin
         nullif(di.payload->'whoop'->>'hrv_value_ms', '')::numeric,
         nullif(di.payload->'whoop'->>'hrv_rmssd_ms', '')::numeric,
         nullif(di.payload->'apple_health'->>'hrv_sdnn_ms', '')::numeric,
+        nullif(di.payload->'samsung_health'->>'hrv_rmssd_ms', '')::numeric,
         nullif(di.payload->'wearable'->>'hrv_ms', '')::numeric
       )) as hrv_baseline_7d,
       avg(coalesce(
         nullif(di.payload->'whoop'->>'resting_hr_bpm', '')::numeric,
         nullif(di.payload->'apple_health'->>'resting_hr_bpm', '')::numeric,
+        nullif(di.payload->'samsung_health'->>'resting_hr_bpm', '')::numeric,
         nullif(di.payload->'wearable'->>'resting_hr_bpm', '')::numeric
       )) as rhr_baseline_7d,
       avg(nullif(di.payload->'whoop'->>'sleep_performance', '')::numeric) as sleep_perf_baseline_7d,
@@ -231,7 +241,7 @@ begin
       select count(*) from jsonb_array_elements(coalesce(v_players, '[]'::jsonb)) r
       where (r->>'has_data')::boolean
     ),
-    'notes', 'HRV 는 다중 소스 (whoop → apple_health → wearable) fallback. hrv_source 필드에 실제 소스 명시.',
+    'notes', 'HRV 는 다중 소스 (whoop → apple_health → samsung_health → wearable) fallback. hrv_source 필드에 실제 소스 명시.',
     'players', coalesce(v_players, '[]'::jsonb)
   );
 end;
@@ -281,12 +291,12 @@ begin
     when 'hsr_distance_m' then v_metric_expr := '(payload->''external_load''->>''hsr_distance_m'')::numeric';
     when 'sprint_distance_m' then v_metric_expr := '(payload->''external_load''->>''sprint_distance_m'')::numeric';
     when 'acd_load' then v_metric_expr := '(payload->''external_load''->>''acd_load'')::numeric';
-    when 'hrv_value_ms' then v_metric_expr := 'coalesce((payload->''whoop''->>''hrv_value_ms'')::numeric, (payload->''whoop''->>''hrv_rmssd_ms'')::numeric, (payload->''apple_health''->>''hrv_sdnn_ms'')::numeric, (payload->''wearable''->>''hrv_ms'')::numeric)';
-    when 'hrv_ms' then v_metric_expr := 'coalesce((payload->''whoop''->>''hrv_value_ms'')::numeric, (payload->''whoop''->>''hrv_rmssd_ms'')::numeric, (payload->''apple_health''->>''hrv_sdnn_ms'')::numeric, (payload->''wearable''->>''hrv_ms'')::numeric)';
-    when 'resting_hr_bpm' then v_metric_expr := 'coalesce((payload->''whoop''->>''resting_hr_bpm'')::numeric, (payload->''apple_health''->>''resting_hr_bpm'')::numeric, (payload->''wearable''->>''resting_hr_bpm'')::numeric)';
+    when 'hrv_value_ms' then v_metric_expr := 'coalesce((payload->''whoop''->>''hrv_value_ms'')::numeric, (payload->''whoop''->>''hrv_rmssd_ms'')::numeric, (payload->''apple_health''->>''hrv_sdnn_ms'')::numeric, (payload->''samsung_health''->>''hrv_rmssd_ms'')::numeric, (payload->''wearable''->>''hrv_ms'')::numeric)';
+    when 'hrv_ms' then v_metric_expr := 'coalesce((payload->''whoop''->>''hrv_value_ms'')::numeric, (payload->''whoop''->>''hrv_rmssd_ms'')::numeric, (payload->''apple_health''->>''hrv_sdnn_ms'')::numeric, (payload->''samsung_health''->>''hrv_rmssd_ms'')::numeric, (payload->''wearable''->>''hrv_ms'')::numeric)';
+    when 'resting_hr_bpm' then v_metric_expr := 'coalesce((payload->''whoop''->>''resting_hr_bpm'')::numeric, (payload->''apple_health''->>''resting_hr_bpm'')::numeric, (payload->''samsung_health''->>''resting_hr_bpm'')::numeric, (payload->''wearable''->>''resting_hr_bpm'')::numeric)';
     when 'recovery_score' then v_metric_expr := '(payload->''whoop''->>''recovery_score'')::numeric';
     when 'sleep_performance' then v_metric_expr := '(payload->''whoop''->>''sleep_performance'')::numeric';
-    when 'sleep_hours' then v_metric_expr := 'coalesce((payload->''apple_health''->>''sleep_hours'')::numeric, (payload->''wellness_self_report''->>''sleep_hours'')::numeric, (payload->''wearable''->>''sleep_hours'')::numeric)';
+    when 'sleep_hours' then v_metric_expr := 'coalesce((payload->''apple_health''->>''sleep_hours'')::numeric, (payload->''samsung_health''->>''sleep_hours'')::numeric, (payload->''wellness_self_report''->>''sleep_hours'')::numeric, (payload->''wearable''->>''sleep_hours'')::numeric)';
     when 'mood' then v_metric_expr := '(payload->''wellness_self_report''->>''mood'')::numeric';
     when 'muscle_soreness' then v_metric_expr := '(payload->''wellness_self_report''->>''muscle_soreness'')::numeric';
     when 'stress' then v_metric_expr := '(payload->''wellness_self_report''->>''stress'')::numeric';

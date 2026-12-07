@@ -36,9 +36,18 @@ begin
   ),
   today_input as (
     select
-      (di.payload->'apple_health'->>'hrv_sdnn_ms')::numeric as hrv,
-      (di.payload->'apple_health'->>'resting_hr_bpm')::numeric as rhr,
-      (di.payload->'apple_health'->>'sleep_hours')::numeric as sleep,
+      coalesce(
+        (di.payload->'apple_health'->>'hrv_sdnn_ms')::numeric,
+        (di.payload->'samsung_health'->>'hrv_rmssd_ms')::numeric
+      ) as hrv,
+      coalesce(
+        (di.payload->'apple_health'->>'resting_hr_bpm')::numeric,
+        (di.payload->'samsung_health'->>'resting_hr_bpm')::numeric
+      ) as rhr,
+      coalesce(
+        (di.payload->'apple_health'->>'sleep_hours')::numeric,
+        (di.payload->'samsung_health'->>'sleep_hours')::numeric
+      ) as sleep,
       (di.payload->'wearable'->>'hrv_ms')::numeric as hrv_wearable,
       (di.payload->'wearable'->>'resting_hr_bpm')::numeric as rhr_wearable,
       (di.payload->'wearable'->>'sleep_hours')::numeric as sleep_wearable,
@@ -83,15 +92,18 @@ begin
       to_char(di.date, 'YYYY-MM-DD') as date,
       coalesce(
         (di.payload->'apple_health'->>'hrv_sdnn_ms')::numeric,
+        (di.payload->'samsung_health'->>'hrv_rmssd_ms')::numeric,
         (di.payload->'wearable'->>'hrv_ms')::numeric,
         (di.payload->'whoop'->>'hrv_rmssd_ms')::numeric
       ) as hrv,
       coalesce(
         (di.payload->'apple_health'->>'resting_hr_bpm')::numeric,
+        (di.payload->'samsung_health'->>'resting_hr_bpm')::numeric,
         (di.payload->'wearable'->>'resting_hr_bpm')::numeric
       ) as rhr,
       coalesce(
         (di.payload->'apple_health'->>'sleep_hours')::numeric,
+        (di.payload->'samsung_health'->>'sleep_hours')::numeric,
         (di.payload->'wearable'->>'sleep_hours')::numeric,
         (di.payload->'whoop'->>'sleep_hours')::numeric
       ) as sleep,
