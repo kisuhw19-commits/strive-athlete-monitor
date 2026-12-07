@@ -96,14 +96,36 @@ data class TodayInput(
     val rhr_wearable: Double? = null,
     val sleep_wearable: Double? = null,
     val session_type: String? = null,
+    val session_period: String? = null,
     val rpe: Double? = null,
     val duration_min: Double? = null,
     val srpe_au: Double? = null,
-    val injury_reported: Boolean? = null
+    val injury_reported: Boolean? = null,
+    // GPS (코치 CSV 업로드)
+    val total_distance_m: Double? = null,
+    val hsr_distance_m: Double? = null,
+    val sprint_distance_m: Double? = null,
+    val max_velocity_kmh: Double? = null,
+    val player_load: Double? = null,
+    val distance_per_min_m: Double? = null,
+    // 모닝 웰니스 (Google Sheets 유입)
+    val wellness_sleep: Double? = null,
+    val wellness_fatigue: Double? = null,
+    val wellness_soreness: Double? = null,
+    val wellness_stress: Double? = null,
+    val wellness_mood: Double? = null,
+    val wellness_total: Double? = null,
+    val weight_kg: Double? = null
 ) {
     val displayHRV: Double? get() = hrv ?: hrv_wearable
     val displayRHR: Double? get() = rhr ?: rhr_wearable
     val displaySleep: Double? get() = sleep ?: sleep_wearable
+
+    val hasGPS: Boolean
+        get() = total_distance_m != null || player_load != null || max_velocity_kmh != null
+
+    val hasWellness: Boolean
+        get() = wellness_total != null || wellness_sleep != null || wellness_mood != null
 }
 
 @Serializable
@@ -122,7 +144,16 @@ data class DayPoint(
     val rhr: Double? = null,
     val sleep: Double? = null,
     val rpe: Double? = null,
-    val srpe_au: Double? = null
+    val srpe_au: Double? = null,
+    // GPS 7일 추세
+    val total_distance_m: Double? = null,
+    val hsr_distance_m: Double? = null,
+    val sprint_distance_m: Double? = null,
+    val max_velocity_kmh: Double? = null,
+    val player_load: Double? = null,
+    // 모닝 웰니스 7일 추세
+    val wellness_total: Double? = null,
+    val weight_kg: Double? = null
 )
 
 @Serializable

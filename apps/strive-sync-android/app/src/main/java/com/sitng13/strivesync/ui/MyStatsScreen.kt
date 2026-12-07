@@ -78,6 +78,8 @@ fun MyStatsScreen(app: StriveSyncApp) {
                 val s = stats!!
                 ProfileHeader(s.player)
                 TodayCard(s)
+                if (s.today?.hasWellness == true) WellnessTodayCard(s)
+                if (s.today?.hasGPS == true) GpsTodayCard(s)
                 val last7 = s.last_7d ?: emptyList()
                 if (last7.isNotEmpty()) {
                     TrendCard(
@@ -95,6 +97,8 @@ fun MyStatsScreen(app: StriveSyncApp) {
                         format = "%.1f"
                     )
                     RpeCard(last7)
+                    WellnessTrendSection(last7)
+                    GpsTrendSection(last7)
                 }
                 InjuriesCard(s.injuries_30d ?: emptyList())
                 HintCard(s)
@@ -371,6 +375,197 @@ private fun RpeCard(days: List<DayPoint>) {
     }
 }
 
+// ── Wellness (모닝 셀프리포트 — Google Sheets 유입) ───
+
+@Composable
+private fun WellnessTodayCard(stats: PlayerStats) {
+    val t = stats.today ?: return
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.WbSunny, contentDescription = null, tint = colorYellow)
+                    Spacer(Modifier.width(6.dp))
+                    Text("오늘 모닝 웰니스", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                }
+                t.wellness_total?.let { total ->
+                    val c = wellnessTotalColor(total)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(c.copy(alpha = 0.2f))
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    ) {
+                        Text("${total.toInt()} / 50", fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold, color = c)
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WellnessPill("수면",   t.wellness_sleep,    colorIndigo, Modifier.weight(1f))
+                WellnessPill("피로",   t.wellness_fatigue,  colorTeal,   Modifier.weight(1f))
+                WellnessPill("근육통", t.wellness_soreness, colorPink,   Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WellnessPill("스트레스", t.wellness_stress, colorPurple, Modifier.weight(1f))
+                WellnessPill("기분",     t.wellness_mood,   colorOrange, Modifier.weight(1f))
+                WeightPill(t.weight_kg, Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun WellnessPill(label: String, value: Double?, color: Color, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(color.copy(alpha = 0.12f))
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (value != null) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text("${value.toInt()}", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(2.dp))
+                Text("/10", fontSize = 10.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 2.dp))
+            }
+        } else {
+            Text("—", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun WeightPill(weight: Double?, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(colorBrown.copy(alpha = if (weight != null) 0.12f else 0.06f))
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text("체중", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (weight != null) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(String.format("%.1f", weight), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(2.dp))
+                Text("kg", fontSize = 10.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 2.dp))
+            }
+        } else {
+            Text("—", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun WellnessTrendSection(days: List<DayPoint>) {
+    val hasTotal = days.any { it.wellness_total != null }
+    val hasWeight = days.any { it.weight_kg != null }
+    if (hasTotal) {
+        TrendCard(
+            title = "최근 7일 웰니스 합계",
+            color = colorYellow,
+            values = days.mapNotNull { it.wellness_total },
+            unit = "/ 50",
+            format = "%.0f"
+        )
+    }
+    if (hasWeight) {
+        TrendCard(
+            title = "최근 7일 체중",
+            color = colorBrown,
+            values = days.mapNotNull { it.weight_kg },
+            unit = "kg",
+            format = "%.1f"
+        )
+    }
+}
+
+// ── GPS (코치 Catapult CSV 업로드) ──────────────────
+
+@Composable
+private fun GpsTodayCard(stats: PlayerStats) {
+    val t = stats.today ?: return
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.LocationOn, contentDescription = null, tint = colorCyan)
+                    Spacer(Modifier.width(6.dp))
+                    Text("오늘 GPS", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                ) {
+                    Text("Catapult", fontSize = 10.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatPill("총 거리", t.total_distance_m?.let { it / 1000.0 }, "%.2f", "km", colorCyan, Modifier.weight(1f))
+                StatPill("고속주행", t.hsr_distance_m, "%.0f", "m", colorOrange, Modifier.weight(1f))
+                StatPill("스프린트", t.sprint_distance_m, "%.0f", "m", colorRed, Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatPill("최고속도", t.max_velocity_kmh, "%.1f", "km/h", colorPink, Modifier.weight(1f))
+                StatPill("Player Load", t.player_load, "%.0f", "AU", colorPurple, Modifier.weight(1f))
+                StatPill("분당 거리", t.distance_per_min_m, "%.0f", "m/min", colorTeal, Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun GpsTrendSection(days: List<DayPoint>) {
+    val dists = days.mapNotNull { it.total_distance_m }
+    val hsrs  = days.mapNotNull { it.hsr_distance_m }
+    val loads = days.mapNotNull { it.player_load }
+    if (dists.isNotEmpty()) {
+        TrendCard(
+            title = "최근 7일 총 거리",
+            color = colorCyan,
+            values = days.mapNotNull { it.total_distance_m?.div(1000.0) },
+            unit = "km",
+            format = "%.2f"
+        )
+    }
+    if (hsrs.isNotEmpty()) {
+        TrendCard(
+            title = "최근 7일 고속주행 거리",
+            color = colorOrange,
+            values = hsrs,
+            unit = "m",
+            format = "%.0f"
+        )
+    }
+    if (loads.isNotEmpty()) {
+        TrendCard(
+            title = "최근 7일 Player Load",
+            color = colorPurple,
+            values = loads,
+            unit = "AU",
+            format = "%.0f"
+        )
+    }
+}
+
 @Composable
 private fun InjuriesCard(injuries: List<InjuryEntry>) {
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -486,6 +681,18 @@ private val colorOrange = Color(0xFFF59E0B)
 private val colorGreen = Color(0xFF10B981)
 private val colorRed = Color(0xFFEF4444)
 private val colorGray = Color(0xFF9CA3AF)
+private val colorYellow = Color(0xFFEAB308)
+private val colorTeal = Color(0xFF14B8A6)
+private val colorPurple = Color(0xFFA855F7)
+private val colorBrown = Color(0xFF92400E)
+private val colorCyan = Color(0xFF06B6D4)
+
+private fun wellnessTotalColor(total: Double): Color = when {
+    total >= 40 -> colorGreen
+    total >= 30 -> colorMint
+    total >= 20 -> colorOrange
+    else -> colorRed
+}
 
 private fun tierColor(tier: String): Color = when (tier) {
     "T0" -> colorGray
