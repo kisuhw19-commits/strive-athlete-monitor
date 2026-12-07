@@ -150,7 +150,7 @@ struct MainView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .navigationTitle("Strive Sync")
+            .navigationTitle("KFA_MU16")
             .task {
                 await refreshHealth()
                 if autoSync { BackgroundSyncScheduler.scheduleNext() }

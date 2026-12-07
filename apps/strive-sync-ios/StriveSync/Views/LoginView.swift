@@ -12,14 +12,21 @@ struct LoginView: View {
             Spacer()
 
             VStack(spacing: 12) {
-                Image(systemName: "figure.run.circle.fill")
-                    .resizable()
-                    .frame(width: 80, height: 80)
-                    .foregroundStyle(.blue)
+                if let uiImage = UIImage(named: "AppIcon") {
+                    Image(uiImage: uiImage)
+                        .resizable()
+                        .frame(width: 80, height: 80)
+                        .clipShape(RoundedRectangle(cornerRadius: 18))
+                } else {
+                    Image(systemName: "figure.run.circle.fill")
+                        .resizable()
+                        .frame(width: 80, height: 80)
+                        .foregroundStyle(.blue)
+                }
 
-                Text("Strive Sync")
+                Text("KFA_MU16")
                     .font(.largeTitle).bold()
-                Text("Apple Watch → 코치 자동 동기화")
+                Text("U16 소집 선수 모니터")
                     .foregroundStyle(.secondary)
                     .font(.subheadline)
             }
