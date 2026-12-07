@@ -6,6 +6,7 @@ import SwiftUI
 struct SignupView: View {
     @EnvironmentObject var auth: SupabaseAuth
     @Environment(\.dismiss) private var dismiss
+    private let roleService = RoleService.shared
 
     // 고정값 (U16 소집)
     private let teamId = "fc-strive"
@@ -165,12 +166,18 @@ struct SignupView: View {
             }
             if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
                 if let ok = json["ok"] as? Bool, ok {
+                    // 성공 → RoleService 재조회 (team_members 신규 매핑 반영)
+                    await roleService.reload()
                     showSuccess = true
                 } else {
                     let err = json["error"] as? String ?? "알 수 없는 오류"
                     let hint = json["hint"] as? String ?? ""
                     errorMsg = "가입 저장 실패: \(err) \(hint)"
                 }
+            } else {
+                // JSON 파싱 실패 — 응답 본문 그대로 노출
+                let bodyStr = String(data: data, encoding: .utf8) ?? "(응답 없음)"
+                errorMsg = "응답 해석 실패: \(bodyStr.prefix(200))"
             }
         } catch {
             errorMsg = "네트워크 오류: \(error.localizedDescription)"
