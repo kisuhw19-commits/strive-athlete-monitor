@@ -344,27 +344,42 @@
     .ss-collapse[open] summary::before { transform: rotate(90deg); }
     .ss-collapse summary:hover { color: var(--slate-900); }
     .ss-players-list {
-      display: flex; flex-direction: column;
-      border-top: 1px solid var(--slate-200); margin-top: 6px;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px; margin-top: 6px;
+    }
+    @media (max-width: 1100px) {
+      .ss-players-list { grid-template-columns: repeat(3, 1fr); }
+    }
+    @media (max-width: 700px) {
+      .ss-players-list { grid-template-columns: repeat(2, 1fr); }
     }
     .ss-player-line {
       display: grid;
-      grid-template-columns: minmax(120px, 2fr) 60px 1fr;
-      align-items: center; gap: 10px;
-      padding: 7px 10px; font-size: 12.5px;
-      border-bottom: 1px solid var(--slate-200);
-      border-left: 3px solid transparent;
+      grid-template-columns: minmax(80px, 1.5fr) 48px minmax(80px, 1.5fr);
+      align-items: center; gap: 8px;
+      padding: 8px 10px; font-size: 12.5px;
+      background: var(--bg-input); border-radius: 6px;
+      border-left: 3px solid var(--slate-300);
+      min-height: 32px;
     }
     .ss-player-line.has-input  { border-left-color: var(--emerald); }
     .ss-player-line.has-note   { border-left-color: var(--amber); background: rgba(245,158,11,0.04); }
     .ss-player-line.has-injury { border-left-color: #DC2626; background: rgba(220,38,38,0.05); }
     .ss-player-line.missing    { border-left-color: var(--slate-300); opacity: 0.7; }
-    .ss-player-line .pn { font-weight: 700; color: var(--slate-900); }
+    .ss-player-line .pn {
+      font-weight: 700; color: var(--slate-900);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
     .ss-player-line .pj { color: var(--slate-500); font-size: 11.5px; }
-    .ss-player-line .ps { text-align: right; font-weight: 600; }
+    .ss-player-line .ps {
+      text-align: right; font-weight: 600;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      display: flex; align-items: center; justify-content: flex-end; gap: 6px;
+    }
     .ss-player-line .ps-sub {
-      display: block; font-size: 10.5px; font-weight: 400;
-      color: var(--slate-500); margin-top: 1px;
+      font-size: 10.5px; font-weight: 400;
+      color: var(--slate-500);
     }
     .ss-player-line .ps-alert { color: #B45309; }
     .ss-player-card {
@@ -7364,7 +7379,7 @@
       grid.innerHTML = '<div style="color:var(--slate-500);font-size:12.5px;">선수 없음</div>';
       return;
     }
-    const total = players.length;
+    const playerCount = players.length;
     const rows = players.map((p) => {
       const isPlayerInput = !!p.has_input;
       const hasRealNote = isPlayerInput && p.note && p.note.trim().length > 0;
@@ -7399,7 +7414,7 @@
     }).join('');
     grid.innerHTML = `
       <details class="ss-collapse">
-        <summary>선수별 상세 (${total}명)</summary>
+        <summary>선수별 상세 (${playerCount}명)</summary>
         <div class="ss-players-list">${rows}</div>
       </details>`;
   }
@@ -7465,7 +7480,7 @@
       grid.innerHTML = '<div style="color:var(--slate-500);font-size:12.5px;">선수 없음</div>';
       return;
     }
-    const total = players.length;
+    const playerCount = players.length;
     const rows = players.map((p) => {
       const has = !!p.has_input;
       const totalVal = p.total;
@@ -7511,7 +7526,7 @@
     }).join('');
     grid.innerHTML = `
       <details class="ss-collapse">
-        <summary>선수별 상세 (${total}명)</summary>
+        <summary>선수별 상세 (${playerCount}명)</summary>
         <div class="ss-players-list">${rows}</div>
       </details>`;
   }
