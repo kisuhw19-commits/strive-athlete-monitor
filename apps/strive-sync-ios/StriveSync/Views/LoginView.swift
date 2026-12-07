@@ -6,6 +6,7 @@ struct LoginView: View {
     @EnvironmentObject var auth: SupabaseAuth
     @State private var email = ""
     @State private var password = ""
+    @State private var showSignup = false
 
     var body: some View {
         VStack(spacing: 24) {
@@ -68,12 +69,26 @@ struct LoginView: View {
             .controlSize(.large)
             .disabled(email.isEmpty || password.isEmpty || auth.isAuthenticating)
 
-            Text("계정이 없다면 코치에게 요청하세요.")
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
+            Button {
+                showSignup = true
+            } label: {
+                HStack(spacing: 4) {
+                    Text("처음 사용하시나요?")
+                        .foregroundStyle(.secondary)
+                    Text("회원가입")
+                        .fontWeight(.semibold)
+                }
+                .font(.subheadline)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+            }
 
             Spacer()
         }
         .padding(24)
+        .sheet(isPresented: $showSignup) {
+            SignupView()
+                .environmentObject(auth)
+        }
     }
 }

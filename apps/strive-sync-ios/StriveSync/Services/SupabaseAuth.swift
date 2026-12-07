@@ -53,9 +53,13 @@ final class SupabaseAuth: ObservableObject {
                 return
             }
             let tr = try JSONDecoder().decode(TokenResponse.self, from: data)
+            guard let access = tr.access_token, let refresh = tr.refresh_token else {
+                errorMessage = "로그인 토큰 없음"
+                return
+            }
             let session = AuthSession(
-                accessToken: tr.access_token,
-                refreshToken: tr.refresh_token,
+                accessToken: access,
+                refreshToken: refresh,
                 expiresAt: Date().addingTimeInterval(TimeInterval(tr.expires_in ?? 3600)),
                 userId: tr.user?.id ?? "",
                 email: tr.user?.email ?? email
@@ -64,6 +68,64 @@ final class SupabaseAuth: ObservableObject {
             saveSessionToKeychain(session)
         } catch {
             errorMessage = "네트워크 오류: \(error.localizedDescription)"
+        }
+    }
+
+    // MARK: - Sign up (회원가입 후 자동 로그인)
+
+    /// Supabase Auth signUp + Email 확인 꺼진 전제로 session 반환. 성공 시 self.session 세팅.
+    /// 실패 시 errorMessage 세팅하고 nil 반환.
+    @discardableResult
+    func signUp(email: String, password: String) async -> Bool {
+        isAuthenticating = true
+        errorMessage = nil
+        defer { isAuthenticating = false }
+
+        guard let url = URL(string: "\(Config.supabaseURL)/auth/v1/signup") else {
+            errorMessage = "잘못된 URL 설정"
+            return false
+        }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue(Config.anonKey, forHTTPHeaderField: "apikey")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try? JSONSerialization.data(withJSONObject: [
+            "email": email, "password": password
+        ])
+
+        do {
+            let (data, resp) = try await URLSession.shared.data(for: req)
+            guard let http = resp as? HTTPURLResponse else {
+                errorMessage = "응답 없음"
+                return false
+            }
+            if http.statusCode != 200 {
+                let msg = (try? JSONDecoder().decode(ErrorResponse.self, from: data))?.error_description
+                    ?? (try? JSONDecoder().decode(ErrorResponse.self, from: data))?.msg
+                    ?? "가입 실패 (\(http.statusCode))"
+                errorMessage = msg
+                return false
+            }
+            // signUp 응답은 TokenResponse 와 비슷 — access_token 있으면 즉시 로그인됨
+            let tr = try JSONDecoder().decode(TokenResponse.self, from: data)
+            if let token = tr.access_token {
+                let session = AuthSession(
+                    accessToken: token,
+                    refreshToken: tr.refresh_token ?? "",
+                    expiresAt: Date().addingTimeInterval(TimeInterval(tr.expires_in ?? 3600)),
+                    userId: tr.user?.id ?? "",
+                    email: tr.user?.email ?? email
+                )
+                self.session = session
+                saveSessionToKeychain(session)
+                return true
+            }
+            // access_token 없음 = 이메일 확인 설정이 ON. 수동 signIn 시도.
+            await signIn(email: email, password: password)
+            return self.session != nil
+        } catch {
+            errorMessage = "네트워크 오류: \(error.localizedDescription)"
+            return false
         }
     }
 
@@ -104,9 +166,12 @@ final class SupabaseAuth: ObservableObject {
                 return
             }
             let tr = try JSONDecoder().decode(TokenResponse.self, from: data)
+            guard let access = tr.access_token, let refresh = tr.refresh_token else {
+                signOut(); return
+            }
             let newSession = AuthSession(
-                accessToken: tr.access_token,
-                refreshToken: tr.refresh_token,
+                accessToken: access,
+                refreshToken: refresh,
                 expiresAt: Date().addingTimeInterval(TimeInterval(tr.expires_in ?? 3600)),
                 userId: s.userId,
                 email: s.email
@@ -156,8 +221,9 @@ final class SupabaseAuth: ObservableObject {
 }
 
 // MARK: - Error response (Supabase)
-private struct ErrorResponse: Codable {
+struct ErrorResponse: Codable {
     let error: String?
     let error_description: String?
     let message: String?
+    let msg: String?
 }

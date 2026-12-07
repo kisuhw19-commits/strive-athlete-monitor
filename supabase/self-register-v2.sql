@@ -14,13 +14,14 @@
 drop function if exists public.alpha_self_register(text, text, text, text, integer, text, date);
 
 create or replace function public.alpha_self_register(
-  p_code         text,
+  p_code         text,     -- 초대 코드. NULL 이면 p_team_id 로 직접 가입 (앱 내 회원가입 플로우).
   p_display_name text,     -- "김민준" 또는 "박민호"
   p_origin_team  text,     -- "울산HDU18"
   p_age_group    text,     -- "MU16"
   p_jersey       integer,
   p_position     text,
-  p_birthdate    date default null
+  p_birthdate    date default null,
+  p_team_id      text default null  -- p_code 없을 때 직접 지정 (예: 'fc-strive')
 )
 returns jsonb
 language plpgsql
@@ -51,19 +52,27 @@ begin
     return jsonb_build_object('ok', false, 'error', 'already_registered');
   end if;
 
-  -- 코드 검증
-  select * into v_invite from public.team_invite_codes where code = upper(p_code);
-  if v_invite.code is null then
-    return jsonb_build_object('ok', false, 'error', 'invalid_code');
-  end if;
-  if v_invite.revoked then
-    return jsonb_build_object('ok', false, 'error', 'code_revoked');
-  end if;
-  if v_invite.expires_at < now() then
-    return jsonb_build_object('ok', false, 'error', 'code_expired');
-  end if;
-  if v_invite.used_count >= v_invite.max_uses then
-    return jsonb_build_object('ok', false, 'error', 'code_exhausted');
+  -- 분기: p_code 있으면 초대 코드 검증, 없으면 p_team_id 로 직접 가입
+  if p_code is not null and trim(p_code) <> '' then
+    select * into v_invite from public.team_invite_codes where code = upper(p_code);
+    if v_invite.code is null then
+      return jsonb_build_object('ok', false, 'error', 'invalid_code');
+    end if;
+    if v_invite.revoked then
+      return jsonb_build_object('ok', false, 'error', 'code_revoked');
+    end if;
+    if v_invite.expires_at < now() then
+      return jsonb_build_object('ok', false, 'error', 'code_expired');
+    end if;
+    if v_invite.used_count >= v_invite.max_uses then
+      return jsonb_build_object('ok', false, 'error', 'code_exhausted');
+    end if;
+  else
+    -- 코드 없이 직접 team_id 지정 (앱 회원가입)
+    if coalesce(trim(p_team_id), '') = '' then
+      return jsonb_build_object('ok', false, 'error', 'missing_team_id');
+    end if;
+    v_invite := row(null, trim(p_team_id), null, null, null, 0, 0, false, null);
   end if;
 
   -- 입력 검증
@@ -212,8 +221,10 @@ begin
   insert into public.team_members (user_id, team_id, role, player_id)
   values (v_uid, v_invite.team_id, 'player', v_player_id);
 
-  -- 코드 사용 수 +1
-  update public.team_invite_codes set used_count = used_count + 1 where code = v_invite.code;
+  -- 코드 사용 수 +1 (코드 경로일 때만)
+  if v_invite.code is not null then
+    update public.team_invite_codes set used_count = used_count + 1 where code = v_invite.code;
+  end if;
 
   return jsonb_build_object(
     'ok',                true,
@@ -226,9 +237,9 @@ begin
 end;
 $$;
 
-revoke all on function public.alpha_self_register(text, text, text, text, integer, text, date)
+revoke all on function public.alpha_self_register(text, text, text, text, integer, text, date, text)
   from public, anon;
-grant execute on function public.alpha_self_register(text, text, text, text, integer, text, date)
+grant execute on function public.alpha_self_register(text, text, text, text, integer, text, date, text)
   to authenticated, service_role;
 
 -- =========================================================================
