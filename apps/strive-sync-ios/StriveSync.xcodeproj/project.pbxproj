@@ -29,12 +29,14 @@
 		C332D3A123BCF1909C5004BA /* SupabaseAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6429859C518A2FF5294C98D /* SupabaseAuth.swift */; };
 		DE1B0E76E533074EC2BEAD0F /* RoleService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E87BC87970974C3D480C734A /* RoleService.swift */; };
 		E99986AEC12A3712E97055A5 /* GpsCsvParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 610093236B201576C953717A /* GpsCsvParser.swift */; };
+		EE1220754EE486362DCAAFEB /* SignupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AAA102DF5EB06169A7333E8 /* SignupView.swift */; };
 		EF03A6212D1B39AEF009F3D0 /* TeamRosterService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60870B37265C75E5A11DCFEF /* TeamRosterService.swift */; };
 		FD7C40DFAF9F571C30B78E35 /* AuthSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 197E1EDC3C655C8118C28E1A /* AuthSession.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		197E1EDC3C655C8118C28E1A /* AuthSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthSession.swift; sourceTree = "<group>"; };
+		1AAA102DF5EB06169A7333E8 /* SignupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignupView.swift; sourceTree = "<group>"; };
 		2C56AA1C8AE9DB93CCB4A7AA /* PushService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushService.swift; sourceTree = "<group>"; };
 		432980909A0C242C609F132B /* StriveSync.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = StriveSync.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		4AF151B1ED97F648A4513A20 /* BackgroundSyncScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundSyncScheduler.swift; sourceTree = "<group>"; };
@@ -81,6 +83,7 @@
 				F8CF326632DC026448F11B12 /* MyStatsView.swift */,
 				6CDF9584C0FF943EF50C85A2 /* RootView.swift */,
 				CAAE7BA71C860FC4EBDDBD58 /* SessionInputView.swift */,
+				1AAA102DF5EB06169A7333E8 /* SignupView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -222,6 +225,7 @@
 				3A5DEB31163DB6E8E1FF8209 /* RootView.swift in Sources */,
 				AA0B820A6EC96FA6DCC0EAC6 /* SessionInputService.swift in Sources */,
 				23DC4C00B2679C156ADFE2D4 /* SessionInputView.swift in Sources */,
+				EE1220754EE486362DCAAFEB /* SignupView.swift in Sources */,
 				334B40ACC8DFB3DCA8FD91F6 /* StriveSyncApp.swift in Sources */,
 				C332D3A123BCF1909C5004BA /* SupabaseAuth.swift in Sources */,
 				8A39E0AD80B8B76A9196D0BE /* SyncService.swift in Sources */,
@@ -266,7 +270,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 12;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = "";
 				ENABLE_NS_ASSERTIONS = NO;
@@ -367,7 +371,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 12;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
