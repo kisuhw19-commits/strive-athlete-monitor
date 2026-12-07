@@ -246,7 +246,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
     if (!data?.ok) return json({ ok: false, error: data?.error ?? "rpc_error" }, 403, corsHeaders);
     targets = (data.targets ?? []) as SendTarget[];
   } else if (Array.isArray(target)) {
-    return json({ ok: false, error: "specific_player_target_not_implemented" }, 501, corsHeaders);
+    const { data, error } = await supaUser.rpc("get_player_tokens", {
+      p_team_id: teamId,
+      p_player_ids: target,
+    });
+    if (error) return json({ ok: false, error: "rpc_failed", message: error.message }, 500, corsHeaders);
+    if (!data?.ok) return json({ ok: false, error: data?.error ?? "rpc_error" }, 403, corsHeaders);
+    targets = (data.targets ?? []) as SendTarget[];
   }
 
   // iOS 만 (지금은)

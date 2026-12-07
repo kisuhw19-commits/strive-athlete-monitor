@@ -7212,6 +7212,37 @@
               if (approve && typeof loadLiveOverview === 'function' && document.getElementById('liveToggle').checked) {
                 loadLiveOverview({ allowFallback: true });
               }
+              // 승인 완료 → 선수에게 푸시 알림 발송 (디바이스 토큰 등록된 경우에만)
+              if (approve && PUSH_ENDPOINT) {
+                const teamCtx = window.STRIVE_CURRENT_CONTEXT?.teamId;
+                if (teamCtx) {
+                  try {
+                    const pushResp = await fetch(PUSH_ENDPOINT, {
+                      method: 'POST',
+                      headers: {
+                        apikey: LIVE_ANON_KEY,
+                        Authorization: `Bearer ${jwt}`,
+                        'Content-Type': 'application/json',
+                      },
+                      body: JSON.stringify({
+                        team_id: teamCtx,
+                        target: [pid],
+                        title: '🎉 가입 승인 완료',
+                        body: '코치가 가입을 승인했어요. 앱에 로그인해서 시작해보세요.',
+                      }),
+                    });
+                    const pushJ = await pushResp.json();
+                    if (pushJ?.ok && pushJ.sent > 0) {
+                      console.log(`[approve-push] sent to ${pid}`);
+                    } else if (pushJ?.target_count === 0) {
+                      // 선수가 아직 앱 로그인 안해서 토큰 없음 — 무해
+                      console.log(`[approve-push] no device token yet for ${pid}`);
+                    }
+                  } catch (pushErr) {
+                    console.warn('[approve-push] failed', pushErr);
+                  }
+                }
+              }
             } catch (e) {
               alert(`${label} 실패: ${e.message}`);
               btn.disabled = false; btn.textContent = approve ? '✓ 승인' : '✗ 거절';

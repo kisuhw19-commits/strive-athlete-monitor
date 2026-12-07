@@ -206,3 +206,83 @@ grant execute on function public.get_missing_input_tokens(text)
 
 -- 사용 예 (코치 JWT 로):
 --   select public.get_missing_input_tokens('fc-strive');
+
+-- =========================================================================
+-- Step 5 — RPC: get_player_tokens (특정 선수 1명 이상에게 push 발송)
+-- =========================================================================
+-- 코치가 알림을 특정 선수들에게만 보낼 때 (예: 승인 완료 알림, 1:1 메시지).
+-- 보안: 호출자가 해당 팀의 코치여야 함. 같은 팀 선수에게만 발송 가능.
+
+create or replace function public.get_player_tokens(
+  p_team_id text,
+  p_player_ids text[]
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+stable
+as $$
+declare
+  v_uid     uuid := auth.uid();
+  v_coach   boolean;
+  v_result  jsonb;
+begin
+  if v_uid is null then
+    return jsonb_build_object('ok', false, 'error', 'not_authenticated');
+  end if;
+
+  select exists(
+    select 1 from public.team_members
+     where user_id = v_uid and team_id = p_team_id and role = 'coach'
+  ) into v_coach;
+
+  if not v_coach then
+    return jsonb_build_object('ok', false, 'error', 'not_coach');
+  end if;
+
+  if p_player_ids is null or array_length(p_player_ids, 1) is null then
+    return jsonb_build_object('ok', false, 'error', 'empty_player_ids');
+  end if;
+
+  with
+  team_players as (
+    select p.id as player_id, p.display_name
+      from public.players p
+     where p.team_id = p_team_id
+       and p.id = any(p_player_ids)
+  ),
+  tokens as (
+    select dt.user_id, dt.player_id, dt.device_type, dt.token, dt.bundle_id,
+           tp.display_name
+      from public.device_tokens dt
+      join public.team_members tm on tm.user_id = dt.user_id and tm.role = 'player'
+      join team_players tp on tp.player_id = tm.player_id
+     where dt.revoked = false
+       and tm.team_id = p_team_id
+  )
+  select jsonb_build_object(
+    'ok', true,
+    'team_id', p_team_id,
+    'requested_count', array_length(p_player_ids, 1),
+    'target_count', (select count(*) from tokens),
+    'targets', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'player_id', t.player_id,
+        'display_name', t.display_name,
+        'device_type', t.device_type,
+        'token', t.token,
+        'bundle_id', t.bundle_id
+      )) from tokens t
+    ), '[]'::jsonb)
+  ) into v_result;
+
+  return v_result;
+end;
+$$;
+
+grant execute on function public.get_player_tokens(text, text[])
+  to authenticated, service_role;
+
+-- 사용 예 (코치 JWT 로 — 승인 완료 알림):
+--   select public.get_player_tokens('fc-strive', array['MU16-tester']);
