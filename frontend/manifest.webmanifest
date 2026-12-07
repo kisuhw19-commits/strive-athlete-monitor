@@ -1,6 +1,6 @@
 {
-  "name": "Strive Athlete Monitor",
-  "short_name": "Strive",
+  "name": "KFA_MU16 Athlete Monitor",
+  "short_name": "KFA_MU16",
   "description": "선수 일일 컨디션 입력 · Tier-aware 훈련 부하 모니터링",
   "start_url": "./player-form.html",
   "scope": "./",

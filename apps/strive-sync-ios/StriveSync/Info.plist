@@ -9,7 +9,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Strive Monitor</string>
+	<string>KFA_MU16</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIconName</key>
@@ -25,13 +25,13 @@
 	<key>CFBundleShortVersionString</key>
 	<string>1.0</string>
 	<key>CFBundleVersion</key>
-	<string>10</string>
+	<string>11</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSHealthShareUsageDescription</key>
 	<string>HRV·안정시 심박·수면 데이터를 읽어 소속 팀 코치에게 자동 동기화합니다.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>Strive Monitor 는 HealthKit 에 쓰지 않습니다 (읽기 전용).</string>
+	<string>KFA_MU16 은 HealthKit 에 쓰지 않습니다 (읽기 전용).</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

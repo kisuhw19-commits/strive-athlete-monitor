@@ -174,16 +174,15 @@ begin
       v_display := v_name_clean;
     end if;
 
-    -- player_id = <TEAMPREFIX>-<이름>-<원소속> (충돌 시 -2, -3)
-    v_player_id := upper(regexp_replace(v_invite.team_id, '[^a-zA-Z0-9]+', '', 'g'))
-                   || '-' || v_name_clean
-                   || '-' || v_origin_clean;
+    -- player_id = <AGE_GROUP>-<이름> (중복 시 -2, -3). origin_team 은 config 에만 저장.
+    v_player_id := upper(regexp_replace(trim(p_age_group), '[^a-zA-Z0-9가-힣]+', '', 'g'))
+                   || '-' || v_name_clean;
     loop
       select exists(select 1 from public.players where id = v_player_id) into v_exists;
       exit when not v_exists;
       v_suffix := v_suffix + 1;
-      v_player_id := upper(regexp_replace(v_invite.team_id, '[^a-zA-Z0-9]+', '', 'g'))
-                     || '-' || v_name_clean || '-' || v_origin_clean || '-' || v_suffix;
+      v_player_id := upper(regexp_replace(trim(p_age_group), '[^a-zA-Z0-9가-힣]+', '', 'g'))
+                     || '-' || v_name_clean || '-' || v_suffix;
     end loop;
 
     insert into public.players (id, display_name, team_id, position, birthdate, pending_approval)
