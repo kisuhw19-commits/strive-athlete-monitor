@@ -231,23 +231,11 @@
         <select id="input-position">
           <option value="">선택</option>
           <option value="GK">GK (골키퍼)</option>
-          <optgroup label="수비">
-            <option value="CB">CB (센터백)</option>
-            <option value="LFB">LFB (왼쪽 풀백)</option>
-            <option value="RFB">RFB (오른쪽 풀백)</option>
-            <option value="FB">FB (풀백 일반)</option>
-          </optgroup>
-          <optgroup label="미드필더">
-            <option value="DMF">DMF (수비형 미드필더)</option>
-            <option value="AMF">AMF (공격형 미드필더)</option>
-            <option value="MF">MF (미드필더 일반)</option>
-          </optgroup>
-          <optgroup label="공격">
-            <option value="LWF">LWF (왼쪽 윙포워드)</option>
-            <option value="RWF">RWF (오른쪽 윙포워드)</option>
-            <option value="WF">WF (윙 포워드 일반)</option>
-            <option value="CF">CF (센터 포워드)</option>
-          </optgroup>
+          <option value="CB">CB (센터백)</option>
+          <option value="FB">FB (풀백)</option>
+          <option value="MF">MF (미드필더)</option>
+          <option value="WF">WF (윙 포워드)</option>
+          <option value="CF">CF (센터 포워드)</option>
         </select>
       </label>
     </div>
@@ -421,13 +409,18 @@
     submit.textContent = '가입 중...';
 
     try {
-      // 1. Supabase Auth sign up
+      // 1. Supabase Auth sign up (이메일 확인 끔 — Supabase 대시보드 설정 전제)
       const { data: signUpData, error: signUpErr } = await supabase.auth.signUp({ email, password });
-      if (signUpErr) throw new Error(`로그인 실패: ${signUpErr.message}`);
+      if (signUpErr) throw new Error(`가입 실패: ${signUpErr.message}`);
       if (!signUpData.session) {
-        // 이메일 확인 필수 설정이면 session 없음 → 바로 sign-in 시도
+        // session 없음 = 이메일 확인 설정이 아직 ON → 수동 signIn 시도
         const { error: signInErr } = await supabase.auth.signInWithPassword({ email, password });
-        if (signInErr) throw new Error(`자동 로그인 실패: ${signInErr.message}. 이메일 확인 후 수동 로그인하세요.`);
+        if (signInErr) {
+          throw new Error(
+            '가입은 됐지만 자동 로그인 실패. 코치에게 문의하세요. ' +
+            '(관리자 메모: Supabase Dashboard → Authentication → Providers → Email → "Confirm email" 꺼야 함)'
+          );
+        }
       }
 
       // 2. alpha_self_register RPC

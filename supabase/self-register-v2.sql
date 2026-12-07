@@ -79,8 +79,7 @@ begin
   if p_jersey is null or p_jersey < 1 or p_jersey > 99 then
     return jsonb_build_object('ok', false, 'error', 'invalid_jersey');
   end if;
-  if p_position not in ('GK', 'CB', 'FB', 'MF', 'WF', 'CF',
-                        'LFB', 'RFB', 'DMF', 'AMF', 'LWF', 'RWF') then
+  if p_position not in ('GK', 'CB', 'FB', 'MF', 'WF', 'CF') then
     return jsonb_build_object('ok', false, 'error', 'invalid_position');
   end if;
 
