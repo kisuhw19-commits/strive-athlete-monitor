@@ -1,0 +1,40 @@
+name: Daily pipeline — fc-strive
+
+on:
+  schedule:
+    # 매 시간 정각 (UTC). KST = UTC+9.
+    # 소집 운영 시 하루 1-2회로 늘리려면 cron 수정.
+    - cron: '0 * * * *'
+  workflow_dispatch:   # 수동 트리거 (Actions 탭 → Run workflow)
+
+jobs:
+  run-pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
+
+      - name: Install deps
+        run: pnpm install --frozen-lockfile
+
+      - name: Run pipeline — today KST
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          # KST 오늘 날짜 (UTC+9)
+          TODAY=$(TZ=Asia/Seoul date +%Y-%m-%d)
+          echo "::group::pipeline fc-strive $TODAY"
+          pnpm tsx packages/analysis/scripts/run-pipeline.ts --team fc-strive --date $TODAY
+          echo "::endgroup::"
