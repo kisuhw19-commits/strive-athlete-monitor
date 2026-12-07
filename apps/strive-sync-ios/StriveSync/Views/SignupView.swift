@@ -8,16 +8,13 @@ struct SignupView: View {
     @Environment(\.dismiss) private var dismiss
     private let roleService = RoleService.shared
 
-    // 고정값 (U16 소집)
-    private let teamId = "fc-strive"
-    private let ageGroup = "MU16"
-
     // 폼 상태
     @State private var email = ""
     @State private var password = ""
     @State private var displayName = ""
     @State private var nameEnglish = ""
     @State private var originTeam = ""
+    @State private var ageGroup = "MU16"
     @State private var jerseyText = ""
     @State private var position = "CF"
     @State private var birthdate = Calendar.current.date(from: DateComponents(year: 2010, month: 1, day: 1))!
@@ -27,6 +24,7 @@ struct SignupView: View {
     @State private var showSuccess = false
 
     private let positions = ["GK", "CB", "FB", "MF", "WF", "CF"]
+    private let ageGroups = ["MU15", "MU16", "MU17", "MU18", "MU19"]
     private let positionLabels: [String: String] = [
         "GK": "GK (골키퍼)", "CB": "CB (센터백)", "FB": "FB (풀백)",
         "MF": "MF (미드필더)", "WF": "WF (윙 포워드)", "CF": "CF (센터 포워드)"
@@ -55,6 +53,11 @@ struct SignupView: View {
                     TextField("영문 이름 (예: Minjun Kim)", text: $nameEnglish)
                         .textInputAutocapitalization(.words)
                     TextField("원 소속팀 (예: 울산HDU18)", text: $originTeam)
+                    Picker("소집 연령", selection: $ageGroup) {
+                        ForEach(ageGroups, id: \.self) { g in
+                            Text(g).tag(g)
+                        }
+                    }
                     HStack {
                         Text("등번호")
                         Spacer()
@@ -152,7 +155,7 @@ struct SignupView: View {
             "p_jersey": Int(jerseyText) ?? 0,
             "p_position": position,
             "p_birthdate": birthdateStr,
-            "p_team_id": teamId,
+            "p_team_id": ageGroup.lowercased(),  // 소집 연령 = team_id (예: "mu16")
             "p_name_english": nameEnglish.trimmingCharacters(in: .whitespaces)
         ]
         req.httpBody = try? JSONSerialization.data(withJSONObject: body)
