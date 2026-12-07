@@ -21,10 +21,18 @@ struct MyStatsView: View {
                     } else if let stats, stats.ok {
                         profileHeader(stats.player)
                         todayCard(stats)
+                        if stats.today?.hasWellness == true {
+                            wellnessTodayCard(stats)
+                        }
+                        if stats.today?.hasGPS == true {
+                            gpsTodayCard(stats)
+                        }
                         if let last7 = stats.last_7d, !last7.isEmpty {
                             trendCard(title: "최근 7일 HRV", color: .mint, values: last7.compactMap { $0.hrv }, labels: last7.map { shortDate($0.date) }, unit: "ms", format: "%.0f")
                             trendCard(title: "최근 7일 수면", color: .indigo, values: last7.compactMap { $0.sleep }, labels: last7.map { shortDate($0.date) }, unit: "h", format: "%.1f")
                             rpeCard(days: last7)
+                            wellnessTrendSection(last7)
+                            gpsTrendSection(last7)
                         }
                         injuriesCard(stats.injuries_30d ?? [])
                         hintCard(stats)
@@ -215,6 +223,186 @@ struct MyStatsView: View {
         .padding()
         .background(Color(.secondarySystemGroupedBackground))
         .cornerRadius(12)
+    }
+
+    @ViewBuilder
+    private func wellnessTodayCard(_ stats: PlayerStats) -> some View {
+        let t = stats.today
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Image(systemName: "sun.max.fill")
+                    .foregroundStyle(.yellow)
+                Text("오늘 모닝 웰니스").font(.headline)
+                Spacer()
+                if let total = t?.wellness_total {
+                    Text("\(Int(total)) / 50")
+                        .font(.caption).fontWeight(.bold)
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(wellnessTotalColor(total).opacity(0.2))
+                        .foregroundStyle(wellnessTotalColor(total))
+                        .cornerRadius(6)
+                }
+            }
+            HStack(spacing: 10) {
+                wellnessPill("수면",   value: t?.wellness_sleep,    color: .indigo)
+                wellnessPill("피로",   value: t?.wellness_fatigue,  color: .teal)
+                wellnessPill("근육통", value: t?.wellness_soreness, color: .pink)
+            }
+            HStack(spacing: 10) {
+                wellnessPill("스트레스", value: t?.wellness_stress, color: .purple)
+                wellnessPill("기분",     value: t?.wellness_mood,   color: .orange)
+                if let w = t?.weight_kg {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("체중").font(.caption).foregroundStyle(.secondary)
+                        HStack(alignment: .firstTextBaseline, spacing: 2) {
+                            Text(String(format: "%.1f", w))
+                                .font(.title3).fontWeight(.bold)
+                            Text("kg").font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(10)
+                    .background(Color.brown.opacity(0.1))
+                    .cornerRadius(10)
+                } else {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("체중").font(.caption).foregroundStyle(.secondary)
+                        Text("—").font(.title3).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(10)
+                    .background(Color.brown.opacity(0.05))
+                    .cornerRadius(10)
+                }
+            }
+        }
+        .padding()
+        .background(Color(.secondarySystemGroupedBackground))
+        .cornerRadius(12)
+    }
+
+    @ViewBuilder
+    private func wellnessPill(_ label: String, value: Double?, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.caption).foregroundStyle(.secondary)
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                if let v = value {
+                    Text("\(Int(v))").font(.title3).fontWeight(.bold)
+                    Text("/10").font(.caption2).foregroundStyle(.secondary)
+                } else {
+                    Text("—").font(.title3).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(color.opacity(0.1))
+        .cornerRadius(10)
+    }
+
+    private func wellnessTotalColor(_ total: Double) -> Color {
+        switch total {
+        case 40...: return .green
+        case 30..<40: return .mint
+        case 20..<30: return .orange
+        default: return .red
+        }
+    }
+
+    @ViewBuilder
+    private func wellnessTrendSection(_ days: [DayPoint]) -> some View {
+        let totals  = days.compactMap { $0.wellness_total }
+        let weights = days.compactMap { $0.weight_kg }
+        if !totals.isEmpty {
+            trendCard(
+                title: "최근 7일 웰니스 합계",
+                color: .yellow,
+                values: days.map { $0.wellness_total ?? 0 },
+                labels: days.map { shortDate($0.date) },
+                unit: "/ 50",
+                format: "%.0f"
+            )
+        }
+        if !weights.isEmpty {
+            trendCard(
+                title: "최근 7일 체중",
+                color: .brown,
+                values: days.map { $0.weight_kg ?? 0 },
+                labels: days.map { shortDate($0.date) },
+                unit: "kg",
+                format: "%.1f"
+            )
+        }
+    }
+
+    @ViewBuilder
+    private func gpsTodayCard(_ stats: PlayerStats) -> some View {
+        let t = stats.today
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Image(systemName: "location.fill.viewfinder")
+                    .foregroundStyle(.cyan)
+                Text("오늘 GPS").font(.headline)
+                Spacer()
+                Text("Catapult")
+                    .font(.caption2).foregroundStyle(.secondary)
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(Color.secondary.opacity(0.12))
+                    .cornerRadius(4)
+            }
+            HStack(spacing: 10) {
+                statPill("총 거리", value: t?.total_distance_m.map { $0 / 1000 }, format: "%.2f", unit: "km", color: .cyan)
+                statPill("고속주행", value: t?.hsr_distance_m, format: "%.0f", unit: "m", color: .orange)
+                statPill("스프린트", value: t?.sprint_distance_m, format: "%.0f", unit: "m", color: .red)
+            }
+            HStack(spacing: 10) {
+                statPill("최고속도", value: t?.max_velocity_kmh, format: "%.1f", unit: "km/h", color: .pink)
+                statPill("Player Load", value: t?.player_load, format: "%.0f", unit: "AU", color: .purple)
+                statPill("분당 거리", value: t?.distance_per_min_m, format: "%.0f", unit: "m/min", color: .teal)
+            }
+        }
+        .padding()
+        .background(Color(.secondarySystemGroupedBackground))
+        .cornerRadius(12)
+    }
+
+    @ViewBuilder
+    private func gpsTrendSection(_ days: [DayPoint]) -> some View {
+        let dist = days.compactMap { $0.total_distance_m }
+        let hsr  = days.compactMap { $0.hsr_distance_m }
+        let load = days.compactMap { $0.player_load }
+        if !dist.isEmpty || !hsr.isEmpty || !load.isEmpty {
+            if !dist.isEmpty {
+                trendCard(
+                    title: "최근 7일 총 거리",
+                    color: .cyan,
+                    values: days.map { ($0.total_distance_m ?? 0) / 1000 },
+                    labels: days.map { shortDate($0.date) },
+                    unit: "km",
+                    format: "%.2f"
+                )
+            }
+            if !hsr.isEmpty {
+                trendCard(
+                    title: "최근 7일 고속주행 거리",
+                    color: .orange,
+                    values: days.map { $0.hsr_distance_m ?? 0 },
+                    labels: days.map { shortDate($0.date) },
+                    unit: "m",
+                    format: "%.0f"
+                )
+            }
+            if !load.isEmpty {
+                trendCard(
+                    title: "최근 7일 Player Load",
+                    color: .purple,
+                    values: days.map { $0.player_load ?? 0 },
+                    labels: days.map { shortDate($0.date) },
+                    unit: "AU",
+                    format: "%.0f"
+                )
+            }
+        }
     }
 
     @ViewBuilder

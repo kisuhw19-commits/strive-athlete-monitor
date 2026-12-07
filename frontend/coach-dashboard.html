@@ -4,7 +4,10 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Strive · 코치 대시보드</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%233B82F6'/%3E%3Cstop offset='1' stop-color='%238B5CF6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='7' fill='url(%23g)'/%3E%3Ctext x='16' y='23' text-anchor='middle' font-family='-apple-system,sans-serif' font-size='21' font-weight='800' fill='white'%3ES%3C/text%3E%3C/svg%3E" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="./icons/favicon-16.png" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <link rel="shortcut icon" href="./icons/favicon.ico" />
   <style>
     :root {
       /* 다크 테마 — 고급 / 전문 느낌 (Linear/Vercel/Arc 류) */
@@ -325,6 +328,45 @@
       display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
       gap: 8px;
     }
+
+    /* 접힘형 1줄 리스트 */
+    .ss-collapse { margin-top: 2px; }
+    .ss-collapse summary {
+      cursor: pointer; font-size: 12.5px; color: var(--slate-700);
+      padding: 6px 2px; user-select: none;
+      display: flex; align-items: center; gap: 8px; list-style: none;
+    }
+    .ss-collapse summary::-webkit-details-marker { display: none; }
+    .ss-collapse summary::before {
+      content: '▸'; font-size: 11px; color: var(--slate-500);
+      transition: transform 0.15s;
+    }
+    .ss-collapse[open] summary::before { transform: rotate(90deg); }
+    .ss-collapse summary:hover { color: var(--slate-900); }
+    .ss-players-list {
+      display: flex; flex-direction: column;
+      border-top: 1px solid var(--slate-200); margin-top: 6px;
+    }
+    .ss-player-line {
+      display: grid;
+      grid-template-columns: minmax(120px, 2fr) 60px 1fr;
+      align-items: center; gap: 10px;
+      padding: 7px 10px; font-size: 12.5px;
+      border-bottom: 1px solid var(--slate-200);
+      border-left: 3px solid transparent;
+    }
+    .ss-player-line.has-input  { border-left-color: var(--emerald); }
+    .ss-player-line.has-note   { border-left-color: var(--amber); background: rgba(245,158,11,0.04); }
+    .ss-player-line.has-injury { border-left-color: #DC2626; background: rgba(220,38,38,0.05); }
+    .ss-player-line.missing    { border-left-color: var(--slate-300); opacity: 0.7; }
+    .ss-player-line .pn { font-weight: 700; color: var(--slate-900); }
+    .ss-player-line .pj { color: var(--slate-500); font-size: 11.5px; }
+    .ss-player-line .ps { text-align: right; font-weight: 600; }
+    .ss-player-line .ps-sub {
+      display: block; font-size: 10.5px; font-weight: 400;
+      color: var(--slate-500); margin-top: 1px;
+    }
+    .ss-player-line .ps-alert { color: #B45309; }
     .ss-player-card {
       display: flex; flex-direction: column; gap: 4px;
       padding: 10px 12px; border-radius: 8px;
@@ -3752,6 +3794,20 @@
       </div>
       <div class="ss-stats-row" id="ssStatsRow"></div>
       <div class="ss-players-grid" id="ssPlayersGrid"></div>
+    </div>
+
+    <!-- 오늘 모닝 웰니스 -->
+    <div class="home-section-head">
+      <h3>🌅 오늘 모닝 웰니스 <span class="ss-count-badge" id="wsCountBadge"></span></h3>
+      <span class="ss-date-label" id="wsDateLabel"></span>
+    </div>
+    <div class="ss-card" id="wsCard">
+      <div class="ss-progress-row">
+        <div class="ss-bar"><div class="ss-bar-fill" id="wsBarFill" style="background:linear-gradient(90deg,#F59E0B,#FBBF24);"></div></div>
+        <div class="ss-bar-text" id="wsBarText">—</div>
+      </div>
+      <div class="ss-stats-row" id="wsStatsRow"></div>
+      <div class="ss-players-grid" id="wsPlayersGrid"></div>
     </div>
 
     <!-- 승인 대기 선수 (자가 가입) -->
@@ -7308,12 +7364,11 @@
       grid.innerHTML = '<div style="color:var(--slate-500);font-size:12.5px;">선수 없음</div>';
       return;
     }
-    grid.innerHTML = players.map((p) => {
-      // has_input = 선수 자가 입력 (session.rpe 있음). 코치 GPS 업로드 note 는 선수 입력 아님.
+    const total = players.length;
+    const rows = players.map((p) => {
       const isPlayerInput = !!p.has_input;
       const hasRealNote = isPlayerInput && p.note && p.note.trim().length > 0;
       const hasInjury   = isPlayerInput && p.injury_reported;
-
       const cls = hasInjury ? 'has-injury'
                 : hasRealNote ? 'has-note'
                 : isPlayerInput ? 'has-input'
@@ -7323,27 +7378,142 @@
                      rpeVal <= 3 ? 'low' :
                      rpeVal <= 6 ? 'mid' :
                      rpeVal <= 8 ? 'high' : 'max';
-      const periodLabel = p.session_period === 'morning' ? '🌅 오전'
-                       : p.session_period === 'afternoon' ? '🌆 오후' : '';
-      const rpeHtml = rpeVal != null
-        ? `<span class="ss-player-rpe ${rpeCls}">RPE ${rpeVal}</span>`
-        : `<span class="ss-missing-badge">미입력</span>`;
-      const metaParts = [];
-      if (periodLabel) metaParts.push(periodLabel);
-      if (p.jersey) metaParts.push(`#${p.jersey}`);
-      const noteHtml = hasInjury
-        ? `<div class="ss-player-injury">🚨 부상 신고</div>`
-        : (hasRealNote ? `<div class="ss-player-note">${escapeHtml(p.note.trim())}</div>` : '');
+      const periodLabel = p.session_period === 'morning' ? '🌅'
+                       : p.session_period === 'afternoon' ? '🌆' : '';
+      let statusHtml;
+      if (hasInjury) {
+        statusHtml = `<span class="ps-alert">🚨 부상</span><span class="ps-sub">RPE ${rpeVal}</span>`;
+      } else if (hasRealNote) {
+        statusHtml = `<span class="ps-alert">📝 ${escapeHtml(p.note.trim().slice(0, 30))}</span><span class="ps-sub">${periodLabel} RPE ${rpeVal}</span>`;
+      } else if (isPlayerInput) {
+        statusHtml = `<span class="ss-player-rpe ${rpeCls}">RPE ${rpeVal}</span>${periodLabel ? `<span class="ps-sub">${periodLabel}</span>` : ''}`;
+      } else {
+        statusHtml = `<span class="ss-missing-badge">미입력</span>`;
+      }
       return `
-        <div class="ss-player-card ${cls}" data-pid="${escapeHtml(p.player_id)}" data-name="${escapeHtml(p.display_name || p.player_id)}" data-input="${isPlayerInput ? '1' : '0'}">
-          <div class="ss-player-head">
-            <span class="ss-player-name">${escapeHtml(p.display_name || p.player_id)}</span>
-            ${rpeHtml}
-          </div>
-          ${metaParts.length ? `<div class="ss-player-meta">${metaParts.join(' · ')}</div>` : ''}
-          ${noteHtml}
+        <div class="ss-player-line ${cls}">
+          <span class="pn">${escapeHtml(p.display_name || p.player_id)}</span>
+          <span class="pj">${p.jersey ? '#' + escapeHtml(p.jersey) : ''}</span>
+          <span class="ps">${statusHtml}</span>
         </div>`;
     }).join('');
+    grid.innerHTML = `
+      <details class="ss-collapse">
+        <summary>선수별 상세 (${total}명)</summary>
+        <div class="ss-players-list">${rows}</div>
+      </details>`;
+  }
+
+  // ───── 오늘 모닝 웰니스 (HOME) ─────
+  async function loadWellnessStatus() {
+    const card = document.getElementById('wsCard');
+    const badgeEl = document.getElementById('wsCountBadge');
+    if (!card) return;
+
+    const ctx = window.STRIVE_CURRENT_CONTEXT;
+    if (!ctx || ctx.kind !== 'team' || !ctx.teamId) {
+      card.style.display = 'none';
+      if (badgeEl) badgeEl.textContent = '';
+      return;
+    }
+    const jwt = window.STRIVE_USER_JWT;
+    if (!jwt) { card.style.display = 'none'; return; }
+
+    try {
+      const resp = await fetch(`${LIVE_SUPABASE_URL}/rest/v1/rpc/get_today_wellness_status`, {
+        method: 'POST',
+        headers: {
+          apikey: LIVE_ANON_KEY,
+          Authorization: `Bearer ${jwt}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ p_team_id: ctx.teamId }),
+      });
+      const j = await resp.json();
+      if (!j?.ok) { card.style.display = 'none'; return; }
+      renderWellnessStatus(j);
+      card.style.display = 'block';
+    } catch (e) {
+      console.warn('[wellness-status] fetch error', e);
+      card.style.display = 'none';
+    }
+  }
+
+  function renderWellnessStatus(data) {
+    const total = data.player_count || 0;
+    const sub   = data.submitted_count || 0;
+    const pct   = total > 0 ? Math.round((sub / total) * 100) : 0;
+
+    const badge = document.getElementById('wsCountBadge');
+    badge.textContent = `${sub} / ${total}명`;
+    badge.classList.toggle('empty', sub === 0);
+    document.getElementById('wsDateLabel').textContent = data.date;
+
+    document.getElementById('wsBarFill').style.width = `${pct}%`;
+    document.getElementById('wsBarText').textContent = `${pct}% (${sub}/${total})`;
+
+    const stats = [];
+    if (data.avg_total != null) stats.push(`<span class="ss-stat-item">평균 합계 <b>${data.avg_total}</b> <span style="color:var(--slate-500)">(${data.min_total || '-'}~${data.max_total || '-'}) / 50</span></span>`);
+    if (data.avg_weight != null) stats.push(`<span class="ss-stat-item">평균 체중 <b>${data.avg_weight}</b> kg</span>`);
+    if (data.low_count > 0) stats.push(`<span class="ss-stat-item alert">⚠ 저조 (합계&lt;25) <b>${data.low_count}</b></span>`);
+    if (total - sub > 0) stats.push(`<span class="ss-stat-item" style="color:var(--slate-500)">미입력 <b style="color:var(--slate-700)">${total - sub}</b></span>`);
+    document.getElementById('wsStatsRow').innerHTML = stats.join('') || '<span style="color:var(--slate-500)">오늘 아직 제출 없음</span>';
+
+    const grid = document.getElementById('wsPlayersGrid');
+    const players = data.players || [];
+    if (players.length === 0) {
+      grid.innerHTML = '<div style="color:var(--slate-500);font-size:12.5px;">선수 없음</div>';
+      return;
+    }
+    const total = players.length;
+    const rows = players.map((p) => {
+      const has = !!p.has_input;
+      const totalVal = p.total;
+      const isLow = has && totalVal != null && totalVal < 25;
+      const cls = isLow ? 'has-injury' : (has ? 'has-input' : 'missing');
+      const totalCls = totalVal == null ? '' :
+                      totalVal >= 40 ? 'low' :
+                      totalVal >= 30 ? 'mid' :
+                      totalVal >= 20 ? 'high' : 'max';
+      const lowItems = [];
+      if (has) {
+        if (p.sleep != null && p.sleep <= 5)    lowItems.push(`수면 ${p.sleep}`);
+        if (p.fatigue != null && p.fatigue <= 5) lowItems.push(`피로 ${p.fatigue}`);
+        if (p.soreness != null && p.soreness <= 5) lowItems.push(`근육통 ${p.soreness}`);
+        if (p.stress != null && p.stress <= 5)   lowItems.push(`스트레스 ${p.stress}`);
+        if (p.mood != null && p.mood <= 5)       lowItems.push(`기분 ${p.mood}`);
+      }
+      let subParts = [];
+      if (p.weight_kg != null) {
+        let w = `${p.weight_kg}kg`;
+        if (p.weight_delta != null && p.weight_delta !== 0) {
+          const sign = p.weight_delta > 0 ? '+' : '';
+          const alert = Math.abs(p.weight_delta) >= 1.0;
+          w += ` <span style="${alert ? 'color:#DC2626;font-weight:600;' : 'color:var(--slate-500);'}">(${sign}${p.weight_delta})</span>`;
+        }
+        subParts.push(w);
+      }
+      if (lowItems.length) subParts.push(`<span class="ps-alert">⚠ ${lowItems.join(' · ')}</span>`);
+
+      let statusHtml;
+      if (totalVal != null) {
+        statusHtml = `<span class="ss-player-rpe ${totalCls}">${totalVal}/50</span>`;
+        if (subParts.length) statusHtml += `<span class="ps-sub">${subParts.join(' · ')}</span>`;
+      } else {
+        statusHtml = `<span class="ss-missing-badge">미제출</span>`;
+      }
+      return `
+        <div class="ss-player-line ${cls}">
+          <span class="pn">${escapeHtml(p.display_name || p.player_id)}</span>
+          <span class="pj">${p.jersey ? '#' + escapeHtml(p.jersey) : ''}</span>
+          <span class="ps">${statusHtml}</span>
+        </div>`;
+    }).join('');
+    grid.innerHTML = `
+      <details class="ss-collapse">
+        <summary>선수별 상세 (${total}명)</summary>
+        <div class="ss-players-list">${rows}</div>
+      </details>`;
   }
 
   // ───── 알림 발송 모달 (미입력 선수에게 푸시) ─────
@@ -7413,7 +7583,7 @@
         }
         resultEl.style.color = 'var(--emerald)';
         // 완료 후 자동 리프레시
-        setTimeout(() => loadSessionStatus(), 1000);
+        setTimeout(() => { loadSessionStatus(); loadWellnessStatus(); }, 1000);
       }
     } catch (e) {
       resultEl.textContent = `❌ 네트워크: ${e.message || e}`;
@@ -7437,9 +7607,10 @@
       loadHomeWeekly();
       loadPendingPlayers();
       loadSessionStatus();
+      loadWellnessStatus();
     });
   }
-  // 컨텍스트 전환 시 주간 + 승인 대기 + 세션 상태 재로드
+  // 컨텍스트 전환 시 주간 + 승인 대기 + 세션 상태 + 웰니스 재로드
   const __prevOnCtx = onContextChange;
   window.onContextChange = function wrapCtx(e) {
     __prevOnCtx(e);
@@ -7447,6 +7618,7 @@
       loadHomeWeekly();
       loadPendingPlayers();
       loadSessionStatus();
+      loadWellnessStatus();
     }
   };
 
@@ -7541,11 +7713,12 @@
       if (typeof clearAiPlayerSelection === 'function') clearAiPlayerSelection();
       if (typeof renderPlayerList === 'function') renderPlayerList();
     }
-    // HOME 섹션이 활성이면 주간 미니 + 승인 대기 로드 (초기 로드 포함)
+    // HOME 섹션이 활성이면 주간 미니 + 승인 대기 + 세션 상태 + 웰니스 로드 (초기 로드 포함)
     if (document.getElementById('section-team-overview')?.classList.contains('active')) {
       if (typeof loadHomeWeekly === 'function') loadHomeWeekly();
       if (typeof loadPendingPlayers === 'function') loadPendingPlayers();
       if (typeof loadSessionStatus === 'function') loadSessionStatus();
+      if (typeof loadWellnessStatus === 'function') loadWellnessStatus();
     }
   }
 
@@ -11675,6 +11848,8 @@
     uploadResults: {},       // csvId -> {status, error?}
   };
   const GUP_MAPPING_CACHE_KEY = 'strive.gps.player_mapping.v1';
+  // Catapult "Total Duration" 이 200분(3.3h) 초과하면 멀티세션 집계로 간주 — 뱃지 + 플래그
+  const GUP_MULTI_SESSION_MIN = 200;
 
   function gupLoadCache() {
     try { return JSON.parse(localStorage.getItem(GUP_MAPPING_CACHE_KEY) || '{}'); }
@@ -11919,12 +12094,20 @@
       </div>
       <div class="gup-pc-preview">
         <div class="gup-pc-preview-head">상위 5명 (총 거리순)</div>
-        ${top5.map((s) => `
+        ${top5.map((s) => {
+          const isMulti = s.duration_min != null && s.duration_min > GUP_MULTI_SESSION_MIN;
+          return `
           <div class="gup-pc-row">
-            <span>${escapeHtml(s.rawName)}</span>
-            <span>${s.duration_min != null ? Math.round(s.duration_min)+'분' : ''}</span>
+            <span>${escapeHtml(s.rawName)}${isMulti ? ' <span style="color:#F59E0B;" title="200분 초과 — 멀티세션 집계 가능성">⚠</span>' : ''}</span>
+            <span${isMulti ? ' style="color:#F59E0B;font-weight:700;"' : ''}>${s.duration_min != null ? Math.round(s.duration_min)+'분' : ''}</span>
             <span>${s.total_distance_m != null ? Math.round(s.total_distance_m).toLocaleString()+'m' : '—'}</span>
-          </div>`).join('')}
+          </div>`;
+        }).join('')}
+        ${GUP_STATE.parseResult && GUP_STATE.parseResult.sessions.some((s) => s.duration_min != null && s.duration_min > GUP_MULTI_SESSION_MIN)
+          ? `<div style="margin-top:8px;padding:8px 10px;background:rgba(245,158,11,0.08);border-left:3px solid #F59E0B;border-radius:4px;font-size:11.5px;color:#92400E;">
+               ⚠ 200분 초과 선수가 있습니다. Catapult 에서 <b>여러 세션이 중복 선택된 채 export</b> 됐을 가능성 — 업로드는 되지만 <code>multi_session: true</code> 플래그로 표기됩니다.
+             </div>`
+          : ''}
       </div>`;
     el.hidden = false;
   }
@@ -12044,10 +12227,12 @@
       const tag = cache[s.rawName] === mapped && mapped
         ? '<span class="gup-ml-tag cached">캐시</span>'
         : (mapped ? '<span class="gup-ml-tag auto">자동</span>' : '<span class="gup-ml-tag manual">미매핑</span>');
+      const isMulti = s.duration_min != null && s.duration_min > GUP_MULTI_SESSION_MIN;
       const metaLine = [
         s.duration_min != null ? `${Math.round(s.duration_min)}분` : '',
         s.total_distance_m != null ? `${Math.round(s.total_distance_m).toLocaleString()}m` : '',
         s.teamTag ? `🏷 (${s.teamTag})` : '',
+        isMulti ? '<span style="color:#F59E0B;font-weight:700;">⚠ 멀티세션 집계</span>' : '',
       ].filter(Boolean).join(' · ');
       const options = ['<option value="">⨯ 건너뛰기</option>']
         .concat(GUP_STATE.roster.map((p) =>
@@ -12193,6 +12378,9 @@
        'rhie_bouts','max_velocity_kmh'].forEach((k) => {
         if (s[k] != null) gps[k] = s[k];
       });
+      if (s.duration_min != null && s.duration_min > GUP_MULTI_SESSION_MIN) {
+        gps.multi_session = true;
+      }
 
       try {
         const resp = await fetch(`${LIVE_SUPABASE_URL}/rest/v1/rpc/submit_gps_session`, {
