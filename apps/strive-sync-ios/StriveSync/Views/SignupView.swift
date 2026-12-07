@@ -15,6 +15,7 @@ struct SignupView: View {
     @State private var email = ""
     @State private var password = ""
     @State private var displayName = ""
+    @State private var nameEnglish = ""
     @State private var originTeam = ""
     @State private var jerseyText = ""
     @State private var position = "CF"
@@ -50,6 +51,8 @@ struct SignupView: View {
 
                 Section("선수 정보") {
                     TextField("이름 (한글)", text: $displayName)
+                    TextField("영문 이름 (예: Minjun Kim)", text: $nameEnglish)
+                        .textInputAutocapitalization(.words)
                     TextField("원 소속팀 (예: 울산HDU18)", text: $originTeam)
                     HStack {
                         Text("등번호")
@@ -148,7 +151,8 @@ struct SignupView: View {
             "p_jersey": Int(jerseyText) ?? 0,
             "p_position": position,
             "p_birthdate": birthdateStr,
-            "p_team_id": teamId
+            "p_team_id": teamId,
+            "p_name_english": nameEnglish.trimmingCharacters(in: .whitespaces)
         ]
         req.httpBody = try? JSONSerialization.data(withJSONObject: body)
 

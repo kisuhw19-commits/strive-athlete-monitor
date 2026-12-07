@@ -21,7 +21,8 @@ create or replace function public.alpha_self_register(
   p_jersey       integer,
   p_position     text,
   p_birthdate    date default null,
-  p_team_id      text default null  -- p_code 없을 때 직접 지정 (예: 'fc-strive')
+  p_team_id      text default null,  -- p_code 없을 때 직접 지정 (예: 'fc-strive')
+  p_name_english text default null   -- 영문 이름 (선택, player_configs.config.name_english)
 )
 returns jsonb
 language plpgsql
@@ -31,7 +32,9 @@ set search_path = public
 as $$
 declare
   v_uid           uuid := auth.uid();
-  v_invite        record;
+  v_invite_row    public.team_invite_codes%rowtype;
+  v_team_id       text;
+  v_use_code      boolean := false;
   v_player_id     text;
   v_matched_id    text;
   v_match_count   int;
@@ -54,25 +57,27 @@ begin
 
   -- 분기: p_code 있으면 초대 코드 검증, 없으면 p_team_id 로 직접 가입
   if p_code is not null and trim(p_code) <> '' then
-    select * into v_invite from public.team_invite_codes where code = upper(p_code);
-    if v_invite.code is null then
+    select * into v_invite_row from public.team_invite_codes where code = upper(p_code);
+    if v_invite_row.code is null then
       return jsonb_build_object('ok', false, 'error', 'invalid_code');
     end if;
-    if v_invite.revoked then
+    if v_invite_row.revoked then
       return jsonb_build_object('ok', false, 'error', 'code_revoked');
     end if;
-    if v_invite.expires_at < now() then
+    if v_invite_row.expires_at < now() then
       return jsonb_build_object('ok', false, 'error', 'code_expired');
     end if;
-    if v_invite.used_count >= v_invite.max_uses then
+    if v_invite_row.used_count >= v_invite_row.max_uses then
       return jsonb_build_object('ok', false, 'error', 'code_exhausted');
     end if;
+    v_team_id := v_invite_row.team_id;
+    v_use_code := true;
   else
     -- 코드 없이 직접 team_id 지정 (앱 회원가입)
     if coalesce(trim(p_team_id), '') = '' then
       return jsonb_build_object('ok', false, 'error', 'missing_team_id');
     end if;
-    v_invite := row(null, trim(p_team_id), null, null, null, 0, 0, false, null);
+    v_team_id := trim(p_team_id);
   end if;
 
   -- 입력 검증
@@ -103,7 +108,7 @@ begin
   -- 1차: display_name 공백제거 = "이름(소속팀)" 전체 일치
   select p.id into v_matched_id
     from public.players p
-   where p.team_id = v_invite.team_id
+   where p.team_id = v_team_id
      and regexp_replace(coalesce(p.display_name, ''), '\s+', '', 'g') = v_full_norm
    limit 1;
 
@@ -111,13 +116,13 @@ begin
   if v_matched_id is null then
     select count(*) into v_match_count
       from public.players p
-     where p.team_id = v_invite.team_id
+     where p.team_id = v_team_id
        and regexp_replace(coalesce(p.display_name, ''), '\s+', '', 'g') = v_name_clean;
 
     if v_match_count = 1 then
       select p.id into v_matched_id
         from public.players p
-       where p.team_id = v_invite.team_id
+       where p.team_id = v_team_id
          and regexp_replace(coalesce(p.display_name, ''), '\s+', '', 'g') = v_name_clean
        limit 1;
     elsif v_match_count > 1 then
@@ -162,6 +167,7 @@ begin
       'origin_team',        trim(p_origin_team),
       'age_group',          trim(p_age_group),
       'csv_name',           trim(p_display_name),
+      'name_english',       nullif(trim(coalesce(p_name_english, '')), ''),
       'self_registered_at', now()
     ))
     on conflict (player_id) do update
@@ -176,14 +182,14 @@ begin
     -- display_name — 기본은 "이름" (깔끔). 팀 내 동명 선수 있으면 "이름(소속팀)" 으로.
     -- 추가: 기존 "이름" 1명과 충돌 시 그 선수도 "이름(그선수의소속팀)" 으로 소급 업데이트.
     if exists(select 1 from public.players p
-               where p.team_id = v_invite.team_id
+               where p.team_id = v_team_id
                  and regexp_replace(coalesce(p.display_name, ''), '\s+', '', 'g') = v_name_clean) then
       -- 기존 동명 선수들의 display_name 을 "이름(그선수의origin_team)" 으로 일괄 소급
       update public.players p
          set display_name = v_name_clean || '(' || coalesce(pc.config->>'origin_team', '팀미상') || ')'
         from public.player_configs pc
        where pc.player_id = p.id
-         and p.team_id = v_invite.team_id
+         and p.team_id = v_team_id
          and regexp_replace(coalesce(p.display_name, ''), '\s+', '', 'g') = v_name_clean;
       -- 신규 선수도 "이름(소속팀)" 형식으로
       v_display := v_name_clean || '(' || trim(p_origin_team) || ')';
@@ -203,7 +209,7 @@ begin
     end loop;
 
     insert into public.players (id, display_name, team_id, position, birthdate, pending_approval)
-    values (v_player_id, v_display, v_invite.team_id, p_position, p_birthdate, true);
+    values (v_player_id, v_display, v_team_id, p_position, p_birthdate, true);
 
     insert into public.player_configs (player_id, config)
     values (v_player_id, jsonb_build_object(
@@ -211,6 +217,7 @@ begin
       'origin_team',        trim(p_origin_team),
       'age_group',          trim(p_age_group),
       'csv_name',           trim(p_display_name),
+      'name_english',       nullif(trim(coalesce(p_name_english, '')), ''),
       'self_registered_at', now()
     ))
     on conflict (player_id) do update
@@ -219,27 +226,29 @@ begin
 
   -- team_members (role=player) — pending_approval 플래그는 players 측에 보관
   insert into public.team_members (user_id, team_id, role, player_id)
-  values (v_uid, v_invite.team_id, 'player', v_player_id);
+  values (v_uid, v_team_id, 'player', v_player_id);
 
   -- 코드 사용 수 +1 (코드 경로일 때만)
-  if v_invite.code is not null then
-    update public.team_invite_codes set used_count = used_count + 1 where code = v_invite.code;
+  if v_invite_row.code is not null then
+    update public.team_invite_codes set used_count = used_count + 1 where code = v_invite_row.code;
   end if;
 
   return jsonb_build_object(
     'ok',                true,
     'action',            v_action,          -- reused_existing / created_new
     'player_id',         v_player_id,
-    'team_id',           v_invite.team_id,
+    'team_id',           v_team_id,
     'pending_approval',  true,
     'message',           '가입 완료. 코치 승인 대기 중.'
   );
 end;
 $$;
 
-revoke all on function public.alpha_self_register(text, text, text, text, integer, text, date, text)
+drop function if exists public.alpha_self_register(text, text, text, text, integer, text, date, text);
+
+revoke all on function public.alpha_self_register(text, text, text, text, integer, text, date, text, text)
   from public, anon;
-grant execute on function public.alpha_self_register(text, text, text, text, integer, text, date, text)
+grant execute on function public.alpha_self_register(text, text, text, text, integer, text, date, text, text)
   to authenticated, service_role;
 
 -- =========================================================================
