@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="theme-color" content="#0F172A" />
 <title>Strive Monitor 가입 — 선수</title>
+<link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
+<link rel="icon" type="image/png" sizes="16x16" href="./icons/favicon-16.png" />
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+<link rel="shortcut icon" href="./icons/favicon.ico" />
 <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
 <script>
   // Supabase 설정 — player-form.html 과 동일 publishable key.
@@ -227,11 +231,23 @@
         <select id="input-position">
           <option value="">선택</option>
           <option value="GK">GK (골키퍼)</option>
-          <option value="CB">CB (센터백)</option>
-          <option value="FB">FB (풀백)</option>
-          <option value="MF">MF (미드필더)</option>
-          <option value="WF">WF (윙 포워드)</option>
-          <option value="CF">CF (센터 포워드)</option>
+          <optgroup label="수비">
+            <option value="CB">CB (센터백)</option>
+            <option value="LFB">LFB (왼쪽 풀백)</option>
+            <option value="RFB">RFB (오른쪽 풀백)</option>
+            <option value="FB">FB (풀백 일반)</option>
+          </optgroup>
+          <optgroup label="미드필더">
+            <option value="DMF">DMF (수비형 미드필더)</option>
+            <option value="AMF">AMF (공격형 미드필더)</option>
+            <option value="MF">MF (미드필더 일반)</option>
+          </optgroup>
+          <optgroup label="공격">
+            <option value="LWF">LWF (왼쪽 윙포워드)</option>
+            <option value="RWF">RWF (오른쪽 윙포워드)</option>
+            <option value="WF">WF (윙 포워드 일반)</option>
+            <option value="CF">CF (센터 포워드)</option>
+          </optgroup>
         </select>
       </label>
     </div>

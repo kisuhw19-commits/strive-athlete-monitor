@@ -277,7 +277,7 @@
     세계 스포츠과학에서 검증된 11개 공식, 선수별 데이터 환경에 맞춰 자동 조정.
   </p>
   <div class="meta">
-    <div><b>문서 버전</b>1.37-dev</div>
+    <div><b>문서 버전</b>1.40.1-dev</div>
     <div><b>업데이트</b>2026-11-30</div>
     <div><b>대상</b>선수·학부모</div>
   </div>
@@ -992,6 +992,26 @@
       <b>Phase U-4 · AI 자연어 쿼리 — 일정 질문 (팀/개인) ⭐</b>
       <span class="meta"><b>🆕 2026-12-02</b> AI 어시스턴트가 "다음 경기 언제?", "이번 주 뭐 해?" 류 일정 질문 답변. <code>get_upcoming_schedule(p_player, p_days)</code> RPC — next_match · team_sessions · individual_sessions · active_prescriptions 4종. 팀 컨텍스트 전용 <code>get_team_upcoming_schedule(p_team_id, p_days)</code> RPC — team_members 기반 완화된 접근 체크 (코치/선수/부모/의료진 모두 팀 스케줄 조회 가능). Edge Function <code>_shared</code> 에 <b>SEMANTIC_TOOLS 2종 추가</b> (semantic 함수 <b>10종</b>). system prompt 가 컨텍스트별 분기 — 선수 선택 시 player tool, 팀 선택 시 team tool 로 라우팅. 프론트: 팀 컨텍스트 전환 시 특정 선수 bind 해제 + 메타 라벨 "선택된 팀: FC Strive — 팀-레벨 질문". **AI 어시스턴트 범위 완성** (분석 + 처방 + 일정).</span>
     </li>
+    <li class="done">
+      <b>Phase U-5 · 선수 iOS 앱 GPS 데이터 조회 ⭐</b>
+      <span class="meta"><b>🆕 2026-12-07</b> 코치가 Catapult CSV 로 업로드한 GPS 세션이 선수 본인 iOS 앱 <b>내 상태</b> 탭에 자동 표시. <code>get_my_stats()</code> RPC 가 <code>payload.gps</code> 에서 총 거리·HSR·스프린트·최고속도·Player Load·분당 거리 6종을 오늘 카드 + 최근 7일 추세 스파크라인 3종 (총 거리 km · HSR m · Player Load AU) 으로 노출. iOS <code>PlayerStatsService.TodayInput/DayPoint</code> 모델 확장 + <code>MyStatsView.gpsTodayCard/gpsTrendSection</code> 뷰 추가. 선수가 GPS 세션 없는 날은 카드 자동 숨김. CFBundleVersion 1.0 (9) 빌드 대기.</span>
+    </li>
+    <li class="done">
+      <b>Phase U-8 · 코치 대시보드 모닝 웰니스 카드 (HOME) 🌅</b>
+      <span class="meta"><b>🆕 2026-12-08</b> HOME 섹션 "오늘 세션 입력 현황" 바로 아래 "오늘 모닝 웰니스" 카드 추가. <code>supabase/wellness-status-rpc.sql</code> — <code>get_today_wellness_status(team_id)</code> RPC (팀 전원 오늘 wellness_self_report + 체중 변동 vs 어제 + 저조 선수 집계 + 평균/min/max/합계). UI: 진행 바 (제출 %) + 평균 합계·평균 체중·저조 (합계&lt;25) count + 선수별 pill (합계 /50 색상 코드, 체중 변동 ±1kg 이상 빨강, 각 5항목 ≤5 인 저조 플래그 노출). 컨텍스트 전환/HOME 탭 활성/푸시 완료 시 자동 refetch.</span>
+    </li>
+    <li class="done">
+      <b>Phase U-7 · Self-register v2 (기존 선수 재사용) 🔗</b>
+      <span class="meta"><b>🆕 2026-12-08</b> 자가가입이 코치 측 GPS/웰니스로 먼저 생성된 기존 player row 를 발견하면 그대로 재사용 — 선수 로그인 즉시 과거 11월 캠프 205건 데이터 자동 노출. <code>supabase/self-register-v2.sql</code>: alpha_self_register 가 (1) "이름(팀)" 전체 일치 → (2) "이름" core 단일 일치 → (3) 신규 생성 순서로 분기, ambiguous_existing_name/player_already_claimed 에러 코드. 신규 생성 시 display_name 기본 "박민호" (깔끔), 팀 내 동명 선수 있을 때만 "박민호(울산HD)" 자동 디스앰비규에이션. alpha_approve_player 거절 로직: daily_inputs 과거 데이터 있으면 선수 row 보존 (rejected_kept_history) · 신규 자가가입만 완전 삭제 (rejected_deleted). join.html position 드롭다운에 LFB/RFB/DMF/AMF/LWF/RWF 세부 포지션 추가.</span>
+    </li>
+    <li class="done">
+      <b>Phase U-6 · 모닝 웰니스 (Google Sheets → Supabase 자동 연동) ⭐</b>
+      <span class="meta"><b>🆕 2026-12-07</b> 코치 측 Google Apps Script 웹 앱으로 수집하던 아침 컨디션(수면·피로·근육통·스트레스·기분 1-10 + 체중 kg)이 선수 iOS 앱에 바로 노출 — <b>기존 시트 로직 (차수별 리셋 · 선수 카드 스코어 · 평균 계산) 완전 유지</b>. <code>supabase/wellness-submit.sql</code> — <code>submit_wellness_from_sheet</code> RPC (security definer, 이름/소속팀 "(수원)" 괄호 파싱, 공백 제거 매칭, ambiguous_name/player_not_found 에러 코드). <code>apps-script/wellness-sheet-sync.gs</code> — 공존 설계 (별도 .gs 파일, 기존 웹앱 미건드림, <code>onChange</code> 트리거 + 1시간 백업 + Watermark 중복 방지 + 수동 메뉴). <code>get_my_stats()</code> 의 today_input/last7 CTE 에 wellness_sleep·fatigue·soreness·stress·mood·total + weight_kg 7종 추가. iOS <code>MyStatsView.wellnessTodayCard</code> (5개 pill + 합계 뱃지 + 체중 pill) + <code>wellnessTrendSection</code> (웰니스 합계 · 체중 7일 스파크라인 2종). CFBundleVersion 1.0 (10) 빌드 대기.</span>
+    </li>
+    <li class="done">
+      <b>Phase U-5b · GPS CSV 멀티세션 집계 가드 🛡</b>
+      <span class="meta"><b>🆕 2026-12-07</b> Catapult OpenField 에서 여러 세션이 중복 선택된 채 export 됐을 때 (Total Duration > 200분, 거리 50 km+) Step 2 미리보기에 ⚠ 배지 + 안내 배너, Step 3 매칭 리스트에 "멀티세션 집계" 뱃지 노출. <code>submit_gps_session</code> 페이로드에 <code>multi_session: true</code> 플래그 포함되어 Edge Function/분석 레이어가 이상치 구분 가능. 업로드 자체는 차단하지 않음(코치 수동 판단 유지).</span>
+    </li>
     <li class="todo">
       <b>Phase 8-2차 · 코치 대시보드 live mode</b>
       <span class="meta">선수 입력이 쌓이면 AI 어시스턴트로 자연어 조회 가능 (이미 완성). 대시보드 카드도 Supabase 실 데이터 refetch 는 선택 — 현재는 sample JSON 유지</span>
@@ -1081,7 +1101,7 @@
       궁금한 점·기능 요청·파일럿 참여는 담당자에게 직접 문의 주세요.
     </p>
     <div class="small" style="color: #64748B; margin-top: 10px;">
-      v1.37-dev · 2026-12-02 업데이트 · 공식 명세 sports-science-advisor@1.0.1 · 413 tests green · **Strive Monitor iOS 앱 TestFlight 외부 심사 제출 완료** (Bundle ID com.sitng13.StriveSync2026) · 실 Apple Watch → Supabase e2e 녹색 · **플랫폼 통합 UI (컨텍스트 전환 + 다크 테마 + 4-tab) + AI 운동 처방 + AI 일정 질문 (팀/개인)**
+      v1.38-dev · 2026-12-07 업데이트 · 공식 명세 sports-science-advisor@1.0.1 · 413 tests green · **Strive Monitor iOS 앱 TestFlight 1.0 (9) 빌드 대기 — 선수 GPS 조회** (Bundle ID com.sitng13.StriveSync2026) · 실 Apple Watch → Supabase e2e 녹색 · **플랫폼 통합 UI (컨텍스트 전환 + 다크 테마 + 4-tab) + AI 운동 처방 + AI 일정 질문 (팀/개인) + iOS 선수 GPS 카드**
     </div>
   </div>
 

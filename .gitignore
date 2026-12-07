@@ -71,5 +71,8 @@ logs/
 # ─── bkit framework 런타임 (매초 churn) ─────────────
 .bkit/runtime/
 .bkit/state/
+.bkit/audit/
+.bkit/snapshots/
 apps/*/.bkit/runtime/
 apps/*/.bkit/state/
+apps/*/.bkit/audit/

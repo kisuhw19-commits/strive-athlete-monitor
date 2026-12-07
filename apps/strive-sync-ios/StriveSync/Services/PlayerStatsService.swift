@@ -89,15 +89,39 @@ struct TodayInput: Codable {
     let rhr_wearable: Double?
     let sleep_wearable: Double?
     let session_type: String?
+    let session_period: String?
     let rpe: Double?
     let duration_min: Double?
     let srpe_au: Double?
     let injury_reported: Bool?
+    // GPS (코치 CSV 업로드)
+    let total_distance_m: Double?
+    let hsr_distance_m: Double?
+    let sprint_distance_m: Double?
+    let max_velocity_kmh: Double?
+    let player_load: Double?
+    let distance_per_min_m: Double?
+    // 모닝 웰니스 (Google Sheets 유입)
+    let wellness_sleep: Double?
+    let wellness_fatigue: Double?
+    let wellness_soreness: Double?
+    let wellness_stress: Double?
+    let wellness_mood: Double?
+    let wellness_total: Double?
+    let weight_kg: Double?
 
     /// 소스 우선순위로 집계
     var displayHRV: Double? { hrv ?? hrv_wearable }
     var displayRHR: Double? { rhr ?? rhr_wearable }
     var displaySleep: Double? { sleep ?? sleep_wearable }
+
+    var hasGPS: Bool {
+        total_distance_m != nil || player_load != nil || max_velocity_kmh != nil
+    }
+
+    var hasWellness: Bool {
+        wellness_total != nil || wellness_sleep != nil || wellness_mood != nil
+    }
 }
 
 struct TodayReport: Codable {
@@ -115,6 +139,15 @@ struct DayPoint: Codable, Identifiable {
     let sleep: Double?
     let rpe: Double?
     let srpe_au: Double?
+    // GPS 7일 추세
+    let total_distance_m: Double?
+    let hsr_distance_m: Double?
+    let sprint_distance_m: Double?
+    let max_velocity_kmh: Double?
+    let player_load: Double?
+    // 모닝 웰니스 7일 추세
+    let wellness_total: Double?
+    let weight_kg: Double?
 
     var id: String { date }
 }
