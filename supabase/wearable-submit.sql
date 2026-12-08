@@ -30,6 +30,13 @@ as $$
 declare
   v_player_id text;
   v_existing_payload jsonb;
+  v_existing_source  jsonb;
+  v_new_source       jsonb;
+  v_lock_field       text;
+  v_locked_fields    text[] := array[
+    'hrv_sdnn_ms', 'hrv_rmssd_ms', 'resting_hr_bpm', 'sleep_hours'
+  ];
+  v_skipped          text[] := '{}';
 begin
   -- 1) auth.uid() → player_id
   v_player_id := public.get_my_player_id();
@@ -50,7 +57,7 @@ begin
     );
   end if;
 
-  -- 3) 기존 payload 조회 (있으면 merge, 없으면 insert)
+  -- 3) 기존 payload 조회
   select payload into v_existing_payload
   from public.daily_inputs
   where player_id = v_player_id and date = p_date;
@@ -64,9 +71,32 @@ begin
       false, false
     );
   else
-    -- 기존 payload 에 source 블록 merge (존재하면 overwrite)
+    -- "아침 첫 sync wins" — HRV/RHR/sleep 은 당일 첫 값 보존.
+    -- 다른 필드 (active_energy, workouts, recorded_at 등) 은 매 sync overwrite.
+    v_existing_source := coalesce(v_existing_payload->p_source, '{}'::jsonb);
+
+    -- base merge: existing || new (new 가 승리)
+    v_new_source := v_existing_source || p_data;
+
+    -- locked 필드는 existing 에 값이 이미 있으면 되돌림
+    foreach v_lock_field in array v_locked_fields loop
+      if v_existing_source ? v_lock_field
+         and v_existing_source->>v_lock_field is not null
+         and v_existing_source->>v_lock_field <> ''
+         and p_data ? v_lock_field
+         and p_data->>v_lock_field is not null then
+        -- existing 값 유지, 신규값은 skip
+        v_new_source := jsonb_set(v_new_source,
+                                   array[v_lock_field],
+                                   v_existing_source->v_lock_field,
+                                   true);
+        v_skipped := array_append(v_skipped, v_lock_field);
+      end if;
+    end loop;
+
     update public.daily_inputs
-    set payload = jsonb_set(coalesce(payload, '{}'::jsonb), array[p_source], p_data, true),
+    set payload = jsonb_set(coalesce(payload, '{}'::jsonb),
+                            array[p_source], v_new_source, true),
         submitted_at = now()
     where player_id = v_player_id and date = p_date;
   end if;
@@ -76,7 +106,8 @@ begin
     'player_id', v_player_id,
     'date', p_date,
     'source', p_source,
-    'fields_received', array(select jsonb_object_keys(p_data))
+    'fields_received', array(select jsonb_object_keys(p_data)),
+    'fields_preserved_from_morning', v_skipped
   );
 exception
   when others then
