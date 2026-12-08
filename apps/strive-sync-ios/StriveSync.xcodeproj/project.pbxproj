@@ -16,6 +16,7 @@
 		23DC4C00B2679C156ADFE2D4 /* SessionInputView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAAE7BA71C860FC4EBDDBD58 /* SessionInputView.swift */; };
 		334B40ACC8DFB3DCA8FD91F6 /* StriveSyncApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFF14E292E0A62AF30801210 /* StriveSyncApp.swift */; };
 		3A5DEB31163DB6E8E1FF8209 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CDF9584C0FF943EF50C85A2 /* RootView.swift */; };
+		3D221B52A40EFFDF71A10A3C /* PlayerScheduleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D93A611CF2774E03C8C8B99 /* PlayerScheduleView.swift */; };
 		6114DF2F4FFF5B845718AD46 /* MappingCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = E278D353410FF34E7C3C542A /* MappingCache.swift */; };
 		71D648CB9C2E53CA97C449DC /* MyStatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8CF326632DC026448F11B12 /* MyStatsView.swift */; };
 		79CC7D9A853F94CC3C1A06C6 /* GpsUploadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 913742BB3BC1193852122922 /* GpsUploadView.swift */; };
@@ -38,6 +39,7 @@
 		197E1EDC3C655C8118C28E1A /* AuthSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthSession.swift; sourceTree = "<group>"; };
 		1AAA102DF5EB06169A7333E8 /* SignupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignupView.swift; sourceTree = "<group>"; };
 		2C56AA1C8AE9DB93CCB4A7AA /* PushService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushService.swift; sourceTree = "<group>"; };
+		2D93A611CF2774E03C8C8B99 /* PlayerScheduleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerScheduleView.swift; sourceTree = "<group>"; };
 		432980909A0C242C609F132B /* StriveSync.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = StriveSync.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		4AF151B1ED97F648A4513A20 /* BackgroundSyncScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundSyncScheduler.swift; sourceTree = "<group>"; };
 		55DF053C6DE51489EFF58200 /* GpsMatchingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GpsMatchingView.swift; sourceTree = "<group>"; };
@@ -81,6 +83,7 @@
 				769369481024685E4B83A8A4 /* LoginView.swift */,
 				A5F172B5822A5D9580A2B454 /* MainView.swift */,
 				F8CF326632DC026448F11B12 /* MyStatsView.swift */,
+				2D93A611CF2774E03C8C8B99 /* PlayerScheduleView.swift */,
 				6CDF9584C0FF943EF50C85A2 /* RootView.swift */,
 				CAAE7BA71C860FC4EBDDBD58 /* SessionInputView.swift */,
 				1AAA102DF5EB06169A7333E8 /* SignupView.swift */,
@@ -219,6 +222,7 @@
 				1C833C5DFEEE36B665A3155F /* MainView.swift in Sources */,
 				6114DF2F4FFF5B845718AD46 /* MappingCache.swift in Sources */,
 				71D648CB9C2E53CA97C449DC /* MyStatsView.swift in Sources */,
+				3D221B52A40EFFDF71A10A3C /* PlayerScheduleView.swift in Sources */,
 				AD7C36F1DAF174807E2C257E /* PlayerStatsService.swift in Sources */,
 				162132D4693E4C6E6AC3FBF6 /* PushService.swift in Sources */,
 				DE1B0E76E533074EC2BEAD0F /* RoleService.swift in Sources */,
@@ -270,7 +274,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 15;
+				CURRENT_PROJECT_VERSION = 17;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = "";
 				ENABLE_NS_ASSERTIONS = NO;
@@ -371,7 +375,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 15;
+				CURRENT_PROJECT_VERSION = 17;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
