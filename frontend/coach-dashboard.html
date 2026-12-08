@@ -3170,7 +3170,12 @@
         <div class="sched-modal-body">
           <div class="sched-modal-header">
             <h3 id="schedModalDate">—</h3>
-            <button type="button" class="sched-modal-close" data-close>✕</button>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <button type="button" class="btn-primary" id="schedModalAddTraining" style="padding:4px 10px;font-size:12px;">+ 훈련</button>
+              <button type="button" class="btn-primary" id="schedModalAddMatch" style="padding:4px 10px;font-size:12px;background:#DC2626;">+ 경기</button>
+              <button type="button" class="btn-primary" id="schedModalAddOther" style="padding:4px 10px;font-size:12px;background:#F59E0B;">+ 기타</button>
+              <button type="button" class="sched-modal-close" data-close>✕</button>
+            </div>
           </div>
           <div class="sched-modal-content" id="schedModalContent"></div>
         </div>
@@ -11672,7 +11677,8 @@
         await pgrstRequest('POST', 'training_plan', '', payload);
       }
       closeSchedEditModal();
-      loadSchedule();
+      await loadSchedule();
+      if (SCHED_STATE.modalDate) openSchedModal(SCHED_STATE.modalDate);
     } catch (e) { alert('저장 실패: ' + e.message); }
   });
   // Training 삭제
@@ -11797,6 +11803,7 @@
   function openSchedModal(dateIso) {
     const data = SCHED_STATE.data;
     if (!data) return;
+    SCHED_STATE.modalDate = dateIso;  // 추가 버튼이 참조
     const day = (data.days || []).find((d) => d.date === dateIso);
     const modal = document.getElementById('schedModal');
     document.getElementById('schedModalDate').textContent = dateIso;
@@ -11804,18 +11811,22 @@
     const parts = [];
     if (day && day.matches && day.matches.length) {
       for (const m of day.matches) {
-        const kick = m.kickoff_time ? ` · ${m.kickoff_time}` : '';
+        const kick = m.kickoff_time ? m.kickoff_time : '';
         const ha = m.home_away === 'home' ? ' (홈)' : m.home_away === 'away' ? ' (원정)' : '';
         const comp = m.competition ? ` · ${m.competition}` : '';
         const venue = m.venue ? `장소 ${m.venue}` : '';
         const result = m.result ? ` · 결과 <b>${escapeHtml(m.result)}</b>` : '';
         const notes = m.notes ? `<div class="sub">${escapeHtml(m.notes)}</div>` : '';
         parts.push(`
-          <div class="sched-item match">
+          <div class="sched-item match" style="position:relative;">
             <div class="title">⚽ ${escapeHtml(m.opponent)}${ha}${result}</div>
-            <div class="sub">${kick ? kick.slice(3) : ''}${comp}</div>
+            <div class="sub">${kick ? '킥오프 ' + kick : ''}${comp}</div>
             ${venue ? `<div class="sub">${venue}</div>` : ''}
             ${notes}
+            <div style="position:absolute;top:8px;right:8px;display:flex;gap:4px;">
+              <button class="btn-ghost" data-modal-edit-match="${m.id}" style="padding:3px 8px;font-size:11px;">수정</button>
+              <button class="btn-danger" data-modal-del-match="${m.id}" style="padding:3px 8px;font-size:11px;">삭제</button>
+            </div>
           </div>
         `);
       }
@@ -11823,22 +11834,94 @@
     if (day && day.plans && day.plans.length) {
       for (const p of day.plans) {
         const t = p.session_type || 'training';
+        const time = p.session_time ? `${p.session_time} · ` : '';
         const dur = p.duration_min ? ` · ${p.duration_min}분` : '';
         const rpe = p.planned_rpe != null ? ` · 계획 RPE ${p.planned_rpe}` : '';
         const desc = p.description ? `<div class="sub">${escapeHtml(p.description)}</div>` : '';
         parts.push(`
-          <div class="sched-item ${t}">
+          <div class="sched-item ${t}" style="position:relative;">
             <div class="title">${escapeHtml(p.title || sessionTypeKrShort(t))}</div>
-            <div class="sub">${sessionTypeKrShort(t)}${dur}${rpe}</div>
+            <div class="sub">${time}${sessionTypeKrShort(t)}${dur}${rpe}</div>
             ${desc}
+            <div style="position:absolute;top:8px;right:8px;display:flex;gap:4px;">
+              <button class="btn-ghost" data-modal-edit-plan="${p.id}" style="padding:3px 8px;font-size:11px;">수정</button>
+              <button class="btn-danger" data-modal-del-plan="${p.id}" style="padding:3px 8px;font-size:11px;">삭제</button>
+            </div>
           </div>
         `);
       }
     }
-    if (!parts.length) parts.push('<div class="sched-empty">이 날은 일정 없음</div>');
+    if (!parts.length) parts.push('<div class="sched-empty">이 날은 일정 없음 — 상단 + 버튼으로 추가</div>');
     content.innerHTML = parts.join('');
     modal.hidden = false;
   }
+
+  // 월간 모달 내 추가 버튼
+  document.getElementById('schedModalAddTraining').addEventListener('click', () => {
+    const date = SCHED_STATE.modalDate; if (!date) return;
+    document.getElementById('schedModal').hidden = true;
+    openSchedEditModal({ date, kind: 'training' });
+  });
+  document.getElementById('schedModalAddMatch').addEventListener('click', () => {
+    const date = SCHED_STATE.modalDate; if (!date) return;
+    document.getElementById('schedModal').hidden = true;
+    openSchedEditModal({ date, kind: 'match' });
+  });
+  document.getElementById('schedModalAddOther').addEventListener('click', () => {
+    const date = SCHED_STATE.modalDate; if (!date) return;
+    document.getElementById('schedModal').hidden = true;
+    openSchedEditModal({ date, kind: 'other' });
+  });
+
+  // 월간 모달 내 수정/삭제 버튼 (delegation)
+  document.getElementById('schedModalContent').addEventListener('click', async (e) => {
+    const editPlan = e.target.closest('[data-modal-edit-plan]');
+    if (editPlan) {
+      const id = editPlan.dataset.modalEditPlan;
+      for (const d of (SCHED_STATE.data?.days || [])) {
+        const t = (d.plans || []).find((p) => p.id === id);
+        if (t) {
+          document.getElementById('schedModal').hidden = true;
+          const kind = t.session_type === 'other' ? 'other' : 'training';
+          openSchedEditModal({ date: d.date, kind, editingId: id, trainingItem: t });
+          return;
+        }
+      }
+    }
+    const delPlan = e.target.closest('[data-modal-del-plan]');
+    if (delPlan) {
+      const id = delPlan.dataset.modalDelPlan;
+      if (!confirm('삭제하시겠습니까?')) return;
+      try {
+        await pgrstRequest('DELETE', 'training_plan', `?id=eq.${id}`);
+        await loadSchedule();
+        openSchedModal(SCHED_STATE.modalDate);  // 모달 재오픈
+      } catch (err) { alert('삭제 실패: ' + err.message); }
+      return;
+    }
+    const editMatch = e.target.closest('[data-modal-edit-match]');
+    if (editMatch) {
+      const id = editMatch.dataset.modalEditMatch;
+      for (const d of (SCHED_STATE.data?.days || [])) {
+        const m = (d.matches || []).find((x) => x.id === id);
+        if (m) {
+          document.getElementById('schedModal').hidden = true;
+          openSchedEditModal({ date: d.date, kind: 'match', editingId: id, matchItem: m });
+          return;
+        }
+      }
+    }
+    const delMatch = e.target.closest('[data-modal-del-match]');
+    if (delMatch) {
+      const id = delMatch.dataset.modalDelMatch;
+      if (!confirm('경기를 삭제하시겠습니까?')) return;
+      try {
+        await pgrstRequest('DELETE', 'match_schedule', `?id=eq.${id}`);
+        await loadSchedule();
+        openSchedModal(SCHED_STATE.modalDate);
+      } catch (err) { alert('삭제 실패: ' + err.message); }
+    }
+  });
   document.getElementById('schedModal').addEventListener('click', (e) => {
     if (e.target.dataset.close !== undefined) {
       document.getElementById('schedModal').hidden = true;
