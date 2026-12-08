@@ -6884,6 +6884,23 @@
       s.classList.toggle('active', s.id === `section-${name}`);
     });
     try { history.replaceState(null, '', `#${name}`); } catch (_) {}
+    // 섹션 전환 시 자동 로드 — JWT + 컨텍스트 있을 때만
+    const ctx = window.STRIVE_CURRENT_CONTEXT;
+    const jwt = window.STRIVE_USER_JWT;
+    if (!ctx || !jwt) return;
+    if (name === 'schedule' && typeof loadSchedule === 'function') {
+      if (SCHED_STATE.year == null) {
+        const now = new Date();
+        SCHED_STATE.year = now.getFullYear();
+        SCHED_STATE.month = now.getMonth() + 1;
+      }
+      loadSchedule();
+    } else if (name === 'team-overview') {
+      if (typeof loadHomeWeekly === 'function') loadHomeWeekly();
+      if (typeof loadPendingPlayers === 'function') loadPendingPlayers();
+      if (typeof loadSessionStatus === 'function') loadSessionStatus();
+      if (typeof loadWellnessStatus === 'function') loadWellnessStatus();
+    }
   }
   document.querySelectorAll('.main-nav .tab').forEach((btn) => {
     btn.addEventListener('click', () => switchSection(btn.dataset.section));
@@ -7803,6 +7820,17 @@
       if (typeof loadPendingPlayers === 'function') loadPendingPlayers();
       if (typeof loadSessionStatus === 'function') loadSessionStatus();
       if (typeof loadWellnessStatus === 'function') loadWellnessStatus();
+    }
+    // SCHEDULE 활성이면 월간 데이터 로드 (초기 URL hash #schedule 상태 대응)
+    if (document.getElementById('section-schedule')?.classList.contains('active')) {
+      if (typeof loadSchedule === 'function') {
+        if (SCHED_STATE.year == null) {
+          const now = new Date();
+          SCHED_STATE.year = now.getFullYear();
+          SCHED_STATE.month = now.getMonth() + 1;
+        }
+        loadSchedule();
+      }
     }
   }
 
