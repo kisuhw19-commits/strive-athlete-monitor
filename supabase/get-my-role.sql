@@ -14,16 +14,23 @@ declare
   v_result jsonb;
 begin
   -- team_members 에서 현재 사용자 매핑 (여러 개면 coach 우선 반환)
+  -- player 인 경우 players.pending_approval 도 함께 반환 (앱이 승인 대기 화면 분기용)
   select jsonb_build_object(
     'ok', true,
     'role', tm.role,                  -- 'coach' | 'player' | 'parent' | 'medical'
     'team_id', tm.team_id,
     'player_id', tm.player_id,        -- player 일 때만 non-null
     'user_id', tm.user_id,
-    'email', u.email
+    'email', u.email,
+    'pending_approval', case
+      when tm.role = 'player' and tm.player_id is not null
+        then coalesce(p.pending_approval, false)
+      else false
+    end
   ) into v_result
   from public.team_members tm
   left join auth.users u on u.id = tm.user_id
+  left join public.players p on p.id = tm.player_id
   where tm.user_id = auth.uid()
   order by case tm.role
     when 'coach' then 0
