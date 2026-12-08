@@ -3065,9 +3065,13 @@
               </div>
               <div class="form-row">
                 <label>제목 (선택)</label>
-                <input type="text" name="title" placeholder="예: 포지셔닝, 하체 근력" />
+                <input type="text" name="title" placeholder="예: TR 1, 포지셔닝" />
               </div>
               <div class="form-row form-row-grid">
+                <div>
+                  <label>시작 시간 (선택)</label>
+                  <input type="time" name="session_time" />
+                </div>
                 <div>
                   <label>분 (선택)</label>
                   <input type="number" name="duration_min" min="1" />
@@ -3076,6 +3080,10 @@
                   <label>계획 RPE (선택)</label>
                   <input type="number" name="planned_rpe" min="1" max="10" />
                 </div>
+              </div>
+              <div class="form-row">
+                <label>설명 (선택)</label>
+                <input type="text" name="description" placeholder="예: Pre-Gym Session · Aerobic with Ball" />
               </div>
               <div class="form-actions">
                 <button type="button" class="btn-ghost" data-close>취소</button>
@@ -11519,8 +11527,10 @@
         f.session_type.value = trainingItem.session_type || 'training';
         f.player_id.value    = trainingItem.player_id || '';
         f.title.value        = trainingItem.title || '';
+        f.session_time.value = trainingItem.session_time || '';
         f.duration_min.value = trainingItem.duration_min || '';
         f.planned_rpe.value  = trainingItem.planned_rpe || '';
+        f.description.value  = trainingItem.description || '';
       }
       document.getElementById('schedDeleteBtn').hidden = !editingId;
     } else {
@@ -11602,8 +11612,10 @@
       session_type: f.session_type.value,
       player_id: f.player_id.value || null,
       title: f.title.value.trim() || null,
+      session_time: f.session_time.value || null,
       duration_min: f.duration_min.value ? parseInt(f.duration_min.value, 10) : null,
       planned_rpe: f.planned_rpe.value ? parseInt(f.planned_rpe.value, 10) : null,
+      description: f.description.value.trim() || null,
     };
     try {
       if (SE_STATE.editingId) {
