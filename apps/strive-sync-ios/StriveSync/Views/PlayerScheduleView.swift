@@ -6,6 +6,8 @@ import SwiftUI
 
 /// MyStatsView 내 임베드용 섹션 (NavigationStack / navigationTitle 없음).
 struct PlayerScheduleCompactSection: View {
+    /// 부모가 pull-to-refresh 할 때 변경 → task(id:) 로 reload 트리거.
+    var refreshToken: Int = 0
     @State private var weekOffset: Int = 0
     @State private var week: WeekData?
     @State private var isLoading = true
@@ -29,7 +31,7 @@ struct PlayerScheduleCompactSection: View {
         .padding()
         .background(Color(.secondarySystemGroupedBackground))
         .cornerRadius(12)
-        .task { await reload() }
+        .task(id: refreshToken) { await reload() }
         .onChange(of: weekOffset) { _, _ in
             Task { await reload() }
         }

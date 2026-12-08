@@ -8,6 +8,7 @@ struct MyStatsView: View {
     @State private var stats: PlayerStats?
     @State private var isLoading = true
     @State private var errorMessage: String?
+    @State private var refreshToken: Int = 0
 
     var body: some View {
         NavigationStack {
@@ -20,7 +21,7 @@ struct MyStatsView: View {
                         errorCard(errorMessage)
                     } else if let stats, stats.ok {
                         profileHeader(stats.player)
-                        PlayerScheduleCompactSection()
+                        PlayerScheduleCompactSection(refreshToken: refreshToken)
                         todayCard(stats)
                         if stats.today?.hasWellness == true {
                             wellnessTodayCard(stats)
@@ -47,7 +48,10 @@ struct MyStatsView: View {
             .background(Color(.systemGroupedBackground))
             .navigationTitle("HOME")
             .task { await reload() }
-            .refreshable { await reload() }
+            .refreshable {
+                refreshToken &+= 1  // 임베드된 일정 섹션 함께 리로드
+                await reload()
+            }
         }
     }
 
