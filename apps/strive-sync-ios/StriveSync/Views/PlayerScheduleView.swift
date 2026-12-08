@@ -1,8 +1,261 @@
 // PlayerScheduleView.swift — 선수 주간 일정 (일~토).
 // 각 요일 작은 카드 + 탭하면 세션 시간/장소 상세 노출.
+// HOME 탭 안에 PlayerScheduleCompactSection 로 임베드됨.
 
 import SwiftUI
 
+/// MyStatsView 내 임베드용 섹션 (NavigationStack / navigationTitle 없음).
+struct PlayerScheduleCompactSection: View {
+    @State private var weekOffset: Int = 0
+    @State private var week: WeekData?
+    @State private var isLoading = true
+    @State private var errorMessage: String?
+    @State private var selectedIdx: Int? = nil
+
+    var body: some View {
+        VStack(spacing: 12) {
+            weekNavigator
+            if isLoading {
+                ProgressView().padding(.vertical, 20)
+            } else if let errorMessage {
+                errorCard(errorMessage)
+            } else if let week {
+                dayGrid(week)
+                if let idx = selectedIdx, idx < week.days.count {
+                    dayDetail(week.days[idx])
+                }
+            }
+        }
+        .padding()
+        .background(Color(.secondarySystemGroupedBackground))
+        .cornerRadius(12)
+        .task { await reload() }
+        .onChange(of: weekOffset) { _, _ in
+            Task { await reload() }
+        }
+    }
+
+    @ViewBuilder
+    private var weekNavigator: some View {
+        HStack(spacing: 10) {
+            Button { weekOffset -= 1 } label: {
+                Image(systemName: "chevron.left").frame(width: 28, height: 28)
+            }.buttonStyle(.bordered)
+
+            VStack(spacing: 1) {
+                Text(weekLabel).font(.subheadline).fontWeight(.bold)
+                if let w = week {
+                    Text("\(formatShort(w.weekStart)) ~ \(formatShort(w.weekEnd))")
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity)
+
+            Button { weekOffset += 1 } label: {
+                Image(systemName: "chevron.right").frame(width: 28, height: 28)
+            }.buttonStyle(.bordered)
+        }
+    }
+
+    private var weekLabel: String {
+        switch weekOffset {
+        case 0: return "이번 주 일정"
+        case -1: return "지난 주"
+        case 1: return "다음 주"
+        default: return weekOffset < 0 ? "\(-weekOffset)주 전" : "\(weekOffset)주 후"
+        }
+    }
+
+    @ViewBuilder
+    private func dayGrid(_ week: WeekData) -> some View {
+        HStack(spacing: 5) {
+            ForEach(Array(week.days.enumerated()), id: \.offset) { idx, day in
+                dayCard(idx: idx, day: day, isToday: day.date == week.today)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func dayCard(idx: Int, day: DayData, isToday: Bool) -> some View {
+        let isSelected = selectedIdx == idx
+        Button {
+            withAnimation(.easeInOut(duration: 0.15)) {
+                selectedIdx = isSelected ? nil : idx
+            }
+        } label: {
+            VStack(spacing: 4) {
+                Text(day.korDowShort)
+                    .font(.caption2)
+                    .foregroundStyle(day.korDowShort == "일" ? .red
+                                     : day.korDowShort == "토" ? .blue
+                                     : .secondary)
+                Text(day.dayOfMonth)
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(isToday ? .white : Color.primary)
+                    .frame(width: 24, height: 24)
+                    .background(isToday ? Color.accentColor : Color.clear)
+                    .clipShape(Circle())
+                Text(day.typeLabel)
+                    .font(.system(size: 8.5, weight: .semibold))
+                    .padding(.horizontal, 5).padding(.vertical, 1.5)
+                    .background(day.typeColor.opacity(0.18))
+                    .foregroundStyle(day.typeColor)
+                    .clipShape(Capsule())
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+            .background(isSelected ? day.typeColor.opacity(0.1) : Color(.tertiarySystemGroupedBackground))
+            .overlay(
+                RoundedRectangle(cornerRadius: 8)
+                    .stroke(isSelected ? day.typeColor : Color.clear, lineWidth: 1.5)
+            )
+            .cornerRadius(8)
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private func dayDetail(_ day: DayData) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(day.detailTitle).font(.subheadline).fontWeight(.semibold)
+                Spacer()
+                Text(day.typeLabel)
+                    .font(.caption2).fontWeight(.semibold)
+                    .padding(.horizontal, 7).padding(.vertical, 2)
+                    .background(day.typeColor.opacity(0.18))
+                    .foregroundStyle(day.typeColor)
+                    .clipShape(Capsule())
+            }
+            if day.sessions.isEmpty {
+                HStack(spacing: 6) {
+                    Image(systemName: "moon.zzz").font(.caption)
+                    Text("예정된 세션 없음 — 휴식일")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            } else {
+                ForEach(Array(day.sessions.enumerated()), id: \.offset) { _, s in
+                    sessionRow(s)
+                }
+            }
+        }
+        .padding()
+        .background(Color(.tertiarySystemGroupedBackground))
+        .cornerRadius(10)
+    }
+
+    @ViewBuilder
+    private func sessionRow(_ s: SessionItem) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: s.kindIcon)
+                .foregroundStyle(s.kindColor)
+                .frame(width: 20)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    if let t = s.time, !t.isEmpty {
+                        Text(t).font(.caption).fontWeight(.bold)
+                    }
+                    if let title = s.title, !title.isEmpty {
+                        Text(title).font(.caption)
+                    } else if let opponent = s.opponent {
+                        Text("vs \(opponent)").font(.caption).fontWeight(.semibold)
+                    }
+                    if s.isIndividual {
+                        Text("개별")
+                            .font(.system(size: 9, weight: .semibold))
+                            .padding(.horizontal, 4).padding(.vertical, 1)
+                            .background(Color.purple.opacity(0.15))
+                            .foregroundStyle(.purple)
+                            .clipShape(Capsule())
+                    }
+                }
+                if let venue = s.venue, !venue.isEmpty {
+                    Label(venue, systemImage: "location")
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+                if let dur = s.durationMin, dur > 0 {
+                    Text("\(dur)분" + (s.plannedRpe.map { " · 계획 RPE \($0)" } ?? ""))
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+                if let desc = s.description, !desc.isEmpty {
+                    Text(desc).font(.caption2).foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+        }
+    }
+
+    @ViewBuilder
+    private func errorCard(_ message: String) -> some View {
+        HStack {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            Text(message).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+            Spacer()
+            Button { Task { await reload() } } label: {
+                Image(systemName: "arrow.clockwise")
+            }
+        }
+    }
+
+    private func reload() async {
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+
+        guard let token = await SupabaseAuth.shared.validAccessToken() else {
+            errorMessage = "로그인 필요"; return
+        }
+        guard let url = URL(string: "\(Config.supabaseURL)/rest/v1/rpc/get_my_week_schedule") else {
+            errorMessage = "URL 오류"; return
+        }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue(Config.anonKey, forHTTPHeaderField: "apikey")
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+
+        let body: [String: Any]
+        if weekOffset == 0 {
+            body = [:]
+        } else {
+            let calendar = Calendar(identifier: .gregorian)
+            var comp = DateComponents()
+            comp.day = 7 * weekOffset
+            let today = Date()
+            let targetDate = calendar.date(byAdding: comp, to: today) ?? today
+            let dow = calendar.component(.weekday, from: targetDate)
+            var sundayComp = DateComponents()
+            sundayComp.day = -(dow - 1)
+            let sunday = calendar.date(byAdding: sundayComp, to: targetDate) ?? targetDate
+            let fmt = DateFormatter()
+            fmt.dateFormat = "yyyy-MM-dd"
+            body = ["p_week_start": fmt.string(from: sunday)]
+        }
+        req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+
+        do {
+            let (data, resp) = try await URLSession.shared.data(for: req)
+            guard let http = resp as? HTTPURLResponse, http.statusCode == 200 else {
+                errorMessage = "서버 오류"; return
+            }
+            let w = try JSONDecoder().decode(WeekData.self, from: data)
+            if w.ok {
+                self.week = w
+                self.selectedIdx = w.days.firstIndex(where: { $0.date == w.today })
+            } else {
+                errorMessage = w.error ?? "알 수 없는 오류"
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func formatShort(_ iso: String) -> String {
+        iso.count >= 10 ? String(iso.suffix(5)).replacingOccurrences(of: "-", with: ".") : iso
+    }
+}
+
+/// 독립 Tab 용 (현재 미사용 — HOME 에 임베드됨). 보존용.
 struct PlayerScheduleView: View {
     @State private var weekOffset: Int = 0      // 0 = 이번 주, -1 = 지난주, +1 = 다음주
     @State private var week: WeekData?

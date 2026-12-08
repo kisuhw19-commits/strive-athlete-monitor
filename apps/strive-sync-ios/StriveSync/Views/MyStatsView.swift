@@ -20,6 +20,7 @@ struct MyStatsView: View {
                         errorCard(errorMessage)
                     } else if let stats, stats.ok {
                         profileHeader(stats.player)
+                        PlayerScheduleCompactSection()
                         todayCard(stats)
                         if stats.today?.hasWellness == true {
                             wellnessTodayCard(stats)
@@ -44,7 +45,7 @@ struct MyStatsView: View {
                 .padding(.vertical, 20)
             }
             .background(Color(.systemGroupedBackground))
-            .navigationTitle("내 상태")
+            .navigationTitle("HOME")
             .task { await reload() }
             .refreshable { await reload() }
         }
