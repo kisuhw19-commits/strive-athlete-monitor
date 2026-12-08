@@ -3038,6 +3038,7 @@
             <div class="form-row" style="display:flex; gap:8px;">
               <button type="button" class="se-type-btn active" data-type="training">훈련</button>
               <button type="button" class="se-type-btn" data-type="match">경기</button>
+              <button type="button" class="se-type-btn" data-type="other">기타</button>
             </div>
             <!-- 훈련 폼 -->
             <form id="schedTrainingForm" class="se-form">
@@ -3132,6 +3133,30 @@
               <div class="form-actions">
                 <button type="button" class="btn-ghost" data-close>취소</button>
                 <button type="button" class="btn-danger" id="schedDeleteMatchBtn" hidden>삭제</button>
+                <button type="submit" class="btn-primary">저장</button>
+              </div>
+            </form>
+            <!-- 기타 폼 (식사·미팅·이동 등 간단 일정) -->
+            <form id="schedOtherForm" class="se-form" hidden>
+              <div class="form-row">
+                <label>날짜 *</label>
+                <input type="date" name="plan_date" required />
+              </div>
+              <div class="form-row">
+                <label>제목 *</label>
+                <input type="text" name="title" placeholder="예: 식사, 미팅, 이동" required />
+              </div>
+              <div class="form-row">
+                <label>시간 (선택)</label>
+                <input type="time" name="session_time" />
+              </div>
+              <div class="form-row">
+                <label>내용 (선택)</label>
+                <input type="text" name="description" placeholder="예: 인천 출국, 전술 미팅" />
+              </div>
+              <div class="form-actions">
+                <button type="button" class="btn-ghost" data-close>취소</button>
+                <button type="button" class="btn-danger" id="schedDeleteOtherBtn" hidden>삭제</button>
                 <button type="submit" class="btn-primary">저장</button>
               </div>
             </form>
@@ -11514,12 +11539,24 @@
     const title = document.getElementById('schedEditTitle');
     title.textContent = editingId ? (kind === 'match' ? '경기 편집' : '훈련 편집') : '새 일정';
     // 유형 토글 활성화
+    SE_STATE.date = date || todayIsoKr();
     document.querySelectorAll('.se-type-btn').forEach((b) => b.classList.toggle('active', b.dataset.type === kind));
     document.getElementById('schedTrainingForm').hidden = kind !== 'training';
     document.getElementById('schedMatchForm').hidden    = kind !== 'match';
+    document.getElementById('schedOtherForm').hidden    = kind !== 'other';
     // 선수 리스트 채우기
     populateSchedPlayerSelect();
-    if (kind === 'training') {
+    if (kind === 'other') {
+      const f = document.getElementById('schedOtherForm');
+      f.reset();
+      f.plan_date.value = date || todayIsoKr();
+      if (trainingItem) {
+        f.title.value        = trainingItem.title || '';
+        f.session_time.value = trainingItem.session_time || '';
+        f.description.value  = trainingItem.description || '';
+      }
+      document.getElementById('schedDeleteOtherBtn').hidden = !editingId;
+    } else if (kind === 'training') {
       const f = document.getElementById('schedTrainingForm');
       f.reset();
       f.plan_date.value = date || todayIsoKr();
@@ -11573,6 +11610,17 @@
       document.querySelectorAll('.se-type-btn').forEach((b) => b.classList.toggle('active', b === btn));
       document.getElementById('schedTrainingForm').hidden = kind !== 'training';
       document.getElementById('schedMatchForm').hidden    = kind !== 'match';
+      document.getElementById('schedOtherForm').hidden    = kind !== 'other';
+      // 날짜 동기화 — 기존 폼 중 하나에 값 있으면 복사
+      const t = document.getElementById('schedTrainingForm').plan_date.value;
+      const m = document.getElementById('schedMatchForm').match_date.value;
+      const o = document.getElementById('schedOtherForm').plan_date.value;
+      const d = t || m || o || SE_STATE.date;
+      if (d) {
+        if (kind === 'training') document.getElementById('schedTrainingForm').plan_date.value = d;
+        if (kind === 'match')    document.getElementById('schedMatchForm').match_date.value = d;
+        if (kind === 'other')    document.getElementById('schedOtherForm').plan_date.value = d;
+      }
     });
   });
 
@@ -11674,6 +11722,43 @@
     } catch (e) { alert('삭제 실패: ' + e.message); }
   });
 
+  // 기타 저장 (training_plan with session_type='other')
+  document.getElementById('schedOtherForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const ctx = window.STRIVE_CURRENT_CONTEXT; if (!ctx) { alert('컨텍스트 없음'); return; }
+    const f = e.target;
+    const payload = {
+      team_id: ctx.teamId,
+      plan_date: f.plan_date.value,
+      session_type: 'other',
+      player_id: null,
+      title: f.title.value.trim() || null,
+      session_time: f.session_time.value || null,
+      duration_min: null,
+      planned_rpe: null,
+      description: f.description.value.trim() || null,
+    };
+    try {
+      if (SE_STATE.editingId) {
+        await pgrstRequest('PATCH', 'training_plan', `?id=eq.${SE_STATE.editingId}`, payload);
+      } else {
+        await pgrstRequest('POST', 'training_plan', '', payload);
+      }
+      closeSchedEditModal();
+      loadSchedule();
+    } catch (e) { alert('저장 실패: ' + e.message); }
+  });
+  // 기타 삭제
+  document.getElementById('schedDeleteOtherBtn').addEventListener('click', async () => {
+    if (!SE_STATE.editingId) return;
+    if (!confirm('삭제하시겠습니까?')) return;
+    try {
+      await pgrstRequest('DELETE', 'training_plan', `?id=eq.${SE_STATE.editingId}`);
+      closeSchedEditModal();
+      loadSchedule();
+    } catch (e) { alert('삭제 실패: ' + e.message); }
+  });
+
   // 주간 셀의 "+ 추가" 및 아이템 클릭 (delegation)
   document.addEventListener('click', (e) => {
     const addBtn = e.target.closest('.wk-add-btn');
@@ -11684,10 +11769,14 @@
     const editTraining = e.target.closest('[data-edit-training]');
     if (editTraining) {
       const id = editTraining.dataset.editTraining;
-      // training 데이터 찾기
+      // training 데이터 찾기 (session_type='other' 면 '기타' 모드로)
       for (const d of (SCHED_STATE.data?.days || [])) {
         const t = (d.plans || []).find((p) => p.id === id);
-        if (t) { openSchedEditModal({ date: d.date, kind: 'training', editingId: id, trainingItem: t }); return; }
+        if (t) {
+          const kind = t.session_type === 'other' ? 'other' : 'training';
+          openSchedEditModal({ date: d.date, kind, editingId: id, trainingItem: t });
+          return;
+        }
       }
     }
     const editMatch = e.target.closest('[data-edit-match]');

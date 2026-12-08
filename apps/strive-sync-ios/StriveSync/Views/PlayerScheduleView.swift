@@ -588,6 +588,7 @@ struct DayData: Codable, Identifiable {
         case "match":    return "경기"
         case "training": return "훈련"
         case "recovery": return "회복"
+        case "other":    return "기타"
         default:         return "휴식"
         }
     }
@@ -597,6 +598,7 @@ struct DayData: Codable, Identifiable {
         case "match":    return .red
         case "training": return .mint
         case "recovery": return .blue
+        case "other":    return .orange
         default:         return .gray
         }
     }
@@ -628,6 +630,7 @@ struct SessionItem: Codable {
         case "match":    return "trophy.fill"
         case "training": return "figure.run"
         case "recovery": return "leaf.fill"
+        case "other":    return "ellipsis.circle.fill"
         default:         return "moon.zzz"
         }
     }
@@ -637,6 +640,7 @@ struct SessionItem: Codable {
         case "match":    return .red
         case "training": return .mint
         case "recovery": return .blue
+        case "other":    return .orange
         default:         return .gray
         }
     }
