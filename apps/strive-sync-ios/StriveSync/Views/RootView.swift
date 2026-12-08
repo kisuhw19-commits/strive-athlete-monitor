@@ -100,10 +100,15 @@ struct PendingApprovalView: View {
     }
 }
 
-/// 3탭 구조 (선수) — MyStatsView (조회) + SessionInputView (입력) + MainView (동기화)
+/// 4탭 구조 (선수) — 일정 + 내 상태 + 세션 입력 + 동기화
 struct MainTabView: View {
     var body: some View {
         TabView {
+            PlayerScheduleView()
+                .tabItem {
+                    Label("일정", systemImage: "calendar")
+                }
+
             MyStatsView()
                 .tabItem {
                     Label("내 상태", systemImage: "chart.bar.doc.horizontal")
