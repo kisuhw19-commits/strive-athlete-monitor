@@ -67,6 +67,7 @@ begin
                                   when session_type in ('match_prep','boost','training','gym','technical') then 'training'
                                   when session_type in ('recovery') then 'recovery'
                                   when session_type in ('travel') then 'rest'
+                                  when session_type in ('other') then 'other'
                                   else 'training' end,
              'session_type', session_type,
              'title',        title,
