@@ -13,19 +13,27 @@ struct RootView: View {
     var body: some View {
         if auth.isLoggedIn {
             Group {
-                switch roleService.role {
-                case .coach:
-                    CoachTabView()
-                case .player:
-                    MainTabView()
-                case .parent, .medical:
-                    RoleUnsupportedView(role: roleService.role.rawValue)
-                case .unknown:
-                    if roleService.isLoading || roleService.info == nil {
-                        ProgressView("역할 확인 중…")
-                            .task { await roleService.reload() }
-                    } else {
-                        RoleUnmappedView(onLogout: { auth.signOut() })
+                if roleService.isPlayerPending {
+                    PendingApprovalView(
+                        email: auth.session?.email ?? "",
+                        onRefresh: { await roleService.reload() },
+                        onLogout: { auth.signOut() }
+                    )
+                } else {
+                    switch roleService.role {
+                    case .coach:
+                        CoachTabView()
+                    case .player:
+                        MainTabView()
+                    case .parent, .medical:
+                        RoleUnsupportedView(role: roleService.role.rawValue)
+                    case .unknown:
+                        if roleService.isLoading || roleService.info == nil {
+                            ProgressView("역할 확인 중…")
+                                .task { await roleService.reload() }
+                        } else {
+                            RoleUnmappedView(onLogout: { auth.signOut() })
+                        }
                     }
                 }
             }
@@ -41,6 +49,54 @@ struct RootView: View {
             LoginView()
                 .onAppear { roleService.clear() }
         }
+    }
+}
+
+/// 가입은 완료했으나 코치 승인 대기 중인 선수용 화면.
+struct PendingApprovalView: View {
+    let email: String
+    let onRefresh: () async -> Void
+    let onLogout: () -> Void
+
+    @State private var isChecking = false
+
+    var body: some View {
+        VStack(spacing: 20) {
+            Image(systemName: "clock.badge.checkmark")
+                .font(.system(size: 60))
+                .foregroundStyle(.orange)
+            Text("코치 승인 대기 중")
+                .font(.title2).fontWeight(.bold)
+            Text("가입이 접수됐어요.\n코치가 승인하면 앱에 자동으로 푸시 알림이 와요.\n조금만 기다려주세요.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 32)
+            if !email.isEmpty {
+                Text(email)
+                    .font(.caption).foregroundStyle(.tertiary)
+            }
+            Button {
+                Task {
+                    isChecking = true
+                    await onRefresh()
+                    isChecking = false
+                }
+            } label: {
+                if isChecking {
+                    ProgressView().frame(maxWidth: 120)
+                } else {
+                    Label("승인 상태 새로고침", systemImage: "arrow.clockwise")
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            .padding(.top, 10)
+            .disabled(isChecking)
+
+            Button("로그아웃", role: .destructive) { onLogout() }
+                .buttonStyle(.bordered)
+        }
+        .padding()
     }
 }
 

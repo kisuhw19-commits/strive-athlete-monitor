@@ -21,10 +21,16 @@ struct RoleInfo: Codable {
     let user_id: String?
     let email: String?
     let error: String?
+    let pending_approval: Bool?
 
     var userRole: UserRole {
         guard let r = role, let ur = UserRole(rawValue: r) else { return .unknown }
         return ur
+    }
+
+    /// 선수인데 아직 코치 승인 전인지
+    var isPlayerPending: Bool {
+        userRole == .player && (pending_approval ?? false)
     }
 }
 
@@ -39,6 +45,7 @@ final class RoleService: ObservableObject {
     var role: UserRole { info?.userRole ?? .unknown }
     var teamId: String? { info?.team_id }
     var playerId: String? { info?.player_id }
+    var isPlayerPending: Bool { info?.isPlayerPending ?? false }
 
     func reload() async {
         isLoading = true
