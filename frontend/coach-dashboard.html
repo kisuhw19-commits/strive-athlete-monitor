@@ -6884,23 +6884,29 @@
       s.classList.toggle('active', s.id === `section-${name}`);
     });
     try { history.replaceState(null, '', `#${name}`); } catch (_) {}
-    // 섹션 전환 시 자동 로드 — JWT + 컨텍스트 있을 때만
-    const ctx = window.STRIVE_CURRENT_CONTEXT;
-    const jwt = window.STRIVE_USER_JWT;
-    if (!ctx || !jwt) return;
-    if (name === 'schedule' && typeof loadSchedule === 'function') {
-      if (SCHED_STATE.year == null) {
-        const now = new Date();
-        SCHED_STATE.year = now.getFullYear();
-        SCHED_STATE.month = now.getMonth() + 1;
-      }
-      loadSchedule();
-    } else if (name === 'team-overview') {
-      if (typeof loadHomeWeekly === 'function') loadHomeWeekly();
-      if (typeof loadPendingPlayers === 'function') loadPendingPlayers();
-      if (typeof loadSessionStatus === 'function') loadSessionStatus();
-      if (typeof loadWellnessStatus === 'function') loadWellnessStatus();
-    }
+    // 섹션 전환 시 자동 로드 — JWT + 컨텍스트 있을 때만.
+    // setTimeout 으로 defer: switchSection 이 initSection IIFE 안에서 호출될 때
+    //   스크립트 하단의 const 선언 (SCHED_STATE 등) 이 아직 TDZ 상태 → 즉시 참조 시 ReferenceError.
+    setTimeout(() => {
+      try {
+        const ctx = window.STRIVE_CURRENT_CONTEXT;
+        const jwt = window.STRIVE_USER_JWT;
+        if (!ctx || !jwt) return;
+        if (name === 'schedule' && typeof loadSchedule === 'function') {
+          if (typeof SCHED_STATE !== 'undefined' && SCHED_STATE.year == null) {
+            const now = new Date();
+            SCHED_STATE.year = now.getFullYear();
+            SCHED_STATE.month = now.getMonth() + 1;
+          }
+          loadSchedule();
+        } else if (name === 'team-overview') {
+          if (typeof loadHomeWeekly === 'function') loadHomeWeekly();
+          if (typeof loadPendingPlayers === 'function') loadPendingPlayers();
+          if (typeof loadSessionStatus === 'function') loadSessionStatus();
+          if (typeof loadWellnessStatus === 'function') loadWellnessStatus();
+        }
+      } catch (e) { console.warn('[switchSection auto-load]', e); }
+    }, 0);
   }
   document.querySelectorAll('.main-nav .tab').forEach((btn) => {
     btn.addEventListener('click', () => switchSection(btn.dataset.section));
