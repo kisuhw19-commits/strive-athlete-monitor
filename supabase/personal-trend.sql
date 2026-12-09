@@ -39,21 +39,46 @@ begin
   series_rows as (
     select di.date as raw_date,
            to_char(di.date, 'YYYY-MM-DD') as date,
-           -- 세션 메타
+           -- 세션 메타 (iOS SessionInputView → internal_load.rpe + session.*)
            coalesce(
              nullif(di.payload->'internal_load'->>'session_type', ''),
              nullif(di.payload->'session'->>'session_type', '')
            ) as session_type,
-           (di.payload->'internal_load'->>'rpe')::numeric          as rpe,
-           (di.payload->'internal_load'->>'duration_min')::numeric as duration_min,
+           coalesce(
+             nullif(di.payload->'internal_load'->>'rpe', '')::numeric,
+             nullif(di.payload->'session'->>'rpe', '')::numeric
+           ) as rpe,
+           coalesce(
+             nullif(di.payload->'internal_load'->>'duration_min', '')::numeric,
+             nullif(di.payload->'session'->>'duration_min', '')::numeric,
+             nullif(di.payload->'gps'->>'duration_min', '')::numeric
+           ) as duration_min,
            di.srpe_au as training_load,
-           -- GPS
-           nullif(di.payload->'external_load'->>'total_distance_m',   '')::numeric as td_m,
-           nullif(di.payload->'external_load'->>'hsr_distance_m',     '')::numeric as hsr_m,
-           nullif(di.payload->'external_load'->>'sprint_distance_m',  '')::numeric as sprint_m,
-           nullif(di.payload->'external_load'->>'max_velocity_kph',   '')::numeric as max_v_kph,
-           nullif(di.payload->'external_load'->>'acc_count',          '')::numeric as acc_count,
-           nullif(di.payload->'external_load'->>'dec_count',          '')::numeric as dec_count,
+           -- GPS (코치 CSV 업로드 → payload.gps.*, 레거시 external_load.* 폴백)
+           coalesce(
+             nullif(di.payload->'gps'->>'total_distance_m',             '')::numeric,
+             nullif(di.payload->'external_load'->>'total_distance_m',   '')::numeric
+           ) as td_m,
+           coalesce(
+             nullif(di.payload->'gps'->>'hsr_distance_m',               '')::numeric,
+             nullif(di.payload->'external_load'->>'hsr_distance_m',     '')::numeric
+           ) as hsr_m,
+           coalesce(
+             nullif(di.payload->'gps'->>'sprint_distance_m',            '')::numeric,
+             nullif(di.payload->'external_load'->>'sprint_distance_m',  '')::numeric
+           ) as sprint_m,
+           coalesce(
+             nullif(di.payload->'gps'->>'max_velocity_kmh',             '')::numeric,
+             nullif(di.payload->'external_load'->>'max_velocity_kph',   '')::numeric
+           ) as max_v_kph,
+           coalesce(
+             nullif(di.payload->'gps'->>'accel_b3_efforts',             '')::numeric,
+             nullif(di.payload->'external_load'->>'acc_count',          '')::numeric
+           ) as acc_count,
+           coalesce(
+             nullif(di.payload->'gps'->>'decel_b3_efforts',             '')::numeric,
+             nullif(di.payload->'external_load'->>'dec_count',          '')::numeric
+           ) as dec_count,
            -- 웨어러블 — apple_health → samsung_health → whoop → wearable 폴백 체인 + source 추적
            coalesce(
              (di.payload->'apple_health'->>'hrv_sdnn_ms')::numeric,
