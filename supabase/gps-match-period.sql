@@ -28,7 +28,7 @@ security invoker
 stable
 as $$
 declare
-  v_today date := (now() at time zone 'Asia/Seoul')::date;
+  v_today date := (now() at time zone public.app_timezone())::date;
   v_from  date := v_today - greatest(p_days, 30) + 1;
   v_result jsonb;
 begin
@@ -173,7 +173,7 @@ security invoker
 stable
 as $$
 declare
-  v_today date := (now() at time zone 'Asia/Seoul')::date;
+  v_today date := (now() at time zone public.app_timezone())::date;
   v_from  date := v_today - greatest(p_lookback_days, 30) + 1;
   v_result jsonb;
 begin

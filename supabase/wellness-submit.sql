@@ -108,7 +108,7 @@ begin
   if p_total    is not null then v_wellness := v_wellness || jsonb_build_object('total', p_total); end if;
   if p_jersey   is not null then v_wellness := v_wellness || jsonb_build_object('jersey_at_submit', p_jersey); end if;
   if p_submitted_at is not null then
-    v_wellness := v_wellness || jsonb_build_object('submitted_at', to_char(p_submitted_at at time zone 'Asia/Seoul', 'YYYY-MM-DD"T"HH24:MI:SSTZH:TZM'));
+    v_wellness := v_wellness || jsonb_build_object('submitted_at', to_char(p_submitted_at at time zone public.app_timezone(), 'YYYY-MM-DD"T"HH24:MI:SSTZH:TZM'));
   end if;
   v_wellness := v_wellness || jsonb_build_object('source', 'google_sheets_webapp');
 

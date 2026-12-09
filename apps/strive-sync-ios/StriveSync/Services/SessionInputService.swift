@@ -67,9 +67,10 @@ final class SessionInputService {
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
+        // 기기 로컬 TZ 사용 — 해외 소집 시 폰의 현지 시간대 자동 반영.
         let f = DateFormatter()
         f.dateFormat = "yyyy-MM-dd"
-        f.timeZone = TimeZone(identifier: "Asia/Seoul") ?? .current
+        f.timeZone = TimeZone.current
         let dateStr = f.string(from: date)
 
         var session: [String: Any] = [
