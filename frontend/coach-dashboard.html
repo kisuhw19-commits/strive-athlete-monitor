@@ -1183,6 +1183,18 @@
       border-top: 2px solid var(--blue-500);
     }
     .gps-table-empty { padding: 30px; text-align: center; color: var(--slate-500); font-size: 12.5px; }
+    .gps-table .gps-toggle { cursor: pointer; }
+    .gps-table .gps-toggle:hover { background: var(--slate-50); }
+    .gps-table .gps-caret {
+      display: inline-block; width: 14px; color: var(--slate-500);
+      transition: transform 0.15s; margin-right: 4px;
+    }
+    .gps-table .gps-toggle.open .gps-caret { transform: rotate(90deg); }
+    .gps-table .gps-session-row > td:first-child { padding-left: 28px; color: var(--slate-600); font-weight: 600; }
+    .gps-table .gps-player-row  > td:first-child { padding-left: 56px; color: var(--slate-500); font-size: 11.5px; }
+    .gps-table .gps-session-row { background: color-mix(in srgb, var(--slate-100) 40%, transparent); }
+    .gps-table .gps-player-row  { background: color-mix(in srgb, var(--slate-100) 20%, transparent); }
+    .gps-table .gps-sub-label { }
 
     /* ───── GPS MATCH 3컬럼 ───── */
     .gm-layout {
@@ -8084,7 +8096,7 @@
     });
   }
 
-  // 날짜별 평균 테이블 렌더
+  // 날짜별 평균 테이블 렌더 — 3-level 접기 (날짜 → 세션 → 선수)
   function renderGpsTable() {
     const data = GPS_STATE.data;
     const tbody = document.getElementById('gpsTableBody');
@@ -8102,40 +8114,60 @@
       sub.textContent = '날짜 없음';
       return;
     }
-    const activeIdSet   = new Set(activePlayers.map((p) => p.player_id));
-    const activeDateSet = new Set(activeDates);
-    // 날짜별로 선택 선수 평균 계산
-    const rows = [];
+    const activeIdSet = new Set(activePlayers.map((p) => p.player_id));
+    const playerNameMap = new Map(activePlayers.map((p) => [p.player_id, p.display_name || p.player_id]));
+    const multi = activePlayers.length > 1;
+
+    // 공통 숫자 유틸
+    const num = (v) => { if (v == null) return null; const x = Number(v); return isNaN(x) ? null : x; };
+    const avgOf = (arr, field) => {
+      const vs = arr.map((o) => num(o[field])).filter((v) => v != null);
+      return vs.length ? vs.reduce((a,b)=>a+b,0) / vs.length : null;
+    };
+    const buildMetrics = (rowsLike) => {
+      const td  = avgOf(rowsLike, 'td_m');
+      const dur = avgOf(rowsLike, 'duration_min');
+      return {
+        duration_min:  dur,
+        rpe:           avgOf(rowsLike, 'rpe'),
+        training_load: avgOf(rowsLike, 'training_load'),
+        td_m:          td,
+        mPerMin:       (td != null && dur != null && dur > 0) ? (td / dur) : null,
+        hsr_m:         avgOf(rowsLike, 'hsr_m'),
+        sprint_m:      avgOf(rowsLike, 'sprint_m'),
+        acc_count:     avgOf(rowsLike, 'acc_count'),
+        dec_count:     avgOf(rowsLike, 'dec_count'),
+        max_v_kph:     avgOf(rowsLike, 'max_v_kph'),
+      };
+    };
+    // gps_sessions raw → metrics 호환 객체
+    const sessionToMetrics = (s) => ({
+      duration_min:  num(s.duration_min),
+      rpe:           null,
+      training_load: null,
+      td_m:          num(s.total_distance_m),
+      hsr_m:         num(s.hsr_distance_m),
+      sprint_m:      num(s.sprint_distance_m),
+      acc_count:     num(s.accel_b3_efforts),
+      dec_count:     num(s.decel_b3_efforts),
+      max_v_kph:     num(s.max_velocity_kmh),
+    });
+
     const totalAccum = {
       duration_min: [], rpe: [], training_load: [], td_m: [],
       mPerMin: [], hsr_m: [], sprint_m: [], acc_count: [], dec_count: [], max_v_kph: [],
     };
+    const dayGroups = [];
+
     for (const d of activeDates) {
       const rowsOfDay = (data.series || []).filter(
-        (r) => r.date === d && activeIdSet.has(r.player_id) && activeDateSet.has(r.date)
+        (r) => r.date === d && activeIdSet.has(r.player_id)
       );
       if (rowsOfDay.length === 0) continue;
-      // 평균 계산
-      const avgOf = (field) => {
-        const vals = rowsOfDay.map((r) => r[field]).filter((v) => v != null).map(Number);
-        if (vals.length === 0) return null;
-        return vals.reduce((a, b) => a + b, 0) / vals.length;
-      };
-      const td  = avgOf('td_m');
-      const dur = avgOf('duration_min');
-      const avg = {
-        duration_min:  dur,
-        rpe:           avgOf('rpe'),
-        training_load: avgOf('training_load'),
-        td_m:          td,
-        mPerMin:       (td != null && dur != null && dur > 0) ? (td / dur) : null,
-        hsr_m:         avgOf('hsr_m'),
-        sprint_m:      avgOf('sprint_m'),
-        acc_count:     avgOf('acc_count'),
-        dec_count:     avgOf('dec_count'),
-        max_v_kph:     avgOf('max_v_kph'),
-      };
-      // 세션 유형: 선수 간 다를 수 있음 → 최빈값
+
+      const dayMetrics = buildMetrics(rowsOfDay);
+
+      // 세션 유형 최빈값
       const typeCounts = new Map();
       for (const r of rowsOfDay) {
         if (!r.session_type) continue;
@@ -8143,36 +8175,126 @@
       }
       let dominantType = null, dominantN = 0;
       for (const [t, n] of typeCounts) if (n > dominantN) { dominantType = t; dominantN = n; }
-      // md_offset: 선수 동일 날짜라 어차피 같음
       const md = rowsOfDay.find((r) => r.md_offset != null)?.md_offset;
 
-      rows.push({ date: d, session_type: dominantType, md_offset: md, avg });
-      // 전체 평균용 누적
-      for (const k of Object.keys(totalAccum)) if (avg[k] != null) totalAccum[k].push(avg[k]);
+      // 세션별 bucket (period 기준)
+      const sessionBuckets = new Map();  // period → [{player_id, metrics}]
+      for (const r of rowsOfDay) {
+        const sessions = Array.isArray(r.gps_sessions) ? r.gps_sessions : [];
+        for (const s of sessions) {
+          const period = s.period || '__noperiod__';
+          if (!sessionBuckets.has(period)) sessionBuckets.set(period, []);
+          sessionBuckets.get(period).push({
+            player_id: r.player_id,
+            metrics: sessionToMetrics(s),
+          });
+        }
+      }
+      const periodOrder = (p) => ({ morning: 1, afternoon: 2, evening: 3, __noperiod__: 4 }[p] ?? 9);
+      const sessionRows = [...sessionBuckets.entries()]
+        .sort((a, b) => periodOrder(a[0]) - periodOrder(b[0]))
+        .map(([period, items]) => ({
+          period,
+          metrics: buildMetrics(items.map((it) => it.metrics)),
+          players: items,
+        }));
+
+      dayGroups.push({
+        date: d, session_type: dominantType, md_offset: md,
+        metrics: dayMetrics, sessionRows,
+      });
+      for (const k of Object.keys(totalAccum)) if (dayMetrics[k] != null) totalAccum[k].push(dayMetrics[k]);
     }
-    if (rows.length === 0) {
+
+    if (dayGroups.length === 0) {
       tbody.innerHTML = `<tr><td colspan="13" class="gps-table-empty">선택 범위 내 데이터 없음</td></tr>`;
       sub.textContent = `선수 ${activePlayers.length}명 · 날짜 ${activeDates.length}개`;
       return;
     }
-    // 내림차순 (최근 위)
-    rows.sort((a, b) => b.date.localeCompare(a.date));
-    // 테이블 HTML
-    const html = rows.map((r) => renderGpsTableRow(r)).join('');
-    // 전체 요약 행
+    dayGroups.sort((a, b) => b.date.localeCompare(a.date));
+
+    const html = dayGroups.map((g, gi) => renderGpsDayGroup(g, gi, multi, playerNameMap)).join('');
+
     const totalRow = {
-      date: `AVG (${rows.length}일)`,
+      date: `AVG (${dayGroups.length}일)`,
       session_type: null, md_offset: null,
-      avg: Object.fromEntries(Object.entries(totalAccum).map(([k, arr]) =>
-        [k, arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null])),
+      metrics: Object.fromEntries(Object.entries(totalAccum).map(([k, arr]) =>
+        [k, arr.length ? arr.reduce((a,b)=>a+b,0) / arr.length : null])),
     };
-    tbody.innerHTML = html + renderGpsTableRow(totalRow, true);
-    sub.textContent = `${activePlayers.length}명 평균 · ${rows.length}세션일 · ${activeDates.length}날짜 범위`;
+    tbody.innerHTML = html + renderGpsTableRow(totalRow, { level: 'total' });
+
+    // 접기/펼치기 바인딩
+    tbody.querySelectorAll('[data-toggle-group]').forEach((tr) => {
+      tr.addEventListener('click', (e) => {
+        if (e.target.closest('a,button,input')) return;
+        const key = tr.dataset.toggleGroup;
+        const open = tr.classList.toggle('open');
+        tbody.querySelectorAll(`[data-group-parent="${key}"]`).forEach((child) => {
+          child.style.display = open ? '' : 'none';
+          // 하위가 닫혔다면 손자들도 전부 닫기
+          if (!open && child.dataset.toggleGroup) {
+            child.classList.remove('open');
+            const subKey = child.dataset.toggleGroup;
+            tbody.querySelectorAll(`[data-group-parent="${subKey}"]`).forEach((gc) => gc.style.display = 'none');
+          }
+        });
+      });
+    });
+
+    sub.textContent = multi
+      ? `${activePlayers.length}명 평균 · ${dayGroups.length}일 · 펼쳐서 세션·선수별`
+      : `${playerNameMap.get(activePlayers[0].player_id)} · ${dayGroups.length}일 · 펼쳐서 세션별`;
   }
 
-  function renderGpsTableRow(r, isAvg) {
-    const dow = r.date.match(/^\d{4}-\d{2}-\d{2}$/) ? ['일','월','화','수','목','금','토'][isoDayOfWeek(r.date)] : '';
-    const dateCell = isAvg ? `<b>${escapeHtml(r.date)}</b>` : `${r.date.slice(5)} (${dow})`;
+  function renderGpsDayGroup(g, gi, multi, playerNameMap) {
+    const dayKey = `d${gi}`;
+    const hasSessions = g.sessionRows.length > 0;
+    const dayRow = renderGpsTableRow(g, {
+      level: 'day',
+      toggleKey: hasSessions ? dayKey : null,
+    });
+    if (!hasSessions) return dayRow;
+
+    const sessHtml = g.sessionRows.map((s, si) => {
+      const sessKey = `${dayKey}-s${si}`;
+      const sessRow = renderGpsTableRow(
+        { date: periodLabelKr(s.period), session_type: null, md_offset: null, metrics: s.metrics },
+        {
+          level: 'session',
+          parent: dayKey,
+          toggleKey: multi ? sessKey : null,
+        }
+      );
+      if (!multi) return sessRow;
+      const playerRows = s.players.map((pl) => renderGpsTableRow(
+        { date: playerNameMap.get(pl.player_id) || pl.player_id, session_type: null, md_offset: null, metrics: pl.metrics },
+        { level: 'player', parent: sessKey }
+      )).join('');
+      return sessRow + playerRows;
+    }).join('');
+    return dayRow + sessHtml;
+  }
+
+  function periodLabelKr(p) {
+    if (p === 'morning')   return '↳ 오전';
+    if (p === 'afternoon') return '↳ 오후';
+    if (p === 'evening')   return '↳ 저녁';
+    return '↳ 세션';
+  }
+
+  function renderGpsTableRow(r, opts) {
+    opts = opts || {};
+    const level = opts.level || 'day';
+    const isAvg = level === 'total';
+    const isDay = level === 'day';
+    const isSession = level === 'session';
+    const isPlayer  = level === 'player';
+    const dow = (isDay && r.date.match(/^\d{4}-\d{2}-\d{2}$/))
+      ? ['일','월','화','수','목','금','토'][isoDayOfWeek(r.date)] : '';
+    let dateCell;
+    if (isAvg)         dateCell = `<b>${escapeHtml(r.date)}</b>`;
+    else if (isDay)    dateCell = `<span class="gps-caret">▸</span>${r.date.slice(5)} (${dow})`;
+    else               dateCell = `<span class="gps-sub-label">${escapeHtml(r.date)}</span>`;
     const typeCell = r.session_type
       ? `<span class="type-chip ${r.session_type}">${sessionTypeKrShort(r.session_type)}</span>`
       : '—';
@@ -8186,20 +8308,31 @@
       if (v == null || isNaN(v)) return '<span class="n-null">—</span>';
       return `${Number(v).toFixed(decimals)}${unit}`;
     };
-    return `<tr class="${isAvg ? 'avg-row' : ''}">
+    const cls = [
+      isAvg     ? 'avg-row' : '',
+      isDay     ? 'gps-day-row'     : '',
+      isSession ? 'gps-session-row' : '',
+      isPlayer  ? 'gps-player-row'  : '',
+      opts.toggleKey ? 'gps-toggle' : '',
+    ].filter(Boolean).join(' ');
+    const attrs = [];
+    if (opts.toggleKey) attrs.push(`data-toggle-group="${opts.toggleKey}"`);
+    if (opts.parent)    attrs.push(`data-group-parent="${opts.parent}"`);
+    const hidden = opts.parent ? ' style="display:none"' : '';
+    return `<tr class="${cls}"${hidden}${attrs.length ? ' ' + attrs.join(' ') : ''}>
       <td>${dateCell}</td>
-      <td>${mdCell}</td>
-      <td>${typeCell}</td>
-      <td class="n">${n(r.avg.duration_min, 0, '분')}</td>
-      <td class="n">${n(r.avg.rpe, 1)}</td>
-      <td class="n">${n(r.avg.training_load, 0)}</td>
-      <td class="n">${n(r.avg.td_m, 0, 'm')}</td>
-      <td class="n">${n(r.avg.mPerMin, 1)}</td>
-      <td class="n">${n(r.avg.hsr_m, 0, 'm')}</td>
-      <td class="n">${n(r.avg.sprint_m, 0, 'm')}</td>
-      <td class="n">${n(r.avg.acc_count, 0)}</td>
-      <td class="n">${n(r.avg.dec_count, 0)}</td>
-      <td class="n">${n(r.avg.max_v_kph, 1, '㎞/h')}</td>
+      <td>${isDay ? mdCell : ''}</td>
+      <td>${isDay ? typeCell : ''}</td>
+      <td class="n">${n(r.metrics.duration_min, 0, '분')}</td>
+      <td class="n">${n(r.metrics.rpe, 1)}</td>
+      <td class="n">${n(r.metrics.training_load, 0)}</td>
+      <td class="n">${n(r.metrics.td_m, 0, 'm')}</td>
+      <td class="n">${n(r.metrics.mPerMin, 1)}</td>
+      <td class="n">${n(r.metrics.hsr_m, 0, 'm')}</td>
+      <td class="n">${n(r.metrics.sprint_m, 0, 'm')}</td>
+      <td class="n">${n(r.metrics.acc_count, 0)}</td>
+      <td class="n">${n(r.metrics.dec_count, 0)}</td>
+      <td class="n">${n(r.metrics.max_v_kph, 1, '㎞/h')}</td>
     </tr>`;
   }
 

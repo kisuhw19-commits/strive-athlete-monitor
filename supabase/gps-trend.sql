@@ -79,7 +79,9 @@ begin
            coalesce(
              nullif(di.payload->'internal_load'->>'session_type', ''),
              nullif(di.payload->'session'->>'session_type', '')
-           ) as session_type
+           ) as session_type,
+           -- 세션별 상세 (UI 펼치기용)
+           public.gps_sessions_from_payload(di.payload) as gps_sessions
       from public.daily_inputs di
      where di.player_id in (select player_id from team_players)
        and di.date between v_from and v_today
@@ -122,7 +124,8 @@ begin
                       'sprint_m',       sprint_m,
                       'max_v_kph',      max_v_kph,
                       'acc_count',      acc_count,
-                      'dec_count',      dec_count
+                      'dec_count',      dec_count,
+                      'gps_sessions',   gps_sessions
                     )
                     order by date asc, player_id asc
                   ), '[]'::jsonb) from with_md)
