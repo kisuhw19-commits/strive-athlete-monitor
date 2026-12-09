@@ -11,7 +11,7 @@ stable
 as $$
 declare
   v_player_id text;
-  v_today date := (now() at time zone 'Asia/Seoul')::date;
+  v_today date := (now() at time zone public.app_timezone())::date;
   v_result jsonb;
 begin
   -- 호출자의 player_id 결정 (team_members 에서 role='player')

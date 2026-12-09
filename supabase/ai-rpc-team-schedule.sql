@@ -21,7 +21,7 @@ security invoker
 stable
 as $$
 declare
-  v_today    date := (now() at time zone 'Asia/Seoul')::date;
+  v_today    date := (now() at time zone public.app_timezone())::date;
   v_to       date := v_today + greatest(p_days, 1);
   v_can_read boolean;
   v_result   jsonb;
