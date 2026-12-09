@@ -8144,7 +8144,7 @@
     const sessionToMetrics = (s) => ({
       duration_min:  num(s.duration_min),
       rpe:           null,
-      training_load: null,
+      training_load: num(s.player_load),  // TL = Total Player Load
       td_m:          num(s.total_distance_m),
       hsr_m:         num(s.hsr_distance_m),
       sprint_m:      num(s.sprint_distance_m),
