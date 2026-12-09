@@ -74,8 +74,17 @@ begin
            ) as dec_count,
            -- internal_load
            (di.payload->'internal_load'->>'rpe')::numeric          as rpe,
-           (di.payload->'internal_load'->>'duration_min')::numeric as duration_min,
-           di.srpe_au as training_load,
+           -- Duration: GPS CSV 집계 우선 → iOS 세션 입력 폴백
+           coalesce(
+             (public.agg_gps_day(di.payload)->>'duration_min')::numeric,
+             nullif(di.payload->'internal_load'->>'duration_min', '')::numeric,
+             nullif(di.payload->'session'->>'duration_min', '')::numeric
+           ) as duration_min,
+           -- TL = Total Player Load (GPS) → 없으면 sRPE 폴백
+           coalesce(
+             (public.agg_gps_day(di.payload)->>'player_load')::numeric,
+             di.srpe_au
+           ) as training_load,
            coalesce(
              nullif(di.payload->'internal_load'->>'session_type', ''),
              nullif(di.payload->'session'->>'session_type', '')
