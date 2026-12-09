@@ -99,6 +99,21 @@ begin
   else
     -- 기존 gps_sessions 배열에서 같은 period 있으면 교체, 없으면 append
     v_sessions := coalesce(v_existing->'gps_sessions', '[]'::jsonb);
+
+    -- 레거시 payload.gps 만 있고 gps_sessions 가 비어있으면 → 기존 gps 를 period:null 세션으로 시드 (손실 방지)
+    if jsonb_array_length(v_sessions) = 0 and v_existing->'gps' is not null then
+      v_sessions := jsonb_build_array(
+        v_existing->'gps'
+          || jsonb_build_object(
+               'period', null,
+               'session_type', coalesce(v_existing->'session'->>'session_type', 'training'),
+               'note', v_existing->'session'->>'note',
+               'uploaded_at', null,
+               'legacy_migrated', true
+             )
+      );
+    end if;
+
     if v_period is not null then
       -- 같은 period 세션 제거 후 append
       v_sessions := (
