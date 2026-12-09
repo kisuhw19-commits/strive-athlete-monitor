@@ -54,31 +54,33 @@ begin
              nullif(di.payload->'gps'->>'duration_min', '')::numeric
            ) as duration_min,
            di.srpe_au as training_load,
-           -- GPS (코치 CSV 업로드 → payload.gps.*, 레거시 external_load.* 폴백)
+           -- GPS (gps_sessions 배열 → agg_gps_day 집계. 레거시 external_load.* 폴백)
            coalesce(
-             nullif(di.payload->'gps'->>'total_distance_m',             '')::numeric,
+             (public.agg_gps_day(di.payload)->>'total_distance_m')::numeric,
              nullif(di.payload->'external_load'->>'total_distance_m',   '')::numeric
            ) as td_m,
            coalesce(
-             nullif(di.payload->'gps'->>'hsr_distance_m',               '')::numeric,
+             (public.agg_gps_day(di.payload)->>'hsr_distance_m')::numeric,
              nullif(di.payload->'external_load'->>'hsr_distance_m',     '')::numeric
            ) as hsr_m,
            coalesce(
-             nullif(di.payload->'gps'->>'sprint_distance_m',            '')::numeric,
+             (public.agg_gps_day(di.payload)->>'sprint_distance_m')::numeric,
              nullif(di.payload->'external_load'->>'sprint_distance_m',  '')::numeric
            ) as sprint_m,
            coalesce(
-             nullif(di.payload->'gps'->>'max_velocity_kmh',             '')::numeric,
+             (public.agg_gps_day(di.payload)->>'max_velocity_kmh')::numeric,
              nullif(di.payload->'external_load'->>'max_velocity_kph',   '')::numeric
            ) as max_v_kph,
            coalesce(
-             nullif(di.payload->'gps'->>'accel_b3_efforts',             '')::numeric,
+             (public.agg_gps_day(di.payload)->>'accel_b3_efforts')::numeric,
              nullif(di.payload->'external_load'->>'acc_count',          '')::numeric
            ) as acc_count,
            coalesce(
-             nullif(di.payload->'gps'->>'decel_b3_efforts',             '')::numeric,
+             (public.agg_gps_day(di.payload)->>'decel_b3_efforts')::numeric,
              nullif(di.payload->'external_load'->>'dec_count',          '')::numeric
            ) as dec_count,
+           -- 세션별 상세 (UI 펼치기용)
+           public.gps_sessions_from_payload(di.payload) as gps_sessions,
            -- 웨어러블 — apple_health → samsung_health → whoop → wearable 폴백 체인 + source 추적
            coalesce(
              (di.payload->'apple_health'->>'hrv_sdnn_ms')::numeric,
@@ -172,6 +174,7 @@ begin
                       'max_v_kph',      max_v_kph,
                       'acc_count',      acc_count,
                       'dec_count',      dec_count,
+                      'gps_sessions',   gps_sessions,
                       'hrv_ms',         hrv_ms,
                       'hrv_source',     hrv_source,
                       'rhr_bpm',        rhr_bpm,

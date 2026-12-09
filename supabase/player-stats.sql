@@ -58,13 +58,14 @@ begin
       di.srpe_au,
       di.injury_reported,
       (di.payload->'pain_areas') as pain_areas,
-      -- GPS (코치 CSV 업로드에서 들어감)
-      (di.payload->'gps'->>'total_distance_m')::numeric   as total_distance_m,
-      (di.payload->'gps'->>'hsr_distance_m')::numeric     as hsr_distance_m,
-      (di.payload->'gps'->>'sprint_distance_m')::numeric  as sprint_distance_m,
-      (di.payload->'gps'->>'max_velocity_kmh')::numeric   as max_velocity_kmh,
-      (di.payload->'gps'->>'player_load')::numeric        as player_load,
-      (di.payload->'gps'->>'distance_per_min_m')::numeric as distance_per_min_m,
+      -- GPS (gps_sessions 배열 집계 — 오전+오후 자동 합산)
+      (public.agg_gps_day(di.payload)->>'total_distance_m')::numeric   as total_distance_m,
+      (public.agg_gps_day(di.payload)->>'hsr_distance_m')::numeric     as hsr_distance_m,
+      (public.agg_gps_day(di.payload)->>'sprint_distance_m')::numeric  as sprint_distance_m,
+      (public.agg_gps_day(di.payload)->>'max_velocity_kmh')::numeric   as max_velocity_kmh,
+      (public.agg_gps_day(di.payload)->>'player_load')::numeric        as player_load,
+      (public.agg_gps_day(di.payload)->>'distance_per_min_m')::numeric as distance_per_min_m,
+      public.gps_sessions_from_payload(di.payload)                     as gps_sessions,
       -- 모닝 웰니스 (Google Sheets 유입)
       (di.payload->'wellness_self_report'->>'sleep')::numeric           as wellness_sleep,
       (di.payload->'wellness_self_report'->>'fatigue')::numeric         as wellness_fatigue,
@@ -110,11 +111,11 @@ begin
       (di.payload->'session'->>'rpe')::numeric as rpe,
       di.srpe_au,
       -- GPS 7일 추세
-      (di.payload->'gps'->>'total_distance_m')::numeric   as total_distance_m,
-      (di.payload->'gps'->>'hsr_distance_m')::numeric     as hsr_distance_m,
-      (di.payload->'gps'->>'sprint_distance_m')::numeric  as sprint_distance_m,
-      (di.payload->'gps'->>'max_velocity_kmh')::numeric   as max_velocity_kmh,
-      (di.payload->'gps'->>'player_load')::numeric        as player_load,
+      (public.agg_gps_day(di.payload)->>'total_distance_m')::numeric   as total_distance_m,
+      (public.agg_gps_day(di.payload)->>'hsr_distance_m')::numeric     as hsr_distance_m,
+      (public.agg_gps_day(di.payload)->>'sprint_distance_m')::numeric  as sprint_distance_m,
+      (public.agg_gps_day(di.payload)->>'max_velocity_kmh')::numeric   as max_velocity_kmh,
+      (public.agg_gps_day(di.payload)->>'player_load')::numeric        as player_load,
       -- 모닝 웰니스 7일 추세
       (di.payload->'wellness_self_report'->>'total')::numeric as wellness_total,
       (di.payload->>'weight_kg')::numeric                     as weight_kg

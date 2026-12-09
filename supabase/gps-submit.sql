@@ -1,14 +1,27 @@
--- Strive Athlete Monitor — submit_gps_session RPC (코치 전용)
--- 코치가 모바일 앱에서 GPS CSV 업로드 → 선수별 호출.
--- payload.gps 블록 upsert + session_type 유지.
+-- Strive Athlete Monitor — submit_gps_session RPC (오전/오후 분리 + 집계)
+-- 2026-12-10: payload.gps_sessions 배열 지원, 동일 날짜 여러 세션 저장.
+--
+-- 저장 형식 (payload.gps_sessions):
+--   [{ period: "morning"|"afternoon"|"evening"|null,
+--      session_type: "training"|"match"|...,
+--      source, total_distance_m, hsr_distance_m, sprint_distance_m,
+--      hsr_plus_sprint_m, player_load, duration_min, distance_per_min_m,
+--      accel_b3_efforts, decel_b3_efforts, rhie_bouts, max_velocity_kmh,
+--      multi_session, note, uploaded_at
+--   }, ...]
+--
+-- 하위호환: payload.gps (단일 레거시 블록) 는 그대로 유지하되,
+--   읽기 쪽에서 agg_gps_day() 가 양쪽 다 흡수.
+--
 -- 적용: Supabase SQL Editor → 전체 실행 (idempotent).
 
 create or replace function public.submit_gps_session(
-  p_player_id    text,
-  p_date         date,
-  p_session_type text,
-  p_gps          jsonb,
-  p_note         text default null
+  p_player_id      text,
+  p_date           date,
+  p_session_type   text,
+  p_gps            jsonb,
+  p_note           text default null,
+  p_session_period text default null  -- 'morning' | 'afternoon' | 'evening' | null
 )
 returns jsonb
 language plpgsql
@@ -21,12 +34,14 @@ declare
   v_coach_team  text;
   v_player_team text;
   v_existing    jsonb;
+  v_sessions    jsonb;
+  v_new_session jsonb;
+  v_period      text := nullif(trim(coalesce(p_session_period, '')), '');
 begin
   if v_uid is null then
     return jsonb_build_object('ok', false, 'error', 'not_authenticated');
   end if;
 
-  -- 코치 역할 + team_id 확인
   select tm.team_id into v_coach_team
     from public.team_members tm
    where tm.user_id = v_uid and tm.role = 'coach'
@@ -36,7 +51,6 @@ begin
     return jsonb_build_object('ok', false, 'error', 'not_coach');
   end if;
 
-  -- 선수가 같은 팀인지
   select p.team_id into v_player_team
     from public.players p
    where p.id = p_player_id
@@ -50,12 +64,24 @@ begin
     return jsonb_build_object('ok', false, 'error', 'wrong_team');
   end if;
 
-  -- 세션 타입 whitelist
   if p_session_type not in ('training', 'match', 'return_training', 'other') then
     return jsonb_build_object('ok', false, 'error', 'invalid_session_type');
   end if;
 
-  -- daily_inputs upsert — payload.gps 및 payload.session 블록 merge
+  if v_period is not null and v_period not in ('morning', 'afternoon', 'evening') then
+    return jsonb_build_object('ok', false, 'error', 'invalid_session_period');
+  end if;
+
+  -- 새 세션 오브젝트
+  v_new_session := p_gps
+    || jsonb_build_object(
+         'period',       v_period,
+         'session_type', p_session_type,
+         'note',         p_note,
+         'uploaded_at',  now()
+       );
+
+  -- 기존 payload 조회
   select payload into v_existing
     from public.daily_inputs
    where player_id = p_player_id and date = p_date;
@@ -65,16 +91,27 @@ begin
     values (
       p_player_id, p_date,
       jsonb_build_object(
-        'gps', p_gps,
-        'session', jsonb_build_object(
-          'session_type', p_session_type,
-          'note', p_note
-        )
+        'gps_sessions', jsonb_build_array(v_new_session),
+        'gps', p_gps,  -- 하위호환
+        'session', jsonb_build_object('session_type', p_session_type, 'note', p_note)
       )
     );
   else
+    -- 기존 gps_sessions 배열에서 같은 period 있으면 교체, 없으면 append
+    v_sessions := coalesce(v_existing->'gps_sessions', '[]'::jsonb);
+    if v_period is not null then
+      -- 같은 period 세션 제거 후 append
+      v_sessions := (
+        select coalesce(jsonb_agg(s), '[]'::jsonb)
+          from jsonb_array_elements(v_sessions) s
+         where (s->>'period') is distinct from v_period
+      );
+    end if;
+    v_sessions := v_sessions || jsonb_build_array(v_new_session);
+
     update public.daily_inputs
        set payload = v_existing
+         || jsonb_build_object('gps_sessions', v_sessions)
          || jsonb_build_object('gps', p_gps)
          || jsonb_build_object(
               'session',
@@ -90,20 +127,87 @@ begin
     'ok', true,
     'player_id', p_player_id,
     'date', to_char(p_date, 'YYYY-MM-DD'),
-    'session_type', p_session_type
+    'session_type', p_session_type,
+    'period', v_period
   );
 end;
 $$;
 
-revoke all on function public.submit_gps_session(text, date, text, jsonb, text) from public, anon;
-grant execute on function public.submit_gps_session(text, date, text, jsonb, text)
+-- 기존 시그니처 drop (파라미터 추가됐으므로)
+drop function if exists public.submit_gps_session(text, date, text, jsonb, text);
+
+revoke all on function public.submit_gps_session(text, date, text, jsonb, text, text) from public, anon;
+grant execute on function public.submit_gps_session(text, date, text, jsonb, text, text)
   to authenticated, service_role;
 
--- 사용 예 (코치 JWT 로):
---   select public.submit_gps_session(
---     'FCSTRIVE-SunghwanKim',
---     '2026-12-06',
---     'training',
---     '{"source":"catapult_openfield","total_distance_m":5376}'::jsonb,
---     '오전 훈련 세션'
---   );
+-- =========================================================================
+-- Helper — payload 에서 세션 배열 추출 (gps_sessions 우선, 없으면 gps 레거시)
+-- =========================================================================
+create or replace function public.gps_sessions_from_payload(p_payload jsonb)
+returns jsonb
+language sql
+immutable
+as $$
+  select case
+    when p_payload->'gps_sessions' is not null
+         and jsonb_array_length(p_payload->'gps_sessions') > 0
+      then p_payload->'gps_sessions'
+    when p_payload->'gps' is not null
+      then jsonb_build_array(p_payload->'gps')  -- 레거시 1건
+    else '[]'::jsonb
+  end
+$$;
+
+-- =========================================================================
+-- Helper — 세션 배열 → 일일 집계
+--   SUM: total_distance_m, hsr_distance_m, sprint_distance_m, hsr_plus_sprint_m,
+--        player_load, duration_min, accel_b3_efforts, decel_b3_efforts, rhie_bouts
+--   MAX: max_velocity_kmh
+--   DERIVED: distance_per_min_m = sum(td) / sum(duration) (duration 가중)
+-- =========================================================================
+create or replace function public.agg_gps_day(p_payload jsonb)
+returns jsonb
+language sql
+immutable
+as $$
+  with s as (
+    select * from jsonb_array_elements(public.gps_sessions_from_payload(p_payload)) as session
+  ),
+  nums as (
+    select
+      sum(nullif(session->>'total_distance_m','')::numeric)   as td_m,
+      sum(nullif(session->>'hsr_distance_m','')::numeric)     as hsr_m,
+      sum(nullif(session->>'sprint_distance_m','')::numeric)  as sprint_m,
+      sum(nullif(session->>'hsr_plus_sprint_m','')::numeric)  as hsr_sprint_m,
+      sum(nullif(session->>'player_load','')::numeric)        as player_load,
+      sum(nullif(session->>'duration_min','')::numeric)       as duration_min,
+      sum(nullif(session->>'accel_b3_efforts','')::numeric)   as acc_b3,
+      sum(nullif(session->>'decel_b3_efforts','')::numeric)   as dec_b3,
+      sum(nullif(session->>'rhie_bouts','')::numeric)         as rhie,
+      max(nullif(session->>'max_velocity_kmh','')::numeric)   as max_v,
+      count(*)                                                as session_count
+    from s
+  )
+  select jsonb_strip_nulls(jsonb_build_object(
+    'total_distance_m',   td_m,
+    'hsr_distance_m',     hsr_m,
+    'sprint_distance_m',  sprint_m,
+    'hsr_plus_sprint_m',  hsr_sprint_m,
+    'player_load',        player_load,
+    'duration_min',       duration_min,
+    'accel_b3_efforts',   acc_b3,
+    'decel_b3_efforts',   dec_b3,
+    'rhie_bouts',         rhie,
+    'max_velocity_kmh',   max_v,
+    'distance_per_min_m', case when duration_min > 0 then round(td_m / duration_min, 2) else null end,
+    'session_count',      session_count
+  ))
+  from nums;
+$$;
+
+grant execute on function public.gps_sessions_from_payload(jsonb) to authenticated, service_role, anon;
+grant execute on function public.agg_gps_day(jsonb)             to authenticated, service_role, anon;
+
+-- 사용 예:
+--   select public.agg_gps_day(payload) from daily_inputs where player_id = 'MU16-박민호' and date = '2026-12-09';
+--   select public.gps_sessions_from_payload(payload) from daily_inputs where ...;

@@ -3417,6 +3417,15 @@
                 <option value="other">기타</option>
               </select>
             </label>
+            <label class="gup-field">
+              <span class="gup-lab2">시간대</span>
+              <select id="gupSessionPeriod">
+                <option value="">선택 안 함</option>
+                <option value="morning" selected>오전</option>
+                <option value="afternoon">오후</option>
+                <option value="evening">저녁</option>
+              </select>
+            </label>
             <label class="gup-field gup-field-full">
               <span class="gup-lab2">메모 (선택)</span>
               <input type="text" id="gupNote" placeholder="예: 오전 훈련 — 압박 전환 집중" maxlength="200" />
@@ -9693,7 +9702,20 @@
       ${dates.map((d) => {
         const dow = ['일','월','화','수','목','금','토'][isoDayOfWeek(d)];
         const cls = d === todayIso ? 'date today' : 'date';
-        return `<th class="${cls}">${d.slice(5)}<br/><span style="font-weight:500; opacity:0.8;">(${dow})</span></th>`;
+        const r = byDate.get(d);
+        const sessions = (r && r.gps_sessions) || [];
+        let badge = '';
+        let tip = '';
+        if (sessions.length > 1) {
+          badge = `<span style="display:inline-block;margin-left:4px;padding:1px 5px;border-radius:999px;background:#F59E0B;color:white;font-size:9px;font-weight:700;cursor:help;" title="${escapeHtml(sessions.map((s, i) => {
+            const p = s.period ? { morning:'오전', afternoon:'오후', evening:'저녁' }[s.period] || s.period : `세션${i+1}`;
+            const td = s.total_distance_m ? ` · ${Math.round(s.total_distance_m)}m` : '';
+            const dur = s.duration_min ? ` · ${Math.round(s.duration_min)}분` : '';
+            const mv = s.max_velocity_kmh ? ` · max ${(+s.max_velocity_kmh).toFixed(1)}km/h` : '';
+            return `${p}${dur}${td}${mv}`;
+          }).join('\\n'))}">×${sessions.length}</span>`;
+        }
+        return `<th class="${cls}">${d.slice(5)}<br/><span style="font-weight:500; opacity:0.8;">(${dow})</span>${badge}</th>`;
       }).join('')}
     </tr>
     <tr style="background: var(--slate-50);">
@@ -12157,6 +12179,7 @@
   document.getElementById('gupStep1Next').addEventListener('click', () => {
     GUP_STATE.sessionDate = document.getElementById('gupDate').value || isoTodayLocal();
     GUP_STATE.sessionType = document.getElementById('gupSessionType').value;
+    GUP_STATE.sessionPeriod = document.getElementById('gupSessionPeriod').value || null;
     GUP_STATE.note = document.getElementById('gupNote').value.trim();
     renderGupSessionBadge();
     gupGoto(2);
@@ -12661,6 +12684,7 @@
             p_session_type: GUP_STATE.sessionType,
             p_gps: gps,
             p_note: GUP_STATE.note || null,
+            p_session_period: GUP_STATE.sessionPeriod || null,
           }),
         });
         const j = await resp.json();
