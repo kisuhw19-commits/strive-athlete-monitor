@@ -47,13 +47,31 @@ begin
     select di.player_id,
            to_char(di.date, 'YYYY-MM-DD') as date,
            di.date as raw_date,
-           -- external_load (GPS)
-           nullif(di.payload->'external_load'->>'total_distance_m',  '')::numeric as td_m,
-           nullif(di.payload->'external_load'->>'hsr_distance_m',    '')::numeric as hsr_m,
-           nullif(di.payload->'external_load'->>'sprint_distance_m', '')::numeric as sprint_m,
-           nullif(di.payload->'external_load'->>'max_velocity_kph',  '')::numeric as max_v_kph,
-           nullif(di.payload->'external_load'->>'acc_count',         '')::numeric as acc_count,
-           nullif(di.payload->'external_load'->>'dec_count',         '')::numeric as dec_count,
+           -- GPS: gps_sessions 집계 (오전+오후 자동 합산) · 레거시 external_load 폴백
+           coalesce(
+             (public.agg_gps_day(di.payload)->>'total_distance_m')::numeric,
+             nullif(di.payload->'external_load'->>'total_distance_m','')::numeric
+           ) as td_m,
+           coalesce(
+             (public.agg_gps_day(di.payload)->>'hsr_distance_m')::numeric,
+             nullif(di.payload->'external_load'->>'hsr_distance_m','')::numeric
+           ) as hsr_m,
+           coalesce(
+             (public.agg_gps_day(di.payload)->>'sprint_distance_m')::numeric,
+             nullif(di.payload->'external_load'->>'sprint_distance_m','')::numeric
+           ) as sprint_m,
+           coalesce(
+             (public.agg_gps_day(di.payload)->>'max_velocity_kmh')::numeric,
+             nullif(di.payload->'external_load'->>'max_velocity_kph','')::numeric
+           ) as max_v_kph,
+           coalesce(
+             (public.agg_gps_day(di.payload)->>'accel_b3_efforts')::numeric,
+             nullif(di.payload->'external_load'->>'acc_count','')::numeric
+           ) as acc_count,
+           coalesce(
+             (public.agg_gps_day(di.payload)->>'decel_b3_efforts')::numeric,
+             nullif(di.payload->'external_load'->>'dec_count','')::numeric
+           ) as dec_count,
            -- internal_load
            (di.payload->'internal_load'->>'rpe')::numeric          as rpe,
            (di.payload->'internal_load'->>'duration_min')::numeric as duration_min,
