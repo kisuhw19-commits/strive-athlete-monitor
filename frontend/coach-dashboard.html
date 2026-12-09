@@ -8243,8 +8243,9 @@
     // x 축 — 날짜 (너무 많으면 3~4개만)
     const xTickCount = Math.min(dates.length, 5);
     for (let i = 0; i < xTickCount; i++) {
-      const idx = Math.round(i * (dates.length - 1) / (xTickCount - 1));
+      const idx = xTickCount === 1 ? 0 : Math.round(i * (dates.length - 1) / (xTickCount - 1));
       const iso = dates[idx];
+      if (!iso) continue;
       const x = padL + (idx * innerW / n);
       parts.push(`<text class="tick-text" x="${x}" y="${H - 6}" text-anchor="middle">${iso.slice(5)}</text>`);
     }
