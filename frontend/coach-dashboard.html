@@ -2956,15 +2956,16 @@
       </div>
     </div>
     <div class="live-controls">
-      <label class="live-toggle" title="Supabase 실 DB 에서 데이터 불러오기 (daily_reports 필요)">
+      <!-- 레거시 요소들 — JS 가 여전히 참조해서 DOM 은 유지하되 숨김 -->
+      <label class="live-toggle" style="display:none;">
         <input type="checkbox" id="liveToggle" checked />
         <span>🔴 Live mode (Supabase)</span>
       </label>
-      <input type="date" id="liveDate" class="live-date" />
-      <button type="button" id="liveRefresh" class="live-refresh">새로고침</button>
-      <button type="button" id="pipelineRun" class="pipeline-run" style="display:none;" title="파이프라인은 GitHub Actions 로 자동 실행됨">▶️ 파이프라인 실행</button>
-      <div class="date" id="topDate">—</div>
-      <div id="dataSourceChip" class="data-source-chip" aria-live="polite" title="현재 상단 요약 데이터의 출처"></div>
+      <input type="date" id="liveDate" class="live-date" style="display:none;" />
+      <button type="button" id="liveRefresh" class="live-refresh" style="display:none;">새로고침</button>
+      <button type="button" id="pipelineRun" class="pipeline-run" style="display:none;">▶️ 파이프라인 실행</button>
+      <div class="date" id="topDate" style="display:none;">—</div>
+      <div id="dataSourceChip" class="data-source-chip" style="display:none;"></div>
       <div id="authChip"></div>
     </div>
   </header>
