@@ -171,21 +171,22 @@ language sql
 immutable
 as $$
   with s as (
-    select * from jsonb_array_elements(public.gps_sessions_from_payload(p_payload)) as session
+    select value as sess
+      from jsonb_array_elements(public.gps_sessions_from_payload(p_payload))
   ),
   nums as (
     select
-      sum(nullif(session->>'total_distance_m','')::numeric)   as td_m,
-      sum(nullif(session->>'hsr_distance_m','')::numeric)     as hsr_m,
-      sum(nullif(session->>'sprint_distance_m','')::numeric)  as sprint_m,
-      sum(nullif(session->>'hsr_plus_sprint_m','')::numeric)  as hsr_sprint_m,
-      sum(nullif(session->>'player_load','')::numeric)        as player_load,
-      sum(nullif(session->>'duration_min','')::numeric)       as duration_min,
-      sum(nullif(session->>'accel_b3_efforts','')::numeric)   as acc_b3,
-      sum(nullif(session->>'decel_b3_efforts','')::numeric)   as dec_b3,
-      sum(nullif(session->>'rhie_bouts','')::numeric)         as rhie,
-      max(nullif(session->>'max_velocity_kmh','')::numeric)   as max_v,
-      count(*)                                                as session_count
+      sum(nullif(sess->>'total_distance_m','')::numeric)   as td_m,
+      sum(nullif(sess->>'hsr_distance_m','')::numeric)     as hsr_m,
+      sum(nullif(sess->>'sprint_distance_m','')::numeric)  as sprint_m,
+      sum(nullif(sess->>'hsr_plus_sprint_m','')::numeric)  as hsr_sprint_m,
+      sum(nullif(sess->>'player_load','')::numeric)        as player_load,
+      sum(nullif(sess->>'duration_min','')::numeric)       as duration_min,
+      sum(nullif(sess->>'accel_b3_efforts','')::numeric)   as acc_b3,
+      sum(nullif(sess->>'decel_b3_efforts','')::numeric)   as dec_b3,
+      sum(nullif(sess->>'rhie_bouts','')::numeric)         as rhie,
+      max(nullif(sess->>'max_velocity_kmh','')::numeric)   as max_v,
+      count(*)                                             as session_count
     from s
   )
   select jsonb_strip_nulls(jsonb_build_object(
