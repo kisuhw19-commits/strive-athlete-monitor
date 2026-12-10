@@ -12,6 +12,7 @@ as $$
 declare
   v_player_id text;
   v_today date := (now() at time zone public.app_timezone())::date;
+  v_history_days integer := 90;  -- last_7d 필드명이지만 실제 90일 반환 (프론트 날짜 스와이프용)
   v_result jsonb;
 begin
   -- 호출자의 player_id 결정 (team_members 에서 role='player')
@@ -89,6 +90,7 @@ begin
     limit 1
   ),
   last7 as (
+    -- 과거 N일 (기본 90일) — 프론트에서 날짜 좌우 스와이프용
     select
       to_char(di.date, 'YYYY-MM-DD') as date,
       coalesce(
@@ -108,20 +110,33 @@ begin
         (di.payload->'wearable'->>'sleep_hours')::numeric,
         (di.payload->'whoop'->>'sleep_hours')::numeric
       ) as sleep,
-      (di.payload->'session'->>'rpe')::numeric as rpe,
+      coalesce(
+        nullif(di.payload->'internal_load'->>'rpe','')::numeric,
+        nullif(di.payload->'session'->>'rpe','')::numeric
+      ) as rpe,
+      coalesce(
+        nullif(di.payload->'internal_load'->>'duration_min','')::numeric,
+        nullif(di.payload->'session'->>'duration_min','')::numeric
+      ) as duration_min,
+      nullif(di.payload->'session'->>'session_period', '') as session_period,
       di.srpe_au,
-      -- GPS 7일 추세
+      -- GPS 추세
       (public.agg_gps_day(di.payload)->>'total_distance_m')::numeric   as total_distance_m,
       (public.agg_gps_day(di.payload)->>'hsr_distance_m')::numeric     as hsr_distance_m,
       (public.agg_gps_day(di.payload)->>'sprint_distance_m')::numeric  as sprint_distance_m,
       (public.agg_gps_day(di.payload)->>'max_velocity_kmh')::numeric   as max_velocity_kmh,
       (public.agg_gps_day(di.payload)->>'player_load')::numeric        as player_load,
-      -- 모닝 웰니스 7일 추세
-      (di.payload->'wellness_self_report'->>'total')::numeric as wellness_total,
-      (di.payload->>'weight_kg')::numeric                     as weight_kg
+      -- 모닝 웰니스 추세 (총점 + 5세부)
+      (di.payload->'wellness_self_report'->>'total')::numeric           as wellness_total,
+      (di.payload->'wellness_self_report'->>'sleep')::numeric           as wellness_sleep,
+      (di.payload->'wellness_self_report'->>'fatigue')::numeric         as wellness_fatigue,
+      (di.payload->'wellness_self_report'->>'muscle_soreness')::numeric as wellness_soreness,
+      (di.payload->'wellness_self_report'->>'stress')::numeric          as wellness_stress,
+      (di.payload->'wellness_self_report'->>'mood')::numeric            as wellness_mood,
+      (di.payload->>'weight_kg')::numeric                               as weight_kg
     from public.daily_inputs di
     where di.player_id = v_player_id
-      and di.date between v_today - 6 and v_today
+      and di.date between v_today - (v_history_days - 1) and v_today
     order by di.date
   ),
   injuries_30d as (
