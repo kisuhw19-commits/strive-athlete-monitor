@@ -6769,8 +6769,7 @@
         showLiveBanner(
           `${teamId} · ${date} 에 daily_reports 데이터 없음` +
           (allowFallback ? ` (최근 ${LIVE_FALLBACK_MAX_DAYS}일 소급 결과)` : '') +
-          `. 우측 상단 <b>▶️ 파이프라인 실행</b> 버튼을 눌러 생성하거나 날짜를 바꿔 조회하세요. ` +
-          `(Node 서버 필요: <code>tsx packages/analysis/src/ai/node-server.ts</code>)`,
+          `. 파이프라인은 GitHub Actions 가 1시간마다 자동 실행합니다 — 데이터가 아직 처리되지 않았다면 잠시 뒤 다시 확인하세요.`,
           'warn',
         );
         return;
