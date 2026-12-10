@@ -5868,7 +5868,15 @@
   'use strict';
   const RAW = document.getElementById('sample-overview-data').textContent;
   const SAMPLE_OVERVIEW = JSON.parse(RAW);
-  let OVERVIEW = SAMPLE_OVERVIEW;
+  // 실제 운영에선 Live 데이터만 사용 — 샘플 선수 (K-Sungmin 등 FC Strive) 혼입 방지
+  const EMPTY_OVERVIEW = {
+    team_id: null, date: null, player_count: 0, players: [],
+    tier_distribution: { T1: 0, T2: 0, T3: 0, T4: 0 },
+    prescription_distribution: {},
+    action_summary: { normal: 0, recovery: 0, medical: 0, total: 0 },
+    _source: 'empty',
+  };
+  let OVERVIEW = EMPTY_OVERVIEW;
 
   // ───── Flag labels (Korean) ─────
   const FLAG_LABELS = {
@@ -6801,9 +6809,13 @@
         else if (typeof clearAiPlayerSelection === 'function') clearAiPlayerSelection();
       }
     } catch (err) {
-      // 실패해도 토글은 ON 유지 (사용자가 수동으로만 OFF). sample 데이터는 그대로 표시.
+      // Live 로드 실패 — 빈 상태 유지 (레거시 샘플 선수 혼입 방지)
+      OVERVIEW = EMPTY_OVERVIEW;
+      renderTop();
+      renderDistributions();
+      renderPlayerList();
       showLiveBanner(
-        `Live 로드 실패: ${err.message}. 샘플 데이터 표시 중 — 새로고침 버튼으로 재시도하거나 토글을 OFF 하세요.`,
+        `Live 로드 실패: ${err.message}. 잠시 후 다시 시도하거나 재로그인하세요.`,
         'error',
       );
     }
@@ -6837,16 +6849,10 @@
       loadLiveOverview();
     } else {
       hideLiveBanner();
-      OVERVIEW = SAMPLE_OVERVIEW;
+      OVERVIEW = EMPTY_OVERVIEW;
       renderTop();
       renderDistributions();
       renderPlayerList();
-      if (OVERVIEW.players.length > 0) {
-        selectPlayer(OVERVIEW.players[0].player_id);
-        const _ctx = window.STRIVE_CURRENT_CONTEXT;
-        if (_ctx && _ctx.kind === 'personal') updateAiSelection(OVERVIEW.players[0].player_id);
-        else if (typeof clearAiPlayerSelection === 'function') clearAiPlayerSelection();
-      }
     }
   });
   document.getElementById('liveRefresh').addEventListener('click', loadLiveOverview);
