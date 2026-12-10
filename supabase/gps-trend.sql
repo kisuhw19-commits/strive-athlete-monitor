@@ -1,13 +1,19 @@
--- Strive Athlete Monitor — GPS DATA TREND RPC (v2, 테이블용 컬럼 확장)
--- 적용: Supabase SQL Editor → 전체 실행 (idempotent; CREATE OR REPLACE).
+-- Strive Athlete Monitor — GPS DATA TREND RPC (v3)
+-- 적용: Supabase SQL Editor → 전체 실행 (idempotent; drop → create).
 --
--- v2 변경 (2026-11-30):
---   - 기본 days 14 → 90
---   - md_offset  : 최근 경기 대비 상대일 (음수 D-N / 0 경기당일 / 양수 D+N)
---   - duration_min, rpe, training_load (srpe_au), acc, dec 필드 추가
---   - m/min 은 프론트에서 (td_m / duration_min) 으로 계산
+-- v3 변경 (2026-12-10):
+--   - duration_min : agg_gps_day(gps_sessions) 우선, internal_load/session 폴백
+--   - training_load : agg_gps_day->player_load 우선, srpe_au 폴백 (TL = Total Player Load)
+--   - gps_sessions : series 각 행에 세션 raw 배열 포함 (UI 3-level 접기용)
+--
+-- 사전 요구사항:
+--   - public.app_timezone()           (supabase/app-timezone.sql)
+--   - public.agg_gps_day(jsonb)       (supabase/gps-submit.sql)
+--   - public.gps_sessions_from_payload(jsonb)  (supabase/gps-submit.sql)
 
-create or replace function public.get_gps_trend(
+drop function if exists public.get_gps_trend(text, integer, text[]);
+
+create function public.get_gps_trend(
   p_team_id    text,
   p_days       integer default 90,
   p_player_ids text[] default null
@@ -72,19 +78,20 @@ begin
              (public.agg_gps_day(di.payload)->>'decel_b3_efforts')::numeric,
              nullif(di.payload->'external_load'->>'dec_count','')::numeric
            ) as dec_count,
-           -- internal_load
-           (di.payload->'internal_load'->>'rpe')::numeric          as rpe,
+           -- RPE: iOS 세션 입력 (internal_load)
+           (di.payload->'internal_load'->>'rpe')::numeric as rpe,
            -- Duration: GPS CSV 집계 우선 → iOS 세션 입력 폴백
            coalesce(
              (public.agg_gps_day(di.payload)->>'duration_min')::numeric,
              nullif(di.payload->'internal_load'->>'duration_min', '')::numeric,
              nullif(di.payload->'session'->>'duration_min', '')::numeric
            ) as duration_min,
-           -- TL = Total Player Load (GPS) → 없으면 sRPE 폴백
+           -- TL = Total Player Load (GPS) · 없으면 sRPE 폴백
            coalesce(
              (public.agg_gps_day(di.payload)->>'player_load')::numeric,
              di.srpe_au
            ) as training_load,
+           -- 세션 유형 (iOS 세션 입력 → GPS session 폴백)
            coalesce(
              nullif(di.payload->'internal_load'->>'session_type', ''),
              nullif(di.payload->'session'->>'session_type', '')
@@ -98,7 +105,6 @@ begin
   with_md as (
     select s.*,
            (
-             -- s.raw_date - m.match_date → 음수 = MD-N (경기 전), 양수 = MD+N (경기 후)
              select (s.raw_date - m.match_date)::int
                from matches m
               order by abs(m.match_date - s.raw_date) asc
@@ -148,5 +154,5 @@ revoke all on function public.get_gps_trend(text, integer, text[]) from public, 
 grant execute on function public.get_gps_trend(text, integer, text[]) to authenticated, service_role;
 
 -- 사용 예
---  select public.get_gps_trend('fc-strive', 90, null);
---  select public.get_gps_trend('fc-strive', 30, array['A-Minjun']);
+--  select public.get_gps_trend('mu16', 90, null);
+--  select public.get_gps_trend('mu16', 30, array['MU16-박민호']);
