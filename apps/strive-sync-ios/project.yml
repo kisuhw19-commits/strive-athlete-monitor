@@ -46,7 +46,7 @@ targets:
         CFBundleIconName: AppIcon
         ITSAppUsesNonExemptEncryption: false
         CFBundleShortVersionString: "1.0"
-        CFBundleVersion: "20"
+        CFBundleVersion: "21"
         NSHealthShareUsageDescription: "HRV·안정시 심박·수면 데이터를 읽어 소속 팀 코치에게 자동 동기화합니다."
         NSHealthUpdateUsageDescription: "KFA_MU16 은 HealthKit 에 쓰지 않습니다 (읽기 전용)."
         BGTaskSchedulerPermittedIdentifiers:
