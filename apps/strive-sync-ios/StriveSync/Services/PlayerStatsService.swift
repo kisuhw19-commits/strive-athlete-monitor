@@ -138,15 +138,22 @@ struct DayPoint: Codable, Identifiable {
     let rhr: Double?
     let sleep: Double?
     let rpe: Double?
+    let duration_min: Double?
+    let session_period: String?
     let srpe_au: Double?
-    // GPS 7일 추세
+    // GPS 추세
     let total_distance_m: Double?
     let hsr_distance_m: Double?
     let sprint_distance_m: Double?
     let max_velocity_kmh: Double?
     let player_load: Double?
-    // 모닝 웰니스 7일 추세
+    // 모닝 웰니스 추세 (총점 + 5세부)
     let wellness_total: Double?
+    let wellness_sleep: Double?
+    let wellness_fatigue: Double?
+    let wellness_soreness: Double?
+    let wellness_stress: Double?
+    let wellness_mood: Double?
     let weight_kg: Double?
 
     var id: String { date }

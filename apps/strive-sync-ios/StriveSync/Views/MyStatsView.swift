@@ -61,10 +61,10 @@ struct MyStatsView: View {
             onToggle: { toggle(.workout) }
         ) {
             if days.isEmpty {
-                emptyHint("최근 7일 데이터 없음")
+                emptyHint("최근 데이터 없음")
             } else {
                 DayPagerView(days: days, initialIndex: defaultIdx) { day in
-                    workoutDayCard(day, todayInput: isToday(day) ? stats.today : nil)
+                    workoutDayCard(day)
                 }
             }
         }
@@ -76,10 +76,10 @@ struct MyStatsView: View {
             onToggle: { toggle(.wellness) }
         ) {
             if days.isEmpty {
-                emptyHint("최근 7일 데이터 없음")
+                emptyHint("최근 데이터 없음")
             } else {
                 DayPagerView(days: days, initialIndex: defaultIdx) { day in
-                    wellnessDayCard(day, todayInput: isToday(day) ? stats.today : nil)
+                    wellnessDayCard(day)
                 }
             }
         }
@@ -91,10 +91,10 @@ struct MyStatsView: View {
             onToggle: { toggle(.wearable) }
         ) {
             if days.isEmpty {
-                emptyHint("최근 7일 데이터 없음")
+                emptyHint("최근 데이터 없음")
             } else {
                 DayPagerView(days: days, initialIndex: defaultIdx) { day in
-                    wearableDayCard(day, todayInput: isToday(day) ? stats.today : nil)
+                    wearableDayCard(day)
                 }
             }
         }
@@ -104,10 +104,6 @@ struct MyStatsView: View {
         withAnimation(.easeInOut(duration: 0.2)) {
             openedSection = (openedSection == sec) ? nil : sec
         }
-    }
-
-    private func isToday(_ day: DayPoint) -> Bool {
-        day.date == stats?.today_iso
     }
 
     // MARK: - 데이터 로드
@@ -130,7 +126,7 @@ struct MyStatsView: View {
     // MARK: - 섹션별 날짜 카드
 
     @ViewBuilder
-    private func workoutDayCard(_ day: DayPoint, todayInput t: TodayInput?) -> some View {
+    private func workoutDayCard(_ day: DayPoint) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             metricRow("Total Distance", fmtMeters(day.total_distance_m), icon: "location.north.line.fill", color: .blue)
             metricRow("HSR (High-Speed)", fmtMeters(day.hsr_distance_m), icon: "bolt.fill", color: .orange)
@@ -139,11 +135,12 @@ struct MyStatsView: View {
             metricRow("Player Load", fmtInt(day.player_load), icon: "figure.strengthtraining.traditional", color: .indigo)
             Divider()
             metricRow("RPE", fmtDecimal(day.rpe, decimals: 1), icon: "waveform.path.ecg", color: rpeBarColor(day.rpe))
+            metricRow("Duration", day.duration_min.map { "\(Int($0))분" } ?? "—", icon: "clock.fill", color: .gray)
             metricRow("Training Load (sRPE)", day.srpe_au.map { "\(Int($0)) AU" } ?? "—", icon: "chart.bar.fill", color: .mint)
-            if let sp = t?.session_period {
+            if let sp = day.session_period {
                 HStack {
-                    Image(systemName: "clock.fill").foregroundStyle(.secondary).font(.caption)
-                    Text("세션: \(sessionPeriodLabel(sp))").font(.caption).foregroundStyle(.secondary)
+                    Image(systemName: "calendar.badge.clock").foregroundStyle(.secondary).font(.caption)
+                    Text("세션 시점: \(sessionPeriodLabel(sp))").font(.caption).foregroundStyle(.secondary)
                     Spacer()
                 }
                 .padding(.top, 2)
@@ -152,37 +149,29 @@ struct MyStatsView: View {
     }
 
     @ViewBuilder
-    private func wellnessDayCard(_ day: DayPoint, todayInput t: TodayInput?) -> some View {
+    private func wellnessDayCard(_ day: DayPoint) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             metricRow("총점", fmtDecimal(day.wellness_total, decimals: 1), icon: "star.fill", color: .yellow)
             metricRow("체중", day.weight_kg.map { String(format: "%.1f kg", $0) } ?? "—", icon: "scalemass.fill", color: .brown)
-            if let t = t, (t.wellness_sleep ?? t.wellness_fatigue ?? t.wellness_soreness ?? t.wellness_stress ?? t.wellness_mood) != nil {
+            let hasDetail = (day.wellness_sleep ?? day.wellness_fatigue ?? day.wellness_soreness ?? day.wellness_stress ?? day.wellness_mood) != nil
+            if hasDetail {
                 Divider()
-                Text("오늘 세부").font(.caption).foregroundStyle(.secondary)
-                metricRow("수면", wellnessScore(t.wellness_sleep), icon: "moon.fill", color: .indigo)
-                metricRow("피로도", wellnessScore(t.wellness_fatigue), icon: "battery.25", color: .orange)
-                metricRow("근육 통증", wellnessScore(t.wellness_soreness), icon: "bandage.fill", color: .red)
-                metricRow("스트레스", wellnessScore(t.wellness_stress), icon: "exclamationmark.triangle.fill", color: .pink)
-                metricRow("기분", wellnessScore(t.wellness_mood), icon: "face.smiling.fill", color: .green)
+                Text("세부 (1~5점)").font(.caption).foregroundStyle(.secondary)
+                metricRow("수면", wellnessScore(day.wellness_sleep), icon: "moon.fill", color: .indigo)
+                metricRow("피로도", wellnessScore(day.wellness_fatigue), icon: "battery.25", color: .orange)
+                metricRow("근육 통증", wellnessScore(day.wellness_soreness), icon: "bandage.fill", color: .red)
+                metricRow("스트레스", wellnessScore(day.wellness_stress), icon: "exclamationmark.triangle.fill", color: .pink)
+                metricRow("기분", wellnessScore(day.wellness_mood), icon: "face.smiling.fill", color: .green)
             }
         }
     }
 
     @ViewBuilder
-    private func wearableDayCard(_ day: DayPoint, todayInput t: TodayInput?) -> some View {
+    private func wearableDayCard(_ day: DayPoint) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             metricRow("HRV", day.hrv.map { String(format: "%.0f ms", $0) } ?? "—", icon: "heart.fill", color: .pink)
             metricRow("RHR (안정시 심박)", day.rhr.map { String(format: "%.0f bpm", $0) } ?? "—", icon: "heart.text.square.fill", color: .red)
             metricRow("수면", day.sleep.map { String(format: "%.1f h", $0) } ?? "—", icon: "bed.double.fill", color: .indigo)
-            if let t = t, isToday(day) {
-                if let w = t.hrv_wearable, t.hrv == nil {
-                    HStack {
-                        Image(systemName: "info.circle.fill").foregroundStyle(.secondary).font(.caption)
-                        Text("HRV(웨어러블): \(Int(w)) ms").font(.caption).foregroundStyle(.secondary)
-                        Spacer()
-                    }
-                }
-            }
         }
     }
 
