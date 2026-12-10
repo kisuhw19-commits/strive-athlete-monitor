@@ -8141,17 +8141,23 @@
       };
     };
     // gps_sessions raw → metrics 호환 객체
-    const sessionToMetrics = (s) => ({
-      duration_min:  num(s.duration_min),
-      rpe:           null,
-      training_load: num(s.player_load),  // TL = Total Player Load
-      td_m:          num(s.total_distance_m),
-      hsr_m:         num(s.hsr_distance_m),
-      sprint_m:      num(s.sprint_distance_m),
-      acc_count:     num(s.accel_b3_efforts),
-      dec_count:     num(s.decel_b3_efforts),
-      max_v_kph:     num(s.max_velocity_kmh),
-    });
+    const sessionToMetrics = (s) => {
+      const td  = num(s.total_distance_m);
+      const dur = num(s.duration_min);
+      const mpm = num(s.distance_per_min_m);
+      return {
+        duration_min:  dur,
+        rpe:           null,
+        training_load: num(s.player_load),  // TL = Total Player Load
+        td_m:          td,
+        mPerMin:       mpm != null ? mpm : (td != null && dur != null && dur > 0 ? (td / dur) : null),
+        hsr_m:         num(s.hsr_distance_m),
+        sprint_m:      num(s.sprint_distance_m),
+        acc_count:     num(s.accel_b3_efforts),
+        dec_count:     num(s.decel_b3_efforts),
+        max_v_kph:     num(s.max_velocity_kmh),
+      };
+    };
 
     const totalAccum = {
       duration_min: [], rpe: [], training_load: [], td_m: [],
