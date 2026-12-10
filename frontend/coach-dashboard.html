@@ -8195,14 +8195,31 @@
           });
         }
       }
+      // period별 선수 RPE 매핑 (payload.session.session_period 기반 — iOS 세션 입력)
+      const rpeByPeriod = new Map();  // period → Map(player_id → rpe)
+      for (const r of rowsOfDay) {
+        const rpe = num(r.rpe);
+        if (rpe == null) continue;
+        const period = r.session_period || '__noperiod__';
+        if (!rpeByPeriod.has(period)) rpeByPeriod.set(period, new Map());
+        rpeByPeriod.get(period).set(r.player_id, rpe);
+      }
       const periodOrder = (p) => ({ morning: 1, afternoon: 2, evening: 3, __noperiod__: 4 }[p] ?? 9);
       const sessionRows = [...sessionBuckets.entries()]
         .sort((a, b) => periodOrder(a[0]) - periodOrder(b[0]))
-        .map(([period, items]) => ({
-          period,
-          metrics: buildMetrics(items.map((it) => it.metrics)),
-          players: items,
-        }));
+        .map(([period, items]) => {
+          // 선수별 RPE 주입 (해당 period 와 매칭되는 경우만)
+          const rpeMap = rpeByPeriod.get(period) || new Map();
+          const itemsWithRpe = items.map((it) => ({
+            ...it,
+            metrics: { ...it.metrics, rpe: rpeMap.get(it.player_id) ?? null },
+          }));
+          return {
+            period,
+            metrics: buildMetrics(itemsWithRpe.map((it) => it.metrics)),
+            players: itemsWithRpe,
+          };
+        });
 
       dayGroups.push({
         date: d, session_type: dominantType, md_offset: md,

@@ -96,6 +96,8 @@ begin
              nullif(di.payload->'internal_load'->>'session_type', ''),
              nullif(di.payload->'session'->>'session_type', '')
            ) as session_type,
+           -- 세션 period (RPE 를 어느 세션에 귀속시킬지 결정용)
+           nullif(di.payload->'session'->>'session_period', '') as session_period,
            -- 세션별 상세 (UI 펼치기용)
            public.gps_sessions_from_payload(di.payload) as gps_sessions
       from public.daily_inputs di
@@ -140,6 +142,7 @@ begin
                       'max_v_kph',      max_v_kph,
                       'acc_count',      acc_count,
                       'dec_count',      dec_count,
+                      'session_period', session_period,
                       'gps_sessions',   gps_sessions
                     )
                     order by date asc, player_id asc
