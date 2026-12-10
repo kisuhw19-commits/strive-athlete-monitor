@@ -8195,14 +8195,33 @@
           });
         }
       }
-      // period별 선수 RPE 매핑 (payload.session.session_period 기반 — iOS 세션 입력)
+      // period별 선수 RPE 매핑
+      // 신규: payload.rpe_sessions 배열 (오전/오후 분리)
+      // 레거시 폴백: payload.internal_load.rpe + payload.session.session_period (최신 1건)
       const rpeByPeriod = new Map();  // period → Map(player_id → rpe)
       for (const r of rowsOfDay) {
-        const rpe = num(r.rpe);
-        if (rpe == null) continue;
-        const period = r.session_period || '__noperiod__';
-        if (!rpeByPeriod.has(period)) rpeByPeriod.set(period, new Map());
-        rpeByPeriod.get(period).set(r.player_id, rpe);
+        const rpeSessions = Array.isArray(r.rpe_sessions) ? r.rpe_sessions : [];
+        if (rpeSessions.length > 0) {
+          for (const rs of rpeSessions) {
+            const rpe = num(rs.rpe);
+            if (rpe == null) continue;
+            const period = rs.period || '__noperiod__';
+            if (!rpeByPeriod.has(period)) rpeByPeriod.set(period, new Map());
+            rpeByPeriod.get(period).set(r.player_id, rpe);
+          }
+        } else {
+          const rpe = num(r.rpe);
+          if (rpe == null) continue;
+          const period = r.session_period || '__noperiod__';
+          if (!rpeByPeriod.has(period)) rpeByPeriod.set(period, new Map());
+          rpeByPeriod.get(period).set(r.player_id, rpe);
+        }
+      }
+      // Day 레벨 RPE 재계산 — 모든 period RPE 평균 (선수별 세션들 flat 평균)
+      {
+        const allRpes = [];
+        for (const [, pm] of rpeByPeriod) for (const v of pm.values()) allRpes.push(v);
+        if (allRpes.length > 0) dayMetrics.rpe = allRpes.reduce((a,b)=>a+b,0) / allRpes.length;
       }
       const periodOrder = (p) => ({ morning: 1, afternoon: 2, evening: 3, __noperiod__: 4 }[p] ?? 9);
       const sessionRows = [...sessionBuckets.entries()]
