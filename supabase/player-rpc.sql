@@ -43,6 +43,11 @@ security invoker
 as $$
 declare
   v_player_id text;
+  v_existing jsonb;
+  v_period text;
+  v_new_sess jsonb;
+  v_rpe_sessions jsonb;
+  v_merged jsonb;
 begin
   v_player_id := public.get_my_player_id();
   if v_player_id is null then
@@ -53,18 +58,51 @@ begin
     );
   end if;
 
-  -- RLS: 'daily_inputs self insert' 정책이 current_user_is_player(player_id) 체크 → 통과
+  -- 세션 period 추출 (iOS 가 payload.session.session_period 로 보냄)
+  v_period := nullif(trim(p_payload->'session'->>'session_period'), '');
+
+  -- 새 세션 오브젝트 (RPE/duration/type/note)
+  v_new_sess := jsonb_build_object(
+    'period',       v_period,
+    'rpe',          nullif(p_payload->'internal_load'->>'rpe', '')::numeric,
+    'duration_min', nullif(p_payload->'internal_load'->>'duration_min', '')::numeric,
+    'session_type', nullif(p_payload->'internal_load'->>'session_type', ''),
+    'note',         nullif(p_payload->'session'->>'note', ''),
+    'submitted_at', now()
+  );
+
+  -- 기존 payload
+  select payload into v_existing
+    from public.daily_inputs
+   where player_id = v_player_id and date = p_date;
+
+  -- rpe_sessions 배열 병합: 같은 period 는 교체, 다른 period 는 유지
+  v_rpe_sessions := coalesce(v_existing->'rpe_sessions', '[]'::jsonb);
+  if v_period is not null then
+    v_rpe_sessions := (
+      select coalesce(jsonb_agg(s), '[]'::jsonb)
+        from jsonb_array_elements(v_rpe_sessions) s
+       where (s->>'period') is distinct from v_period
+    );
+  end if;
+  v_rpe_sessions := v_rpe_sessions || jsonb_build_array(v_new_sess);
+
+  -- merge: 기존 payload 위에 신규 p_payload 덮어씀 (gps_sessions 등 보존 — shallow merge)
+  -- rpe_sessions 는 병합된 배열로 설정
+  v_merged := coalesce(v_existing, '{}'::jsonb) || p_payload
+           || jsonb_build_object('rpe_sessions', v_rpe_sessions);
+
   insert into public.daily_inputs (
     player_id, date, payload,
     injury_reported, nordic_imbalance_pct, is_test_day,
     whoop_day_strain_load, wellness_score
   ) values (
-    v_player_id, p_date, p_payload,
+    v_player_id, p_date, v_merged,
     p_injury_reported, p_nordic_imbalance_pct, p_is_test_day,
     p_whoop_day_strain_load, p_wellness_score
   )
   on conflict (player_id, date) do update set
-    payload = excluded.payload,
+    payload = v_merged,
     injury_reported = excluded.injury_reported,
     nordic_imbalance_pct = excluded.nordic_imbalance_pct,
     is_test_day = excluded.is_test_day,
@@ -75,7 +113,9 @@ begin
   return jsonb_build_object(
     'ok', true,
     'player_id', v_player_id,
-    'date', p_date
+    'date', p_date,
+    'current_period', v_period,
+    'rpe_session_count', jsonb_array_length(v_rpe_sessions)
   );
 exception
   when others then
