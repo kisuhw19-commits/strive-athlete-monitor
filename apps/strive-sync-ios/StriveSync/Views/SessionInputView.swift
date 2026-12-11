@@ -6,7 +6,6 @@ import SwiftUI
 struct SessionInputView: View {
     @State private var period: SessionPeriod? = nil
     @State private var rpe: Int = 0           // 0 = 미선택
-    @State private var durationMin: Int = 90  // 기본 90분
     @State private var note: String = ""
 
     @State private var isSubmitting = false
@@ -15,7 +14,7 @@ struct SessionInputView: View {
 
     @FocusState private var noteFocused: Bool
 
-    private var canSubmit: Bool { period != nil && rpe > 0 && durationMin > 0 && !isSubmitting }
+    private var canSubmit: Bool { period != nil && rpe > 0 && !isSubmitting }
 
     var body: some View {
         NavigationStack {
@@ -48,57 +47,7 @@ struct SessionInputView: View {
                         }
                     }
 
-                    // ──────────── ③ 운동 시간 (분) ────────────
-                    sectionCard(title: "운동 시간 (분)") {
-                        VStack(spacing: 10) {
-                            HStack {
-                                Button {
-                                    if durationMin > 10 { durationMin -= 5 }
-                                } label: {
-                                    Image(systemName: "minus.circle.fill")
-                                        .font(.system(size: 30))
-                                        .foregroundStyle(durationMin > 10 ? Color.accentColor : Color.gray.opacity(0.4))
-                                }
-                                Spacer()
-                                VStack(spacing: 2) {
-                                    Text("\(durationMin)")
-                                        .font(.system(size: 36, weight: .bold))
-                                        .foregroundStyle(.primary)
-                                        .monospacedDigit()
-                                    Text("분").font(.caption).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Button {
-                                    if durationMin < 240 { durationMin += 5 }
-                                } label: {
-                                    Image(systemName: "plus.circle.fill")
-                                        .font(.system(size: 30))
-                                        .foregroundStyle(durationMin < 240 ? Color.accentColor : Color.gray.opacity(0.4))
-                                }
-                            }
-                            .padding(.horizontal, 8)
-                            // 빠른 선택 chip
-                            HStack(spacing: 8) {
-                                ForEach([60, 90, 120], id: \.self) { v in
-                                    Button {
-                                        durationMin = v
-                                    } label: {
-                                        Text("\(v)분")
-                                            .font(.caption).fontWeight(.semibold)
-                                            .foregroundStyle(durationMin == v ? .white : .primary)
-                                            .padding(.horizontal, 12).padding(.vertical, 6)
-                                            .background(
-                                                RoundedRectangle(cornerRadius: 8)
-                                                    .fill(durationMin == v ? Color.accentColor : Color(.systemGray5))
-                                            )
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }
-                        }
-                    }
-
-                    // ──────────── ④ 특이사항 ────────────
+                    // ──────────── ③ 특이사항 ────────────
                     sectionCard(title: "특이사항 (선택)") {
                         TextField("", text: $note, prompt: Text("통증 및 특이사항을 입력하세요").foregroundStyle(.secondary.opacity(0.6)), axis: .vertical)
                             .lineLimit(3...6)
@@ -151,7 +100,6 @@ struct SessionInputView: View {
                     rpe = 0
                     note = ""
                     period = nil
-                    durationMin = 90
                 }
             } message: {
                 Text("오늘 세션이 저장됐어요.")
@@ -253,7 +201,6 @@ struct SessionInputView: View {
                 date: Date(),
                 period: p,
                 rpe: rpe,
-                durationMin: durationMin,
                 note: note.isEmpty ? nil : note
             )
             if resp.ok {
