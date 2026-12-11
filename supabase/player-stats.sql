@@ -70,6 +70,7 @@ begin
         nullif(di.payload->'session'->>'rpe','')::numeric
       ) as rpe,
       coalesce(
+        (public.agg_gps_day(di.payload)->>'duration_min')::numeric,   -- GPS CSV (Total Duration) 우선
         nullif(di.payload->'internal_load'->>'duration_min','')::numeric,
         nullif(di.payload->'session'->>'duration_min','')::numeric
       ) as duration_min,
@@ -132,6 +133,7 @@ begin
         nullif(di.payload->'session'->>'rpe','')::numeric
       ) as rpe,
       coalesce(
+        (public.agg_gps_day(di.payload)->>'duration_min')::numeric,   -- GPS CSV (Total Duration) 우선
         nullif(di.payload->'internal_load'->>'duration_min','')::numeric,
         nullif(di.payload->'session'->>'duration_min','')::numeric
       ) as duration_min,
