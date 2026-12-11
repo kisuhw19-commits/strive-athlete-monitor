@@ -49,11 +49,11 @@ final class SessionInputService {
     }
 
     /// 선수가 오늘 세션 저장. 날짜는 기기 로컬 TZ 기준.
+    /// Duration 은 코치 GPS CSV (Total Duration) 에서 자동 매핑 — 선수 입력 X.
     func submit(
         date: Date,
         period: SessionPeriod,
         rpe: Int,
-        durationMin: Int,
         note: String?
     ) async throws -> SessionInputResponse {
         guard let token = await SupabaseAuth.shared.validAccessToken() else {
@@ -77,7 +77,6 @@ final class SessionInputService {
         var session: [String: Any] = [
             "session_period": period.rawValue,
             "rpe": rpe,
-            "duration_min": durationMin,
         ]
         if let n = note, !n.isEmpty {
             session["note"] = n
@@ -86,7 +85,6 @@ final class SessionInputService {
             "session": session,
             "internal_load": [
                 "rpe": rpe,
-                "duration_min": durationMin,
                 "session_period": period.rawValue,
             ],
             "submitted_source": "ios_native",
