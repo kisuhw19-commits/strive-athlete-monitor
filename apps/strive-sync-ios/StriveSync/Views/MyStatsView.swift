@@ -4,6 +4,7 @@
 // §6.2 Q8: 처방 내용은 노출 X. Tier · raw 지표만.
 
 import SwiftUI
+import Charts
 
 struct MyStatsView: View {
     @State private var stats: PlayerStats?
@@ -93,9 +94,7 @@ struct MyStatsView: View {
             if days.isEmpty {
                 emptyHint("최근 데이터 없음")
             } else {
-                DayPagerView(days: days, initialIndex: defaultIdx) { day in
-                    wearableDayCard(day)
-                }
+                WearableTrendCharts(days: days)
             }
         }
     }
@@ -462,5 +461,154 @@ struct DayPagerView<Content: View>: View {
         let mm = iso.dropFirst(5).prefix(2)
         let dd = iso.suffix(2)
         return "\(mm)월 \(dd)일"
+    }
+}
+
+// MARK: - Wearable Trend Charts (Swift Charts)
+
+struct WearableTrendCharts: View {
+    let days: [DayPoint]
+
+    // 최근 14일 (모바일 가독성)
+    private var recentDays: [DayPoint] {
+        Array(days.suffix(14))
+    }
+
+    var body: some View {
+        VStack(spacing: 18) {
+            MetricTrendChart(
+                title: "HRV", unit: "ms", color: .pink, icon: "heart.fill",
+                data: recentDays.map { ($0.date, $0.hrv) },
+                decimals: 0
+            )
+            MetricTrendChart(
+                title: "RHR", unit: "bpm", color: .red, icon: "heart.text.square.fill",
+                data: recentDays.map { ($0.date, $0.rhr) },
+                decimals: 0
+            )
+            MetricTrendChart(
+                title: "수면", unit: "h", color: .indigo, icon: "bed.double.fill",
+                data: recentDays.map { ($0.date, $0.sleep) },
+                decimals: 1
+            )
+        }
+    }
+}
+
+struct MetricTrendChart: View {
+    let title: String
+    let unit: String
+    let color: Color
+    let icon: String
+    let data: [(date: String, value: Double?)]
+    let decimals: Int
+
+    private struct Point: Identifiable {
+        let id = UUID()
+        let idx: Int
+        let date: String
+        let value: Double
+    }
+
+    private var points: [Point] {
+        var arr: [Point] = []
+        for (i, d) in data.enumerated() {
+            if let v = d.value { arr.append(Point(idx: i, date: d.date, value: v)) }
+        }
+        return arr
+    }
+
+    private func fmt(_ v: Double) -> String {
+        if decimals == 0 { return "\(Int(v.rounded()))" }
+        return String(format: "%.\(decimals)f", v)
+    }
+
+    private func mmdd(_ iso: String) -> String {
+        iso.count >= 10 ? String(iso.suffix(5)) : iso
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: icon).foregroundStyle(color)
+                Text(title).font(.subheadline).fontWeight(.semibold)
+                Spacer()
+                if let last = points.last {
+                    Text("\(fmt(last.value)) \(unit)")
+                        .font(.caption).fontWeight(.semibold)
+                        .foregroundStyle(color)
+                }
+            }
+            if points.isEmpty {
+                Text("데이터 없음")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 100)
+            } else {
+                Chart(points) { pt in
+                    LineMark(
+                        x: .value("Day", pt.idx),
+                        y: .value(title, pt.value)
+                    )
+                    .foregroundStyle(color)
+                    .interpolationMethod(.catmullRom)
+                    .lineStyle(StrokeStyle(lineWidth: 2))
+
+                    AreaMark(
+                        x: .value("Day", pt.idx),
+                        y: .value(title, pt.value)
+                    )
+                    .foregroundStyle(color.opacity(0.12))
+                    .interpolationMethod(.catmullRom)
+
+                    PointMark(
+                        x: .value("Day", pt.idx),
+                        y: .value(title, pt.value)
+                    )
+                    .foregroundStyle(color)
+                    .symbolSize(40)
+                    .annotation(position: .top, alignment: .center, spacing: 2) {
+                        Text(fmt(pt.value))
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .chartXAxis {
+                    AxisMarks(values: xTickIndices) { v in
+                        AxisGridLine().foregroundStyle(.secondary.opacity(0.15))
+                        AxisValueLabel {
+                            if let i = v.as(Int.self),
+                               let pt = points.first(where: { $0.idx == i }) {
+                                Text(mmdd(pt.date))
+                                    .font(.system(size: 9))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+                .chartYAxis {
+                    AxisMarks(position: .leading) { _ in
+                        AxisGridLine().foregroundStyle(.secondary.opacity(0.15))
+                        AxisValueLabel()
+                            .font(.system(size: 9))
+                    }
+                }
+                .frame(height: 110)
+            }
+        }
+        .padding(12)
+        .background(Color(.tertiarySystemBackground))
+        .cornerRadius(10)
+    }
+
+    // X축 틱: 처음/끝 + 등간격 2~3개
+    private var xTickIndices: [Int] {
+        guard !points.isEmpty else { return [] }
+        let n = points.count
+        if n <= 4 { return points.map { $0.idx } }
+        let stride = max(1, n / 4)
+        var out: [Int] = []
+        for i in 0..<n where i % stride == 0 { out.append(points[i].idx) }
+        if let last = points.last?.idx, out.last != last { out.append(last) }
+        return out
     }
 }
