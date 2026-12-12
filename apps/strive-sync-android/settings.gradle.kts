@@ -21,3 +21,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "StriveSync"
 include(":app")
+include(":wear")
