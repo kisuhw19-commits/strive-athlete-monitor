@@ -95,6 +95,49 @@ class SupabaseAuth(private val appContext: Context) {
         }
     }
 
+    /**
+     * 자가가입 — Auth signup 후 세션 세팅.
+     * Supabase 가 email-confirm 꺼져있어야 즉시 access_token 반환.
+     */
+    suspend fun signUp(email: String, password: String): Boolean {
+        _isAuthenticating.value = true
+        _error.value = null
+        try {
+            val resp = client.post("${Config.SUPABASE_URL}/auth/v1/signup") {
+                header("apikey", Config.SUPABASE_ANON_KEY)
+                contentType(ContentType.Application.Json)
+                setBody(mapOf("email" to email, "password" to password))
+            }
+            if (resp.status != HttpStatusCode.OK) {
+                val errBody = runCatching { resp.body<SupabaseErrorResponse>() }.getOrNull()
+                _error.value = errBody?.errorDescription ?: errBody?.msg ?: errBody?.message
+                    ?: "가입 실패 (${resp.status.value})"
+                return false
+            }
+            val token: TokenResponse? = runCatching { resp.body<TokenResponse>() }.getOrNull()
+            if (token == null || token.accessToken.isEmpty()) {
+                // email confirm ON 상태 → session 없이 가입만. iOS 와 동일 실패 처리
+                _error.value = "이메일 확인이 필요한 설정 — Supabase Dashboard 에서 Confirm email 끄세요."
+                return false
+            }
+            val s = AuthSession(
+                accessToken = token.accessToken,
+                refreshToken = token.refreshToken,
+                expiresAt = System.currentTimeMillis() + token.expiresIn * 1000,
+                userId = token.user?.id ?: "",
+                email = token.user?.email ?: email
+            )
+            saveSession(s)
+            _session.value = s
+            return true
+        } catch (e: Exception) {
+            _error.value = "네트워크 오류: ${e.localizedMessage}"
+            return false
+        } finally {
+            _isAuthenticating.value = false
+        }
+    }
+
     suspend fun signOut() {
         clearSession()
         _session.value = null

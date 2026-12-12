@@ -17,7 +17,7 @@ import com.sitng13.strivesync.sync.SyncScheduler
 import kotlinx.coroutines.launch
 
 @Composable
-fun LoginScreen(app: StriveSyncApp) {
+fun LoginScreen(app: StriveSyncApp, onSignupClick: () -> Unit = {}) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     val isAuthing by app.auth.isAuthenticating.collectAsState()
@@ -32,7 +32,7 @@ fun LoginScreen(app: StriveSyncApp) {
         verticalArrangement = Arrangement.Center
     ) {
         Text(
-            "Strive Monitor",
+            "KFA_MU16",
             fontSize = 28.sp, fontWeight = FontWeight.Bold
         )
         Spacer(Modifier.height(6.dp))
@@ -91,9 +91,18 @@ fun LoginScreen(app: StriveSyncApp) {
             Text(if (isAuthing) "로그인 중…" else "로그인")
         }
 
+        Spacer(Modifier.height(12.dp))
+        OutlinedButton(
+            onClick = onSignupClick,
+            enabled = !isAuthing,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("처음 사용하시나요? 회원가입")
+        }
+
         Spacer(Modifier.height(16.dp))
         Text(
-            "코치가 공유한 계정으로 로그인하세요. 처음이시면 strive-player.vercel.app/join 에서 가입.",
+            "회원가입 후 코치 승인이 필요합니다.",
             fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
