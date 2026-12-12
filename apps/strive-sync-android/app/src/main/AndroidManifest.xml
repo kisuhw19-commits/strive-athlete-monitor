@@ -55,5 +55,15 @@
                 <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
             </intent-filter>
         </activity-alias>
+
+        <!-- Wear OS 에서 보낸 심박 요약 수신 -->
+        <service
+            android:name=".wear.WearListener"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/hr_summary" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>
