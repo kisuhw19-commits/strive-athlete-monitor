@@ -64,9 +64,7 @@ struct MyStatsView: View {
             if days.isEmpty {
                 emptyHint("최근 데이터 없음")
             } else {
-                DayPagerView(days: days, initialIndex: defaultIdx) { day in
-                    workoutDayCard(day)
-                }
+                WorkoutTrendCharts(days: days)
             }
         }
 
@@ -79,9 +77,7 @@ struct MyStatsView: View {
             if days.isEmpty {
                 emptyHint("최근 데이터 없음")
             } else {
-                DayPagerView(days: days, initialIndex: defaultIdx) { day in
-                    wellnessDayCard(day)
-                }
+                WellnessTrendCharts(days: days)
             }
         }
 
@@ -464,33 +460,68 @@ struct DayPagerView<Content: View>: View {
     }
 }
 
-// MARK: - Wearable Trend Charts (Swift Charts)
+// MARK: - Trend Charts (Swift Charts)
+
+struct WorkoutTrendCharts: View {
+    let days: [DayPoint]
+    private var recentDays: [DayPoint] { Array(days.suffix(14)) }
+
+    var body: some View {
+        VStack(spacing: 14) {
+            MetricTrendChart(title: "Total Distance", unit: "m", color: .blue, icon: "location.north.line.fill",
+                data: recentDays.map { ($0.date, $0.total_distance_m) }, decimals: 0)
+            MetricTrendChart(title: "HSR (High-Speed)", unit: "m", color: .orange, icon: "bolt.fill",
+                data: recentDays.map { ($0.date, $0.hsr_distance_m) }, decimals: 0)
+            MetricTrendChart(title: "Sprint Distance", unit: "m", color: .red, icon: "flame.fill",
+                data: recentDays.map { ($0.date, $0.sprint_distance_m) }, decimals: 0)
+            MetricTrendChart(title: "Max Velocity", unit: "km/h", color: .purple, icon: "speedometer",
+                data: recentDays.map { ($0.date, $0.max_velocity_kmh) }, decimals: 1)
+            MetricTrendChart(title: "Player Load", unit: "", color: .indigo, icon: "figure.strengthtraining.traditional",
+                data: recentDays.map { ($0.date, $0.player_load) }, decimals: 0)
+            MetricTrendChart(title: "RPE", unit: "", color: .green, icon: "waveform.path.ecg",
+                data: recentDays.map { ($0.date, $0.rpe) }, decimals: 1)
+            MetricTrendChart(title: "Training Load (sRPE)", unit: "AU", color: .mint, icon: "chart.bar.fill",
+                data: recentDays.map { ($0.date, $0.srpe_au) }, decimals: 0)
+        }
+    }
+}
+
+struct WellnessTrendCharts: View {
+    let days: [DayPoint]
+    private var recentDays: [DayPoint] { Array(days.suffix(14)) }
+
+    var body: some View {
+        VStack(spacing: 14) {
+            MetricTrendChart(title: "총점", unit: "", color: .yellow, icon: "star.fill",
+                data: recentDays.map { ($0.date, $0.wellness_total) }, decimals: 1)
+            MetricTrendChart(title: "체중", unit: "kg", color: .brown, icon: "scalemass.fill",
+                data: recentDays.map { ($0.date, $0.weight_kg) }, decimals: 1)
+            MetricTrendChart(title: "수면", unit: "/5", color: .indigo, icon: "moon.fill",
+                data: recentDays.map { ($0.date, $0.wellness_sleep) }, decimals: 0)
+            MetricTrendChart(title: "피로도", unit: "/5", color: .orange, icon: "battery.25",
+                data: recentDays.map { ($0.date, $0.wellness_fatigue) }, decimals: 0)
+            MetricTrendChart(title: "근육 통증", unit: "/5", color: .red, icon: "bandage.fill",
+                data: recentDays.map { ($0.date, $0.wellness_soreness) }, decimals: 0)
+            MetricTrendChart(title: "스트레스", unit: "/5", color: .pink, icon: "exclamationmark.triangle.fill",
+                data: recentDays.map { ($0.date, $0.wellness_stress) }, decimals: 0)
+            MetricTrendChart(title: "기분", unit: "/5", color: .green, icon: "face.smiling.fill",
+                data: recentDays.map { ($0.date, $0.wellness_mood) }, decimals: 0)
+        }
+    }
+}
 
 struct WearableTrendCharts: View {
     let days: [DayPoint]
-
-    // 최근 14일 (모바일 가독성)
-    private var recentDays: [DayPoint] {
-        Array(days.suffix(14))
-    }
+    private var recentDays: [DayPoint] { Array(days.suffix(14)) }
 
     var body: some View {
-        VStack(spacing: 18) {
-            MetricTrendChart(
-                title: "HRV", unit: "ms", color: .pink, icon: "heart.fill",
-                data: recentDays.map { ($0.date, $0.hrv) },
-                decimals: 0
-            )
-            MetricTrendChart(
-                title: "RHR", unit: "bpm", color: .red, icon: "heart.text.square.fill",
-                data: recentDays.map { ($0.date, $0.rhr) },
-                decimals: 0
-            )
-            MetricTrendChart(
-                title: "수면", unit: "h", color: .indigo, icon: "bed.double.fill",
-                data: recentDays.map { ($0.date, $0.sleep) },
-                decimals: 1
-            )
+        VStack(spacing: 14) {
+            MetricTrendChart(title: "HRV", unit: "ms", color: .pink, icon: "heart.fill",
+                data: recentDays.map { ($0.date, $0.hrv) }, decimals: 0)
+            MetricTrendChart(title: "RHR", unit: "bpm", color: .red, icon: "heart.text.square.fill",
+                data: recentDays.map { ($0.date, $0.rhr) }, decimals: 0)
+            MetricTrendChart(title: "수면", unit: "h", color: .indigo, icon: "bed.double.fill",
+                data: recentDays.map { ($0.date, $0.sleep) }, decimals: 1)
         }
     }
 }
