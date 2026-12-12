@@ -4,7 +4,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -32,9 +33,10 @@ fun MainTabScreen(app: StriveSyncApp) {
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             when (selectedTab) {
-                0 -> MyStatsScreen(app)  // Phase 2 에서 완성 — 지금은 플레이스홀더
-                1 -> SyncScreen(app)
-                else -> SyncScreen(app)
+                0 -> MyStatsScreen(app)
+                1 -> SessionInputScreen(app)
+                2 -> SyncScreen(app)
+                else -> MyStatsScreen(app)
             }
         }
     }
@@ -43,6 +45,7 @@ fun MainTabScreen(app: StriveSyncApp) {
 private data class TabItem(val label: String, val icon: ImageVector)
 
 private val tabs = listOf(
-    TabItem("내 상태", Icons.Filled.BarChart),
+    TabItem("HOME", Icons.Filled.Home),
+    TabItem("세션 입력", Icons.Filled.Edit),
     TabItem("동기화", Icons.Filled.Sync)
 )
