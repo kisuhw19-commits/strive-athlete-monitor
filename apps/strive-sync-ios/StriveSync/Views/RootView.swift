@@ -114,6 +114,11 @@ struct MainTabView: View {
                     Label("세션 입력", systemImage: "square.and.pencil")
                 }
 
+            BodyCompositionView()
+                .tabItem {
+                    Label("신체", systemImage: "figure.stand")
+                }
+
             MainView()
                 .tabItem {
                     Label("동기화", systemImage: "arrow.triangle.2.circlepath")
