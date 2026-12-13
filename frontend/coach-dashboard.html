@@ -8508,20 +8508,39 @@
       parts.push(`<text class="tick-text" x="${x}" y="${H - 6}" text-anchor="middle">${iso.slice(5)}</text>`);
     }
 
-    // 각 선수 line
-    for (const p of players) {
-      const color = GPS_STATE.colorOf.get(p.player_id) || '#64748B';
-      const pts = [];
-      for (const iso of dates) {
-        const v = seriesMap.get(p.player_id)?.[metric]?.get(iso);
-        if (v == null) continue;
-        pts.push({ x: xOf(iso), y: yOf(v) });
+    // 1명 선택 → 그 선수 line / 2명 이상 → 평균 line 1개
+    const isAvg = players.length >= 2;
+    const lineColor = isAvg
+      ? '#3B82F6'
+      : (GPS_STATE.colorOf.get(players[0]?.player_id) || '#64748B');
+    const lineLabel = isAvg ? `${players.length}명 평균` : (players[0]?.display_name || players[0]?.player_id || '');
+
+    const pts = [];
+    for (const iso of dates) {
+      let value = null;
+      if (isAvg) {
+        const vs = [];
+        for (const p of players) {
+          const v = seriesMap.get(p.player_id)?.[metric]?.get(iso);
+          if (v != null) vs.push(v);
+        }
+        if (vs.length > 0) value = vs.reduce((a, b) => a + b, 0) / vs.length;
+      } else {
+        const v = seriesMap.get(players[0]?.player_id)?.[metric]?.get(iso);
+        if (v != null) value = v;
       }
-      if (pts.length === 0) continue;
+      if (value == null) continue;
+      pts.push({ x: xOf(iso), y: yOf(value), iso, value });
+    }
+
+    if (pts.length > 0) {
       const path = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-      parts.push(`<path class="series-line" d="${path}" stroke="${color}" />`);
+      parts.push(`<path class="series-line" d="${path}" stroke="${lineColor}" fill="none" stroke-width="2" />`);
       for (const pt of pts) {
-        parts.push(`<circle class="series-dot" cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" stroke="${color}" />`);
+        const label = `${pt.iso.slice(5)} · ${lineLabel} · ${fmtNum(pt.value, metric)}${metric === 'max_v_kph' ? ' km/h' : ''}`;
+        // 작은 가시 점 + 큰 투명 hit-area (hover 쉽게)
+        parts.push(`<circle class="series-dot" cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="3" fill="${lineColor}" stroke="${lineColor}"><title>${escapeHtml(label)}</title></circle>`);
+        parts.push(`<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="10" fill="transparent" style="cursor:pointer;"><title>${escapeHtml(label)}</title></circle>`);
       }
     }
 
