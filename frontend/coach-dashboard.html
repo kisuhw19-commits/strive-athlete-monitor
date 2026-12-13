@@ -7010,7 +7010,6 @@
           if (typeof loadSessionStatus === 'function') loadSessionStatus();
           if (typeof loadWellnessStatus === 'function') loadWellnessStatus();
         } else if (name === 'gps') {
-          // 현재 활성 서브탭 기준 자동 로드
           const matchHidden  = document.getElementById('gpsMatch')?.hidden !== false;
           const periodHidden = document.getElementById('gpsPeriod')?.hidden !== false;
           const uploadHidden = document.getElementById('gpsUpload')?.hidden !== false;
@@ -7020,6 +7019,18 @@
           else if (!uploadHidden && typeof initGpsUpload === 'function') initGpsUpload();
           else if (!manageHidden && typeof initGpsManage === 'function') initGpsManage();
           else if (typeof loadGpsTrend === 'function') loadGpsTrend();
+        } else if (name === 'personal') {
+          const testActive  = document.getElementById('personalTest')?.hidden === false;
+          const extraActive = document.getElementById('personalExtra')?.hidden === false;
+          if (testActive) {
+            if (typeof refreshTestSideList === 'function') refreshTestSideList();
+            if (typeof loadPersonalTests === 'function') loadPersonalTests();
+          } else if (extraActive) {
+            if (typeof refreshExtraSideList === 'function') refreshExtraSideList();
+            if (typeof loadExtraWorkout === 'function') loadExtraWorkout();
+          } else if (typeof loadPersonalTrend === 'function') {
+            loadPersonalTrend();
+          }
         }
       } catch (e) { console.warn('[switchSection auto-load]', e); }
     }, 0);
