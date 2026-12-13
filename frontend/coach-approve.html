@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
+<title>KFA_MU16 코치 승인</title>
+<link rel="manifest" href="/strive-athlete-monitor/frontend/manifest.webmanifest" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="MU16 승인" />
+<style>
+  :root {
+    --bg: #0F172A;
+    --card: #1E293B;
+    --ink: #F1F5F9;
+    --muted: #94A3B8;
+    --rule: #334155;
+    --accent: #10B981;
+    --warn: #F59E0B;
+    --danger: #EF4444;
+    --blue: #3B82F6;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, 'Pretendard', 'Apple SD Gothic Neo', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  header {
+    position: sticky; top: 0; z-index: 10;
+    background: var(--bg); border-bottom: 1px solid var(--rule);
+    padding: 14px 16px; display: flex; align-items: center; gap: 10px;
+  }
+  header .logo {
+    width: 32px; height: 32px; border-radius: 8px;
+    background: linear-gradient(135deg, #10B981 0%, #059669 100%);
+    display: flex; align-items: center; justify-content: center;
+    color: white; font-weight: 800; font-size: 16px;
+  }
+  header .title { font-size: 16px; font-weight: 700; flex: 1; }
+  header .count {
+    background: var(--warn); color: #78350F;
+    padding: 3px 8px; border-radius: 10px;
+    font-size: 11px; font-weight: 700;
+  }
+  main { padding: 16px; }
+
+  /* Login */
+  .login-card {
+    max-width: 400px; margin: 40px auto;
+    background: var(--card); border-radius: 14px; padding: 24px 20px;
+  }
+  .login-card h2 { margin: 0 0 6px; font-size: 18px; }
+  .login-card .sub { font-size: 12px; color: var(--muted); margin-bottom: 20px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+  input[type=email], input[type=password] {
+    width: 100%; padding: 12px 14px; font-size: 15px;
+    background: var(--bg); color: var(--ink);
+    border: 1px solid var(--rule); border-radius: 10px;
+    -webkit-appearance: none;
+  }
+  input:focus { outline: none; border-color: var(--accent); }
+  button.primary {
+    width: 100%; padding: 13px; margin-top: 16px;
+    background: var(--accent); color: white; border: 0; border-radius: 10px;
+    font-size: 15px; font-weight: 700; cursor: pointer;
+  }
+  button.primary:disabled { background: var(--rule); color: var(--muted); }
+  button.secondary {
+    padding: 10px 14px; background: transparent; color: var(--muted);
+    border: 1px solid var(--rule); border-radius: 10px;
+    font-size: 13px; cursor: pointer;
+  }
+
+  /* Pending list */
+  .toolbar {
+    display: flex; gap: 8px; margin-bottom: 14px;
+    align-items: center;
+  }
+  .toolbar .status { flex: 1; font-size: 12px; color: var(--muted); }
+
+  .player-card {
+    background: var(--card); border-radius: 12px; padding: 14px 14px;
+    margin-bottom: 10px;
+    border: 1px solid var(--rule);
+  }
+  .player-card .head {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 10px;
+  }
+  .player-card .jersey {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: var(--blue); color: white;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 13px; flex-shrink: 0;
+  }
+  .player-card .name { font-size: 15px; font-weight: 700; }
+  .player-card .pos {
+    display: inline-block; padding: 1px 7px; margin-left: 6px;
+    background: rgba(59,130,246,0.2); color: #93C5FD;
+    border-radius: 6px; font-size: 10px; font-weight: 600;
+  }
+  .player-card .meta {
+    font-size: 11.5px; color: var(--muted); line-height: 1.5;
+    margin-bottom: 12px;
+  }
+  .player-card .meta b { color: var(--ink); font-weight: 500; }
+  .player-card .actions {
+    display: flex; gap: 8px;
+  }
+  .player-card .actions button {
+    flex: 1; padding: 11px; border-radius: 9px; border: 0;
+    font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+  .player-card .btn-approve { background: var(--accent); color: white; }
+  .player-card .btn-reject { background: rgba(239,68,68,0.15); color: var(--danger); }
+  .player-card button:active { transform: scale(0.97); }
+  .player-card.processing { opacity: 0.5; pointer-events: none; }
+
+  .empty {
+    text-align: center; padding: 60px 20px; color: var(--muted);
+    font-size: 14px;
+  }
+  .empty .ic { font-size: 52px; margin-bottom: 12px; }
+
+  .error {
+    background: rgba(239,68,68,0.1); color: #FCA5A5;
+    padding: 10px 14px; border-radius: 10px;
+    font-size: 12.5px; margin: 10px 0;
+  }
+  .toast {
+    position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+    background: var(--ink); color: var(--bg);
+    padding: 10px 18px; border-radius: 999px;
+    font-size: 13px; font-weight: 600;
+    z-index: 100; opacity: 0; transition: opacity 0.2s;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+  .toast.ok { background: var(--accent); color: white; }
+  .toast.err { background: var(--danger); color: white; }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div id="loginScreen">
+  <div class="login-card">
+    <h2>👨‍🏫 코치 로그인</h2>
+    <div class="sub">KFA_MU16 가입 승인 모바일</div>
+    <label>이메일</label>
+    <input type="email" id="emailInput" autocomplete="email" inputmode="email" />
+    <label>비밀번호</label>
+    <input type="password" id="passwordInput" autocomplete="current-password" />
+    <div id="loginError" class="error hidden"></div>
+    <button class="primary" id="loginBtn">로그인</button>
+    <div style="text-align:center; margin-top:14px;">
+      <a href="coach-dashboard.html" style="font-size:11px; color:var(--muted); text-decoration:none;">PC 대시보드 열기 →</a>
+    </div>
+  </div>
+</div>
+
+<div id="mainScreen" class="hidden">
+  <header>
+    <div class="logo">S</div>
+    <div class="title">승인 대기 선수</div>
+    <span class="count hidden" id="pendingCount">0</span>
+    <button class="secondary" id="refreshBtn" style="padding: 6px 10px;">↻</button>
+  </header>
+
+  <main>
+    <div class="toolbar">
+      <div class="status" id="statusText">불러오는 중…</div>
+      <button class="secondary" id="logoutBtn">로그아웃</button>
+    </div>
+    <div id="listArea"></div>
+  </main>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+  // Supabase config — ai-lab.html 과 같은 config block 재사용
+  const SUPABASE_URL = 'https://zxmminqdsmyoafpudtqr.supabase.co';
+  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp4bW1pbnFkc215b2FmcHVkdHFyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjMzNTgzNjMsImV4cCI6MjA3ODkzNDM2M30.ar5Cc47ZSGtAgd9r_uzP6-7SScV4UFL3TY84afIl2gk';
+  const TEAM_ID = 'mu16';  // 코치 팀 고정 (추후 다중팀 지원 시 team selector)
+
+  const SESSION_KEY = 'kfa_mu16_coach_session_v1';
+  let session = null;
+
+  // ── UI helpers ──────────────────────────────────────
+  const $ = (id) => document.getElementById(id);
+  const toast = (msg, kind = '') => {
+    const t = $('toast');
+    t.textContent = msg;
+    t.className = `toast show ${kind}`;
+    setTimeout(() => t.className = 'toast', 2000);
+  };
+  const showError = (msg) => { const el = $('loginError'); el.textContent = msg; el.classList.remove('hidden'); };
+  const hideError = () => $('loginError').classList.add('hidden');
+
+  // ── Session restore ──────────────────────────────────
+  function restoreSession() {
+    try {
+      const raw = localStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      const s = JSON.parse(raw);
+      if (!s.access_token || !s.expires_at) return null;
+      if (s.expires_at < Date.now() / 1000) return null;
+      return s;
+    } catch { return null; }
+  }
+  function saveSession(s) {
+    localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+  }
+  function clearSession() {
+    localStorage.removeItem(SESSION_KEY);
+    session = null;
+  }
+
+  // ── Login ────────────────────────────────────────────
+  async function login() {
+    hideError();
+    const email = $('emailInput').value.trim();
+    const password = $('passwordInput').value;
+    if (!email || !password) { showError('이메일/비밀번호 입력하세요.'); return; }
+    $('loginBtn').disabled = true;
+    try {
+      const resp = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+        method: 'POST',
+        headers: {
+          'apikey': SUPABASE_ANON_KEY,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email, password }),
+      });
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({}));
+        showError(err.error_description || err.msg || `로그인 실패 (${resp.status})`);
+        return;
+      }
+      const data = await resp.json();
+      session = {
+        access_token: data.access_token,
+        refresh_token: data.refresh_token,
+        expires_at: Math.floor(Date.now() / 1000) + data.expires_in,
+        email: data.user?.email || email,
+      };
+      saveSession(session);
+      // 역할 확인 (coach 아니면 거부)
+      const role = await fetchRole();
+      if (role !== 'coach') {
+        showError(`로그인한 계정은 ${role || '선수/미매핑'} 역할입니다. 코치 계정으로 로그인하세요.`);
+        clearSession();
+        return;
+      }
+      enterMain();
+    } catch (e) {
+      showError('네트워크 오류: ' + e.message);
+    } finally {
+      $('loginBtn').disabled = false;
+    }
+  }
+
+  async function fetchRole() {
+    const resp = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_my_role`, {
+      method: 'POST',
+      headers: {
+        'apikey': SUPABASE_ANON_KEY,
+        'Authorization': `Bearer ${session.access_token}`,
+        'Content-Type': 'application/json',
+      },
+      body: '{}',
+    });
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    return data.role;
+  }
+
+  // ── Main screen ──────────────────────────────────────
+  function enterMain() {
+    $('loginScreen').classList.add('hidden');
+    $('mainScreen').classList.remove('hidden');
+    loadPending();
+  }
+  function enterLogin() {
+    $('mainScreen').classList.add('hidden');
+    $('loginScreen').classList.remove('hidden');
+    $('emailInput').value = '';
+    $('passwordInput').value = '';
+    hideError();
+  }
+
+  async function loadPending() {
+    $('statusText').textContent = '불러오는 중…';
+    $('listArea').innerHTML = '';
+    try {
+      const resp = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_pending_players`, {
+        method: 'POST',
+        headers: {
+          'apikey': SUPABASE_ANON_KEY,
+          'Authorization': `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ p_team_id: TEAM_ID }),
+      });
+      if (resp.status === 401) { logout(); return; }
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+      if (!data.ok) throw new Error(data.error || '조회 실패');
+      renderPending(data.players || []);
+    } catch (e) {
+      $('statusText').textContent = '오류: ' + e.message;
+    }
+  }
+
+  function renderPending(players) {
+    const area = $('listArea');
+    const countEl = $('pendingCount');
+    if (players.length === 0) {
+      countEl.classList.add('hidden');
+      $('statusText').textContent = '모두 승인 완료';
+      area.innerHTML = `<div class="empty"><div class="ic">✅</div>대기 중인 선수가 없습니다.</div>`;
+      return;
+    }
+    countEl.classList.remove('hidden');
+    countEl.textContent = `${players.length}명`;
+    $('statusText').textContent = `${players.length}명 대기 · 탭하여 처리`;
+    area.innerHTML = players.map((p) => playerCardHtml(p)).join('');
+    // 버튼 바인딩
+    area.querySelectorAll('[data-approve]').forEach((btn) => {
+      btn.addEventListener('click', () => handleApprove(btn.dataset.approve, true, btn));
+    });
+    area.querySelectorAll('[data-reject]').forEach((btn) => {
+      btn.addEventListener('click', () => handleApprove(btn.dataset.reject, false, btn));
+    });
+  }
+
+  function escapeHtml(s) {
+    if (!s) return '';
+    return String(s).replace(/[&<>"']/g, (c) => (
+      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+    ));
+  }
+
+  function playerCardHtml(p) {
+    const jersey = p.jersey || '?';
+    const name = escapeHtml(p.display_name || p.player_id);
+    const pos = p.position ? `<span class="pos">${escapeHtml(p.position)}</span>` : '';
+    const email = p.user_email ? `<b>${escapeHtml(p.user_email)}</b>` : '(이메일 없음)';
+    const birth = p.birthdate ? `${p.birthdate}` : '';
+    const reg = p.registered_at ? `· 가입: ${p.registered_at.slice(0, 16).replace('T', ' ')}` : '';
+    return `<div class="player-card" data-pid="${escapeHtml(p.player_id)}">
+      <div class="head">
+        <div class="jersey">#${escapeHtml(jersey)}</div>
+        <div><span class="name">${name}</span>${pos}</div>
+      </div>
+      <div class="meta">
+        ${email}<br/>
+        ${birth ? `생년월일: ${birth}` : ''} ${reg}
+      </div>
+      <div class="actions">
+        <button class="btn-approve" data-approve="${escapeHtml(p.player_id)}">✓ 승인</button>
+        <button class="btn-reject" data-reject="${escapeHtml(p.player_id)}">✗ 거절</button>
+      </div>
+    </div>`;
+  }
+
+  async function handleApprove(playerId, approve, btn) {
+    const card = btn.closest('.player-card');
+    if (!approve && !confirm(`${playerId} 가입을 거절할까요? (선수 레코드 삭제)`)) return;
+    card.classList.add('processing');
+    try {
+      const resp = await fetch(`${SUPABASE_URL}/rest/v1/rpc/alpha_approve_player`, {
+        method: 'POST',
+        headers: {
+          'apikey': SUPABASE_ANON_KEY,
+          'Authorization': `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ p_player_id: playerId, p_approve: approve }),
+      });
+      if (resp.status === 401) { logout(); return; }
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+      if (!data.ok) throw new Error(data.error || '처리 실패');
+      toast(approve ? '✓ 승인 완료' : '✗ 거절 완료', 'ok');
+      card.style.transition = 'opacity 0.3s, transform 0.3s';
+      card.style.opacity = '0';
+      card.style.transform = 'translateX(-20px)';
+      setTimeout(() => {
+        card.remove();
+        // 다 처리됐으면 안내
+        if ($('listArea').children.length === 0) renderPending([]);
+      }, 300);
+    } catch (e) {
+      card.classList.remove('processing');
+      toast('실패: ' + e.message, 'err');
+    }
+  }
+
+  function logout() {
+    clearSession();
+    enterLogin();
+    toast('로그아웃됨');
+  }
+
+  // ── Event bindings ───────────────────────────────────
+  $('loginBtn').addEventListener('click', login);
+  $('passwordInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') login(); });
+  $('refreshBtn').addEventListener('click', loadPending);
+  $('logoutBtn').addEventListener('click', logout);
+
+  // ── Init ─────────────────────────────────────────────
+  session = restoreSession();
+  if (session) enterMain(); else enterLogin();
+</script>
+
+</body>
+</html>
