@@ -8080,11 +8080,13 @@
   }
 
   function renderGpsDatePanel() {
+    // 날짜 트리 펼침 상태 — 연/월 레벨 (최초 1회 lazy init)
+    if (!GPS_STATE.openedYears) GPS_STATE.openedYears = new Set();
+    if (!GPS_STATE.openedMonths) GPS_STATE.openedMonths = new Set();  // key = "YYYY-MM"
     const list = document.getElementById('gpsDateList');
     const hint = document.getElementById('gpsDateHint');
     const data = GPS_STATE.data;
     if (!data) { list.innerHTML = ''; return; }
-    // 데이터가 있는 날짜만 picker 에 노출 (내림차순)
     const uniqueDates = [...new Set((data.series || []).map((r) => r.date))].sort().reverse();
     if (uniqueDates.length === 0) {
       list.innerHTML = '<div style="padding:12px; color: var(--slate-500); font-size: 12px;">기간 내 데이터 없음</div>';
@@ -8095,25 +8097,116 @@
     hint.textContent = isNoneSelected
       ? `미선택 = 최근 ${uniqueDates.length}개 세션일 전체`
       : `선택 ${GPS_STATE.selectedDates.size} / ${uniqueDates.length}`;
-    const html = uniqueDates.map((d) => {
-      const checked = (!isNoneSelected && GPS_STATE.selectedDates.has(d)) ? 'checked' : '';
-      const sessionTypes = new Set(
-        (data.series || []).filter((r) => r.date === d).map((r) => r.session_type).filter(Boolean)
-      );
-      const typeBadges = [...sessionTypes].slice(0, 2).map((t) =>
-        `<span class="swatch" style="background:${sessionTypeColor(t)}" title="${escapeHtml(t)}"></span>`
-      ).join('');
-      const ymd = d.slice(5);
-      const dow = ['일','월','화','수','목','금','토'][isoDayOfWeek(d)];
-      return `<label class="gps-side-item">
-        <input type="checkbox" data-date="${d}" ${checked}/>
-        ${typeBadges}
-        <span class="name">${ymd} (${dow})</span>
-      </label>`;
-    }).join('');
-    list.innerHTML = html;
-    list.querySelectorAll('input[type=checkbox]').forEach((cb) => {
-      cb.addEventListener('change', () => {
+
+    // 연 → 월 → 일 그룹화
+    const tree = new Map();  // Map<year, Map<month, dates[]>>
+    for (const d of uniqueDates) {
+      const y = d.slice(0, 4);
+      const m = d.slice(5, 7);
+      if (!tree.has(y)) tree.set(y, new Map());
+      if (!tree.get(y).has(m)) tree.get(y).set(m, []);
+      tree.get(y).get(m).push(d);
+    }
+
+    const selSet = GPS_STATE.selectedDates;
+    const isSel = (d) => !isNoneSelected && selSet.has(d);
+
+    const monthState = (dates) => {
+      if (isNoneSelected) return 'none';  // 전체 선택 상태 (암묵적) — 체크박스 ∅
+      const sel = dates.filter((d) => selSet.has(d)).length;
+      if (sel === 0) return 'none';
+      if (sel === dates.length) return 'all';
+      return 'partial';
+    };
+
+    const parts = [];
+    for (const [year, months] of tree) {
+      const yKey = `y-${year}`;
+      const yOpen = GPS_STATE.openedYears.has(year);
+      const yearDates = [...months.values()].flat();
+      parts.push(`<div class="gpsd-year">
+        <div class="gpsd-year-head" data-year="${year}" style="display:flex; align-items:center; gap:6px; padding:8px 6px; cursor:pointer; font-weight:700; font-size:13px; color:var(--slate-900);">
+          <span style="width:12px; display:inline-block; transition:transform 0.15s; transform:rotate(${yOpen ? 90 : 0}deg); font-size:10px;">▸</span>
+          <span>${year}년</span>
+          <span style="flex:1;"></span>
+          <span style="font-size:10.5px; color:var(--slate-500); font-weight:500;">${yearDates.length}일</span>
+        </div>`);
+
+      if (yOpen) {
+        for (const [month, dates] of months) {
+          const mKey = `${year}-${month}`;
+          const mOpen = GPS_STATE.openedMonths.has(mKey);
+          const mState = monthState(dates);
+          const mCheckHtml = mState === 'all'
+            ? '✓'
+            : mState === 'partial' ? '◐' : '';
+          parts.push(`<div class="gpsd-month" style="padding-left:14px;">
+            <div style="display:flex; align-items:center; gap:4px; padding:6px 6px;">
+              <input type="checkbox" class="gpsd-month-chk" data-month="${mKey}"
+                ${mState === 'all' ? 'checked' : ''}
+                style="margin:0;" />
+              <span class="gpsd-month-head" data-month-key="${mKey}" style="display:flex; align-items:center; gap:4px; cursor:pointer; flex:1; font-size:12.5px; color:var(--slate-900);">
+                <span style="width:10px; display:inline-block; font-size:9px;">${mOpen ? '▾' : '▸'}</span>
+                <span><b>${parseInt(month, 10)}월</b></span>
+                <span style="flex:1;"></span>
+                <span style="font-size:10.5px; color:var(--slate-500);">${dates.length}일 · ${mState === 'all' ? '전체' : mState === 'partial' ? '일부' : '없음'}</span>
+              </span>
+            </div>`);
+
+          if (mOpen) {
+            for (const d of dates) {
+              const dow = ['일','월','화','수','목','금','토'][isoDayOfWeek(d)];
+              const sel = isSel(d);
+              parts.push(`<label class="gpsd-day" style="display:flex; align-items:center; gap:6px; padding:5px 6px 5px 32px; cursor:pointer; font-size:12px; color:var(--slate-900);">
+                <input type="checkbox" class="gpsd-day-chk" data-date="${d}" ${sel ? 'checked' : ''} style="margin:0;" />
+                <span>${d.slice(5)} (${dow})</span>
+              </label>`);
+            }
+          }
+          parts.push(`</div>`);
+        }
+      }
+      parts.push(`</div>`);
+    }
+    list.innerHTML = parts.join('');
+
+    // 이벤트: 연 헤더 클릭 → 토글
+    list.querySelectorAll('.gpsd-year-head').forEach((el) => {
+      el.addEventListener('click', () => {
+        const y = el.dataset.year;
+        if (GPS_STATE.openedYears.has(y)) GPS_STATE.openedYears.delete(y);
+        else GPS_STATE.openedYears.add(y);
+        renderGpsDatePanel();
+      });
+    });
+    // 월 헤더 클릭 → 토글
+    list.querySelectorAll('.gpsd-month-head').forEach((el) => {
+      el.addEventListener('click', () => {
+        const k = el.dataset.monthKey;
+        if (GPS_STATE.openedMonths.has(k)) GPS_STATE.openedMonths.delete(k);
+        else GPS_STATE.openedMonths.add(k);
+        renderGpsDatePanel();
+      });
+    });
+    // 월 체크박스 → 해당 월 전체 선택/해제
+    list.querySelectorAll('.gpsd-month-chk').forEach((cb) => {
+      cb.addEventListener('change', (e) => {
+        e.stopPropagation();
+        const [y, m] = cb.dataset.month.split('-');
+        const dates = tree.get(y).get(m);
+        if (!GPS_STATE.selectedDates) GPS_STATE.selectedDates = new Set();
+        if (cb.checked) dates.forEach((d) => GPS_STATE.selectedDates.add(d));
+        else dates.forEach((d) => GPS_STATE.selectedDates.delete(d));
+        if (GPS_STATE.selectedDates.size === 0) GPS_STATE.selectedDates = null;
+        renderGpsDatePanel();
+        renderGpsCharts();
+        renderGpsTable();
+      });
+    });
+    // 일 체크박스
+    list.querySelectorAll('.gpsd-day-chk').forEach((cb) => {
+      cb.addEventListener('change', (e) => {
+        e.stopPropagation();
         if (!GPS_STATE.selectedDates) GPS_STATE.selectedDates = new Set();
         const dt = cb.dataset.date;
         if (cb.checked) GPS_STATE.selectedDates.add(dt);
