@@ -3520,6 +3520,32 @@
           <button type="button" class="link" id="gmReload">↻ 새로고침</button>
         </div>
 
+        <!-- 📦 업로드 배치 이력 -->
+        <details style="margin-bottom:14px; background:#141B2D; border:1px solid #1E293B; border-radius:10px;">
+          <summary style="padding:10px 14px; cursor:pointer; font-size:13px; font-weight:600; color:#F1F5F9;">
+            📦 업로드 이력 (CSV 파일 단위 · 통째 삭제 가능)
+          </summary>
+          <div style="padding: 0 14px 14px 14px;">
+            <table class="gps-table" id="gmBatchTable" data-sortable="true" style="width:100%; font-size:12px;">
+              <thead>
+                <tr>
+                  <th style="text-align:left;">업로드 시각</th>
+                  <th style="text-align:left;">라벨</th>
+                  <th style="text-align:center;">날짜</th>
+                  <th style="text-align:center;">세션</th>
+                  <th style="text-align:right;">세션 수</th>
+                  <th style="text-align:right;">매칭</th>
+                  <th style="text-align:right;">미매칭</th>
+                  <th style="text-align:center;">액션</th>
+                </tr>
+              </thead>
+              <tbody id="gmBatchBody">
+                <tr><td colspan="8" class="gps-table-empty">불러오는 중…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+
         <div style="display:grid; grid-template-columns: 220px minmax(0,1fr); gap:16px;">
           <!-- 왼쪽: 날짜 리스트 -->
           <aside style="background:var(--slate-100); border:1px solid var(--rule, #1E293B); border-radius:10px; padding:10px; max-height:70vh; overflow:auto;">
@@ -8978,10 +9004,61 @@
 
   function initGpsManage() {
     loadGpsManageDates();
-    // 선수 변경 모달용 로스터 선제 로드 (백그라운드)
+    loadGpsUploadBatches();
     if (typeof gupLoadRoster === 'function') {
       const hasRoster = typeof GUP_STATE !== 'undefined' && Array.isArray(GUP_STATE.roster) && GUP_STATE.roster.length > 0;
       if (!hasRoster) gupLoadRoster().catch(() => {});
+    }
+  }
+  async function loadGpsUploadBatches() {
+    const tbody = document.getElementById('gmBatchBody');
+    if (!tbody) return;
+    tbody.innerHTML = '<tr><td colspan="8" class="gps-table-empty">불러오는 중…</td></tr>';
+    try {
+      const data = await liveRpc('list_gps_upload_batches', { p_team_id: currentLiveTeamId(), p_days: 30 });
+      const batches = data.batches || [];
+      if (batches.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" class="gps-table-empty">업로드 이력 없음</td></tr>';
+        return;
+      }
+      tbody.innerHTML = batches.map((b) => {
+        const periodLabel = ({morning:'오전',afternoon:'오후',evening:'저녁'}[b.period]) || '—';
+        return `<tr>
+          <td style="white-space:nowrap; color:var(--slate-500);">${escapeHtml(b.uploaded_at || '')}</td>
+          <td style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(b.label || '')}">${escapeHtml(b.label || '(라벨 없음)')}</td>
+          <td style="text-align:center;">${escapeHtml(b.date || '')}</td>
+          <td style="text-align:center;">${periodLabel}</td>
+          <td style="text-align:right; font-variant-numeric:tabular-nums;">${b.row_count || 0}</td>
+          <td style="text-align:right; font-variant-numeric:tabular-nums; color:#34D399;">${b.matched_count || 0}</td>
+          <td style="text-align:right; font-variant-numeric:tabular-nums; color:${(b.unmatched_count || 0) > 0 ? 'var(--orange-500)' : 'var(--slate-500)'};">${b.unmatched_count || 0}</td>
+          <td style="text-align:center;">
+            <button type="button" class="link gm-batch-del" data-batch="${escapeHtml(b.batch_id)}" data-label="${escapeHtml(b.label || '')}" style="font-size:11px; color:var(--red-500); padding:0 6px;">🗑 통째 삭제</button>
+          </td>
+        </tr>`;
+      }).join('');
+      tbody.querySelectorAll('.gm-batch-del').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const id = btn.dataset.batch;
+          const lbl = btn.dataset.label || id;
+          if (!confirm(`업로드 "${lbl}" 를 통째 삭제합니다. 포함된 모든 선수의 세션이 제거됩니다. 계속할까요?`)) return;
+          btn.disabled = true;
+          const prev = btn.textContent; btn.textContent = '삭제 중…';
+          try {
+            const r = await liveRpc('coach_delete_gps_upload_batch', { p_batch_id: id });
+            alert(`삭제 완료\n\n• 세션 제거: ${r.removed_sessions}건\n• raw row 제거: ${r.removed_raw_rows}건`);
+            await loadGpsUploadBatches();
+            await loadGpsManageDates();
+            if (GM2_STATE.selectedDate) await selectGmDate(GM2_STATE.selectedDate);
+          } catch (e) {
+            alert('삭제 실패: ' + e.message);
+          } finally {
+            btn.disabled = false;
+            btn.textContent = prev;
+          }
+        });
+      });
+    } catch (e) {
+      tbody.innerHTML = `<tr><td colspan="8" class="gps-table-empty" style="color:var(--red-500);">${escapeHtml(e.message)}</td></tr>`;
     }
   }
   async function liveRpc(name, body) {
@@ -9171,7 +9248,7 @@
       document.getElementById('gmMoveWarn').textContent = '이동 실패: ' + e.message;
     }
   });
-  document.getElementById('gmReload').addEventListener('click', loadGpsManageDates);
+  document.getElementById('gmReload').addEventListener('click', () => { loadGpsManageDates(); loadGpsUploadBatches(); });
   document.getElementById('gmRematch').addEventListener('click', async () => {
     const btn = document.getElementById('gmRematch');
     btn.disabled = true;
@@ -13589,6 +13666,13 @@
       if (s.duration_min != null && s.duration_min > GUP_MULTI_SESSION_MIN) gps.multi_session = true;
       return gps;
     };
+    // 업로드 배치 ID — 같은 CSV 파일 row 들을 묶음
+    const uploadBatchId = (crypto?.randomUUID?.()
+      || `${Date.now()}-${Math.random().toString(16).slice(2, 10)}-${Math.random().toString(16).slice(2, 6)}-${Math.random().toString(16).slice(2, 6)}-${Math.random().toString(16).slice(2, 12)}`);
+    const fileName = GUP_STATE.file?.name || 'CSV';
+    const periodLabel = ({morning:'오전',afternoon:'오후',evening:'저녁'}[GUP_STATE.sessionPeriod]) || '';
+    const uploadLabel = `${GUP_STATE.sessionDate} ${periodLabel}${periodLabel ? ' · ' : ''}${fileName}`;
+
     const saveRaw = async (s, matchedPid) => {
       try {
         await fetch(`${LIVE_SUPABASE_URL}/rest/v1/rpc/save_gps_raw_upload`, {
@@ -13602,6 +13686,8 @@
             p_csv_team_tag:     s.teamTag || null,
             p_metrics:          buildGps(s),
             p_matched_player_id: matchedPid,
+            p_upload_batch_id:   uploadBatchId,
+            p_upload_label:      uploadLabel,
           }),
         });
       } catch (_) { /* raw 저장 실패는 무시 (정식 저장은 별도) */ }
