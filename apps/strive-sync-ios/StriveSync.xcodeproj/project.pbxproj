@@ -40,7 +40,7 @@
 		1AAA102DF5EB06169A7333E8 /* SignupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignupView.swift; sourceTree = "<group>"; };
 		2C56AA1C8AE9DB93CCB4A7AA /* PushService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushService.swift; sourceTree = "<group>"; };
 		2D93A611CF2774E03C8C8B99 /* PlayerScheduleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerScheduleView.swift; sourceTree = "<group>"; };
-		432980909A0C242C609F132B /* StriveSync.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = StriveSync.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		432980909A0C242C609F132B /* StriveSync.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = StriveSync.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		4AF151B1ED97F648A4513A20 /* BackgroundSyncScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundSyncScheduler.swift; sourceTree = "<group>"; };
 		55DF053C6DE51489EFF58200 /* GpsMatchingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GpsMatchingView.swift; sourceTree = "<group>"; };
 		60870B37265C75E5A11DCFEF /* TeamRosterService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeamRosterService.swift; sourceTree = "<group>"; };
@@ -170,6 +170,7 @@
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					E25B2F4CE35B11AC0694AAA7 = {
+						DevelopmentTeam = "";
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -274,7 +275,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 19;
+				CURRENT_PROJECT_VERSION = 20;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = "";
 				ENABLE_NS_ASSERTIONS = NO;
@@ -306,7 +307,6 @@
 				CODE_SIGN_ENTITLEMENTS = StriveSync/StriveSync.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = TPPUDML9SA;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = StriveSync/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -327,7 +327,6 @@
 				CODE_SIGN_ENTITLEMENTS = StriveSync/StriveSync.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = TPPUDML9SA;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = StriveSync/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -375,7 +374,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 19;
+				CURRENT_PROJECT_VERSION = 20;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
