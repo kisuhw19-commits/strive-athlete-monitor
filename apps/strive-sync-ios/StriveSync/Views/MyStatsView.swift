@@ -464,31 +464,170 @@ struct DayPagerView<Content: View>: View {
 
 struct WorkoutTrendCharts: View {
     let days: [DayPoint]
-    private var recentDays: [DayPoint] { Array(days.suffix(14)) }
+    private var recentDays: [DayPoint] { Array(days.suffix(7)) }  // 최근 7일, 오른쪽이 오늘
+
+    // 지표별 색상 (사용자 지정)
+    private var colorTD:     Color { Color(red: 132/255, green: 204/255, blue: 22/255) }  // 연두 #84CC16
+    private var colorHSR:    Color { Color(red: 249/255, green: 115/255, blue: 22/255) }  // 주황 #F97316
+    private var colorSprint: Color { Color(red: 239/255, green: 68/255,  blue: 68/255) }  // 빨강 #EF4444
+    private var colorVelo:   Color { Color(red: 234/255, green: 179/255, blue: 8/255) }   // 노랑 #EAB308
 
     var body: some View {
         VStack(spacing: 14) {
-            MetricTrendChart(title: "Total Distance", unit: "m", color: .blue, icon: "location.north.line.fill",
-                data: recentDays.map { ($0.date, $0.total_distance_m) }, decimals: 0)
-            MetricTrendChart(title: "HSR (High-Speed)", unit: "m", color: .orange, icon: "bolt.fill",
-                data: recentDays.map { ($0.date, $0.hsr_distance_m) }, decimals: 0)
-            MetricTrendChart(title: "Sprint Distance", unit: "m", color: .red, icon: "flame.fill",
-                data: recentDays.map { ($0.date, $0.sprint_distance_m) }, decimals: 0)
-            MetricTrendChart(title: "Max Velocity", unit: "km/h", color: .purple, icon: "speedometer",
-                data: recentDays.map { ($0.date, $0.max_velocity_kmh) }, decimals: 1)
-            MetricTrendChart(title: "Player Load", unit: "", color: .indigo, icon: "figure.strengthtraining.traditional",
-                data: recentDays.map { ($0.date, $0.player_load) }, decimals: 0)
-            MetricTrendChart(title: "RPE", unit: "", color: .green, icon: "waveform.path.ecg",
-                data: recentDays.map { ($0.date, $0.rpe) }, decimals: 1)
-            MetricTrendChart(title: "Training Load (sRPE)", unit: "AU", color: .mint, icon: "chart.bar.fill",
-                data: recentDays.map { ($0.date, $0.srpe_au) }, decimals: 0)
+            MetricTrendChart(title: "Total Distance", unit: "m", color: colorTD,
+                             icon: "location.north.line.fill",
+                             data: recentDays.map { ($0.date, $0.total_distance_m) }, decimals: 0)
+            MetricTrendChart(title: "HSR (High-Speed)", unit: "m", color: colorHSR,
+                             icon: "bolt.fill",
+                             data: recentDays.map { ($0.date, $0.hsr_distance_m) }, decimals: 0)
+            MetricTrendChart(title: "Sprint Distance", unit: "m", color: colorSprint,
+                             icon: "flame.fill",
+                             data: recentDays.map { ($0.date, $0.sprint_distance_m) }, decimals: 0)
+            MetricTrendChart(title: "Max Velocity", unit: "km/h", color: colorVelo,
+                             icon: "speedometer",
+                             data: recentDays.map { ($0.date, $0.max_velocity_kmh) }, decimals: 1)
+            CombinedRpeSrpeChart(days: recentDays)
+        }
+    }
+}
+
+// MARK: - RPE + sRPE 묶음 카드
+
+struct CombinedRpeSrpeChart: View {
+    let days: [DayPoint]
+    private let colorRpe:  Color = .green
+    private let colorSrpe: Color = .mint
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "waveform.path.ecg").foregroundStyle(colorRpe)
+                Text("RPE · Training Load").font(.subheadline).fontWeight(.semibold)
+                Spacer()
+                HStack(spacing: 10) {
+                    legendDot(color: colorRpe, label: "RPE")
+                    legendDot(color: colorSrpe, label: "sRPE")
+                }
+            }
+            InnerLineChart(title: "RPE",  color: colorRpe,
+                           data: days.map { ($0.date, $0.rpe) }, decimals: 1, showAxis: false)
+            InnerLineChart(title: "sRPE", color: colorSrpe,
+                           data: days.map { ($0.date, $0.srpe_au) }, decimals: 0, showAxis: true)
+        }
+        .padding(12)
+        .background(Color(.tertiarySystemBackground))
+        .cornerRadius(10)
+    }
+
+    @ViewBuilder
+    private func legendDot(color: Color, label: String) -> some View {
+        HStack(spacing: 4) {
+            Circle().fill(color).frame(width: 6, height: 6)
+            Text(label).font(.system(size: 10)).foregroundStyle(.secondary)
+        }
+    }
+}
+
+// MARK: - InnerLineChart (카드 wrapping 없는 raw 차트)
+
+struct InnerLineChart: View {
+    let title: String
+    let color: Color
+    let data: [(date: String, value: Double?)]
+    let decimals: Int
+    let showAxis: Bool   // 하단 x축 라벨 표시 여부
+
+    private struct Point: Identifiable {
+        let id = UUID()
+        let idx: Int
+        let date: String
+        let value: Double
+    }
+
+    private var validPoints: [Point] {
+        var arr: [Point] = []
+        for (i, d) in data.enumerated() {
+            if let v = d.value { arr.append(Point(idx: i, date: d.date, value: v)) }
+        }
+        return arr
+    }
+
+    private func fmt(_ v: Double) -> String {
+        if decimals == 0 { return "\(Int(v.rounded()))" }
+        return String(format: "%.\(decimals)f", v)
+    }
+
+    private var xTickIndices: [Int] {
+        let n = data.count
+        guard n > 0 else { return [] }
+        if n == 1 { return [0] }
+        let tickCount = min(4, n)
+        return (0..<tickCount).map { i in
+            if tickCount == 1 { return 0 }
+            return (i * (n - 1)) / (tickCount - 1)
+        }
+    }
+
+    var body: some View {
+        if validPoints.isEmpty {
+            Text("\(title) 데이터 없음")
+                .font(.caption2).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, minHeight: 40)
+        } else {
+            Chart(validPoints) { pt in
+                LineMark(x: .value("Day", pt.idx), y: .value(title, pt.value))
+                    .foregroundStyle(color)
+                    .interpolationMethod(.catmullRom)
+                    .lineStyle(StrokeStyle(lineWidth: 2))
+                AreaMark(x: .value("Day", pt.idx), y: .value(title, pt.value))
+                    .foregroundStyle(color.opacity(0.12))
+                    .interpolationMethod(.catmullRom)
+                PointMark(x: .value("Day", pt.idx), y: .value(title, pt.value))
+                    .foregroundStyle(color).symbolSize(32)
+                    .annotation(position: .top, alignment: .center, spacing: 2) {
+                        Text(fmt(pt.value))
+                            .font(.system(size: 8, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                    }
+            }
+            .chartXScale(domain: 0...(max(data.count - 1, 1)))
+            .chartXAxis {
+                if showAxis {
+                    AxisMarks(values: xTickIndices) { v in
+                        AxisGridLine().foregroundStyle(.secondary.opacity(0.15))
+                        AxisValueLabel {
+                            if let i = v.as(Int.self), i >= 0, i < data.count {
+                                let iso = data[i].date
+                                let mm = iso.count >= 10 ? String(iso.dropFirst(5).prefix(2)) : ""
+                                let dd = iso.count >= 10 ? String(iso.suffix(2)) : iso
+                                VStack(spacing: 0) {
+                                    Text(mm); Text(dd)
+                                }
+                                .font(.system(size: 9))
+                                .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                } else {
+                    AxisMarks(values: xTickIndices) { _ in
+                        AxisGridLine().foregroundStyle(.secondary.opacity(0.15))
+                    }
+                }
+            }
+            .chartYAxis {
+                AxisMarks(position: .leading) { _ in
+                    AxisGridLine().foregroundStyle(.secondary.opacity(0.15))
+                    AxisValueLabel().font(.system(size: 8))
+                }
+            }
+            .frame(height: 80)
         }
     }
 }
 
 struct WellnessTrendCharts: View {
     let days: [DayPoint]
-    private var recentDays: [DayPoint] { Array(days.suffix(14)) }
+    private var recentDays: [DayPoint] { Array(days.suffix(7)) }
 
     var body: some View {
         VStack(spacing: 14) {
@@ -512,7 +651,7 @@ struct WellnessTrendCharts: View {
 
 struct WearableTrendCharts: View {
     let days: [DayPoint]
-    private var recentDays: [DayPoint] { Array(days.suffix(14)) }
+    private var recentDays: [DayPoint] { Array(days.suffix(7)) }
 
     var body: some View {
         VStack(spacing: 14) {
