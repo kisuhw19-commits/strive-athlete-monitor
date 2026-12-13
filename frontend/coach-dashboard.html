@@ -3208,6 +3208,7 @@
           <button type="button" class="gps-sub-tab" data-subtab="match">MATCH</button>
           <button type="button" class="gps-sub-tab" data-subtab="periodisation">PERIODISATION</button>
           <button type="button" class="gps-sub-tab" data-subtab="upload">📂 UPLOAD</button>
+          <button type="button" class="gps-sub-tab" data-subtab="manage">🛠 관리</button>
         </div>
       </div>
 
@@ -3491,6 +3492,69 @@
           <div class="gup-actions">
             <button type="button" class="gup-btn gup-btn-ghost" id="gupStep4Restart">새 업로드</button>
             <button type="button" class="gup-btn gup-btn-primary" id="gupStep4Done">완료</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 🛠 관리 뷰 (업로드 사후 수정) -->
+      <div class="gps-manage" id="gpsManage" hidden>
+        <div class="gm-head" style="display:flex; align-items:center; gap:14px; margin-bottom:14px;">
+          <h3 style="margin:0; font-size:15px;">🛠 GPS 업로드 관리</h3>
+          <div style="flex:1; font-size:12px; color:var(--slate-500);" id="gmSub">업로드된 날짜를 선택하면 선수별 세션이 보입니다. 선수 매칭 변경 · 세션 삭제 가능.</div>
+          <button type="button" class="link" id="gmReload">↻ 새로고침</button>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 220px minmax(0,1fr); gap:16px;">
+          <!-- 왼쪽: 날짜 리스트 -->
+          <aside style="background:var(--card-2); border-radius:10px; padding:10px; max-height:70vh; overflow:auto;">
+            <div style="font-size:11px; color:var(--slate-500); margin-bottom:8px; padding:0 4px;">최근 30일 · 업로드 있는 날</div>
+            <div id="gmDateList"></div>
+          </aside>
+
+          <!-- 가운데: 선수별 세션 테이블 -->
+          <div>
+            <div id="gmSelectedHeader" style="font-size:13px; color:var(--slate-600); margin-bottom:10px;">
+              날짜를 선택하세요
+            </div>
+            <table class="gps-table" id="gmTable" style="width:100%;">
+              <thead>
+                <tr>
+                  <th style="text-align:left;">선수</th>
+                  <th>세션</th>
+                  <th>TD</th>
+                  <th>HSR</th>
+                  <th>Sprint</th>
+                  <th>Max.V</th>
+                  <th>PL</th>
+                  <th>DUR</th>
+                  <th>액션</th>
+                </tr>
+              </thead>
+              <tbody id="gmTableBody">
+                <tr><td colspan="9" class="gps-table-empty">왼쪽에서 날짜를 선택하세요.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 매칭 변경 모달 -->
+        <div class="gm-modal" id="gmMoveModal" hidden>
+          <div class="extra-modal-backdrop" data-close></div>
+          <div class="extra-modal-body" style="max-width: 440px;">
+            <div class="extra-modal-head">
+              <h3 style="margin:0;">🔀 선수 매칭 변경</h3>
+              <button type="button" class="extra-close" data-close>&times;</button>
+            </div>
+            <div style="padding:16px;">
+              <div id="gmMoveInfo" style="font-size:13px; margin-bottom:12px; color:var(--slate-600);"></div>
+              <label style="display:block; font-size:11px; color:var(--slate-500); margin-bottom:4px;">이동 대상 선수</label>
+              <select id="gmMoveTarget" style="width:100%; padding:10px; font-size:14px; border-radius:8px; background:var(--card); color:var(--text); border:1px solid var(--rule);"></select>
+              <div id="gmMoveWarn" style="font-size:11.5px; color:var(--orange-500); margin-top:10px; display:none;"></div>
+              <div style="display:flex; gap:8px; margin-top:16px;">
+                <button type="button" class="link" data-close style="flex:1;">취소</button>
+                <button type="button" class="gup-btn gup-btn-primary" id="gmMoveConfirm" style="flex:1;">이동</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -8496,11 +8560,200 @@
       document.getElementById('gpsMatch').hidden  = kind !== 'match';
       document.getElementById('gpsPeriod').hidden = kind !== 'periodisation';
       document.getElementById('gpsUpload').hidden = kind !== 'upload';
+      const gmEl = document.getElementById('gpsManage');
+      if (gmEl) gmEl.hidden = kind !== 'manage';
       if (kind === 'match')         loadGpsMatches();
       if (kind === 'periodisation') loadGpsPeriodisation();
       if (kind === 'upload')        initGpsUpload();
+      if (kind === 'manage')        initGpsManage();
     });
   });
+
+  // ───── GPS 관리 (업로드 사후 수정) ─────
+  const GM2_STATE = { dates: [], selectedDate: null, players: [], moveCtx: null };
+
+  function initGpsManage() {
+    loadGpsManageDates();
+  }
+  async function liveRpc(name, body) {
+    const token = window.STRIVE_USER_JWT;
+    if (!token) throw new Error('로그인 필요');
+    const resp = await fetch(`${LIVE_SUPABASE_URL}/rest/v1/rpc/${name}`, {
+      method: 'POST',
+      headers: {
+        'apikey': LIVE_ANON_KEY,
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body || {}),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || data?.ok === false) {
+      throw new Error(data?.error || data?.message || `HTTP ${resp.status}`);
+    }
+    return data;
+  }
+  async function loadGpsManageDates() {
+    const teamId = currentLiveTeamId();
+    const listEl = document.getElementById('gmDateList');
+    listEl.innerHTML = '<div style="padding:10px; font-size:11.5px; color:var(--slate-500);">불러오는 중…</div>';
+    try {
+      const data = await liveRpc('list_gps_upload_dates', { p_team_id: teamId, p_days: 30 });
+      GM2_STATE.dates = data.dates || [];
+      if (GM2_STATE.dates.length === 0) {
+        listEl.innerHTML = '<div style="padding:10px; font-size:11.5px; color:var(--slate-500);">업로드 이력 없음</div>';
+        return;
+      }
+      listEl.innerHTML = GM2_STATE.dates.map((d) => {
+        const dow = ['일','월','화','수','목','금','토'][isoDayOfWeek(d.date)];
+        return `<div class="gm-date-item" data-date="${d.date}" style="padding:10px; border-radius:8px; cursor:pointer; margin-bottom:4px; font-size:12.5px; display:flex; justify-content:space-between; align-items:center;">
+          <span>${d.date.slice(5)} (${dow})</span>
+          <span style="font-size:10.5px; color:var(--slate-500);">${d.player_count}명 · ${d.session_count}세션</span>
+        </div>`;
+      }).join('');
+      listEl.querySelectorAll('.gm-date-item').forEach((el) => {
+        el.addEventListener('click', () => selectGmDate(el.dataset.date));
+      });
+      // 자동 첫 날짜 선택
+      if (GM2_STATE.dates.length > 0) selectGmDate(GM2_STATE.dates[0].date);
+    } catch (e) {
+      listEl.innerHTML = `<div style="padding:10px; font-size:11.5px; color:var(--red-500);">${escapeHtml(e.message)}</div>`;
+    }
+  }
+  async function selectGmDate(date) {
+    GM2_STATE.selectedDate = date;
+    document.querySelectorAll('.gm-date-item').forEach((el) => {
+      el.style.background = el.dataset.date === date ? 'var(--blue-50)' : 'transparent';
+      el.style.color = el.dataset.date === date ? 'var(--blue-700)' : 'inherit';
+      el.style.fontWeight = el.dataset.date === date ? '700' : '400';
+    });
+    const headerEl = document.getElementById('gmSelectedHeader');
+    const tbody = document.getElementById('gmTableBody');
+    headerEl.textContent = `${date} 데이터 조회 중…`;
+    tbody.innerHTML = '<tr><td colspan="9" class="gps-table-empty">불러오는 중…</td></tr>';
+    try {
+      const teamId = currentLiveTeamId();
+      const data = await liveRpc('get_gps_uploads_by_date', { p_team_id: teamId, p_date: date });
+      GM2_STATE.players = data.players || [];
+      renderGmTable(date, data.players || []);
+    } catch (e) {
+      tbody.innerHTML = `<tr><td colspan="9" class="gps-table-empty" style="color:var(--red-500);">${escapeHtml(e.message)}</td></tr>`;
+    }
+  }
+  function renderGmTable(date, players) {
+    const headerEl = document.getElementById('gmSelectedHeader');
+    const tbody = document.getElementById('gmTableBody');
+    const totalSess = players.reduce((a, p) => a + (p.sessions?.length || 0), 0);
+    headerEl.textContent = `📅 ${date} · ${players.length}명 · ${totalSess}세션`;
+    if (players.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="9" class="gps-table-empty">이 날 업로드된 데이터 없음</td></tr>';
+      return;
+    }
+    const rows = [];
+    for (const p of players) {
+      for (const s of (p.sessions || [])) {
+        const period = s.period || null;
+        const periodLabel = ({morning:'오전',afternoon:'오후',evening:'저녁'}[period]) || '세션';
+        const periodKey = period || '';
+        const num = (v, d = 0, unit = '') => {
+          if (v == null || v === '') return '<span style="color:var(--slate-400);">—</span>';
+          return `${Number(v).toFixed(d)}${unit}`;
+        };
+        rows.push(`<tr data-pid="${escapeHtml(p.player_id)}" data-period="${escapeHtml(periodKey)}">
+          <td><b>${escapeHtml(p.display_name)}</b>${p.jersey ? ` <span style="color:var(--slate-400); font-size:11px;">#${escapeHtml(p.jersey)}</span>` : ''}</td>
+          <td style="font-size:11px;"><span style="padding:2px 6px; background:var(--slate-100); border-radius:4px;">${periodLabel}</span></td>
+          <td class="n">${num(s.total_distance_m, 0, 'm')}</td>
+          <td class="n">${num(s.hsr_distance_m, 0, 'm')}</td>
+          <td class="n">${num(s.sprint_distance_m, 0, 'm')}</td>
+          <td class="n">${num(s.max_velocity_kmh, 1, '㎞/h')}</td>
+          <td class="n">${num(s.player_load, 0)}</td>
+          <td class="n">${num(s.duration_min, 0, '분')}</td>
+          <td style="white-space:nowrap;">
+            <button type="button" class="link gm-move-btn" style="font-size:11px; color:var(--blue-500);">선수 변경</button>
+            ·
+            <button type="button" class="link gm-del-btn" style="font-size:11px; color:var(--red-500);">삭제</button>
+          </td>
+        </tr>`);
+      }
+    }
+    tbody.innerHTML = rows.join('');
+    tbody.querySelectorAll('.gm-move-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tr = btn.closest('tr');
+        openGmMoveModal(tr.dataset.pid, tr.dataset.period, date);
+      });
+    });
+    tbody.querySelectorAll('.gm-del-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const tr = btn.closest('tr');
+        const pid = tr.dataset.pid;
+        const period = tr.dataset.period;
+        const periodLabel = ({morning:'오전',afternoon:'오후',evening:'저녁'}[period]) || '세션';
+        if (!confirm(`${pid} 의 ${date} ${periodLabel} 세션을 삭제할까요?`)) return;
+        try {
+          await liveRpc('coach_delete_gps_session', { p_player_id: pid, p_date: date, p_period: period });
+          await selectGmDate(date);
+          await loadGpsManageDates();
+        } catch (e) {
+          alert('삭제 실패: ' + e.message);
+        }
+      });
+    });
+  }
+  function openGmMoveModal(fromPid, period, date) {
+    const modal = document.getElementById('gmMoveModal');
+    const info = document.getElementById('gmMoveInfo');
+    const select = document.getElementById('gmMoveTarget');
+    const warn = document.getElementById('gmMoveWarn');
+    const periodLabel = ({morning:'오전',afternoon:'오후',evening:'저녁'}[period]) || '세션';
+    info.innerHTML = `<b>${escapeHtml(fromPid)}</b> 의 <b>${date} ${periodLabel}</b> 세션을<br/>아래 선수로 이동합니다.`;
+    warn.style.display = 'none';
+    // 로스터 — upload 쪽 GUP_STATE.roster 재사용 (GPS UPLOAD 탭 한 번 열면 로드됨)
+    const rawRoster = (typeof GUP_STATE !== 'undefined' && Array.isArray(GUP_STATE.roster)) ? GUP_STATE.roster : [];
+    const roster = rawRoster
+      .filter((p) => (p.id || p.player_id) !== fromPid)
+      .sort((a, b) => (a.display_name || a.id || '').localeCompare(b.display_name || b.id || ''));
+    if (roster.length === 0) {
+      select.innerHTML = '<option value="">(로스터 미로드 — GPS UPLOAD 탭 한 번 열고 다시 시도)</option>';
+      (async () => {
+        if (typeof gupLoadRoster === 'function') {
+          await gupLoadRoster();
+          // 재렌더링
+          if (!document.getElementById('gmMoveModal').hidden) openGmMoveModal(fromPid, period, date);
+        }
+      })();
+    } else {
+      select.innerHTML = roster.map((p) => {
+        const id = p.id || p.player_id;
+        return `<option value="${escapeHtml(id)}">${escapeHtml(p.display_name || id)}</option>`;
+      }).join('');
+    }
+    GM2_STATE.moveCtx = { fromPid, period, date };
+    modal.hidden = false;
+  }
+  document.querySelectorAll('#gmMoveModal [data-close]').forEach((el) => {
+    el.addEventListener('click', () => document.getElementById('gmMoveModal').hidden = true);
+  });
+  document.getElementById('gmMoveConfirm').addEventListener('click', async () => {
+    const ctx = GM2_STATE.moveCtx;
+    const toPid = document.getElementById('gmMoveTarget').value;
+    if (!ctx || !toPid) return;
+    try {
+      await liveRpc('coach_move_gps_session', {
+        p_from_player_id: ctx.fromPid,
+        p_to_player_id:   toPid,
+        p_date:           ctx.date,
+        p_period:         ctx.period,
+      });
+      document.getElementById('gmMoveModal').hidden = true;
+      await selectGmDate(ctx.date);
+      await loadGpsManageDates();
+    } catch (e) {
+      document.getElementById('gmMoveWarn').style.display = '';
+      document.getElementById('gmMoveWarn').textContent = '이동 실패: ' + e.message;
+    }
+  });
+  document.getElementById('gmReload').addEventListener('click', loadGpsManageDates);
 
   // ───── GPS MATCH (3컬럼 + 차트 + 포지션/선수 테이블) ─────
   const GM_STATE = {
