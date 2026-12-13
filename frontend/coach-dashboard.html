@@ -2999,6 +2999,9 @@
     <button type="button" class="tab" data-section="personal" role="tab" aria-selected="false">
       <span class="ic">❤</span>PERSONAL DATA
     </button>
+    <button type="button" class="tab" data-section="players" role="tab" aria-selected="false">
+      <span class="ic">👥</span>선수 관리
+    </button>
   </nav>
 
   <!-- SCHEDULE 섹션 -->
@@ -3891,6 +3894,78 @@
 
       <div class="personal-other" id="personalOther" hidden>
         <div class="coming-soon-inline">—</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 👥 선수 관리 섹션 -->
+  <section id="section-players" class="section" role="tabpanel">
+    <div style="padding: 16px;">
+      <div style="display:flex; align-items:center; gap:12px; margin-bottom:14px;">
+        <h2 style="margin:0; font-size:16px;">👥 선수 관리</h2>
+        <div style="flex:1; font-size:12px; color:var(--slate-500);" id="pmSub">
+          승인·수정·삭제·활성화 토글. 소집 기간 외엔 비활성 처리.
+        </div>
+        <input type="search" id="pmSearch" placeholder="이름·소속팀 검색" style="padding:6px 10px; font-size:12.5px; border-radius:8px; background:var(--bg-card, rgba(255,255,255,0.03)); color:var(--slate-900); border:1px solid var(--rule, #1E293B); width:180px;" />
+        <button type="button" class="link" id="pmReload">↻ 새로고침</button>
+      </div>
+
+      <table class="gps-table" id="pmTable" style="width:100%; table-layout:fixed;">
+        <colgroup>
+          <col style="width:7%;" />
+          <col style="width:15%;" />
+          <col style="width:6%;" />
+          <col style="width:8%;" />
+          <col style="width:18%;" />
+          <col style="width:10%;" />
+          <col style="width:11%;" />
+          <col style="width:25%;" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th style="text-align:center;">상태</th>
+            <th style="text-align:left;">이름</th>
+            <th style="text-align:right;">등번호</th>
+            <th style="text-align:center;">포지션</th>
+            <th style="text-align:left;">원 소속</th>
+            <th style="text-align:center;">가입일</th>
+            <th style="text-align:left;">이메일</th>
+            <th style="text-align:center;">액션</th>
+          </tr>
+        </thead>
+        <tbody id="pmTableBody">
+          <tr><td colspan="8" class="gps-table-empty">불러오는 중…</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 수정 모달 -->
+    <div class="gm-modal" id="pmEditModal" hidden>
+      <div class="extra-modal-backdrop" data-close></div>
+      <div class="extra-modal-body" style="max-width: 440px;">
+        <div class="extra-modal-head">
+          <h3 style="margin:0;">✏ 선수 정보 수정</h3>
+          <button type="button" class="extra-close" data-close>&times;</button>
+        </div>
+        <div style="padding:16px; display:flex; flex-direction:column; gap:10px;">
+          <div style="font-size:11px; color:var(--slate-500);" id="pmEditPid"></div>
+          <label style="font-size:11px; color:var(--slate-500);">이름 (한글)</label>
+          <input type="text" id="pmEditName" style="padding:8px 10px; font-size:13.5px; border-radius:8px; background:var(--bg-card); color:var(--slate-900); border:1px solid var(--rule);" />
+          <label style="font-size:11px; color:var(--slate-500);">등번호</label>
+          <input type="number" id="pmEditJersey" min="1" max="99" style="padding:8px 10px; font-size:13.5px; border-radius:8px; background:var(--bg-card); color:var(--slate-900); border:1px solid var(--rule);" />
+          <label style="font-size:11px; color:var(--slate-500);">포지션</label>
+          <select id="pmEditPosition" style="padding:8px 10px; font-size:13.5px; border-radius:8px; background:var(--bg-card); color:var(--slate-900); border:1px solid var(--rule);">
+            <option value="GK">GK</option><option value="CB">CB</option><option value="FB">FB</option>
+            <option value="MF">MF</option><option value="WF">WF</option><option value="CF">CF</option>
+          </select>
+          <label style="font-size:11px; color:var(--slate-500);">원 소속팀</label>
+          <input type="text" id="pmEditOrigin" style="padding:8px 10px; font-size:13.5px; border-radius:8px; background:var(--bg-card); color:var(--slate-900); border:1px solid var(--rule);" />
+          <div id="pmEditError" style="font-size:12px; color:var(--red-500); display:none;"></div>
+          <div style="display:flex; gap:8px; margin-top:8px;">
+            <button type="button" class="link" data-close style="flex:1;">취소</button>
+            <button type="button" class="gup-btn gup-btn-primary" id="pmEditSave" style="flex:1;">저장</button>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -7031,10 +7106,137 @@
           } else if (typeof loadPersonalTrend === 'function') {
             loadPersonalTrend();
           }
+        } else if (name === 'players') {
+          if (typeof loadPlayersManage === 'function') loadPlayersManage();
         }
       } catch (e) { console.warn('[switchSection auto-load]', e); }
     }, 0);
   }
+
+  // ───── 👥 선수 관리 ─────
+  const PM_STATE = { players: [], filter: '' };
+  async function loadPlayersManage() {
+    const tbody = document.getElementById('pmTableBody');
+    const sub = document.getElementById('pmSub');
+    if (!tbody) return;
+    tbody.innerHTML = '<tr><td colspan="8" class="gps-table-empty">불러오는 중…</td></tr>';
+    try {
+      const teamId = currentLiveTeamId();
+      const data = await liveRpc('get_team_players_full', { p_team_id: teamId });
+      PM_STATE.players = data.players || [];
+      sub.textContent = `전체 ${PM_STATE.players.length}명 · 대기 ${PM_STATE.players.filter((p) => p.pending).length} · 활성 ${PM_STATE.players.filter((p) => !p.pending && p.is_active !== false).length}`;
+      renderPlayersManageTable();
+    } catch (e) {
+      tbody.innerHTML = `<tr><td colspan="8" class="gps-table-empty" style="color:var(--red-500);">${escapeHtml(e.message)}</td></tr>`;
+    }
+  }
+  function renderPlayersManageTable() {
+    const tbody = document.getElementById('pmTableBody');
+    const q = (PM_STATE.filter || '').toLowerCase().trim();
+    const list = PM_STATE.players.filter((p) => {
+      if (!q) return true;
+      return (p.display_name || '').toLowerCase().includes(q)
+        || (p.origin_team || '').toLowerCase().includes(q);
+    });
+    if (list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="8" class="gps-table-empty">선수 없음</td></tr>';
+      return;
+    }
+    tbody.innerHTML = list.map((p) => {
+      let badge, badgeStyle;
+      if (p.pending) { badge = '승인 대기'; badgeStyle = 'background:rgba(245,158,11,0.2); color:var(--orange-500);'; }
+      else if (p.is_active === false) { badge = '비활성'; badgeStyle = 'background:var(--slate-100); color:var(--slate-500);'; }
+      else { badge = '활성'; badgeStyle = 'background:rgba(16,185,129,0.15); color:#34D399;'; }
+      const regDate = p.registered_at ? p.registered_at.slice(0, 10) : '—';
+
+      const actions = p.pending
+        ? `<button type="button" class="link pm-approve-btn" data-pid="${escapeHtml(p.player_id)}" style="font-size:11px; color:#34D399;">✓ 승인</button>
+           <span style="color:var(--slate-500);">·</span>
+           <button type="button" class="link pm-reject-btn" data-pid="${escapeHtml(p.player_id)}" style="font-size:11px; color:var(--red-500);">✗ 거절</button>`
+        : `<button type="button" class="link pm-edit-btn" data-pid="${escapeHtml(p.player_id)}" style="font-size:11px; color:var(--blue-500);">✏ 수정</button>
+           <span style="color:var(--slate-500);">·</span>
+           <button type="button" class="link pm-toggle-btn" data-pid="${escapeHtml(p.player_id)}" data-active="${p.is_active === false ? 'false' : 'true'}" style="font-size:11px; color:${p.is_active === false ? '#34D399' : 'var(--orange-500)'};">${p.is_active === false ? '활성화' : '비활성'}</button>
+           <span style="color:var(--slate-500);">·</span>
+           <button type="button" class="link pm-del-btn" data-pid="${escapeHtml(p.player_id)}" style="font-size:11px; color:var(--red-500);">🗑</button>`;
+
+      return `<tr>
+        <td style="text-align:center;"><span style="font-size:10.5px; font-weight:600; padding:2px 7px; border-radius:6px; ${badgeStyle}">${badge}</span></td>
+        <td style="overflow:hidden; text-overflow:ellipsis;"><b>${escapeHtml(p.display_name || '')}</b></td>
+        <td style="text-align:right; font-variant-numeric:tabular-nums;">${p.jersey ? '#' + escapeHtml(p.jersey) : '—'}</td>
+        <td style="text-align:center;">${escapeHtml(p.position || '—')}</td>
+        <td style="overflow:hidden; text-overflow:ellipsis;">${escapeHtml(p.origin_team || '—')}</td>
+        <td style="text-align:center; font-size:11px; color:var(--slate-500);">${regDate}</td>
+        <td style="overflow:hidden; text-overflow:ellipsis; font-size:11px; color:var(--slate-500);">${escapeHtml(p.user_email || '—')}</td>
+        <td style="text-align:center; white-space:nowrap;">${actions}</td>
+      </tr>`;
+    }).join('');
+
+    tbody.querySelectorAll('.pm-approve-btn').forEach((b) => b.addEventListener('click', () => pmApprove(b.dataset.pid, true)));
+    tbody.querySelectorAll('.pm-reject-btn').forEach((b) => b.addEventListener('click', () => pmApprove(b.dataset.pid, false)));
+    tbody.querySelectorAll('.pm-edit-btn').forEach((b) => b.addEventListener('click', () => pmOpenEdit(b.dataset.pid)));
+    tbody.querySelectorAll('.pm-toggle-btn').forEach((b) => b.addEventListener('click', () => pmToggleActive(b.dataset.pid, b.dataset.active !== 'true')));
+    tbody.querySelectorAll('.pm-del-btn').forEach((b) => b.addEventListener('click', () => pmDelete(b.dataset.pid)));
+  }
+  async function pmApprove(pid, approve) {
+    if (!approve && !confirm(`${pid} 가입을 거절할까요? (선수 레코드 삭제)`)) return;
+    try {
+      await liveRpc('alpha_approve_player', { p_player_id: pid, p_approve: approve });
+      await loadPlayersManage();
+    } catch (e) { alert('실패: ' + e.message); }
+  }
+  async function pmToggleActive(pid, newActive) {
+    try {
+      await liveRpc('coach_set_player_active', { p_player_id: pid, p_is_active: newActive });
+      await loadPlayersManage();
+    } catch (e) { alert('실패: ' + e.message); }
+  }
+  async function pmDelete(pid) {
+    if (!confirm(`${pid} 를 완전 삭제할까요? (daily_inputs · player_configs · team_members 모두 제거)`)) return;
+    try {
+      await liveRpc('coach_delete_player', { p_player_id: pid });
+      await loadPlayersManage();
+    } catch (e) { alert('실패: ' + e.message); }
+  }
+  function pmOpenEdit(pid) {
+    const p = PM_STATE.players.find((x) => x.player_id === pid);
+    if (!p) return;
+    document.getElementById('pmEditPid').textContent = `ID: ${p.player_id}`;
+    document.getElementById('pmEditName').value = p.display_name || '';
+    document.getElementById('pmEditJersey').value = p.jersey || '';
+    document.getElementById('pmEditPosition').value = p.position || 'CF';
+    document.getElementById('pmEditOrigin').value = p.origin_team || '';
+    document.getElementById('pmEditError').style.display = 'none';
+    document.getElementById('pmEditSave').dataset.pid = pid;
+    document.getElementById('pmEditModal').hidden = false;
+  }
+  document.querySelectorAll('#pmEditModal [data-close]').forEach((el) => {
+    el.addEventListener('click', () => document.getElementById('pmEditModal').hidden = true);
+  });
+  document.getElementById('pmEditSave').addEventListener('click', async () => {
+    const btn = document.getElementById('pmEditSave');
+    const pid = btn.dataset.pid;
+    const errEl = document.getElementById('pmEditError');
+    const body = {
+      p_player_id:    pid,
+      p_display_name: document.getElementById('pmEditName').value.trim() || null,
+      p_jersey:       document.getElementById('pmEditJersey').value.trim() || null,
+      p_position:     document.getElementById('pmEditPosition').value || null,
+      p_origin_team:  document.getElementById('pmEditOrigin').value.trim() || null,
+    };
+    try {
+      await liveRpc('coach_update_player', body);
+      document.getElementById('pmEditModal').hidden = true;
+      await loadPlayersManage();
+    } catch (e) {
+      errEl.style.display = '';
+      errEl.textContent = '저장 실패: ' + e.message;
+    }
+  });
+  document.getElementById('pmReload').addEventListener('click', loadPlayersManage);
+  document.getElementById('pmSearch').addEventListener('input', (e) => {
+    PM_STATE.filter = e.target.value;
+    renderPlayersManageTable();
+  });
   document.querySelectorAll('.main-nav .tab').forEach((btn) => {
     btn.addEventListener('click', () => switchSection(btn.dataset.section));
   });
@@ -7049,7 +7251,7 @@
   // 초기 섹션: URL hash → 없으면 home (team-overview)
   (function initSection() {
     const hash = (location.hash || '').replace('#', '');
-    const valid = ['schedule', 'gps', 'personal', 'team-overview', 'home'];
+    const valid = ['schedule', 'gps', 'personal', 'team-overview', 'home', 'players'];
     const hashNorm = hash === 'home' ? 'team-overview' : hash;
     const start = valid.includes(hashNorm) ? hashNorm : 'team-overview';
     switchSection(start);
@@ -7990,6 +8192,10 @@
       } else if (typeof loadPersonalTrend === 'function') {
         loadPersonalTrend();
       }
+    }
+    // 선수 관리 활성이면 로드
+    if (document.getElementById('section-players')?.classList.contains('active')) {
+      if (typeof loadPlayersManage === 'function') loadPlayersManage();
     }
   }
 
