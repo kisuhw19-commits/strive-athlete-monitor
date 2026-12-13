@@ -3504,6 +3504,7 @@
         <div class="gm-head" style="display:flex; align-items:center; gap:14px; margin-bottom:14px;">
           <h3 style="margin:0; font-size:15px;">🛠 GPS 업로드 관리</h3>
           <div style="flex:1; font-size:12px; color:var(--slate-500);" id="gmSub">업로드된 날짜를 선택하면 선수별 세션이 보입니다. 선수 매칭 변경 · 세션 삭제 가능.</div>
+          <button type="button" class="gup-btn" id="gmRematch" style="font-size:11px; padding:6px 10px; background:#166534; color:#86EFAC; border:0; border-radius:6px; cursor:pointer;" title="미매칭 raw CSV 를 현재 선수 명단으로 재매칭">🔄 재매칭</button>
           <button type="button" class="link" id="gmReload">↻ 새로고침</button>
         </div>
 
@@ -9159,6 +9160,24 @@
     }
   });
   document.getElementById('gmReload').addEventListener('click', loadGpsManageDates);
+  document.getElementById('gmRematch').addEventListener('click', async () => {
+    const btn = document.getElementById('gmRematch');
+    btn.disabled = true;
+    const prevText = btn.textContent;
+    btn.textContent = '재매칭 중…';
+    try {
+      const data = await liveRpc('coach_rematch_unmatched_gps', { p_team_id: currentLiveTeamId() });
+      const msg = `재매칭 완료\n\n• 성공: ${data.rematched}건\n• 모호 (복수 매칭): ${data.ambiguous}건\n• 여전히 미매칭: ${data.still_unmatched}건`;
+      alert(msg);
+      await loadGpsManageDates();
+      if (GM2_STATE.selectedDate) await selectGmDate(GM2_STATE.selectedDate);
+    } catch (e) {
+      alert('재매칭 실패: ' + e.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = prevText;
+    }
+  });
 
   // ───── GPS MATCH (3컬럼 + 차트 + 포지션/선수 테이블) ─────
   const GM_STATE = {
@@ -13495,22 +13514,38 @@
     let success = 0, fail = 0;
     const cachePairs = [];
 
+    const buildGps = (s) => {
+      const gps = { source: 'catapult_openfield', session_type: GUP_STATE.sessionType };
+      ['duration_min','player_load','total_distance_m','distance_per_min_m','hsr_distance_m',
+       'sprint_distance_m','hsr_plus_sprint_m','accel_b3_efforts','decel_b3_efforts',
+       'rhie_bouts','max_velocity_kmh'].forEach((k) => { if (s[k] != null) gps[k] = s[k]; });
+      if (s.duration_min != null && s.duration_min > GUP_MULTI_SESSION_MIN) gps.multi_session = true;
+      return gps;
+    };
+    const saveRaw = async (s, matchedPid) => {
+      try {
+        await fetch(`${LIVE_SUPABASE_URL}/rest/v1/rpc/save_gps_raw_upload`, {
+          method: 'POST',
+          headers: { apikey: LIVE_ANON_KEY, Authorization: `Bearer ${jwt}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            p_team_id:          currentLiveTeamId(),
+            p_date:             GUP_STATE.sessionDate,
+            p_period:           GUP_STATE.sessionPeriod || null,
+            p_csv_player_name:  s.rawName,
+            p_csv_team_tag:     s.teamTag || null,
+            p_metrics:          buildGps(s),
+            p_matched_player_id: matchedPid,
+          }),
+        });
+      } catch (_) { /* raw 저장 실패는 무시 (정식 저장은 별도) */ }
+    };
+
+    // Phase A: 매칭된 선수 → submit_gps_session + raw 저장
     for (let i = 0; i < items.length; i++) {
       const { s, pid } = items[i];
       textEl.textContent = `${i + 1} / ${total} — ${s.rawName}`;
       fillEl.style.width = `${Math.round((i / total) * 100)}%`;
-      const gps = {
-        source: 'catapult_openfield',
-        session_type: GUP_STATE.sessionType,
-      };
-      ['duration_min','player_load','total_distance_m','distance_per_min_m','hsr_distance_m',
-       'sprint_distance_m','hsr_plus_sprint_m','accel_b3_efforts','decel_b3_efforts',
-       'rhie_bouts','max_velocity_kmh'].forEach((k) => {
-        if (s[k] != null) gps[k] = s[k];
-      });
-      if (s.duration_min != null && s.duration_min > GUP_MULTI_SESSION_MIN) {
-        gps.multi_session = true;
-      }
+      const gps = buildGps(s);
 
       try {
         const resp = await fetch(`${LIVE_SUPABASE_URL}/rest/v1/rpc/submit_gps_session`, {
@@ -13534,6 +13569,7 @@
           GUP_STATE.uploadResults[s.id] = { status: 'success' };
           cachePairs.push({ csvName: s.rawName, playerId: pid });
           success++;
+          await saveRaw(s, pid);
         } else {
           GUP_STATE.uploadResults[s.id] = { status: 'failed', error: j?.error || 'unknown' };
           fail++;
@@ -13542,6 +13578,14 @@
         GUP_STATE.uploadResults[s.id] = { status: 'failed', error: err.message || String(err) };
         fail++;
       }
+    }
+
+    // Phase B: 미매칭 (skip) CSV row 도 raw 로 보관 (재매칭 대상)
+    const matchedIds = new Set(items.map((it) => it.s.id));
+    const allSessions = GUP_STATE.parseResult?.sessions || [];
+    for (const s of allSessions) {
+      if (matchedIds.has(s.id)) continue;
+      await saveRaw(s, null);  // matched_player_id = null → 재매칭 대상
     }
     fillEl.style.width = '100%';
     textEl.textContent = `완료 — 성공 ${success} · 실패 ${fail}`;
