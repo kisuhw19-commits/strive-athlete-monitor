@@ -605,7 +605,7 @@ struct MetricTrendChart: View {
                 .chartXAxis {
                     AxisMarks(values: xTickIndices) { v in
                         AxisGridLine().foregroundStyle(.secondary.opacity(0.15))
-                        AxisValueLabel(centered: true) {
+                        AxisValueLabel {
                             if let i = v.as(Int.self), i >= 0, i < data.count {
                                 let iso = data[i].date
                                 let mm = iso.count >= 10 ? String(iso.dropFirst(5).prefix(2)) : ""
