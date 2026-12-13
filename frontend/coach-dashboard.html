@@ -8059,12 +8059,10 @@
       sessionCountOf.set(r.player_id, (sessionCountOf.get(r.player_id) || 0) + 1);
     }
     const html = (data.players || []).map((p) => {
-      const color = GPS_STATE.colorOf.get(p.player_id) || '#64748B';
       const checked = GPS_STATE.selectedPlayers.has(p.player_id) ? 'checked' : '';
       const cnt = sessionCountOf.get(p.player_id) || 0;
       return `<label class="gps-side-item">
         <input type="checkbox" data-pid="${escapeHtml(p.player_id)}" ${checked}/>
-        <span class="swatch" style="background:${color}"></span>
         <span class="name">${escapeHtml(p.display_name)}</span>
         <span class="meta">${cnt}</span>
       </label>`;
