@@ -7009,6 +7009,17 @@
           if (typeof loadPendingPlayers === 'function') loadPendingPlayers();
           if (typeof loadSessionStatus === 'function') loadSessionStatus();
           if (typeof loadWellnessStatus === 'function') loadWellnessStatus();
+        } else if (name === 'gps') {
+          // 현재 활성 서브탭 기준 자동 로드
+          const matchHidden  = document.getElementById('gpsMatch')?.hidden !== false;
+          const periodHidden = document.getElementById('gpsPeriod')?.hidden !== false;
+          const uploadHidden = document.getElementById('gpsUpload')?.hidden !== false;
+          const manageHidden = document.getElementById('gpsManage')?.hidden !== false;
+          if (!matchHidden && typeof loadGpsMatches === 'function') loadGpsMatches();
+          else if (!periodHidden && typeof loadGpsPeriodisation === 'function') loadGpsPeriodisation();
+          else if (!uploadHidden && typeof initGpsUpload === 'function') initGpsUpload();
+          else if (!manageHidden && typeof initGpsManage === 'function') initGpsManage();
+          else if (typeof loadGpsTrend === 'function') loadGpsTrend();
         }
       } catch (e) { console.warn('[switchSection auto-load]', e); }
     }, 0);
