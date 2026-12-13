@@ -3506,7 +3506,7 @@
 
         <div style="display:grid; grid-template-columns: 220px minmax(0,1fr); gap:16px;">
           <!-- 왼쪽: 날짜 리스트 -->
-          <aside style="background:var(--card-2); border-radius:10px; padding:10px; max-height:70vh; overflow:auto;">
+          <aside style="background:var(--slate-100); border:1px solid var(--rule, #1E293B); border-radius:10px; padding:10px; max-height:70vh; overflow:auto;">
             <div style="font-size:11px; color:var(--slate-500); margin-bottom:8px; padding:0 4px;">최근 30일 · 업로드 있는 날</div>
             <div id="gmDateList"></div>
           </aside>
@@ -8606,9 +8606,9 @@
       }
       listEl.innerHTML = GM2_STATE.dates.map((d) => {
         const dow = ['일','월','화','수','목','금','토'][isoDayOfWeek(d.date)];
-        return `<div class="gm-date-item" data-date="${d.date}" style="padding:10px; border-radius:8px; cursor:pointer; margin-bottom:4px; font-size:12.5px; display:flex; justify-content:space-between; align-items:center;">
-          <span>${d.date.slice(5)} (${dow})</span>
-          <span style="font-size:10.5px; color:var(--slate-500);">${d.player_count}명 · ${d.session_count}세션</span>
+        return `<div class="gm-date-item" data-date="${d.date}" style="padding:10px 12px; border-radius:8px; cursor:pointer; margin-bottom:4px; font-size:12.5px; display:flex; justify-content:space-between; align-items:center; color:var(--slate-900); background:var(--bg-card, rgba(255,255,255,0.03));">
+          <span><b>${d.date.slice(5)}</b> (${dow})</span>
+          <span style="font-size:10.5px; color:var(--slate-500);">${d.player_count}명 · ${d.session_count}</span>
         </div>`;
       }).join('');
       listEl.querySelectorAll('.gm-date-item').forEach((el) => {
@@ -8623,9 +8623,11 @@
   async function selectGmDate(date) {
     GM2_STATE.selectedDate = date;
     document.querySelectorAll('.gm-date-item').forEach((el) => {
-      el.style.background = el.dataset.date === date ? 'var(--blue-50)' : 'transparent';
-      el.style.color = el.dataset.date === date ? 'var(--blue-700)' : 'inherit';
-      el.style.fontWeight = el.dataset.date === date ? '700' : '400';
+      const sel = el.dataset.date === date;
+      el.style.background = sel ? 'var(--blue-50)' : 'var(--bg-card, rgba(255,255,255,0.03))';
+      el.style.color = sel ? '#F8FAFC' : 'var(--slate-900)';
+      el.style.fontWeight = sel ? '700' : '500';
+      el.style.borderLeft = sel ? '3px solid var(--blue-500)' : '3px solid transparent';
     });
     const headerEl = document.getElementById('gmSelectedHeader');
     const tbody = document.getElementById('gmTableBody');
