@@ -9002,9 +9002,9 @@
       }
       listEl.innerHTML = GM2_STATE.dates.map((d) => {
         const dow = ['일','월','화','수','목','금','토'][isoDayOfWeek(d.date)];
-        return `<div class="gm-date-item" data-date="${d.date}" style="padding:10px 12px; border-radius:8px; cursor:pointer; margin-bottom:4px; font-size:12.5px; display:flex; justify-content:space-between; align-items:center; color:var(--slate-900); background:var(--bg-card, rgba(255,255,255,0.03));">
+        return `<div class="gm-date-item" data-date="${d.date}" style="padding:10px 12px; border-radius:8px; cursor:pointer; margin-bottom:6px; font-size:12.5px; display:flex; justify-content:space-between; align-items:center; color:#F1F5F9; background:#141B2D; border:1px solid #1E293B; border-left:3px solid transparent;">
           <span><b>${d.date.slice(5)}</b> (${dow})</span>
-          <span style="font-size:10.5px; color:var(--slate-500);">${d.player_count}명 · ${d.session_count}</span>
+          <span style="font-size:10.5px; color:#94A3B8;">${d.player_count}명 · ${d.session_count}</span>
         </div>`;
       }).join('');
       listEl.querySelectorAll('.gm-date-item').forEach((el) => {
@@ -9020,10 +9020,10 @@
     GM2_STATE.selectedDate = date;
     document.querySelectorAll('.gm-date-item').forEach((el) => {
       const sel = el.dataset.date === date;
-      el.style.background = sel ? 'var(--blue-50)' : 'var(--bg-card, rgba(255,255,255,0.03))';
-      el.style.color = sel ? '#F8FAFC' : 'var(--slate-900)';
+      el.style.background = sel ? '#1E3A8A' : '#141B2D';
+      el.style.color = sel ? '#F8FAFC' : '#F1F5F9';
       el.style.fontWeight = sel ? '700' : '500';
-      el.style.borderLeft = sel ? '3px solid var(--blue-500)' : '3px solid transparent';
+      el.style.borderLeftColor = sel ? '#3B82F6' : 'transparent';
     });
     const headerEl = document.getElementById('gmSelectedHeader');
     const tbody = document.getElementById('gmTableBody');
