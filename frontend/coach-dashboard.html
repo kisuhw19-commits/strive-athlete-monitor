@@ -8854,10 +8854,18 @@
       parts.push(`<text class="tick-text" x="${x}" y="${H - 6}" text-anchor="middle">${iso.slice(5)}</text>`);
     }
 
-    // 1명 선택 → 그 선수 line / 2명 이상 → 평균 line 1개 (색상 통일)
+    // 1명 선택 → 그 선수 값 / 2명 이상 → 평균
     const isAvg = players.length >= 2;
-    const lineColor = '#3B82F6';
     const lineLabel = isAvg ? `${players.length}명 평균` : (players[0]?.display_name || players[0]?.player_id || '');
+
+    // 지표별 색상 + 차트 타입
+    const METRIC_STYLE = {
+      td_m:     { color: '#84CC16', type: 'bar'  },  // 연두 — Total Distance
+      hsr_m:    { color: '#F97316', type: 'bar'  },  // 주황 — HSR
+      sprint_m: { color: '#EF4444', type: 'bar'  },  // 빨강 — Sprint
+      max_v_kph:{ color: '#EAB308', type: 'line' },  // 노랑 — Max Velocity
+    };
+    const style = METRIC_STYLE[metric] || { color: '#3B82F6', type: 'line' };
 
     const pts = [];
     for (const iso of dates) {
@@ -8878,13 +8886,22 @@
     }
 
     if (pts.length > 0) {
-      const path = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-      parts.push(`<path class="series-line" d="${path}" stroke="${lineColor}" fill="none" stroke-width="2" />`);
-      for (const pt of pts) {
-        const label = `${pt.iso.slice(5)} · ${lineLabel} · ${fmtNum(pt.value, metric)}${metric === 'max_v_kph' ? ' km/h' : ''}`;
-        // 작은 가시 점 + 큰 투명 hit-area (hover 쉽게)
-        parts.push(`<circle class="series-dot" cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="3" fill="${lineColor}" stroke="${lineColor}"><title>${escapeHtml(label)}</title></circle>`);
-        parts.push(`<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="10" fill="transparent" style="cursor:pointer;"><title>${escapeHtml(label)}</title></circle>`);
+      if (style.type === 'bar') {
+        const barWidth = Math.max(4, (innerW / Math.max(dates.length, 1)) * 0.55);
+        for (const pt of pts) {
+          const barH = Math.max(1, (padT + innerH) - pt.y);
+          const label = `${pt.iso.slice(5)} · ${lineLabel} · ${fmtNum(pt.value, metric)}`;
+          parts.push(`<rect x="${(pt.x - barWidth / 2).toFixed(1)}" y="${pt.y.toFixed(1)}" width="${barWidth.toFixed(1)}" height="${barH.toFixed(1)}" fill="${style.color}" opacity="0.85" rx="2"><title>${escapeHtml(label)}</title></rect>`);
+        }
+      } else {
+        // 꺾은선 (max_v_kph)
+        const path = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+        parts.push(`<path class="series-line" d="${path}" stroke="${style.color}" fill="none" stroke-width="2" />`);
+        for (const pt of pts) {
+          const label = `${pt.iso.slice(5)} · ${lineLabel} · ${fmtNum(pt.value, metric)} km/h`;
+          parts.push(`<circle class="series-dot" cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="3" fill="${style.color}" stroke="${style.color}"><title>${escapeHtml(label)}</title></circle>`);
+          parts.push(`<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="10" fill="transparent" style="cursor:pointer;"><title>${escapeHtml(label)}</title></circle>`);
+        }
       }
     }
 
