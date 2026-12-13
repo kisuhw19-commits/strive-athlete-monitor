@@ -74,7 +74,12 @@ begin
         nullif(di.payload->'internal_load'->>'duration_min','')::numeric,
         nullif(di.payload->'session'->>'duration_min','')::numeric
       ) as duration_min,
-      di.srpe_au,
+      coalesce(
+        di.srpe_au,  -- generated: internal_load.rpe × internal_load.duration_min
+        -- 폴백: iOS 는 duration 안 보내므로 GPS CSV duration 으로 계산
+        nullif(di.payload->'internal_load'->>'rpe','')::numeric
+          * (public.agg_gps_day(di.payload)->>'duration_min')::numeric
+      ) as srpe_au,
       di.injury_reported,
       (di.payload->'pain_areas') as pain_areas,
       -- GPS (gps_sessions 배열 집계)
@@ -138,7 +143,12 @@ begin
         nullif(di.payload->'session'->>'duration_min','')::numeric
       ) as duration_min,
       nullif(di.payload->'session'->>'session_period', '') as session_period,
-      di.srpe_au,
+      coalesce(
+        di.srpe_au,  -- generated: internal_load.rpe × internal_load.duration_min
+        -- 폴백: iOS 는 duration 안 보내므로 GPS CSV duration 으로 계산
+        nullif(di.payload->'internal_load'->>'rpe','')::numeric
+          * (public.agg_gps_day(di.payload)->>'duration_min')::numeric
+      ) as srpe_au,
       -- GPS 추세
       (public.agg_gps_day(di.payload)->>'total_distance_m')::numeric   as total_distance_m,
       (public.agg_gps_day(di.payload)->>'hsr_distance_m')::numeric     as hsr_distance_m,
