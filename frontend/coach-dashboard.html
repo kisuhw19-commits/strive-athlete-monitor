@@ -8508,11 +8508,9 @@
       parts.push(`<text class="tick-text" x="${x}" y="${H - 6}" text-anchor="middle">${iso.slice(5)}</text>`);
     }
 
-    // 1명 선택 → 그 선수 line / 2명 이상 → 평균 line 1개
+    // 1명 선택 → 그 선수 line / 2명 이상 → 평균 line 1개 (색상 통일)
     const isAvg = players.length >= 2;
-    const lineColor = isAvg
-      ? '#3B82F6'
-      : (GPS_STATE.colorOf.get(players[0]?.player_id) || '#64748B');
+    const lineColor = '#3B82F6';
     const lineLabel = isAvg ? `${players.length}명 평균` : (players[0]?.display_name || players[0]?.player_id || '');
 
     const pts = [];
