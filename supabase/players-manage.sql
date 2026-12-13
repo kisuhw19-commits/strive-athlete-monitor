@@ -11,7 +11,8 @@ drop function if exists public.get_team_players_full(text);
 create function public.get_team_players_full(p_team_id text)
 returns jsonb
 language plpgsql
-security invoker
+security definer
+set search_path = public, auth
 stable
 as $$
 declare
