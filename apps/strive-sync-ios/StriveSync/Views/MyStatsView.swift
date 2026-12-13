@@ -541,7 +541,8 @@ struct MetricTrendChart: View {
         let value: Double
     }
 
-    private var points: [Point] {
+    // value 있는 포인트만 (Mark 그리기용)
+    private var validPoints: [Point] {
         var arr: [Point] = []
         for (i, d) in data.enumerated() {
             if let v = d.value { arr.append(Point(idx: i, date: d.date, value: v)) }
@@ -554,28 +555,24 @@ struct MetricTrendChart: View {
         return String(format: "%.\(decimals)f", v)
     }
 
-    private func mmdd(_ iso: String) -> String {
-        iso.count >= 10 ? String(iso.suffix(5)) : iso
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Image(systemName: icon).foregroundStyle(color)
                 Text(title).font(.subheadline).fontWeight(.semibold)
                 Spacer()
-                if let last = points.last {
+                if let last = validPoints.last {
                     Text("\(fmt(last.value)) \(unit)")
                         .font(.caption).fontWeight(.semibold)
                         .foregroundStyle(color)
                 }
             }
-            if points.isEmpty {
+            if validPoints.isEmpty {
                 Text("데이터 없음")
                     .font(.caption).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 100)
             } else {
-                Chart(points) { pt in
+                Chart(validPoints) { pt in
                     LineMark(
                         x: .value("Day", pt.idx),
                         y: .value(title, pt.value)
@@ -603,15 +600,22 @@ struct MetricTrendChart: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+                // x 축을 data 전체 범위로 고정 → 모든 차트 x축 틱 위치 일관
+                .chartXScale(domain: 0...(max(data.count - 1, 1)))
                 .chartXAxis {
                     AxisMarks(values: xTickIndices) { v in
                         AxisGridLine().foregroundStyle(.secondary.opacity(0.15))
-                        AxisValueLabel {
-                            if let i = v.as(Int.self),
-                               let pt = points.first(where: { $0.idx == i }) {
-                                Text(mmdd(pt.date))
-                                    .font(.system(size: 9))
-                                    .foregroundStyle(.secondary)
+                        AxisValueLabel(centered: true) {
+                            if let i = v.as(Int.self), i >= 0, i < data.count {
+                                let iso = data[i].date
+                                let mm = iso.count >= 10 ? String(iso.dropFirst(5).prefix(2)) : ""
+                                let dd = iso.count >= 10 ? String(iso.suffix(2)) : iso
+                                VStack(spacing: 0) {
+                                    Text(mm)
+                                    Text(dd)
+                                }
+                                .font(.system(size: 9))
+                                .foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -623,7 +627,7 @@ struct MetricTrendChart: View {
                             .font(.system(size: 9))
                     }
                 }
-                .frame(height: 110)
+                .frame(height: 125)
             }
         }
         .padding(12)
@@ -631,15 +635,15 @@ struct MetricTrendChart: View {
         .cornerRadius(10)
     }
 
-    // X축 틱: 처음/끝 + 등간격 2~3개
+    // x 축 틱: data 전체 기준 등간격 4개 (모든 차트 동일 위치)
     private var xTickIndices: [Int] {
-        guard !points.isEmpty else { return [] }
-        let n = points.count
-        if n <= 4 { return points.map { $0.idx } }
-        let stride = max(1, n / 4)
-        var out: [Int] = []
-        for i in 0..<n where i % stride == 0 { out.append(points[i].idx) }
-        if let last = points.last?.idx, out.last != last { out.append(last) }
-        return out
+        let n = data.count
+        guard n > 0 else { return [] }
+        if n == 1 { return [0] }
+        let tickCount = min(4, n)
+        return (0..<tickCount).map { i in
+            if tickCount == 1 { return 0 }
+            return (i * (n - 1)) / (tickCount - 1)
+        }
     }
 }
