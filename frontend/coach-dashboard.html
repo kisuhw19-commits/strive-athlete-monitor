@@ -8574,6 +8574,11 @@
 
   function initGpsManage() {
     loadGpsManageDates();
+    // 선수 변경 모달용 로스터 선제 로드 (백그라운드)
+    if (typeof gupLoadRoster === 'function') {
+      const hasRoster = typeof GUP_STATE !== 'undefined' && Array.isArray(GUP_STATE.roster) && GUP_STATE.roster.length > 0;
+      if (!hasRoster) gupLoadRoster().catch(() => {});
+    }
   }
   async function liveRpc(name, body) {
     const token = window.STRIVE_USER_JWT;
@@ -8702,36 +8707,43 @@
       });
     });
   }
-  function openGmMoveModal(fromPid, period, date) {
+  async function openGmMoveModal(fromPid, period, date) {
     const modal = document.getElementById('gmMoveModal');
     const info = document.getElementById('gmMoveInfo');
     const select = document.getElementById('gmMoveTarget');
     const warn = document.getElementById('gmMoveWarn');
+    const confirmBtn = document.getElementById('gmMoveConfirm');
     const periodLabel = ({morning:'오전',afternoon:'오후',evening:'저녁'}[period]) || '세션';
     info.innerHTML = `<b>${escapeHtml(fromPid)}</b> 의 <b>${date} ${periodLabel}</b> 세션을<br/>아래 선수로 이동합니다.`;
     warn.style.display = 'none';
-    // 로스터 — upload 쪽 GUP_STATE.roster 재사용 (GPS UPLOAD 탭 한 번 열면 로드됨)
+    GM2_STATE.moveCtx = { fromPid, period, date };
+    modal.hidden = false;
+
+    // 로스터 로드 (없으면 즉시 await)
+    const hasRoster = typeof GUP_STATE !== 'undefined' && Array.isArray(GUP_STATE.roster) && GUP_STATE.roster.length > 0;
+    if (!hasRoster) {
+      select.innerHTML = '<option>로스터 로드 중…</option>';
+      select.disabled = true;
+      confirmBtn.disabled = true;
+      if (typeof gupLoadRoster === 'function') {
+        try { await gupLoadRoster(); } catch (_) { /* fall through */ }
+      }
+    }
     const rawRoster = (typeof GUP_STATE !== 'undefined' && Array.isArray(GUP_STATE.roster)) ? GUP_STATE.roster : [];
     const roster = rawRoster
       .filter((p) => (p.id || p.player_id) !== fromPid)
       .sort((a, b) => (a.display_name || a.id || '').localeCompare(b.display_name || b.id || ''));
+    select.disabled = false;
+    confirmBtn.disabled = false;
     if (roster.length === 0) {
-      select.innerHTML = '<option value="">(로스터 미로드 — GPS UPLOAD 탭 한 번 열고 다시 시도)</option>';
-      (async () => {
-        if (typeof gupLoadRoster === 'function') {
-          await gupLoadRoster();
-          // 재렌더링
-          if (!document.getElementById('gmMoveModal').hidden) openGmMoveModal(fromPid, period, date);
-        }
-      })();
+      select.innerHTML = '<option value="">(로스터 비어있음 — 팀에 다른 선수 없음)</option>';
+      confirmBtn.disabled = true;
     } else {
       select.innerHTML = roster.map((p) => {
         const id = p.id || p.player_id;
         return `<option value="${escapeHtml(id)}">${escapeHtml(p.display_name || id)}</option>`;
       }).join('');
     }
-    GM2_STATE.moveCtx = { fromPid, period, date };
-    modal.hidden = false;
   }
   document.querySelectorAll('#gmMoveModal [data-close]').forEach((el) => {
     el.addEventListener('click', () => document.getElementById('gmMoveModal').hidden = true);
