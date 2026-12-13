@@ -3,6 +3,7 @@ package com.sitng13.strivesync
 import android.app.Application
 import com.sitng13.strivesync.auth.RoleService
 import com.sitng13.strivesync.auth.SupabaseAuth
+import com.sitng13.strivesync.body.BodyCompositionService
 import com.sitng13.strivesync.health.HealthConnectService
 import com.sitng13.strivesync.session.SessionInputService
 import com.sitng13.strivesync.stats.PlayerStatsService
@@ -25,6 +26,7 @@ class StriveSyncApp : Application() {
     lateinit var sync: SyncService
     lateinit var stats: PlayerStatsService
     lateinit var sessionInput: SessionInputService
+    lateinit var bodyComp: BodyCompositionService
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -38,6 +40,7 @@ class StriveSyncApp : Application() {
         sync = SyncService(auth, health)
         stats = PlayerStatsService(auth)
         sessionInput = SessionInputService(auth)
+        bodyComp = BodyCompositionService(auth)
 
         // 저장된 세션 복원 → 로그인 상태면 자동 동기화 스케줄 + role 조회
         appScope.launch {
