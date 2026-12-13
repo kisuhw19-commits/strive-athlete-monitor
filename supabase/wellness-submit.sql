@@ -80,6 +80,24 @@ begin
      limit 1;
   end if;
 
+  -- 4차: 이름 매칭 + origin_team 부분일치 (대소문자 무시, 공백 제거)
+  --   예: 시트="수원" vs config="수원삼성 u18" → "수원" 이 포함되면 매칭
+  --   예: 시트="울산HDU18" vs config="울산HDu18" → 대소문자 무시로 매칭
+  if v_player_id is null and v_origin_team is not null then
+    select p.id into v_player_id
+      from public.players p
+      join public.player_configs pc on pc.player_id = p.id
+     where regexp_replace(coalesce(p.display_name, ''), '\s+', '', 'g') = v_name_core
+       and coalesce(p.pending_approval, false) = false
+       and (
+         lower(regexp_replace(coalesce(pc.config->>'origin_team', ''), '\s+', '', 'g'))
+           like '%' || lower(v_origin_team) || '%'
+         or lower(v_origin_team)
+           like '%' || lower(regexp_replace(coalesce(pc.config->>'origin_team', ''), '\s+', '', 'g')) || '%'
+       )
+     limit 1;
+  end if;
+
   if v_player_id is null then
     -- 동명이인 수 체크
     select count(*) into v_match_count

@@ -206,6 +206,23 @@ function striveOnSheetChange(e) {
   striveSyncNewRows();
 }
 
+/**
+ * 전체 재처리 — watermark 를 리셋한 뒤 모든 row 를 Supabase 로 재전송.
+ * 실패 row (미매칭 선수 등) 를 재시도할 때 사용.
+ * Supabase 쪽은 upsert 이므로 중복 insert 걱정 없음.
+ *
+ * 사용법: Apps Script 편집기 → 함수 선택 → `striveResyncAll` → 실행
+ */
+function striveResyncAll() {
+  const props = PropertiesService.getScriptProperties();
+  const prev = props.getProperty(STRIVE_WATERMARK_KEY);
+  props.deleteProperty(STRIVE_WATERMARK_KEY);
+  Logger.log(`watermark 리셋 완료 (이전: ${prev || '(none)'}) — 전체 재처리 시작`);
+  const result = striveSyncNewRows();
+  Logger.log(`전체 재처리 완료 — ${result}`);
+  return result;
+}
+
 function installStriveChangeTrigger() {
   ScriptApp.getProjectTriggers()
     .filter((t) => t.getHandlerFunction() === 'striveOnSheetChange')
