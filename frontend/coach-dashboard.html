@@ -3516,18 +3516,29 @@
             <div id="gmSelectedHeader" style="font-size:13px; color:var(--slate-600); margin-bottom:10px;">
               날짜를 선택하세요
             </div>
-            <table class="gps-table" id="gmTable" style="width:100%;">
+            <table class="gps-table" id="gmTable" style="width:100%; table-layout:fixed;">
+              <colgroup>
+                <col style="width:14%;" />
+                <col style="width:7%;" />
+                <col style="width:10%;" />
+                <col style="width:9%;" />
+                <col style="width:9%;" />
+                <col style="width:11%;" />
+                <col style="width:8%;" />
+                <col style="width:9%;" />
+                <col style="width:23%;" />
+              </colgroup>
               <thead>
                 <tr>
                   <th style="text-align:left;">선수</th>
-                  <th>세션</th>
-                  <th>TD</th>
-                  <th>HSR</th>
-                  <th>Sprint</th>
-                  <th>Max.V</th>
-                  <th>PL</th>
-                  <th>DUR</th>
-                  <th>액션</th>
+                  <th style="text-align:center;">세션</th>
+                  <th style="text-align:right;">TD</th>
+                  <th style="text-align:right;">HSR</th>
+                  <th style="text-align:right;">Sprint</th>
+                  <th style="text-align:right;">Max.V</th>
+                  <th style="text-align:right;">PL</th>
+                  <th style="text-align:right;">DUR</th>
+                  <th style="text-align:center;">액션</th>
                 </tr>
               </thead>
               <tbody id="gmTableBody">
@@ -8663,22 +8674,22 @@
         const periodLabel = ({morning:'오전',afternoon:'오후',evening:'저녁'}[period]) || '세션';
         const periodKey = period || '';
         const num = (v, d = 0, unit = '') => {
-          if (v == null || v === '') return '<span style="color:var(--slate-400);">—</span>';
-          return `${Number(v).toFixed(d)}${unit}`;
+          if (v == null || v === '') return '<span style="color:var(--slate-500);">—</span>';
+          return `${Number(v).toFixed(d)}<span style="color:var(--slate-500); font-size:10.5px; margin-left:2px;">${unit}</span>`;
         };
         rows.push(`<tr data-pid="${escapeHtml(p.player_id)}" data-period="${escapeHtml(periodKey)}">
-          <td><b>${escapeHtml(p.display_name)}</b>${p.jersey ? ` <span style="color:var(--slate-400); font-size:11px;">#${escapeHtml(p.jersey)}</span>` : ''}</td>
-          <td style="font-size:11px;"><span style="padding:2px 6px; background:var(--slate-100); border-radius:4px;">${periodLabel}</span></td>
-          <td class="n">${num(s.total_distance_m, 0, 'm')}</td>
-          <td class="n">${num(s.hsr_distance_m, 0, 'm')}</td>
-          <td class="n">${num(s.sprint_distance_m, 0, 'm')}</td>
-          <td class="n">${num(s.max_velocity_kmh, 1, '㎞/h')}</td>
-          <td class="n">${num(s.player_load, 0)}</td>
-          <td class="n">${num(s.duration_min, 0, '분')}</td>
-          <td style="white-space:nowrap;">
-            <button type="button" class="link gm-move-btn" style="font-size:11px; color:var(--blue-500);">선수 변경</button>
-            ·
-            <button type="button" class="link gm-del-btn" style="font-size:11px; color:var(--red-500);">삭제</button>
+          <td style="text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"><b>${escapeHtml(p.display_name)}</b>${p.jersey ? ` <span style="color:var(--slate-500); font-size:11px;">#${escapeHtml(p.jersey)}</span>` : ''}</td>
+          <td style="text-align:center;"><span style="padding:2px 6px; background:var(--slate-100); border-radius:4px; font-size:11px;">${periodLabel}</span></td>
+          <td style="text-align:right; font-variant-numeric:tabular-nums;">${num(s.total_distance_m, 0, 'm')}</td>
+          <td style="text-align:right; font-variant-numeric:tabular-nums;">${num(s.hsr_distance_m, 0, 'm')}</td>
+          <td style="text-align:right; font-variant-numeric:tabular-nums;">${num(s.sprint_distance_m, 0, 'm')}</td>
+          <td style="text-align:right; font-variant-numeric:tabular-nums;">${num(s.max_velocity_kmh, 1, '㎞/h')}</td>
+          <td style="text-align:right; font-variant-numeric:tabular-nums;">${num(s.player_load, 0)}</td>
+          <td style="text-align:right; font-variant-numeric:tabular-nums;">${num(s.duration_min, 0, '분')}</td>
+          <td style="text-align:center; white-space:nowrap;">
+            <button type="button" class="link gm-move-btn" style="font-size:11px; color:var(--blue-500); padding:0 4px;">선수 변경</button>
+            <span style="color:var(--slate-500);">·</span>
+            <button type="button" class="link gm-del-btn" style="font-size:11px; color:var(--red-500); padding:0 4px;">삭제</button>
           </td>
         </tr>`);
       }
