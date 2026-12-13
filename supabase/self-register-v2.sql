@@ -267,6 +267,7 @@ as $$
 declare
   v_player       record;
   v_has_history  boolean;
+  v_rematch      jsonb;
 begin
   select * into v_player from public.players where id = p_player_id;
   if v_player.id is null then
@@ -278,7 +279,16 @@ begin
 
   if p_approve then
     update public.players set pending_approval = false where id = p_player_id;
-    return jsonb_build_object('ok', true, 'action', 'approved', 'player_id', p_player_id);
+    -- 자동 재매칭: 승인된 선수 이름과 매칭되는 raw CSV 자동 반영
+    begin
+      v_rematch := public.coach_rematch_unmatched_gps(v_player.team_id);
+    exception when others then
+      v_rematch := jsonb_build_object('ok', false, 'error', SQLERRM);
+    end;
+    return jsonb_build_object(
+      'ok', true, 'action', 'approved', 'player_id', p_player_id,
+      'auto_rematch', v_rematch
+    );
   end if;
 
   -- 거절 — 과거 데이터 있으면 선수 row 보존, Auth 매핑만 끊음
