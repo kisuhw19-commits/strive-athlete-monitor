@@ -98,6 +98,27 @@ begin
      limit 1;
   end if;
 
+  -- 5차: 이름 부분일치 (시트 이름이 display_name 의 일부 또는 그 반대)
+  --   예: 시트="저스틴" ⊂ display="치마라저스틴" → 매칭
+  --   예: 시트="치마라저스틴" ⊃ display="저스틴" → 매칭
+  --   동명이인 방지: 결과가 정확히 1건일 때만 매칭
+  if v_player_id is null then
+    with cands as (
+      select p.id, p.display_name
+        from public.players p
+       where coalesce(p.pending_approval, false) = false
+         and length(v_name_core) >= 2
+         and (
+           regexp_replace(coalesce(p.display_name, ''), '\s+', '', 'g') like '%' || v_name_core || '%'
+           or v_name_core like '%' || regexp_replace(coalesce(p.display_name, ''), '\s+', '', 'g') || '%'
+         )
+    )
+    select id into v_player_id
+      from cands
+     where (select count(*) from cands) = 1
+     limit 1;
+  end if;
+
   if v_player_id is null then
     -- 동명이인 수 체크
     select count(*) into v_match_count
