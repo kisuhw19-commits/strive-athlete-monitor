@@ -1186,6 +1186,18 @@
       border-top: 2px solid var(--blue-500);
     }
     .gps-table-empty { padding: 30px; text-align: center; color: var(--slate-500); font-size: 12.5px; }
+
+    /* 테이블 정렬 공통 */
+    table[data-sortable] thead th {
+      cursor: pointer; user-select: none;
+      position: relative;
+      transition: background 0.1s;
+    }
+    table[data-sortable] thead th:hover { background: rgba(255,255,255,0.04); }
+    table[data-sortable] thead th .sort-ind {
+      display: inline-block; margin-left: 4px; font-size: 9px; opacity: 0.8;
+      vertical-align: middle;
+    }
     .gps-table .gps-toggle { cursor: pointer; }
     .gps-table .gps-toggle:hover { background: var(--slate-50); }
     .gps-table .gps-caret {
@@ -3285,7 +3297,7 @@
             <div class="gps-table-sub" id="gpsTableSub">선수 선택 후 데이터 표시</div>
           </div>
           <div class="gps-table-scroll">
-            <table class="gps-table" id="gpsTable">
+            <table class="gps-table" id="gpsTable" data-sortable="true">
               <thead>
                 <tr>
                   <th>DATE</th>
@@ -3327,15 +3339,15 @@
             <div class="gm-charts" id="gmCharts"></div>
             <div class="gm-section-head"><span>경기별 평균</span></div>
             <div class="gm-table-wrap">
-              <table class="gm-agg-table" id="gmMatchTable"><thead></thead><tbody></tbody></table>
+              <table class="gm-agg-table" id="gmMatchTable" data-sortable="true"><thead></thead><tbody></tbody></table>
             </div>
             <div class="gm-section-head">포지션별 평균</div>
             <div class="gm-table-wrap">
-              <table class="gm-agg-table" id="gmPosTable"><thead></thead><tbody></tbody></table>
+              <table class="gm-agg-table" id="gmPosTable" data-sortable="true"><thead></thead><tbody></tbody></table>
             </div>
             <div class="gm-section-head">선수별 평균</div>
             <div class="gm-table-wrap">
-              <table class="gm-agg-table" id="gmPlayerTable"><thead></thead><tbody></tbody></table>
+              <table class="gm-agg-table" id="gmPlayerTable" data-sortable="true"><thead></thead><tbody></tbody></table>
             </div>
           </div>
           <aside class="gm-side gm-side-right">
@@ -3384,7 +3396,7 @@
           </div>
         </div>
         <div class="gper-table-scroll">
-          <table class="gper-table" id="gperResultTable"><thead></thead><tbody></tbody></table>
+          <table class="gper-table" id="gperResultTable" data-sortable="true"><thead></thead><tbody></tbody></table>
         </div>
 
         <!-- 선수별 MD 테이블 + metric 토글 -->
@@ -3399,7 +3411,7 @@
           </div>
         </div>
         <div class="gper-table-scroll">
-          <table class="gper-table" id="gperTable"><thead></thead><tbody></tbody></table>
+          <table class="gper-table" id="gperTable" data-sortable="true"><thead></thead><tbody></tbody></table>
         </div>
       </div>
 
@@ -3520,7 +3532,7 @@
             <div id="gmSelectedHeader" style="font-size:13px; color:var(--slate-600); margin-bottom:10px;">
               날짜를 선택하세요
             </div>
-            <table class="gps-table" id="gmTable" style="width:100%; table-layout:fixed;">
+            <table class="gps-table" id="gmTable" data-sortable="true" style="width:100%; table-layout:fixed;">
               <colgroup>
                 <col style="width:14%;" />
                 <col style="width:7%;" />
@@ -3649,7 +3661,7 @@
             <div class="meta" id="personalTTSub">—</div>
           </div>
           <div class="pheat-scroll">
-            <table class="ptt" id="personalTT">
+            <table class="ptt" id="personalTT" data-sortable="true">
               <thead id="personalTTHead"></thead>
               <tbody id="personalTTBody"></tbody>
             </table>
@@ -3911,7 +3923,7 @@
         <button type="button" class="link" id="pmReload">↻ 새로고침</button>
       </div>
 
-      <table class="gps-table" id="pmTable" style="width:100%; table-layout:fixed;">
+      <table class="gps-table" id="pmTable" data-sortable="true" style="width:100%; table-layout:fixed;">
         <colgroup>
           <col style="width:7%;" />
           <col style="width:15%;" />
@@ -12717,6 +12729,61 @@
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
+
+  // ───── 공통 테이블 정렬 (data-sortable="true" 테이블에 자동 적용) ─────
+  (function initSortableTables() {
+    document.addEventListener('click', (e) => {
+      // 입력/링크/버튼 안 영역은 정렬 방해 X
+      if (e.target.closest('input, button, a, label, select')) return;
+      const th = e.target.closest('table[data-sortable] thead th');
+      if (!th) return;
+      const thead = th.parentElement;
+      const table = th.closest('table');
+      const tbody = table.querySelector('tbody');
+      if (!tbody) return;
+      const colIdx = Array.from(thead.children).indexOf(th);
+      const dir = th.dataset.sortDir === 'asc' ? 'desc' : 'asc';
+
+      // 다른 th indicator 리셋
+      thead.querySelectorAll('th').forEach((t) => {
+        t.dataset.sortDir = '';
+        const ind = t.querySelector('.sort-ind');
+        if (ind) ind.remove();
+      });
+      th.dataset.sortDir = dir;
+      const ind = document.createElement('span');
+      ind.className = 'sort-ind';
+      ind.textContent = dir === 'asc' ? '▲' : '▼';
+      th.appendChild(ind);
+
+      const parseVal = (cell) => {
+        if (!cell) return { num: null, text: '' };
+        const t = cell.textContent.trim();
+        // 숫자 추출 (쉼표/단위 제거)
+        const cleaned = t.replace(/,/g, '').replace(/[^\d.\-]/g, '');
+        const n = cleaned === '' || cleaned === '-' ? NaN : parseFloat(cleaned);
+        return { num: isNaN(n) ? null : n, text: t };
+      };
+
+      const rows = Array.from(tbody.querySelectorAll(':scope > tr'));
+      rows.sort((a, b) => {
+        const av = parseVal(a.cells[colIdx]);
+        const bv = parseVal(b.cells[colIdx]);
+        // 둘 다 숫자면 숫자 비교
+        if (av.num !== null && bv.num !== null) {
+          return dir === 'asc' ? av.num - bv.num : bv.num - av.num;
+        }
+        // 숫자/텍스트 혼재 — 숫자 우선
+        if (av.num !== null) return dir === 'asc' ? -1 : 1;
+        if (bv.num !== null) return dir === 'asc' ? 1 : -1;
+        // 한글 포함 로케일 compare
+        return dir === 'asc'
+          ? av.text.localeCompare(bv.text, 'ko')
+          : bv.text.localeCompare(av.text, 'ko');
+      });
+      rows.forEach((r) => tbody.appendChild(r));
+    });
+  })();
 
   function openSchedModal(dateIso) {
     const data = SCHED_STATE.data;
