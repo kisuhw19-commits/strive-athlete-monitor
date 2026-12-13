@@ -7965,6 +7965,32 @@
         loadSchedule();
       }
     }
+    // GPS 활성이면 초기 로드 (URL hash #gps)
+    if (document.getElementById('section-gps')?.classList.contains('active')) {
+      const matchHidden  = document.getElementById('gpsMatch')?.hidden !== false;
+      const periodHidden = document.getElementById('gpsPeriod')?.hidden !== false;
+      const uploadHidden = document.getElementById('gpsUpload')?.hidden !== false;
+      const manageHidden = document.getElementById('gpsManage')?.hidden !== false;
+      if (!matchHidden && typeof loadGpsMatches === 'function') loadGpsMatches();
+      else if (!periodHidden && typeof loadGpsPeriodisation === 'function') loadGpsPeriodisation();
+      else if (!uploadHidden && typeof initGpsUpload === 'function') initGpsUpload();
+      else if (!manageHidden && typeof initGpsManage === 'function') initGpsManage();
+      else if (typeof loadGpsTrend === 'function') loadGpsTrend();
+    }
+    // PERSONAL 활성이면 초기 로드 (URL hash #personal)
+    if (document.getElementById('section-personal')?.classList.contains('active')) {
+      const testActive  = document.getElementById('personalTest')?.hidden === false;
+      const extraActive = document.getElementById('personalExtra')?.hidden === false;
+      if (testActive) {
+        if (typeof refreshTestSideList === 'function') refreshTestSideList();
+        if (typeof loadPersonalTests === 'function') loadPersonalTests();
+      } else if (extraActive) {
+        if (typeof refreshExtraSideList === 'function') refreshExtraSideList();
+        if (typeof loadExtraWorkout === 'function') loadExtraWorkout();
+      } else if (typeof loadPersonalTrend === 'function') {
+        loadPersonalTrend();
+      }
+    }
   }
 
   function onContextChange(e) {
