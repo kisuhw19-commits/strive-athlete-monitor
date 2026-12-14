@@ -8539,9 +8539,11 @@
   function gpsActiveDates() {
     const data = GPS_STATE.data;
     if (!data) return [];
-    const uniqueDates = [...new Set((data.series || []).map((r) => r.date))].sort();
-    if (!GPS_STATE.selectedDates || GPS_STATE.selectedDates.size === 0) return uniqueDates;
-    return uniqueDates.filter((d) => GPS_STATE.selectedDates.has(d));
+    // 선택된 날짜가 있으면 "선택된 전체" 를 반환 (데이터 없는 날짜도 x 축 유지)
+    if (GPS_STATE.selectedDates && GPS_STATE.selectedDates.size > 0) {
+      return [...GPS_STATE.selectedDates].sort();
+    }
+    return [...new Set((data.series || []).map((r) => r.date))].sort();
   }
 
   function renderGpsCharts() {
@@ -8936,23 +8938,23 @@
       pts.push({ x: xOf(iso), y: yOf(value), iso, value });
     }
 
+    let hoverRange = 20;
     if (pts.length > 0) {
       if (style.type === 'bar') {
         const barWidth = Math.min(48, Math.max(4, (innerW / Math.max(dates.length, 1)) * 0.55));
+        hoverRange = barWidth / 2 + 2;
         for (const pt of pts) {
           const barH = Math.max(1, (padT + innerH) - pt.y);
-          const label = `${pt.iso.slice(5)} · ${lineLabel} · ${fmtNum(pt.value, metric)}`;
-          parts.push(`<rect x="${(pt.x - barWidth / 2).toFixed(1)}" y="${pt.y.toFixed(1)}" width="${barWidth.toFixed(1)}" height="${barH.toFixed(1)}" fill="${style.color}" opacity="0.85" rx="2"><title>${escapeHtml(label)}</title></rect>`);
+          parts.push(`<rect x="${(pt.x - barWidth / 2).toFixed(1)}" y="${pt.y.toFixed(1)}" width="${barWidth.toFixed(1)}" height="${barH.toFixed(1)}" fill="${style.color}" opacity="0.85" rx="2" />`);
         }
       } else {
         // 꺾은선 (max_v_kph)
         const path = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
         parts.push(`<path class="series-line" d="${path}" stroke="${style.color}" fill="none" stroke-width="2" />`);
         for (const pt of pts) {
-          const label = `${pt.iso.slice(5)} · ${lineLabel} · ${fmtNum(pt.value, metric)} km/h`;
-          parts.push(`<circle class="series-dot" cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="3" fill="${style.color}" stroke="${style.color}"><title>${escapeHtml(label)}</title></circle>`);
-          parts.push(`<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="10" fill="transparent" style="cursor:pointer;"><title>${escapeHtml(label)}</title></circle>`);
+          parts.push(`<circle class="series-dot" cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="3" fill="${style.color}" stroke="${style.color}" />`);
         }
+        hoverRange = 22;
       }
     }
 
@@ -8976,7 +8978,8 @@
         const d = Math.abs(pt.x - svgX);
         if (d < minDist) { minDist = d; nearest = pt; }
       }
-      if (nearest && minDist < 80) {
+      // hoverRange 는 viewBox 좌표 (바 폭의 절반 or 점 반경)
+      if (nearest && minDist <= hoverRange) {
         tip.textContent = `${nearest.iso.slice(5)} · ${fmtNum(nearest.value, metric)}${unitLabel}`;
         const tx = Math.min(body.clientWidth - 110, Math.max(4, e.clientX - rect.left + 10));
         const ty = Math.max(4, e.clientY - rect.top - 32);
