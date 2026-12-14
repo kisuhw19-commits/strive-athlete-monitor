@@ -66,26 +66,32 @@ async function importP8Key(p8Pem: string): Promise<CryptoKey> {
   );
 }
 
-/** APNs provider JWT (ES256). 1시간 TTL. */
-let _jwtCache: { token: string; expiresAt: number } | null = null;
+/** APNs provider JWT (ES256). 1시간 TTL.
+ *  병렬 요청 대비: Promise 로 캐시해서 첫 호출이 진행 중이면 나머지는 await.
+ *  이 방식 아니면 batch 발송 시 TooManyProviderTokenUpdates 발생 (각 호출이 동시에 JWT 생성).
+ */
+let _jwtPromise: Promise<string> | null = null;
+let _jwtExpiresAt = 0;
 async function getApnsJwt(teamId: string, keyId: string, p8Pem: string): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
-  if (_jwtCache && _jwtCache.expiresAt - now > 300) return _jwtCache.token;
+  if (_jwtPromise && _jwtExpiresAt - now > 300) return _jwtPromise;
 
-  const header = { alg: "ES256", kid: keyId, typ: "JWT" };
-  const payload = { iss: teamId, iat: now };
-  const h = base64UrlEncode(JSON.stringify(header));
-  const p = base64UrlEncode(JSON.stringify(payload));
-  const data = new TextEncoder().encode(`${h}.${p}`);
-  const key = await importP8Key(p8Pem);
-  const sig = await crypto.subtle.sign(
-    { name: "ECDSA", hash: "SHA-256" },
-    key,
-    data,
-  );
-  const token = `${h}.${p}.${base64UrlEncode(sig)}`;
-  _jwtCache = { token, expiresAt: now + 3300 };
-  return token;
+  _jwtPromise = (async () => {
+    const header = { alg: "ES256", kid: keyId, typ: "JWT" };
+    const payload = { iss: teamId, iat: now };
+    const h = base64UrlEncode(JSON.stringify(header));
+    const p = base64UrlEncode(JSON.stringify(payload));
+    const data = new TextEncoder().encode(`${h}.${p}`);
+    const key = await importP8Key(p8Pem);
+    const sig = await crypto.subtle.sign(
+      { name: "ECDSA", hash: "SHA-256" },
+      key,
+      data,
+    );
+    return `${h}.${p}.${base64UrlEncode(sig)}`;
+  })();
+  _jwtExpiresAt = now + 3300;
+  return _jwtPromise;
 }
 
 // ─────────────────────────────────────────────────────────────
