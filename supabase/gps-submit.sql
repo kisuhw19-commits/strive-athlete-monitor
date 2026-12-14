@@ -92,8 +92,7 @@ begin
       p_player_id, p_date,
       jsonb_build_object(
         'gps_sessions', jsonb_build_array(v_new_session),
-        'gps', p_gps,  -- 하위호환
-        'session', jsonb_build_object('session_type', p_session_type, 'note', p_note)
+        'gps', p_gps  -- 하위호환
       )
     );
   else
@@ -128,13 +127,6 @@ begin
        set payload = v_existing
          || jsonb_build_object('gps_sessions', v_sessions)
          || jsonb_build_object('gps', p_gps)
-         || jsonb_build_object(
-              'session',
-              coalesce(v_existing->'session', '{}'::jsonb)
-                || jsonb_build_object('session_type', p_session_type)
-                || case when p_note is null then '{}'::jsonb
-                        else jsonb_build_object('note', p_note) end
-            )
      where player_id = p_player_id and date = p_date;
   end if;
 
