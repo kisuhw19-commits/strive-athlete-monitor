@@ -1129,8 +1129,14 @@
       font-size: 13.5px; font-weight: 700; color: var(--slate-900); margin: 0;
     }
     .gps-chart-header .unit { font-size: 11px; color: var(--slate-500); }
-    .gps-chart-body { width: 100%; height: 240px; }
-    .gps-svg { width: 100%; height: 100%; display: block; }
+    .gps-chart-body { width: 100%; height: auto; position: relative; }
+    .gps-svg { width: 100%; height: auto; display: block; }
+    .gps-chart-body .gps-tip {
+      position: absolute; background: #111827; color: #F9FAFB;
+      padding: 5px 9px; font-size: 11.5px; font-weight: 600;
+      border-radius: 5px; pointer-events: none; display: none; z-index: 10;
+      white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    }
     .gps-svg .axis   { stroke: var(--slate-200); stroke-width: 1; }
     .gps-svg .grid-line { stroke: var(--slate-100); stroke-width: 1; stroke-dasharray: 3,3; }
     .gps-svg .tick-text { font-size: 10px; fill: var(--slate-500); }
@@ -3251,28 +3257,28 @@
                 <h3>Total Distance</h3>
                 <span class="unit">m / 세션</span>
               </div>
-              <div class="gps-chart-body"><svg class="gps-svg" viewBox="0 0 600 180" preserveAspectRatio="none"></svg></div>
+              <div class="gps-chart-body"><svg class="gps-svg" viewBox="0 0 600 180"></svg></div>
             </div>
             <div class="gps-chart" data-metric="hsr_m">
               <div class="gps-chart-header">
                 <h3>HSR</h3>
                 <span class="unit">m / 세션</span>
               </div>
-              <div class="gps-chart-body"><svg class="gps-svg" viewBox="0 0 600 180" preserveAspectRatio="none"></svg></div>
+              <div class="gps-chart-body"><svg class="gps-svg" viewBox="0 0 600 180"></svg></div>
             </div>
             <div class="gps-chart" data-metric="sprint_m">
               <div class="gps-chart-header">
                 <h3>Sprint Distance</h3>
                 <span class="unit">m / 세션</span>
               </div>
-              <div class="gps-chart-body"><svg class="gps-svg" viewBox="0 0 600 180" preserveAspectRatio="none"></svg></div>
+              <div class="gps-chart-body"><svg class="gps-svg" viewBox="0 0 600 180"></svg></div>
             </div>
             <div class="gps-chart" data-metric="max_v_kph">
               <div class="gps-chart-header">
                 <h3>Max. Velocity</h3>
                 <span class="unit">km/h</span>
               </div>
-              <div class="gps-chart-body"><svg class="gps-svg" viewBox="0 0 600 180" preserveAspectRatio="none"></svg></div>
+              <div class="gps-chart-body"><svg class="gps-svg" viewBox="0 0 600 180"></svg></div>
             </div>
           </div>
 
@@ -6244,7 +6250,7 @@
         break;
       }
     }
-    return `<svg class="spark" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none">${paths}${endMarker}</svg>`;
+    return `<svg class="spark" viewBox="0 0 ${width} ${height}">${paths}${endMarker}</svg>`;
   }
 
   function lastValue(values) {
@@ -8848,7 +8854,7 @@
 
   function drawGpsChart(svg, metric, players, seriesMap, dates) {
     const W = 600, H = 180;
-    const padL = 44, padR = 10, padT = 10, padB = 24;
+    const padL = 10, padR = 10, padT = 10, padB = 24;
     const innerW = W - padL - padR, innerH = H - padT - padB;
 
     // 전역 최대값 (y 스케일)
@@ -8873,12 +8879,10 @@
     const yOf = (v)   => padT + innerH - (v / yMax) * innerH;
 
     const parts = [];
-    // 그리드 + y 눈금 5개
+    // 그리드만 (y축 라벨 제거 — 호버 툴팁으로 값 확인)
     for (let i = 0; i <= 4; i++) {
       const y = padT + (innerH * i / 4);
-      const val = yMax * (1 - i / 4);
       parts.push(`<line class="grid-line" x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}" />`);
-      parts.push(`<text class="tick-text" x="${padL - 6}" y="${y + 3}" text-anchor="end">${fmtNum(val, metric)}</text>`);
     }
     // 축
     parts.push(`<line class="axis" x1="${padL}" x2="${W - padR}" y1="${padT + innerH}" y2="${padT + innerH}" />`);
@@ -8945,6 +8949,37 @@
     }
 
     svg.innerHTML = parts.join('');
+
+    // 커스텀 호버 툴팁 (SVG 네이티브 <title> 보다 즉시 반응)
+    const body = svg.parentElement;
+    let tip = body.querySelector('.gps-tip');
+    if (!tip) {
+      tip = document.createElement('div');
+      tip.className = 'gps-tip';
+      body.appendChild(tip);
+    }
+    const unitLabel = metric === 'max_v_kph' ? ' km/h' : (metric === 'td_m' || metric === 'hsr_m' || metric === 'sprint_m') ? ' m' : '';
+    svg.onmousemove = (e) => {
+      if (pts.length === 0) { tip.style.display = 'none'; return; }
+      const rect = svg.getBoundingClientRect();
+      const svgX = (e.clientX - rect.left) / rect.width * W;
+      let nearest = null, minDist = Infinity;
+      for (const pt of pts) {
+        const d = Math.abs(pt.x - svgX);
+        if (d < minDist) { minDist = d; nearest = pt; }
+      }
+      if (nearest && minDist < 80) {
+        tip.textContent = `${nearest.iso.slice(5)} · ${fmtNum(nearest.value, metric)}${unitLabel}`;
+        const tx = Math.min(body.clientWidth - 110, Math.max(4, e.clientX - rect.left + 10));
+        const ty = Math.max(4, e.clientY - rect.top - 32);
+        tip.style.left = tx + 'px';
+        tip.style.top = ty + 'px';
+        tip.style.display = 'block';
+      } else {
+        tip.style.display = 'none';
+      }
+    };
+    svg.onmouseleave = () => { tip.style.display = 'none'; };
   }
 
   function fmtNum(v, metric) {
@@ -10592,7 +10627,7 @@
     const innerW = W - padL - padR, innerH = H - padT - padB;
     const nonNull = values.filter((v) => v != null).map(Number);
     if (nonNull.length === 0) {
-      return `<svg class="nchart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+      return `<svg class="nchart-svg" viewBox="0 0 ${W} ${H}">
         <text x="${W/2}" y="${H/2}" text-anchor="middle" class="empty-text">데이터 없음</text>
       </svg>`;
     }
@@ -11186,7 +11221,7 @@
     const pts = vals.map((v, i) => ({ x: xOf(i), y: yOf(v) }));
     const line = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
     const dots = pts.map((p, i) => `<circle class="sdot${i === pts.length - 1 ? ' last' : ''}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" stroke="${color}" />`).join('');
-    return `<svg class="mspark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+    return `<svg class="mspark" viewBox="0 0 ${W} ${H}">
       <path class="sline" d="${line}" stroke="${color}" />
       ${dots}
     </svg>`;
