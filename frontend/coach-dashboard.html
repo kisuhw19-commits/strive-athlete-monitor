@@ -1113,6 +1113,9 @@
       font-size: 10.5px; color: var(--slate-500); margin-left: auto;
     }
 
+    .gps-main {
+      display: flex; flex-direction: column; gap: 14px; min-width: 0;
+    }
     .gps-charts {
       display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
       align-content: start;
@@ -3250,35 +3253,67 @@
             <div class="gps-side-list" id="gpsDateList"></div>
           </aside>
 
-          <!-- 가운데: 차트 2×2 -->
-          <div class="gps-charts">
-            <div class="gps-chart" data-metric="td_m">
-              <div class="gps-chart-header">
-                <h3>Total Distance</h3>
-                <span class="unit">m / 세션</span>
+          <!-- 가운데: 차트 2×2 + 날짜별 평균 테이블 -->
+          <div class="gps-main">
+            <div class="gps-charts">
+              <div class="gps-chart" data-metric="td_m">
+                <div class="gps-chart-header">
+                  <h3>Total Distance</h3>
+                  <span class="unit">m / 세션</span>
+                </div>
+                <div class="gps-chart-body"><svg class="gps-svg" viewBox="0 0 600 180"></svg></div>
               </div>
-              <div class="gps-chart-body"><svg class="gps-svg" viewBox="0 0 600 180"></svg></div>
+              <div class="gps-chart" data-metric="hsr_m">
+                <div class="gps-chart-header">
+                  <h3>HSR</h3>
+                  <span class="unit">m / 세션</span>
+                </div>
+                <div class="gps-chart-body"><svg class="gps-svg" viewBox="0 0 600 180"></svg></div>
+              </div>
+              <div class="gps-chart" data-metric="sprint_m">
+                <div class="gps-chart-header">
+                  <h3>Sprint Distance</h3>
+                  <span class="unit">m / 세션</span>
+                </div>
+                <div class="gps-chart-body"><svg class="gps-svg" viewBox="0 0 600 180"></svg></div>
+              </div>
+              <div class="gps-chart" data-metric="max_v_kph">
+                <div class="gps-chart-header">
+                  <h3>Max. Velocity</h3>
+                  <span class="unit">km/h</span>
+                </div>
+                <div class="gps-chart-body"><svg class="gps-svg" viewBox="0 0 600 180"></svg></div>
+              </div>
             </div>
-            <div class="gps-chart" data-metric="hsr_m">
-              <div class="gps-chart-header">
-                <h3>HSR</h3>
-                <span class="unit">m / 세션</span>
+
+            <!-- 차트 아래: 날짜별 평균 테이블 (차트 폭 안으로) -->
+            <div class="gps-table-wrap">
+              <div class="gps-table-head">
+                <h3>날짜별 — 선택 선수 평균</h3>
+                <div class="gps-table-sub" id="gpsTableSub">선수 선택 후 데이터 표시</div>
               </div>
-              <div class="gps-chart-body"><svg class="gps-svg" viewBox="0 0 600 180"></svg></div>
-            </div>
-            <div class="gps-chart" data-metric="sprint_m">
-              <div class="gps-chart-header">
-                <h3>Sprint Distance</h3>
-                <span class="unit">m / 세션</span>
+              <div class="gps-table-scroll">
+                <table class="gps-table" id="gpsTable" data-sortable="true">
+                  <thead>
+                    <tr>
+                      <th>DATE</th>
+                      <th>MD</th>
+                      <th>TYPE</th>
+                      <th class="n">DURATION</th>
+                      <th class="n">RPE</th>
+                      <th class="n">TL</th>
+                      <th class="n">TD</th>
+                      <th class="n">m/min</th>
+                      <th class="n">HSR</th>
+                      <th class="n">SPRINT</th>
+                      <th class="n">ACC</th>
+                      <th class="n">DEC</th>
+                      <th class="n">MAX.V</th>
+                    </tr>
+                  </thead>
+                  <tbody id="gpsTableBody"></tbody>
+                </table>
               </div>
-              <div class="gps-chart-body"><svg class="gps-svg" viewBox="0 0 600 180"></svg></div>
-            </div>
-            <div class="gps-chart" data-metric="max_v_kph">
-              <div class="gps-chart-header">
-                <h3>Max. Velocity</h3>
-                <span class="unit">km/h</span>
-              </div>
-              <div class="gps-chart-body"><svg class="gps-svg" viewBox="0 0 600 180"></svg></div>
             </div>
           </div>
 
@@ -3294,36 +3329,6 @@
             </div>
             <div class="gps-side-list" id="gpsPlayerList"></div>
           </aside>
-        </div>
-
-        <!-- 차트 아래: 날짜별 평균 테이블 -->
-        <div class="gps-table-wrap">
-          <div class="gps-table-head">
-            <h3>날짜별 — 선택 선수 평균</h3>
-            <div class="gps-table-sub" id="gpsTableSub">선수 선택 후 데이터 표시</div>
-          </div>
-          <div class="gps-table-scroll">
-            <table class="gps-table" id="gpsTable" data-sortable="true">
-              <thead>
-                <tr>
-                  <th>DATE</th>
-                  <th>MD</th>
-                  <th>TYPE</th>
-                  <th class="n">DURATION</th>
-                  <th class="n">RPE</th>
-                  <th class="n">TL</th>
-                  <th class="n">TD</th>
-                  <th class="n">m/min</th>
-                  <th class="n">HSR</th>
-                  <th class="n">SPRINT</th>
-                  <th class="n">ACC</th>
-                  <th class="n">DEC</th>
-                  <th class="n">MAX.V</th>
-                </tr>
-              </thead>
-              <tbody id="gpsTableBody"></tbody>
-            </table>
-          </div>
         </div>
       </div>
 
@@ -8854,7 +8859,7 @@
 
   function drawGpsChart(svg, metric, players, seriesMap, dates) {
     const W = 600, H = 180;
-    const padL = 10, padR = 10, padT = 10, padB = 24;
+    const padL = 24, padR = 24, padT = 10, padB = 26;
     const innerW = W - padL - padR, innerH = H - padT - padB;
 
     // 전역 최대값 (y 스케일)
@@ -8887,14 +8892,17 @@
     // 축
     parts.push(`<line class="axis" x1="${padL}" x2="${W - padR}" y1="${padT + innerH}" y2="${padT + innerH}" />`);
 
-    // x 축 — 날짜 (너무 많으면 3~4개만)
+    // x 축 — 날짜 (너무 많으면 3~4개만, 양 끝은 start/end anchor 로 잘림 방지)
     const xTickCount = Math.min(dates.length, 5);
     for (let i = 0; i < xTickCount; i++) {
       const idx = xTickCount === 1 ? 0 : Math.round(i * (dates.length - 1) / (xTickCount - 1));
       const iso = dates[idx];
       if (!iso) continue;
       const x = padL + (idx * innerW / n);
-      parts.push(`<text class="tick-text" x="${x}" y="${H - 6}" text-anchor="middle">${iso.slice(5)}</text>`);
+      const anchor = (xTickCount > 1 && i === 0) ? 'start'
+                   : (xTickCount > 1 && i === xTickCount - 1) ? 'end'
+                   : 'middle';
+      parts.push(`<text class="tick-text" x="${x}" y="${H - 8}" text-anchor="${anchor}">${iso.slice(5)}</text>`);
     }
 
     // 1명 선택 → 그 선수 값 / 2명 이상 → 평균
