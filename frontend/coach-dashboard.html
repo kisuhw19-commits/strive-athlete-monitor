@@ -8926,7 +8926,7 @@
 
     if (pts.length > 0) {
       if (style.type === 'bar') {
-        const barWidth = Math.max(4, (innerW / Math.max(dates.length, 1)) * 0.55);
+        const barWidth = Math.min(48, Math.max(4, (innerW / Math.max(dates.length, 1)) * 0.55));
         for (const pt of pts) {
           const barH = Math.max(1, (padT + innerH) - pt.y);
           const label = `${pt.iso.slice(5)} · ${lineLabel} · ${fmtNum(pt.value, metric)}`;
