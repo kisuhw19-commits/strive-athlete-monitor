@@ -1136,10 +1136,13 @@
     .gps-svg { width: 100%; height: auto; display: block; }
     .gps-chart-body .gps-tip {
       position: absolute; background: #111827; color: #F9FAFB;
-      padding: 5px 9px; font-size: 11.5px; font-weight: 600;
+      padding: 6px 10px; font-size: 11.5px; line-height: 1.5;
       border-radius: 5px; pointer-events: none; display: none; z-index: 10;
       white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,0.4);
     }
+    .gps-chart-body .gps-tip .tip-row { display: flex; justify-content: space-between; gap: 10px; }
+    .gps-chart-body .gps-tip .tip-row .tip-key { color: #94A3B8; }
+    .gps-chart-body .gps-tip .tip-row .tip-val { color: #F9FAFB; font-weight: 700; }
     .gps-svg .axis   { stroke: var(--slate-200); stroke-width: 1; }
     .gps-svg .grid-line { stroke: var(--slate-100); stroke-width: 1; stroke-dasharray: 3,3; }
     .gps-svg .tick-text { font-size: 10px; fill: var(--slate-500); }
@@ -8894,17 +8897,14 @@
     // 축
     parts.push(`<line class="axis" x1="${padL}" x2="${W - padR}" y1="${padT + innerH}" y2="${padT + innerH}" />`);
 
-    // x 축 — 날짜 (너무 많으면 3~4개만, 양 끝은 start/end anchor 로 잘림 방지)
+    // x 축 — 날짜 (라벨 중심 = 바 중심 정렬)
     const xTickCount = Math.min(dates.length, 5);
     for (let i = 0; i < xTickCount; i++) {
       const idx = xTickCount === 1 ? 0 : Math.round(i * (dates.length - 1) / (xTickCount - 1));
       const iso = dates[idx];
       if (!iso) continue;
       const x = padL + (idx * innerW / n);
-      const anchor = (xTickCount > 1 && i === 0) ? 'start'
-                   : (xTickCount > 1 && i === xTickCount - 1) ? 'end'
-                   : 'middle';
-      parts.push(`<text class="tick-text" x="${x}" y="${H - 8}" text-anchor="${anchor}">${iso.slice(5)}</text>`);
+      parts.push(`<text class="tick-text" x="${x}" y="${H - 8}" text-anchor="middle">${iso.slice(5)}</text>`);
     }
 
     // 1명 선택 → 그 선수 값 / 2명 이상 → 평균
@@ -8978,9 +8978,12 @@
       // hoverRange 는 viewBox 좌표 (바 폭의 절반 or 점 반경)
       if (nearest && minDist <= hoverRange) {
         if (nearest.count >= 2) {
-          tip.innerHTML = `평균 <b>${fmtNum(nearest.avg, metric)}${unitLabel}</b> · 최대 <b>${fmtNum(nearest.mx, metric)}${unitLabel}</b> · 최소 <b>${fmtNum(nearest.mn, metric)}${unitLabel}</b>`;
+          tip.innerHTML =
+            `<div class="tip-row"><span class="tip-key">평균</span><span class="tip-val">${fmtNum(nearest.avg, metric)}${unitLabel}</span></div>` +
+            `<div class="tip-row"><span class="tip-key">최대</span><span class="tip-val">${fmtNum(nearest.mx, metric)}${unitLabel}</span></div>` +
+            `<div class="tip-row"><span class="tip-key">최소</span><span class="tip-val">${fmtNum(nearest.mn, metric)}${unitLabel}</span></div>`;
         } else {
-          tip.innerHTML = `<b>${fmtNum(nearest.value, metric)}${unitLabel}</b>`;
+          tip.innerHTML = `<div class="tip-row"><span class="tip-val">${fmtNum(nearest.value, metric)}${unitLabel}</span></div>`;
         }
         const tipW = tip.offsetWidth || 220;
         const tx = Math.min(body.clientWidth - tipW - 4, Math.max(4, e.clientX - rect.left + 10));
