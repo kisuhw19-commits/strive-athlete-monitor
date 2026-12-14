@@ -197,16 +197,22 @@ begin
       v_display := v_name_clean;
     end if;
 
-    -- player_id = <AGE_GROUP>-<이름> (중복 시 -2, -3). origin_team 은 config 에만 저장.
-    v_player_id := upper(regexp_replace(trim(p_age_group), '[^a-zA-Z0-9가-힣]+', '', 'g'))
-                   || '-' || v_name_clean;
-    loop
-      select exists(select 1 from public.players where id = v_player_id) into v_exists;
-      exit when not v_exists;
-      v_suffix := v_suffix + 1;
-      v_player_id := upper(regexp_replace(trim(p_age_group), '[^a-zA-Z0-9가-힣]+', '', 'g'))
-                     || '-' || v_name_clean || '-' || v_suffix;
-    end loop;
+    -- player_id = <AGE_GROUP>-<이름>-<원소속팀> (동명이인 방지).
+    -- origin_team 없으면 기존 <AGE_GROUP>-<이름> 유지. 중복 시 -2, -3 suffix.
+    declare
+      v_age_clean   text := upper(regexp_replace(trim(p_age_group), '[^a-zA-Z0-9가-힣]+', '', 'g'));
+      v_base        text;
+    begin
+      v_base := v_age_clean || '-' || v_name_clean
+             || (case when v_origin_clean = '' then '' else '-' || v_origin_clean end);
+      v_player_id := v_base;
+      loop
+        select exists(select 1 from public.players where id = v_player_id) into v_exists;
+        exit when not v_exists;
+        v_suffix := v_suffix + 1;
+        v_player_id := v_base || '-' || v_suffix;
+      end loop;
+    end;
 
     insert into public.players (id, display_name, team_id, position, birthdate, pending_approval)
     values (v_player_id, v_display, v_team_id, p_position, p_birthdate, true);
