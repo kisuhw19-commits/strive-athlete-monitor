@@ -8861,7 +8861,7 @@
 
   function drawGpsChart(svg, metric, players, seriesMap, dates) {
     const W = 600, H = 180;
-    const padL = 24, padR = 24, padT = 10, padB = 26;
+    const padL = 32, padR = 32, padT = 10, padB = 26;
     const innerW = W - padL - padR, innerH = H - padT - padB;
 
     // 전역 최대값 (y 스케일)
@@ -8922,20 +8922,17 @@
 
     const pts = [];
     for (const iso of dates) {
-      let value = null;
-      if (isAvg) {
-        const vs = [];
-        for (const p of players) {
-          const v = seriesMap.get(p.player_id)?.[metric]?.get(iso);
-          if (v != null) vs.push(v);
-        }
-        if (vs.length > 0) value = vs.reduce((a, b) => a + b, 0) / vs.length;
-      } else {
-        const v = seriesMap.get(players[0]?.player_id)?.[metric]?.get(iso);
-        if (v != null) value = v;
+      const vs = [];
+      for (const p of players) {
+        const v = seriesMap.get(p.player_id)?.[metric]?.get(iso);
+        if (v != null) vs.push(v);
       }
-      if (value == null) continue;
-      pts.push({ x: xOf(iso), y: yOf(value), iso, value });
+      if (vs.length === 0) continue;
+      const avg = vs.reduce((a, b) => a + b, 0) / vs.length;
+      const mx = Math.max(...vs);
+      const mn = Math.min(...vs);
+      const value = isAvg ? avg : vs[0];
+      pts.push({ x: xOf(iso), y: yOf(value), iso, value, avg, mx, mn, count: vs.length });
     }
 
     let hoverRange = 20;
@@ -8980,8 +8977,13 @@
       }
       // hoverRange 는 viewBox 좌표 (바 폭의 절반 or 점 반경)
       if (nearest && minDist <= hoverRange) {
-        tip.textContent = `${nearest.iso.slice(5)} · ${fmtNum(nearest.value, metric)}${unitLabel}`;
-        const tx = Math.min(body.clientWidth - 110, Math.max(4, e.clientX - rect.left + 10));
+        if (nearest.count >= 2) {
+          tip.innerHTML = `평균 <b>${fmtNum(nearest.avg, metric)}${unitLabel}</b> · 최대 <b>${fmtNum(nearest.mx, metric)}${unitLabel}</b> · 최소 <b>${fmtNum(nearest.mn, metric)}${unitLabel}</b>`;
+        } else {
+          tip.innerHTML = `<b>${fmtNum(nearest.value, metric)}${unitLabel}</b>`;
+        }
+        const tipW = tip.offsetWidth || 220;
+        const tx = Math.min(body.clientWidth - tipW - 4, Math.max(4, e.clientX - rect.left + 10));
         const ty = Math.max(4, e.clientY - rect.top - 32);
         tip.style.left = tx + 'px';
         tip.style.top = ty + 'px';
