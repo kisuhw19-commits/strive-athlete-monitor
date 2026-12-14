@@ -41,21 +41,35 @@ begin
      where p.team_id = p_team_id
        and coalesce(p.pending_approval, false) = false
   ),
-  today_inputs as (
+  -- rpe_sessions 배열에서 가장 최근 submitted_at 세션 1건만 추출 (오전+오후 다건이면 최신)
+  latest_session as (
     select
       di.player_id,
-      di.payload->'session'->>'session_period' as session_period,
-      case
-        when (di.payload->'session'->>'rpe') ~ '^[0-9.]+$'
-          then (di.payload->'session'->>'rpe')::numeric
-        else null
-      end as rpe,
-      di.payload->'session'->>'note' as note,
       di.submitted_at,
-      di.injury_reported
+      di.injury_reported,
+      (
+        select s
+          from jsonb_array_elements(coalesce(di.payload->'rpe_sessions', '[]'::jsonb)) s
+         order by (s->>'submitted_at')::timestamptz desc nulls last
+         limit 1
+      ) as sess
     from public.daily_inputs di
     where di.date = v_today
       and di.player_id in (select id from team_players)
+  ),
+  today_inputs as (
+    select
+      ls.player_id,
+      ls.sess->>'period' as session_period,
+      case
+        when (ls.sess->>'rpe') ~ '^[0-9.]+$'
+          then (ls.sess->>'rpe')::numeric
+        else null
+      end as rpe,
+      nullif(trim(ls.sess->>'note'), '') as note,
+      ls.submitted_at,
+      ls.injury_reported
+    from latest_session ls
   )
   select jsonb_build_object(
     'ok', true,
