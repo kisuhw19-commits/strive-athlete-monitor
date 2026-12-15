@@ -4040,6 +4040,7 @@
       <h3>📝 오늘 세션 입력 현황 <span class="ss-count-badge" id="ssCountBadge"></span></h3>
       <div style="display:flex;align-items:center;gap:12px;">
         <span class="ss-date-label" id="ssDateLabel"></span>
+        <button type="button" class="ss-notify-btn" id="ssExportBtn" title="오늘 입력 데이터 CSV 다운로드">⬇ CSV</button>
         <button type="button" class="ss-notify-btn" id="ssNotifyBtn" title="미입력 선수에게 iOS 푸시 알림 발송">🔔 미입력 알림</button>
       </div>
     </div>
@@ -7790,6 +7791,8 @@
     });
   });
 
+  // 세션 상태 CSV export 용 최신 데이터 캐시
+  let LAST_SESSION_STATUS = null;
   // ───── 오늘 세션 입력 현황 (HOME) ─────
   async function loadSessionStatus() {
     const card = document.getElementById('ssCard');
@@ -7827,6 +7830,7 @@
   }
 
   function renderSessionStatus(data) {
+    LAST_SESSION_STATUS = data;
     const total = data.player_count || 0;
     const sub   = data.submitted_count || 0;
     const pct   = total > 0 ? Math.round((sub / total) * 100) : 0;
@@ -8085,6 +8089,34 @@
   }
 
   document.getElementById('ssNotifyBtn')?.addEventListener('click', openNotifyModal);
+
+  // 세션 입력 현황 CSV 내보내기 (날짜 | 선수명 | 세션 | RPE)
+  document.getElementById('ssExportBtn')?.addEventListener('click', () => {
+    const d = LAST_SESSION_STATUS;
+    if (!d || !Array.isArray(d.players) || d.players.length === 0) {
+      alert('내보낼 데이터가 없습니다.');
+      return;
+    }
+    const periodKr = (p) => p === 'morning' ? '오전' : p === 'afternoon' ? '오후' : '';
+    const rows = [['날짜', '선수명', '세션', 'RPE']];
+    for (const p of d.players) {
+      if (!p.has_input) continue;
+      rows.push([d.date, p.display_name || p.player_id || '', periodKr(p.session_period), p.rpe ?? '']);
+    }
+    if (rows.length === 1) { alert('입력된 세션이 없습니다.'); return; }
+    const esc = (c) => `"${String(c).replace(/"/g, '""')}"`;
+    const csv = rows.map(r => r.map(esc).join(',')).join('\n');
+    // UTF-8 BOM → Excel 한글 깨짐 방지
+    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `세션입력_${d.date}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  });
   document.getElementById('notifyCancelBtn')?.addEventListener('click', () => {
     document.getElementById('notifyModal').classList.remove('active');
   });
