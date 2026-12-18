@@ -190,6 +190,15 @@
       display: flex; justify-content: space-between; align-items: baseline;
       margin-bottom: 10px;
     }
+    /* HOME 1행 2열 (웰니스 | 세션) */
+    .home-2col {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 18px;
+    }
+    .home-2col .home-col { display: flex; flex-direction: column; min-width: 0; }
+    .home-2col .home-section-head { margin-bottom: 8px; }
+    @media (max-width: 1100px) {
+      .home-2col { grid-template-columns: 1fr; }
+    }
     .home-section-head h3 {
       margin: 0; font-size: 14px; font-weight: 800;
       color: var(--slate-900); letter-spacing: 0.02em;
@@ -4035,17 +4044,7 @@
     <div class="home-week-grid" id="homeWeekGrid"></div>
     <div class="hw-tooltip" id="hwTooltip" hidden></div>
 
-    <!-- 오늘 세션 입력 현황 -->
-    <div class="home-section-head">
-      <h3>📝 오늘 세션 입력 현황 <span class="ss-count-badge" id="ssCountBadge"></span></h3>
-      <div style="display:flex;align-items:center;gap:12px;">
-        <span class="ss-date-label" id="ssDateLabel"></span>
-        <button type="button" class="ss-notify-btn" id="ssExportBtn" title="오늘 입력 데이터 CSV 다운로드">⬇ CSV</button>
-        <button type="button" class="ss-notify-btn" id="ssNotifyBtn" title="미입력 선수에게 iOS 푸시 알림 발송">🔔 미입력 알림</button>
-      </div>
-    </div>
-
-    <!-- 알림 발송 모달 -->
+    <!-- 알림 발송 모달 (fixed overlay — DOM 위치 무관) -->
     <div class="modal-overlay" id="notifyModal">
       <div class="modal-card" style="max-width:480px;">
         <h3>🔔 미입력 선수에게 알림</h3>
@@ -4069,27 +4068,44 @@
         <div id="notifyResult" style="margin-top:12px;font-size:12.5px;"></div>
       </div>
     </div>
-    <div class="ss-card" id="ssCard">
-      <div class="ss-progress-row">
-        <div class="ss-bar"><div class="ss-bar-fill" id="ssBarFill"></div></div>
-        <div class="ss-bar-text" id="ssBarText">—</div>
-      </div>
-      <div class="ss-stats-row" id="ssStatsRow"></div>
-      <div class="ss-players-grid" id="ssPlayersGrid"></div>
-    </div>
 
-    <!-- 오늘 모닝 웰니스 -->
-    <div class="home-section-head">
-      <h3>🌅 오늘 모닝 웰니스 <span class="ss-count-badge" id="wsCountBadge"></span></h3>
-      <span class="ss-date-label" id="wsDateLabel"></span>
-    </div>
-    <div class="ss-card" id="wsCard">
-      <div class="ss-progress-row">
-        <div class="ss-bar"><div class="ss-bar-fill" id="wsBarFill" style="background:linear-gradient(90deg,#F59E0B,#FBBF24);"></div></div>
-        <div class="ss-bar-text" id="wsBarText">—</div>
+    <!-- 오늘 웰니스 + 세션 입력 (1행 2열) -->
+    <div class="home-2col">
+      <!-- 왼쪽: 오늘 모닝 웰니스 -->
+      <div class="home-col">
+        <div class="home-section-head">
+          <h3>🌅 오늘 모닝 웰니스 <span class="ss-count-badge" id="wsCountBadge"></span></h3>
+          <span class="ss-date-label" id="wsDateLabel"></span>
+        </div>
+        <div class="ss-card" id="wsCard">
+          <div class="ss-progress-row">
+            <div class="ss-bar"><div class="ss-bar-fill" id="wsBarFill" style="background:linear-gradient(90deg,#F59E0B,#FBBF24);"></div></div>
+            <div class="ss-bar-text" id="wsBarText">—</div>
+          </div>
+          <div class="ss-stats-row" id="wsStatsRow"></div>
+          <div class="ss-players-grid" id="wsPlayersGrid"></div>
+        </div>
       </div>
-      <div class="ss-stats-row" id="wsStatsRow"></div>
-      <div class="ss-players-grid" id="wsPlayersGrid"></div>
+
+      <!-- 오른쪽: 오늘 세션 입력 현황 -->
+      <div class="home-col">
+        <div class="home-section-head">
+          <h3>📝 오늘 세션 입력 현황 <span class="ss-count-badge" id="ssCountBadge"></span></h3>
+          <div style="display:flex;align-items:center;gap:12px;">
+            <span class="ss-date-label" id="ssDateLabel"></span>
+            <button type="button" class="ss-notify-btn" id="ssExportBtn" title="오늘 입력 데이터 CSV 다운로드">⬇ CSV</button>
+            <button type="button" class="ss-notify-btn" id="ssNotifyBtn" title="미입력 선수에게 iOS 푸시 알림 발송">🔔 미입력 알림</button>
+          </div>
+        </div>
+        <div class="ss-card" id="ssCard">
+          <div class="ss-progress-row">
+            <div class="ss-bar"><div class="ss-bar-fill" id="ssBarFill"></div></div>
+            <div class="ss-bar-text" id="ssBarText">—</div>
+          </div>
+          <div class="ss-stats-row" id="ssStatsRow"></div>
+          <div class="ss-players-grid" id="ssPlayersGrid"></div>
+        </div>
+      </div>
     </div>
 
     <!-- 승인 대기 선수 (자가 가입) -->
