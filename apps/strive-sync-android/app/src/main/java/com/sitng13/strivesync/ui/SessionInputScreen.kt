@@ -1,13 +1,23 @@
 package com.sitng13.strivesync.ui
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DirectionsRun
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.WbTwilight
 import androidx.compose.material3.*
@@ -17,10 +27,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.sitng13.strivesync.StriveSyncApp
+import com.sitng13.strivesync.session.PlayerGpsService
 import com.sitng13.strivesync.session.SessionPeriod
 import kotlinx.coroutines.launch
 
@@ -36,6 +50,24 @@ fun SessionInputScreen(app: StriveSyncApp) {
     var isSubmitting by remember { mutableStateOf(false) }
     var submitResult by remember { mutableStateOf<String?>(null) }
     var showSuccess by remember { mutableStateOf(false) }
+
+    // GPS 섹션
+    var gpsOpen by remember { mutableStateOf(false) }
+    var gpsMode by remember { mutableStateOf(GpsInputMode.MANUAL) }
+    var gpsTd by remember { mutableStateOf("") }
+    var gpsHsr by remember { mutableStateOf("") }
+    var gpsSprint by remember { mutableStateOf("") }
+    var gpsAcc by remember { mutableStateOf("") }
+    var gpsDec by remember { mutableStateOf("") }
+    var gpsMaxV by remember { mutableStateOf("") }
+    var gpsImageUri by remember { mutableStateOf<Uri?>(null) }
+    var gpsUploading by remember { mutableStateOf(false) }
+    var gpsResult by remember { mutableStateOf<String?>(null) }
+
+    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) gpsImageUri = uri
+    }
+
     val scope = rememberCoroutineScope()
 
     val canSubmit = period != null && rpe > 0 && !isSubmitting
@@ -104,6 +136,70 @@ fun SessionInputScreen(app: StriveSyncApp) {
                 maxLines = 6
             )
         }
+
+        // ④ GPS 데이터 (선택)
+        GpsSection(
+            open = gpsOpen,
+            onToggle = { gpsOpen = !gpsOpen },
+            mode = gpsMode,
+            onModeChange = { gpsMode = it },
+            td = gpsTd, onTdChange = { gpsTd = it },
+            hsr = gpsHsr, onHsrChange = { gpsHsr = it },
+            sprint = gpsSprint, onSprintChange = { gpsSprint = it },
+            acc = gpsAcc, onAccChange = { gpsAcc = it },
+            dec = gpsDec, onDecChange = { gpsDec = it },
+            maxV = gpsMaxV, onMaxVChange = { gpsMaxV = it },
+            imageUri = gpsImageUri,
+            onPickImage = { pickImage.launch("image/*") },
+            onClearImage = { gpsImageUri = null },
+            uploading = gpsUploading,
+            result = gpsResult,
+            canSubmitGps = period != null && !gpsUploading && (
+                (gpsMode == GpsInputMode.MANUAL &&
+                    (gpsTd.isNotBlank() || gpsHsr.isNotBlank() || gpsSprint.isNotBlank()
+                     || gpsAcc.isNotBlank() || gpsDec.isNotBlank() || gpsMaxV.isNotBlank()))
+                || (gpsMode == GpsInputMode.IMAGE && gpsImageUri != null)
+            ),
+            onSubmitGps = {
+                scope.launch {
+                    val p = period ?: run {
+                        gpsResult = "⚠ 먼저 오전/오후를 선택하세요"
+                        return@launch
+                    }
+                    gpsUploading = true
+                    gpsResult = null
+                    val metrics = PlayerGpsService.Metrics(
+                        td_m = gpsTd.toDoubleOrNull(),
+                        hsr_m = gpsHsr.toDoubleOrNull(),
+                        sprint_m = gpsSprint.toDoubleOrNull(),
+                        acc_count = gpsAcc.toIntOrNull(),
+                        dec_count = gpsDec.toIntOrNull(),
+                        max_v_kph = gpsMaxV.toDoubleOrNull(),
+                    )
+                    try {
+                        val resp = if (gpsMode == GpsInputMode.IMAGE && gpsImageUri != null) {
+                            app.playerGps.submitImage(p, gpsImageUri!!, metrics)
+                        } else {
+                            app.playerGps.submitMetrics(p, metrics)
+                        }
+                        if (resp.ok) {
+                            gpsResult = if (gpsMode == GpsInputMode.IMAGE)
+                                "✓ 이미지 + 수치 저장됨 (코치 확인 후 반영)"
+                            else "✓ GPS 수치 저장됨"
+                            gpsTd = ""; gpsHsr = ""; gpsSprint = ""
+                            gpsAcc = ""; gpsDec = ""; gpsMaxV = ""
+                            gpsImageUri = null
+                        } else {
+                            gpsResult = "❌ ${resp.error ?: "실패"}: ${resp.message ?: ""}"
+                        }
+                    } catch (e: Exception) {
+                        gpsResult = "❌ ${e.localizedMessage}"
+                    } finally {
+                        gpsUploading = false
+                    }
+                }
+            },
+        )
 
         // 저장 버튼
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -245,4 +341,157 @@ private fun rpeDescription(n: Int): String = when (n) {
     in 7..8 -> "고강도 — 대화 어려움"
     in 9..10 -> "최대 노력 — 지속 불가"
     else -> ""
+}
+
+// ───────────────── GPS 섹션 ─────────────────
+
+enum class GpsInputMode(val label: String) {
+    MANUAL("수치 입력"),
+    IMAGE("이미지 업로드"),
+}
+
+@Composable
+private fun GpsSection(
+    open: Boolean,
+    onToggle: () -> Unit,
+    mode: GpsInputMode,
+    onModeChange: (GpsInputMode) -> Unit,
+    td: String, onTdChange: (String) -> Unit,
+    hsr: String, onHsrChange: (String) -> Unit,
+    sprint: String, onSprintChange: (String) -> Unit,
+    acc: String, onAccChange: (String) -> Unit,
+    dec: String, onDecChange: (String) -> Unit,
+    maxV: String, onMaxVChange: (String) -> Unit,
+    imageUri: Uri?,
+    onPickImage: () -> Unit,
+    onClearImage: () -> Unit,
+    uploading: Boolean,
+    result: String?,
+    canSubmitGps: Boolean,
+    onSubmitGps: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onToggle() }
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Filled.DirectionsRun, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("GPS 데이터 (선택)", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = null)
+        }
+
+        if (open) {
+            Column(
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // 세그먼트 버튼
+                TabRow(selectedTabIndex = mode.ordinal) {
+                    GpsInputMode.values().forEach { m ->
+                        Tab(
+                            selected = mode == m,
+                            onClick = { onModeChange(m) },
+                            text = { Text(m.label, fontSize = 12.sp) }
+                        )
+                    }
+                }
+
+                if (mode == GpsInputMode.MANUAL) {
+                    GpsMetricRow("TD",     "m",    td,     onTdChange,     KeyboardType.Decimal)
+                    GpsMetricRow("HSR",    "m",    hsr,    onHsrChange,    KeyboardType.Decimal)
+                    GpsMetricRow("Sprint", "m",    sprint, onSprintChange, KeyboardType.Decimal)
+                    GpsMetricRow("ACC",    "회",   acc,    onAccChange,    KeyboardType.Number)
+                    GpsMetricRow("DEC",    "회",   dec,    onDecChange,    KeyboardType.Number)
+                    GpsMetricRow("Max.V",  "km/h", maxV,   onMaxVChange,   KeyboardType.Decimal)
+                } else {
+                    if (imageUri != null) {
+                        AsyncImage(
+                            model = imageUri,
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 220.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.surface)
+                        )
+                        Row {
+                            TextButton(onClick = onClearImage) { Text("이미지 제거", fontSize = 12.sp) }
+                            Spacer(Modifier.weight(1f))
+                            TextButton(onClick = onPickImage) {
+                                Icon(Icons.Filled.PhotoLibrary, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("다시 선택", fontSize = 12.sp)
+                            }
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 140.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp))
+                                .clickable { onPickImage() }
+                                .padding(16.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Filled.PhotoLibrary, null, modifier = Modifier.size(36.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("GPS 결과 스크린샷 선택", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Catapult / Playertek / Apex 등", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+
+                Button(
+                    onClick = onSubmitGps,
+                    enabled = canSubmitGps,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (uploading) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text("업로드 중…")
+                    } else {
+                        Text("GPS 저장", fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                result?.let {
+                    Text(
+                        it, fontSize = 11.sp,
+                        color = if (it.startsWith("✓")) Color(0xFF22C55E) else MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GpsMetricRow(
+    label: String, unit: String, value: String, onChange: (String) -> Unit, keyboard: KeyboardType,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(60.dp))
+        OutlinedTextField(
+            value = value,
+            onValueChange = onChange,
+            keyboardOptions = KeyboardOptions(keyboardType = keyboard),
+            singleLine = true,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(unit, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(40.dp))
+    }
 }
