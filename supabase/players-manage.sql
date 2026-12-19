@@ -8,7 +8,7 @@
 -- =========================================================================
 drop function if exists public.get_team_players_full(text);
 
-create function public.get_team_players_full(p_team_id text)
+create function public.get_team_players_full(p_team_id text default null)
 returns jsonb
 language plpgsql
 security definer
@@ -16,12 +16,24 @@ set search_path = public, auth
 stable
 as $$
 declare
-  v_result jsonb;
+  v_uid       uuid := auth.uid();
+  v_is_coach  boolean;
+  v_result    jsonb;
 begin
-  if not exists (
-    select 1 from public.team_members tm
-     where tm.team_id = p_team_id and tm.user_id = auth.uid() and tm.role = 'coach'
-  ) and (select auth.role()) != 'service_role' then
+  -- 권한: p_team_id 지정 시 해당 팀 coach / 미지정(null) 시 아무 팀이든 coach 면 전체 조회
+  if p_team_id is null then
+    select exists(
+      select 1 from public.team_members
+       where user_id = v_uid and role = 'coach'
+    ) into v_is_coach;
+  else
+    select exists(
+      select 1 from public.team_members
+       where user_id = v_uid and team_id = p_team_id and role = 'coach'
+    ) into v_is_coach;
+  end if;
+
+  if not v_is_coach and (select auth.role()) != 'service_role' then
     return jsonb_build_object('ok', false, 'error', 'not_coach');
   end if;
 
@@ -42,14 +54,14 @@ begin
         'name_english', pc.config->>'name_english',
         'user_email',   u.email,
         'registered_at', pc.config->>'self_registered_at'
-      ) order by coalesce(p.pending_approval, false) desc, p.display_name
+      ) order by coalesce(p.pending_approval, false) desc, p.team_id, p.display_name
     ), '[]'::jsonb)
   ) into v_result
   from public.players p
   left join public.player_configs pc on pc.player_id = p.id
   left join public.team_members tm on tm.player_id = p.id and tm.role = 'player'
   left join auth.users u on u.id = tm.user_id
-  where p.team_id = p_team_id;
+  where (p_team_id is null or p.team_id = p_team_id);
 
   return v_result;
 end;
