@@ -819,9 +819,9 @@
   <div style="margin-top: 14px;">
     <div style="display:flex; justify-content: space-between; align-items: baseline;">
       <b>전체 진행도</b>
-      <span class="small">약 99.9% · AI 쿼리 (선수·팀 양쪽) · 선수 PWA ↔ Supabase 저장 · Supabase Auth JWT · 선수용 iOS 네이티브 앱 **TestFlight 심사 제출 완료** · 플랫폼 통합 UI (컨텍스트 전환 · 다크 테마 · HOME/SCHEDULE/GPS/PERSONAL 4-tab) · AI 운동 처방 (EXTRA WORKOUT) · 알파 배포 준비 완료</span>
+      <span class="small">약 100% · 2026-12-19 기준 **알파 운영 중** · iOS (TestFlight) + Android (GitHub Release Alpha 3) 양 플랫폼 선수 앱 배포 · 자가가입 + 코치 승인 + 전역 관리자 · 신체 탭 + 4-tab (HOME/세션/신체/동기화) · 코치 대시보드 2열 레이아웃 (웰니스 + 세션 입력 + CSV export + 푸시 알림) · GPS 관리 (업로드 배치/재매칭) · 선수 관리 통합 (모든 팀 + 소속 변경) · AI 어시스턴트 (semantic 10종 + Text-to-SQL + 운동 처방 + 일정 질문)</span>
     </div>
-    <div class="progress-bar"><div style="width: 99.7%;"></div></div>
+    <div class="progress-bar"><div style="width: 100%;"></div></div>
     <div class="progress-label">
       <span>0 · 설계</span><span>50 · 엔진</span><span>100 · 서비스 런칭</span>
     </div>
@@ -1012,6 +1012,34 @@
       <b>Phase U-5b · GPS CSV 멀티세션 집계 가드 🛡</b>
       <span class="meta"><b>🆕 2026-12-07</b> Catapult OpenField 에서 여러 세션이 중복 선택된 채 export 됐을 때 (Total Duration > 200분, 거리 50 km+) Step 2 미리보기에 ⚠ 배지 + 안내 배너, Step 3 매칭 리스트에 "멀티세션 집계" 뱃지 노출. <code>submit_gps_session</code> 페이로드에 <code>multi_session: true</code> 플래그 포함되어 Edge Function/분석 레이어가 이상치 구분 가능. 업로드 자체는 차단하지 않음(코치 수동 판단 유지).</span>
     </li>
+    <li class="done">
+      <b>Phase U-9 · Android 선수 앱 (Alpha 3 배포) 🤖</b>
+      <span class="meta"><b>🆕 2026-12-10 ~ 12-16</b> Jetpack Compose + Health Connect 기반 Android 선수 앱 완성. 로그인/가입/세션 입력/신체 측정/동기화 4-tab 구조 iOS 와 동등. <code>HealthConnectService</code> (HRV·RHR·수면·걸음수 수집) + <code>SyncService.backfill()</code> + 자가가입 (<code>alpha_self_register</code>) + 승인 대기 UI. GitHub Release <b>android-alpha-3</b> (<code>kfa_mu16-phone-alpha-3.apk</code>) — 개인 가입 선택지 + player_id suffix 포함.</span>
+    </li>
+    <li class="done">
+      <b>Phase U-10 · iOS MyStatsView 3-section accordion 재설계 ⭐</b>
+      <span class="meta"><b>🆕 2026-12-11</b> iOS 선수 앱 "내 상태" 뷰 전면 재구성 — Workout(GPS·RPE) / Wellness / Wearable 3섹션 아코디언. Swift Charts 기반 7일 추세 차트 (TD 연두·HSR 주황·Sprint 빨강·Max.V 노랑 통일) + RPE·sRPE 묶음 카드. x축 MM/DD 세로 2줄 정렬. 신체 (체성분) 탭 신설 + 4-tab 구조 (HOME · 세션 입력 · 신체 · 동기화). <code>BodyCompositionView</code> + <code>submit_my_body_composition</code> RPC — 체중·신장·체지방·골격근량·특이사항 입력 + 최근 20건 추세.</span>
+    </li>
+    <li class="done">
+      <b>Phase U-11 · GPS 관리 탭 (업로드 배치 + 재매칭) 📦</b>
+      <span class="meta"><b>🆕 2026-12-12</b> 코치 대시보드 GPS DATA → 관리 탭 신설. <code>gps_raw_uploads</code> 테이블 (매칭 실패 행 보관 · upload_batch_id · upload_label) + <code>list_gps_upload_batches</code> · <code>coach_delete_gps_upload_batch</code> (잘못 업로드한 배치 통째로 삭제). <code>coach_rematch_unmatched_gps</code> RPC — 신규 가입 선수 승인 시 과거 미매칭 raw 데이터 자동 재매칭 (<code>alpha_approve_player</code> hook). 날짜별 3-level 트리 (year/month/day) 패널. 📦 업로드 이력 섹션 + 🔄 재매칭 수동 트리거.</span>
+    </li>
+    <li class="done">
+      <b>Phase U-12 · APNs 푸시 알림 + 세션 CSV Export 🔔</b>
+      <span class="meta"><b>🆕 2026-12-13</b> <code>device_tokens</code> 테이블 + <code>send-push</code> Edge Function (APNs HTTP/2 + ES256 JWT, Promise-based 캐시로 batch send 시 TooManyProviderTokenUpdates 해결). 코치 대시보드 HOME 카드에 🔔 "미입력 알림" 모달 — 대상 선수 미리보기 + Dry run 체크 + 실 발송. 세션 CSV Export (⬇ CSV 버튼, UTF-8 BOM 포함 엑셀 호환, 날짜·선수명·세션·RPE 컬럼).</span>
+    </li>
+    <li class="done">
+      <b>Phase U-13 · 자가가입 완성 + 다중 팀 전역 코치 🔑</b>
+      <span class="meta"><b>🆕 2026-12-14 ~ 12-18</b> player_id 형식 <code>{AGE_GROUP}-{이름}-{원소속팀}</code> 로 동명이인 대응. "개인" 선택지 (iOS/Android) + <code>personal</code> team_id. 코치가 모든 팀 (MU15~MU19 + 개인) 의 coach 로 team_members 등록 → 컨텍스트 드롭다운 전환으로 전체 관리. <code>coach_update_player</code>/<code>coach_set_player_active</code> 가 <code>limit 1</code> 체크 → <code>exists</code> 로 변경 (다중 팀 지원). 신규 <code>coach_change_player_team</code> RPC — 선수 관리 모달에서 소속팀 (team_id) 변경 가능.</span>
+    </li>
+    <li class="done">
+      <b>Phase U-14 · 코치 대시보드 HOME 2열 + 통합 선수 관리 🖥</b>
+      <span class="meta"><b>🆕 2026-12-15 ~ 12-19</b> HOME 세션 입력 + 모닝 웰니스 카드 1행 2열 그리드 배치 (좌 웰니스/우 세션, 1100px 이하 자동 1열). 선수 관리 탭 — <code>get_team_players_full(p_team_id default null)</code> null 시 모든 팀 선수 통합 반환, 테이블에 "소집팀" 컬럼 추가. GPS note vs 선수 RPE note 저장소 분리 (세션 특이사항 Compensatory 버그 수정) — rpe_sessions[].note / gps_sessions[].note 로 완전 분리.</span>
+    </li>
+    <li class="done">
+      <b>Phase U-15 · GPS TREND 차트 완전 개편 📊</b>
+      <span class="meta"><b>🆕 2026-12-15 ~ 12-19</b> GPS DATA TREND 탭 — 지표별 컬러 (TD 연두·HSR 주황·Sprint 빨강·Max.V 노랑). Y축 라벨 제거 + 호버 툴팁 3줄 (평균/최대/최소). 중간 빈 날짜 x축 자리 유지, 양 끝 바-라벨 중심 정렬 (padL/padR 32px), <code>preserveAspectRatio</code> 제거로 세로 왜곡 해결, 바 폭 48px 상한, 호버 범위 바 폭 안으로 제한 (빈 공간 미반응). 테이블을 차트 영역 (가운데 1fr) 안으로 이동 — 좌/우 사이드바 사이 공백 제거.</span>
+    </li>
     <li class="todo">
       <b>Phase 8-2차 · 코치 대시보드 live mode</b>
       <span class="meta">선수 입력이 쌓이면 AI 어시스턴트로 자연어 조회 가능 (이미 완성). 대시보드 카드도 Supabase 실 데이터 refetch 는 선택 — 현재는 sample JSON 유지</span>
@@ -1101,7 +1129,7 @@
       궁금한 점·기능 요청·파일럿 참여는 담당자에게 직접 문의 주세요.
     </p>
     <div class="small" style="color: #64748B; margin-top: 10px;">
-      v1.38-dev · 2026-12-07 업데이트 · 공식 명세 sports-science-advisor@1.0.1 · 413 tests green · **Strive Monitor iOS 앱 TestFlight 1.0 (9) 빌드 대기 — 선수 GPS 조회** (Bundle ID com.sitng13.StriveSync2026) · 실 Apple Watch → Supabase e2e 녹색 · **플랫폼 통합 UI (컨텍스트 전환 + 다크 테마 + 4-tab) + AI 운동 처방 + AI 일정 질문 (팀/개인) + iOS 선수 GPS 카드**
+      v1.50-dev · 2026-12-19 업데이트 · 공식 명세 sports-science-advisor@1.0.1 · 413+ tests green · **iOS TestFlight Build 26** + **Android Alpha 3** (<code>kfa_mu16-phone-alpha-3.apk</code>) 양 플랫폼 선수 앱 배포 · 자가가입 (코치 승인) + 개인/소집팀 전역 관리 · 4-tab 선수 앱 (HOME · 세션 입력 · 신체 · 동기화) · 체성분 측정 입력 + 20건 추세 · APNs 푸시 알림 (미입력 알림) + 세션 CSV Export · GPS 관리 (업로드 배치 삭제 + 자동 재매칭) · 선수 관리 통합 (소속팀 변경) · HOME 2열 (웰니스+세션) · GPS TREND 호버 평균/최대/최소 3줄 툴팁 · AI 어시스턴트 semantic 10종 + Text-to-SQL + 운동 처방 + 일정 질문
     </div>
   </div>
 
