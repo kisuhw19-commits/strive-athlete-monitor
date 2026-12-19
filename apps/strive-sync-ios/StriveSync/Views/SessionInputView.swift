@@ -17,6 +17,7 @@ struct SessionInputView: View {
     // GPS 섹션 상태
     @State private var gpsOpen = false
     @State private var gpsMode: GpsInputMode = .manual
+    @State private var gpsDurText = ""
     @State private var gpsTdText = ""
     @State private var gpsHsrText = ""
     @State private var gpsSprintText = ""
@@ -308,7 +309,7 @@ struct SessionInputView: View {
     private var canSubmitGps: Bool {
         guard !gpsUploading else { return false }
         if gpsMode == .manual {
-            return !(gpsTdText.isEmpty && gpsHsrText.isEmpty && gpsSprintText.isEmpty
+            return !(gpsDurText.isEmpty && gpsTdText.isEmpty && gpsHsrText.isEmpty && gpsSprintText.isEmpty
                      && gpsAccText.isEmpty && gpsDecText.isEmpty && gpsMaxVText.isEmpty)
         } else {
             return gpsImage != nil
@@ -318,12 +319,13 @@ struct SessionInputView: View {
     @ViewBuilder
     private func gpsManualForm() -> some View {
         VStack(spacing: 10) {
-            gpsMetricRow(label: "TD",     unit: "m",    text: $gpsTdText,     keyboard: .decimalPad)
-            gpsMetricRow(label: "HSR",    unit: "m",    text: $gpsHsrText,    keyboard: .decimalPad)
-            gpsMetricRow(label: "Sprint", unit: "m",    text: $gpsSprintText, keyboard: .decimalPad)
-            gpsMetricRow(label: "ACC",    unit: "회",   text: $gpsAccText,    keyboard: .numberPad)
-            gpsMetricRow(label: "DEC",    unit: "회",   text: $gpsDecText,    keyboard: .numberPad)
-            gpsMetricRow(label: "Max.V",  unit: "km/h", text: $gpsMaxVText,   keyboard: .decimalPad)
+            gpsMetricRow(label: "Duration", unit: "분",    text: $gpsDurText,    keyboard: .decimalPad)
+            gpsMetricRow(label: "TD",       unit: "m",     text: $gpsTdText,     keyboard: .decimalPad)
+            gpsMetricRow(label: "HSR",      unit: "m",     text: $gpsHsrText,    keyboard: .decimalPad)
+            gpsMetricRow(label: "Sprint",   unit: "m",     text: $gpsSprintText, keyboard: .decimalPad)
+            gpsMetricRow(label: "ACC",      unit: "회",    text: $gpsAccText,    keyboard: .numberPad)
+            gpsMetricRow(label: "DEC",      unit: "회",    text: $gpsDecText,    keyboard: .numberPad)
+            gpsMetricRow(label: "Max.V",    unit: "km/h",  text: $gpsMaxVText,   keyboard: .decimalPad)
         }
     }
 
@@ -408,7 +410,7 @@ struct SessionInputView: View {
             acc_count:   Int(gpsAccText),
             dec_count:   Int(gpsDecText),
             max_v_kph:   Double(gpsMaxVText),
-            duration_min: nil
+            duration_min: Double(gpsDurText)
         )
         do {
             if gpsMode == .image, let img = gpsImage {
@@ -423,7 +425,7 @@ struct SessionInputView: View {
                 gpsResult = "✓ GPS 수치 저장됨"
             }
             // 입력 초기화
-            gpsTdText = ""; gpsHsrText = ""; gpsSprintText = ""
+            gpsDurText = ""; gpsTdText = ""; gpsHsrText = ""; gpsSprintText = ""
             gpsAccText = ""; gpsDecText = ""; gpsMaxVText = ""
             gpsImage = nil; gpsPhotoItem = nil
         } catch {

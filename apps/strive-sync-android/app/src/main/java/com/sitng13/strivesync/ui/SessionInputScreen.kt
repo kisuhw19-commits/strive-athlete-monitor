@@ -54,6 +54,7 @@ fun SessionInputScreen(app: StriveSyncApp) {
     // GPS 섹션
     var gpsOpen by remember { mutableStateOf(false) }
     var gpsMode by remember { mutableStateOf(GpsInputMode.MANUAL) }
+    var gpsDur by remember { mutableStateOf("") }
     var gpsTd by remember { mutableStateOf("") }
     var gpsHsr by remember { mutableStateOf("") }
     var gpsSprint by remember { mutableStateOf("") }
@@ -143,6 +144,7 @@ fun SessionInputScreen(app: StriveSyncApp) {
             onToggle = { gpsOpen = !gpsOpen },
             mode = gpsMode,
             onModeChange = { gpsMode = it },
+            dur = gpsDur, onDurChange = { gpsDur = it },
             td = gpsTd, onTdChange = { gpsTd = it },
             hsr = gpsHsr, onHsrChange = { gpsHsr = it },
             sprint = gpsSprint, onSprintChange = { gpsSprint = it },
@@ -156,7 +158,7 @@ fun SessionInputScreen(app: StriveSyncApp) {
             result = gpsResult,
             canSubmitGps = !gpsUploading && (
                 (gpsMode == GpsInputMode.MANUAL &&
-                    (gpsTd.isNotBlank() || gpsHsr.isNotBlank() || gpsSprint.isNotBlank()
+                    (gpsDur.isNotBlank() || gpsTd.isNotBlank() || gpsHsr.isNotBlank() || gpsSprint.isNotBlank()
                      || gpsAcc.isNotBlank() || gpsDec.isNotBlank() || gpsMaxV.isNotBlank()))
                 || (gpsMode == GpsInputMode.IMAGE && gpsImageUri != null)
             ),
@@ -175,6 +177,7 @@ fun SessionInputScreen(app: StriveSyncApp) {
                         acc_count = gpsAcc.toIntOrNull(),
                         dec_count = gpsDec.toIntOrNull(),
                         max_v_kph = gpsMaxV.toDoubleOrNull(),
+                        duration_min = gpsDur.toDoubleOrNull(),
                     )
                     try {
                         val resp = if (gpsMode == GpsInputMode.IMAGE && gpsImageUri != null) {
@@ -186,7 +189,7 @@ fun SessionInputScreen(app: StriveSyncApp) {
                             gpsResult = if (gpsMode == GpsInputMode.IMAGE)
                                 "✓ 이미지 + 수치 저장됨 (코치 확인 후 반영)"
                             else "✓ GPS 수치 저장됨"
-                            gpsTd = ""; gpsHsr = ""; gpsSprint = ""
+                            gpsDur = ""; gpsTd = ""; gpsHsr = ""; gpsSprint = ""
                             gpsAcc = ""; gpsDec = ""; gpsMaxV = ""
                             gpsImageUri = null
                         } else {
@@ -356,6 +359,7 @@ private fun GpsSection(
     onToggle: () -> Unit,
     mode: GpsInputMode,
     onModeChange: (GpsInputMode) -> Unit,
+    dur: String, onDurChange: (String) -> Unit,
     td: String, onTdChange: (String) -> Unit,
     hsr: String, onHsrChange: (String) -> Unit,
     sprint: String, onSprintChange: (String) -> Unit,
@@ -406,6 +410,7 @@ private fun GpsSection(
                 }
 
                 if (mode == GpsInputMode.MANUAL) {
+                    GpsMetricRow("Duration","분",    dur,    onDurChange,    KeyboardType.Decimal)
                     GpsMetricRow("TD",     "m",    td,     onTdChange,     KeyboardType.Decimal)
                     GpsMetricRow("HSR",    "m",    hsr,    onHsrChange,    KeyboardType.Decimal)
                     GpsMetricRow("Sprint", "m",    sprint, onSprintChange, KeyboardType.Decimal)

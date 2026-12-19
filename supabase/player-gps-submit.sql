@@ -264,6 +264,7 @@ begin
         'period', s->>'period',
         'source', s->>'source',
         'image_path', s->>'image_path',
+        'duration_min', (s->>'duration_min')::numeric,
         'td_m', (s->>'total_distance_m')::numeric,
         'hsr_m', (s->>'hsr_distance_m')::numeric,
         'sprint_m', (s->>'sprint_distance_m')::numeric,
