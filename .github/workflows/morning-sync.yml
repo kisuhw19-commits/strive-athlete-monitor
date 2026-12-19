@@ -1,0 +1,29 @@
+name: Morning Wearable Sync Push
+
+# 매일 아침 07:30 KST (22:30 UTC) 에 silent push 발송 → 선수 iOS 앱 깨우기
+# 코치가 09:00~10:00 대시보드 확인 시 전날 수면/HRV 데이터 완비 상태
+on:
+  schedule:
+    - cron: '30 22 * * *'    # 22:30 UTC = 07:30 KST
+  workflow_dispatch:         # 수동 트리거 (테스트용)
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Invoke morning-sync-push Edge Function
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SERVICE_ROLE_KEY" ]; then
+            echo "❌ SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY secrets 미설정"
+            exit 1
+          fi
+          RESP=$(curl -sS -X POST "$SUPABASE_URL/functions/v1/morning-sync-push" \
+            -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{}')
+          echo "Response: $RESP"
+          # fail if ok=false
+          echo "$RESP" | grep -q '"ok":true' || exit 1

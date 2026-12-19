@@ -51,4 +51,26 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         // response.notification.request.content.userInfo 에서 data 꺼내서 라우팅 가능
         completionHandler()
     }
+
+    // ───── Silent push (content-available: 1) → 백그라운드에서 7일 백필 실행 ─────
+    // 서버에서 매일 아침 07:30 KST 에 morning-sync-push Edge Function 호출 → 모든 선수 앱 깨우기
+    func application(
+        _ application: UIApplication,
+        didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+        fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
+    ) {
+        let kind = (userInfo["kind"] as? String) ?? ""
+        guard kind == "morning_sync" else {
+            completionHandler(.noData)
+            return
+        }
+        Task {
+            do {
+                _ = try await SyncService.shared.backfill(days: 2)
+                completionHandler(.newData)
+            } catch {
+                completionHandler(.failed)
+            }
+        }
+    }
 }
