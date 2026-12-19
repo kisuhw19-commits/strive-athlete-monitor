@@ -306,7 +306,7 @@ struct SessionInputView: View {
     }
 
     private var canSubmitGps: Bool {
-        guard period != nil, !gpsUploading else { return false }
+        guard !gpsUploading else { return false }
         if gpsMode == .manual {
             return !(gpsTdText.isEmpty && gpsHsrText.isEmpty && gpsSprintText.isEmpty
                      && gpsAccText.isEmpty && gpsDecText.isEmpty && gpsMaxVText.isEmpty)
