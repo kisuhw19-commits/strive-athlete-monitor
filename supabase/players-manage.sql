@@ -32,6 +32,7 @@ begin
       jsonb_build_object(
         'player_id',    p.id,
         'display_name', p.display_name,
+        'team_id',      p.team_id,
         'position',     p.position,
         'birthdate',    to_char(p.birthdate, 'YYYY-MM-DD'),
         'pending',      coalesce(p.pending_approval, false),
@@ -128,6 +129,78 @@ $$;
 
 revoke all on function public.coach_update_player(text, text, text, text, text) from public, anon;
 grant execute on function public.coach_update_player(text, text, text, text, text)
+  to authenticated, service_role;
+
+-- =========================================================================
+-- 2b) 선수 소속팀(team_id) 변경
+--     자가가입 시 잘못 선택한 team (예: 개인인데 MU18 로 가입) 수정용
+--     players.team_id + team_members.team_id 동시 업데이트
+--     players.id 는 유지 (FK 체인이 player_id 로 묶여 있어 cascade 안전성)
+-- =========================================================================
+drop function if exists public.coach_change_player_team(text, text);
+
+create function public.coach_change_player_team(
+  p_player_id   text,
+  p_new_team_id text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+volatile
+as $$
+declare
+  v_uid       uuid := auth.uid();
+  v_is_coach  boolean;
+  v_exists    boolean;
+begin
+  if v_uid is null then
+    return jsonb_build_object('ok', false, 'error', 'not_authenticated');
+  end if;
+
+  -- 코치 체크 (아무 팀이든 coach 면 허용)
+  select exists(
+    select 1 from public.team_members
+    where user_id = v_uid and role = 'coach'
+  ) or coalesce(auth.role() = 'service_role', false)
+  into v_is_coach;
+
+  if not v_is_coach then
+    return jsonb_build_object('ok', false, 'error', 'not_coach');
+  end if;
+
+  -- player 존재 확인
+  select exists(select 1 from public.players where id = p_player_id)
+    into v_exists;
+  if not v_exists then
+    return jsonb_build_object('ok', false, 'error', 'player_not_found');
+  end if;
+
+  -- 신규 team 자동 생성 (존재하지 않을 경우)
+  insert into public.teams (team_id, team_name)
+  values (p_new_team_id, upper(p_new_team_id))
+  on conflict (team_id) do nothing;
+
+  -- players.team_id 변경
+  update public.players
+     set team_id = p_new_team_id, updated_at = now()
+   where id = p_player_id;
+
+  -- team_members.team_id 변경 (player 역할만)
+  update public.team_members
+     set team_id = p_new_team_id
+   where player_id = p_player_id and role = 'player';
+
+  return jsonb_build_object(
+    'ok',          true,
+    'player_id',   p_player_id,
+    'new_team_id', p_new_team_id
+  );
+end;
+$$;
+
+revoke all on function public.coach_change_player_team(text, text) from public, anon;
+grant execute on function public.coach_change_player_team(text, text)
   to authenticated, service_role;
 
 -- =========================================================================

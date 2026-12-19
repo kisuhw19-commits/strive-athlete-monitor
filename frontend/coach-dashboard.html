@@ -4022,6 +4022,15 @@
           </select>
           <label style="font-size:11px; color:var(--slate-500);">원 소속팀</label>
           <input type="text" id="pmEditOrigin" style="padding:8px 10px; font-size:13.5px; border-radius:8px; background:var(--bg-card); color:var(--slate-900); border:1px solid var(--rule);" />
+          <label style="font-size:11px; color:var(--slate-500);">소집팀 (team_id)</label>
+          <select id="pmEditTeam" style="padding:8px 10px; font-size:13.5px; border-radius:8px; background:var(--bg-card); color:var(--slate-900); border:1px solid var(--rule);">
+            <option value="mu15">MU15</option>
+            <option value="mu16">MU16</option>
+            <option value="mu17">MU17</option>
+            <option value="mu18">MU18</option>
+            <option value="mu19">MU19</option>
+            <option value="personal">개인 (personal)</option>
+          </select>
           <div id="pmEditError" style="font-size:12px; color:var(--red-500); display:none;"></div>
           <div style="display:flex; gap:8px; margin-top:8px;">
             <button type="button" class="link" data-close style="flex:1;">취소</button>
@@ -7276,6 +7285,9 @@
     document.getElementById('pmEditJersey').value = p.jersey || '';
     document.getElementById('pmEditPosition').value = p.position || 'CF';
     document.getElementById('pmEditOrigin').value = p.origin_team || '';
+    const teamSel = document.getElementById('pmEditTeam');
+    teamSel.value = p.team_id || 'mu16';
+    teamSel.dataset.original = p.team_id || '';
     document.getElementById('pmEditError').style.display = 'none';
     document.getElementById('pmEditSave').dataset.pid = pid;
     document.getElementById('pmEditModal').hidden = false;
@@ -7296,6 +7308,13 @@
     };
     try {
       await liveRpc('coach_update_player', body);
+      // 팀 변경 — 별도 RPC (players.team_id + team_members.team_id 동시 업데이트)
+      const teamSel = document.getElementById('pmEditTeam');
+      const newTeam = teamSel.value;
+      const origTeam = teamSel.dataset.original;
+      if (newTeam && newTeam !== origTeam) {
+        await liveRpc('coach_change_player_team', { p_player_id: pid, p_new_team_id: newTeam });
+      }
       document.getElementById('pmEditModal').hidden = true;
       await loadPlayersManage();
     } catch (e) {
