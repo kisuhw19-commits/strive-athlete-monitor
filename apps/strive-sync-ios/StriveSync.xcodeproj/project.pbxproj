@@ -15,6 +15,7 @@
 		1EBD3B09859494E8902B4F33 /* HealthKitService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F7BE803917853A8850C401 /* HealthKitService.swift */; };
 		23DC4C00B2679C156ADFE2D4 /* SessionInputView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAAE7BA71C860FC4EBDDBD58 /* SessionInputView.swift */; };
 		2A22347EB479B2CF746AE5C6 /* BodyCompositionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F0C14515AE04F33A767E320 /* BodyCompositionService.swift */; };
+		2DB5CA8EB4F02D5D320D0C40 /* ScheduleService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C462E8363072DD0807CF9EE1 /* ScheduleService.swift */; };
 		334B40ACC8DFB3DCA8FD91F6 /* StriveSyncApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFF14E292E0A62AF30801210 /* StriveSyncApp.swift */; };
 		3A5DEB31163DB6E8E1FF8209 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CDF9584C0FF943EF50C85A2 /* RootView.swift */; };
 		3D221B52A40EFFDF71A10A3C /* PlayerScheduleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D93A611CF2774E03C8C8B99 /* PlayerScheduleView.swift */; };
@@ -26,6 +27,7 @@
 		8618705C895AA8689D77FC30 /* BackgroundSyncScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AF151B1ED97F648A4513A20 /* BackgroundSyncScheduler.swift */; };
 		8A39E0AD80B8B76A9196D0BE /* SyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F7DCF1E6BA8719A63822FEB /* SyncService.swift */; };
 		9A91816F1F611E990ABE2E97 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87214D1521D16BCB35A7C2DA /* AppDelegate.swift */; };
+		A3AEFC1DFE4225AFC39E0227 /* AddScheduleSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1984CC747EEDDB0450E3B92 /* AddScheduleSheet.swift */; };
 		AA0B820A6EC96FA6DCC0EAC6 /* SessionInputService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6AA221EFFE6F99070A8F32F /* SessionInputService.swift */; };
 		AA61B9C5D4846946CA8E1BCE /* GpsMatchingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55DF053C6DE51489EFF58200 /* GpsMatchingView.swift */; };
 		AD7C36F1DAF174807E2C257E /* PlayerStatsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6959A6C381F68786BF5F3EBA /* PlayerStatsService.swift */; };
@@ -59,10 +61,12 @@
 		895DBA9ACE85A5066485AF7D /* PlayerGpsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerGpsService.swift; sourceTree = "<group>"; };
 		8F7DCF1E6BA8719A63822FEB /* SyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncService.swift; sourceTree = "<group>"; };
 		913742BB3BC1193852122922 /* GpsUploadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GpsUploadView.swift; sourceTree = "<group>"; };
+		A1984CC747EEDDB0450E3B92 /* AddScheduleSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddScheduleSheet.swift; sourceTree = "<group>"; };
 		A1F7BE803917853A8850C401 /* HealthKitService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitService.swift; sourceTree = "<group>"; };
 		A5F172B5822A5D9580A2B454 /* MainView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainView.swift; sourceTree = "<group>"; };
 		A6429859C518A2FF5294C98D /* SupabaseAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseAuth.swift; sourceTree = "<group>"; };
 		BBD3EDD2B8288AD3A447750A /* Config.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Config.swift; sourceTree = "<group>"; };
+		C462E8363072DD0807CF9EE1 /* ScheduleService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleService.swift; sourceTree = "<group>"; };
 		C6AA221EFFE6F99070A8F32F /* SessionInputService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionInputService.swift; sourceTree = "<group>"; };
 		CAAE7BA71C860FC4EBDDBD58 /* SessionInputView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionInputView.swift; sourceTree = "<group>"; };
 		CE831F398D2D1AD4B92DB0B1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -85,6 +89,7 @@
 		73405C97DC50EB530720AE6D /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				A1984CC747EEDDB0450E3B92 /* AddScheduleSheet.swift */,
 				2EE0BB9802326683E9A5ED22 /* BodyCompositionView.swift */,
 				EF3FF3AB07791C5F251EC2C3 /* CoachTabView.swift */,
 				55DF053C6DE51489EFF58200 /* GpsMatchingView.swift */,
@@ -112,6 +117,7 @@
 				6959A6C381F68786BF5F3EBA /* PlayerStatsService.swift */,
 				2C56AA1C8AE9DB93CCB4A7AA /* PushService.swift */,
 				E87BC87970974C3D480C734A /* RoleService.swift */,
+				C462E8363072DD0807CF9EE1 /* ScheduleService.swift */,
 				C6AA221EFFE6F99070A8F32F /* SessionInputService.swift */,
 				A6429859C518A2FF5294C98D /* SupabaseAuth.swift */,
 				8F7DCF1E6BA8719A63822FEB /* SyncService.swift */,
@@ -222,6 +228,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A3AEFC1DFE4225AFC39E0227 /* AddScheduleSheet.swift in Sources */,
 				9A91816F1F611E990ABE2E97 /* AppDelegate.swift in Sources */,
 				FD7C40DFAF9F571C30B78E35 /* AuthSession.swift in Sources */,
 				8618705C895AA8689D77FC30 /* BackgroundSyncScheduler.swift in Sources */,
@@ -243,6 +250,7 @@
 				162132D4693E4C6E6AC3FBF6 /* PushService.swift in Sources */,
 				DE1B0E76E533074EC2BEAD0F /* RoleService.swift in Sources */,
 				3A5DEB31163DB6E8E1FF8209 /* RootView.swift in Sources */,
+				2DB5CA8EB4F02D5D320D0C40 /* ScheduleService.swift in Sources */,
 				AA0B820A6EC96FA6DCC0EAC6 /* SessionInputService.swift in Sources */,
 				23DC4C00B2679C156ADFE2D4 /* SessionInputView.swift in Sources */,
 				EE1220754EE486362DCAAFEB /* SignupView.swift in Sources */,
