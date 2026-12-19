@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    id("com.google.gms.google-services")
 }
 
 android {
@@ -80,4 +81,8 @@ dependencies {
 
     // Coil (이미지 로딩 — GPS 스크린샷 미리보기)
     implementation("io.coil-kt:coil-compose:2.7.0")
+
+    // Firebase Cloud Messaging (아침 silent push 수신 → SyncService.backfill)
+    implementation(platform("com.google.firebase:firebase-bom:33.5.1"))
+    implementation("com.google.firebase:firebase-messaging-ktx")
 }

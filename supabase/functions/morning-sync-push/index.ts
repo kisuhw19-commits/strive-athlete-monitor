@@ -67,7 +67,102 @@ async function getApnsJwt(teamId: string, keyId: string, p8Pem: string): Promise
   return _jwtPromise;
 }
 
-// ──────────────────── 발송 ────────────────────
+// ──────────────────── FCM HTTP v1 (Android) ────────────────────
+
+interface ServiceAccount {
+  project_id: string;
+  private_key: string;
+  client_email: string;
+  token_uri?: string;
+}
+
+async function importPkcs8RsaKey(pem: string): Promise<CryptoKey> {
+  const b64 = pem
+    .replace(/-----BEGIN PRIVATE KEY-----/g, "")
+    .replace(/-----END PRIVATE KEY-----/g, "")
+    .replace(/\s+/g, "");
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return await crypto.subtle.importKey(
+    "pkcs8", bytes, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"],
+  );
+}
+
+let _fcmTokenCache: { token: string; expiresAt: number } | null = null;
+async function getFcmAccessToken(sa: ServiceAccount): Promise<string> {
+  const now = Math.floor(Date.now() / 1000);
+  if (_fcmTokenCache && _fcmTokenCache.expiresAt - now > 300) return _fcmTokenCache.token;
+
+  const tokenUri = sa.token_uri ?? "https://oauth2.googleapis.com/token";
+  const header = { alg: "RS256", typ: "JWT" };
+  const claims = {
+    iss: sa.client_email,
+    scope: "https://www.googleapis.com/auth/firebase.messaging",
+    aud: tokenUri,
+    iat: now,
+    exp: now + 3600,
+  };
+  const headerB64 = base64UrlEncode(JSON.stringify(header));
+  const claimsB64 = base64UrlEncode(JSON.stringify(claims));
+  const data = new TextEncoder().encode(`${headerB64}.${claimsB64}`);
+  const key = await importPkcs8RsaKey(sa.private_key);
+  const sig = await crypto.subtle.sign({ name: "RSASSA-PKCS1-v1_5" }, key, data);
+  const jwt = `${headerB64}.${claimsB64}.${base64UrlEncode(sig)}`;
+
+  const tokenResp = await fetch(tokenUri, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion: jwt,
+    }),
+  });
+  if (!tokenResp.ok) {
+    throw new Error(`fcm oauth failed: ${tokenResp.status} ${await tokenResp.text()}`);
+  }
+  const j = await tokenResp.json();
+  _fcmTokenCache = { token: j.access_token, expiresAt: now + (j.expires_in ?? 3600) };
+  return j.access_token;
+}
+
+async function sendFcmPush(
+  accessToken: string,
+  projectId: string,
+  target: SendTarget,
+): Promise<{ player_id: string; ok: boolean; reason?: string }> {
+  const url = `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`;
+  // data-only message (silent) → FcmService.onMessageReceived 호출
+  const payload = {
+    message: {
+      token: target.token,
+      data: { kind: "morning_sync" },
+      android: { priority: "HIGH" as const },
+    },
+  };
+  try {
+    const resp = await fetch(url, {
+      method: "POST",
+      headers: {
+        "authorization": `Bearer ${accessToken}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+    if (resp.ok) return { player_id: target.player_id, ok: true };
+    const body = await resp.text().catch(() => "");
+    let reason = `HTTP ${resp.status}`;
+    try {
+      const j = JSON.parse(body);
+      if (j.error?.message) reason = j.error.message;
+    } catch { /* */ }
+    return { player_id: target.player_id, ok: false, reason };
+  } catch (e) {
+    return { player_id: target.player_id, ok: false, reason: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+// ──────────────────── APNs 발송 ────────────────────
 
 interface SendTarget {
   player_id: string;
@@ -144,12 +239,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const { data: tokRows, error: tokErr } = await supa
     .from("device_tokens")
     .select("token, device_type, bundle_id, player_id")
-    .eq("device_type", "ios")
+    .in("device_type", ["ios", "android"])
     .not("token", "is", null);
   if (tokErr) return json({ ok: false, error: "query_failed", message: tokErr.message }, 500);
 
   if (!tokRows || tokRows.length === 0) {
-    return json({ ok: true, sent: 0, failed: 0, message: "no_ios_device_tokens" }, 200);
+    return json({ ok: true, sent: 0, failed: 0, message: "no_device_tokens" }, 200);
   }
 
   // 2) 해당 player_id 들로 players 조회
@@ -187,13 +282,44 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   const cfg = { host: apnsHost, teamId: apnsTeamId, keyId: apnsKeyId, p8Pem: apnsP8, bundleId: apnsBundle };
 
-  // 배치 20개씩 병렬
-  const results: { player_id: string; ok: boolean; reason?: string }[] = [];
+  // iOS 는 APNs, Android 는 FCM
+  const iosTargets = targets.filter((t) => t.device_type === "ios");
+  const androidTargets = targets.filter((t) => t.device_type === "android");
+
+  const results: { player_id: string; ok: boolean; reason?: string; platform?: string }[] = [];
   const BATCH = 20;
-  for (let i = 0; i < targets.length; i += BATCH) {
-    const chunk = targets.slice(i, i + BATCH);
+
+  // iOS APNs
+  for (let i = 0; i < iosTargets.length; i += BATCH) {
+    const chunk = iosTargets.slice(i, i + BATCH);
     const r = await Promise.all(chunk.map((t) => sendBackgroundPush(cfg, t)));
-    results.push(...r);
+    results.push(...r.map((x) => ({ ...x, platform: "ios" })));
+  }
+
+  // Android FCM
+  if (androidTargets.length > 0) {
+    const fcmSaJson = Deno.env.get("FCM_SERVICE_ACCOUNT_JSON");
+    if (!fcmSaJson) {
+      for (const t of androidTargets) {
+        results.push({ player_id: t.player_id, ok: false, reason: "missing_fcm_env", platform: "android" });
+      }
+    } else {
+      try {
+        const sa = JSON.parse(fcmSaJson);
+        const accessToken = await getFcmAccessToken(sa);
+        const projectId = sa.project_id;
+        for (let i = 0; i < androidTargets.length; i += BATCH) {
+          const chunk = androidTargets.slice(i, i + BATCH);
+          const r = await Promise.all(chunk.map((t) => sendFcmPush(accessToken, projectId, t)));
+          results.push(...r.map((x) => ({ ...x, platform: "android" })));
+        }
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        for (const t of androidTargets) {
+          results.push({ player_id: t.player_id, ok: false, reason: `fcm_error: ${msg}`, platform: "android" });
+        }
+      }
+    }
   }
 
   const sent = results.filter((r) => r.ok).length;

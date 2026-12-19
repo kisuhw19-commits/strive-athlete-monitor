@@ -1041,6 +1041,10 @@
       <span class="meta"><b>🆕 2026-12-15 ~ 12-19</b> GPS DATA TREND 탭 — 지표별 컬러 (TD 연두·HSR 주황·Sprint 빨강·Max.V 노랑). Y축 라벨 제거 + 호버 툴팁 3줄 (평균/최대/최소). 중간 빈 날짜 x축 자리 유지, 양 끝 바-라벨 중심 정렬 (padL/padR 32px), <code>preserveAspectRatio</code> 제거로 세로 왜곡 해결, 바 폭 48px 상한, 호버 범위 바 폭 안으로 제한 (빈 공간 미반응). 테이블을 차트 영역 (가운데 1fr) 안으로 이동 — 좌/우 사이드바 사이 공백 제거.</span>
     </li>
     <li class="done">
+      <b>Phase U-19 · Android FCM 아침 자동 동기화 🤖</b>
+      <span class="meta"><b>🆕 2026-12-19</b> Firebase Cloud Messaging 통합으로 Android 도 iOS 와 동등한 신뢰도 자동 동기화. <code>FcmService</code> (FirebaseMessagingService) 가 silent data message (<code>kind: "morning_sync"</code>) 수신 시 <code>SyncService.backfill(2)</code> 실행. <code>PushService</code> 가 앱 부팅 시 FCM 토큰 발급 → <code>register_device_token</code> RPC (device_type='android'). Edge Function <code>morning-sync-push</code> 확장 — iOS 는 APNs, Android 는 FCM HTTP v1 (OAuth2 Service Account JWT 서명). 매일 07:30 KST 크론으로 양 플랫폼 동시 발송. Android Alpha 8 배포 (<code>google-services.json</code> + firebase-messaging-ktx).</span>
+    </li>
+    <li class="done">
       <b>Phase U-18 · 아침 자동 웨어러블 동기화 (iOS silent push + Android WorkManager) 🌅</b>
       <span class="meta"><b>🆕 2026-12-19</b> 코치가 아침 09-10시 대시보드 확인 시 전날 수면/HRV 데이터 완비 상태를 만들기 위한 백그라운드 자동 동기화. <b>iOS</b>: Edge Function <code>morning-sync-push</code> 가 매일 07:30 KST 에 모든 활성 iOS 선수에게 silent push (<code>apns-push-type: background</code> · <code>content-available: 1</code>) 발송 → AppDelegate 가 깨어나 <code>SyncService.backfill(2)</code> 실행. Info.plist 에 <code>UIBackgroundModes: remote-notification</code> 추가. <b>Android</b>: <code>SyncScheduler</code> PeriodicWorkRequest 8h → 3h 주기 단축 + UPDATE 정책 (OS 가 매일 2-4회 깨움). <b>트리거</b>: GitHub Actions <code>morning-sync.yml</code> cron <code>30 22 * * *</code>. iOS Build 32 · Android Alpha 7.</span>
     </li>
