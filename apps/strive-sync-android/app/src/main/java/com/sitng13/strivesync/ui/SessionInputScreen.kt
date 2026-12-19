@@ -154,7 +154,7 @@ fun SessionInputScreen(app: StriveSyncApp) {
             onClearImage = { gpsImageUri = null },
             uploading = gpsUploading,
             result = gpsResult,
-            canSubmitGps = period != null && !gpsUploading && (
+            canSubmitGps = !gpsUploading && (
                 (gpsMode == GpsInputMode.MANUAL &&
                     (gpsTd.isNotBlank() || gpsHsr.isNotBlank() || gpsSprint.isNotBlank()
                      || gpsAcc.isNotBlank() || gpsDec.isNotBlank() || gpsMaxV.isNotBlank()))
