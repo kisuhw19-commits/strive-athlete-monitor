@@ -3543,6 +3543,38 @@
           <button type="button" class="link" id="gmReload">↻ 새로고침</button>
         </div>
 
+        <!-- 📱 선수 자가 업로드 승인 대기 -->
+        <details id="gmPlayerUploadsBlock" style="margin-bottom:14px; background:#1A2033; border:1px solid #334155; border-radius:10px;">
+          <summary style="padding:10px 14px; cursor:pointer; font-size:13px; font-weight:600; color:#FBBF24;">
+            📱 선수 자가 업로드 대기 <span id="gmPendingPlayerCount" style="margin-left:6px; background:#F59E0B; color:#1F2937; padding:1px 7px; border-radius:999px; font-size:11px;">0</span>
+          </summary>
+          <div style="padding: 10px 14px 14px 14px;">
+            <div style="font-size:11px; color:#94A3B8; margin-bottom:8px;">선수 iOS/Android 앱에서 올린 GPS 수치·스크린샷. 확인 후 ✓ 승인 하면 verified_at 이 기록됩니다.</div>
+            <table class="gps-table" id="gmPlayerUploadTable" style="width:100%; font-size:12px;">
+              <thead>
+                <tr>
+                  <th style="text-align:left;">업로드 시각</th>
+                  <th style="text-align:left;">선수</th>
+                  <th style="text-align:center;">날짜</th>
+                  <th style="text-align:center;">세션</th>
+                  <th style="text-align:center;">소스</th>
+                  <th style="text-align:right;">TD</th>
+                  <th style="text-align:right;">HSR</th>
+                  <th style="text-align:right;">Sprint</th>
+                  <th style="text-align:right;">ACC</th>
+                  <th style="text-align:right;">DEC</th>
+                  <th style="text-align:right;">Max.V</th>
+                  <th style="text-align:center;">이미지</th>
+                  <th style="text-align:center;">액션</th>
+                </tr>
+              </thead>
+              <tbody id="gmPlayerUploadBody">
+                <tr><td colspan="13" class="gps-table-empty">불러오는 중…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+
         <!-- 📦 업로드 배치 이력 -->
         <details style="margin-bottom:14px; background:#141B2D; border:1px solid #1E293B; border-radius:10px;">
           <summary style="padding:10px 14px; cursor:pointer; font-size:13px; font-weight:600; color:#F1F5F9;">
@@ -9128,9 +9160,91 @@
   function initGpsManage() {
     loadGpsManageDates();
     loadGpsUploadBatches();
+    loadPendingPlayerGps();
     if (typeof gupLoadRoster === 'function') {
       const hasRoster = typeof GUP_STATE !== 'undefined' && Array.isArray(GUP_STATE.roster) && GUP_STATE.roster.length > 0;
       if (!hasRoster) gupLoadRoster().catch(() => {});
+    }
+  }
+
+  // 선수 자가 업로드 GPS 로드 + 승인
+  async function loadPendingPlayerGps() {
+    const tbody = document.getElementById('gmPlayerUploadBody');
+    const badge = document.getElementById('gmPendingPlayerCount');
+    if (!tbody) return;
+    try {
+      const data = await liveRpc('list_pending_player_gps', { p_team_id: null });
+      const items = data?.items || [];
+      if (badge) badge.textContent = String(items.length);
+      if (items.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="13" class="gps-table-empty">대기 중인 선수 자가 업로드 없음</td></tr>';
+        return;
+      }
+      const fmtNum = (v, d=0) => v == null ? '—' : Number(v).toLocaleString(undefined, { maximumFractionDigits: d });
+      const url = window.STRIVE_SUPABASE_URL || '';
+      const key = window.STRIVE_SUPABASE_ANON_KEY || '';
+      const jwt = window.STRIVE_USER_JWT || '';
+      tbody.innerHTML = items.map((r) => {
+        const tsLocal = r.submitted_at ? new Date(r.submitted_at).toLocaleString('ko-KR', { hour12: false }) : '—';
+        const periodKr = r.period === 'morning' ? '🌅 오전' : r.period === 'afternoon' ? '🌆 오후' : (r.period || '—');
+        const sourceKr = r.source === 'player_image' ? '📷 이미지' : r.source === 'player_ocr' ? '🔎 OCR' : '✍ 수치';
+        const imgCell = r.image_path
+          ? `<a href="#" class="pgps-img-link" data-path="${escapeHtml(r.image_path)}">보기</a>`
+          : '—';
+        return `<tr>
+          <td style="font-size:11px; color:var(--slate-500);">${tsLocal}</td>
+          <td><b>${escapeHtml(r.display_name || r.player_id)}</b></td>
+          <td style="text-align:center;">${escapeHtml(r.date)}</td>
+          <td style="text-align:center;">${periodKr}</td>
+          <td style="text-align:center; font-size:11px;">${sourceKr}</td>
+          <td style="text-align:right;">${fmtNum(r.td_m)}</td>
+          <td style="text-align:right;">${fmtNum(r.hsr_m)}</td>
+          <td style="text-align:right;">${fmtNum(r.sprint_m)}</td>
+          <td style="text-align:right;">${fmtNum(r.acc_count)}</td>
+          <td style="text-align:right;">${fmtNum(r.dec_count)}</td>
+          <td style="text-align:right;">${fmtNum(r.max_v_kph, 1)}</td>
+          <td style="text-align:center;">${imgCell}</td>
+          <td style="text-align:center;">
+            <button type="button" class="link pgps-verify" data-pid="${escapeHtml(r.player_id)}" data-date="${escapeHtml(r.date)}" data-period="${escapeHtml(r.period || '')}" data-source="${escapeHtml(r.source)}" style="color:#34D399; font-size:11px;">✓ 승인</button>
+          </td>
+        </tr>`;
+      }).join('');
+      // 승인 버튼 바인딩
+      tbody.querySelectorAll('.pgps-verify').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          try {
+            await liveRpc('coach_verify_player_gps', {
+              p_player_id: btn.dataset.pid,
+              p_date: btn.dataset.date,
+              p_session_period: btn.dataset.period,
+              p_source: btn.dataset.source,
+            });
+            await loadPendingPlayerGps();
+          } catch (e) { alert('승인 실패: ' + e.message); }
+        });
+      });
+      // 이미지 signed URL 열기
+      tbody.querySelectorAll('.pgps-img-link').forEach((a) => {
+        a.addEventListener('click', async (ev) => {
+          ev.preventDefault();
+          try {
+            const path = a.dataset.path;
+            const resp = await fetch(`${url}/storage/v1/object/sign/gps-screenshots/${encodeURI(path)}`, {
+              method: 'POST',
+              headers: { apikey: key, Authorization: `Bearer ${jwt}`, 'Content-Type': 'application/json' },
+              body: JSON.stringify({ expiresIn: 3600 }),
+            });
+            const j = await resp.json();
+            if (j?.signedURL || j?.signedUrl) {
+              window.open(`${url}/storage/v1${j.signedURL || j.signedUrl}`, '_blank');
+            } else {
+              alert('이미지 조회 실패');
+            }
+          } catch (e) { alert('이미지 오류: ' + e.message); }
+        });
+      });
+    } catch (e) {
+      tbody.innerHTML = `<tr><td colspan="13" class="gps-table-empty" style="color:var(--red-500);">${escapeHtml(e.message)}</td></tr>`;
     }
   }
   async function loadGpsUploadBatches() {
@@ -9371,7 +9485,7 @@
       document.getElementById('gmMoveWarn').textContent = '이동 실패: ' + e.message;
     }
   });
-  document.getElementById('gmReload').addEventListener('click', () => { loadGpsManageDates(); loadGpsUploadBatches(); });
+  document.getElementById('gmReload').addEventListener('click', () => { loadGpsManageDates(); loadGpsUploadBatches(); loadPendingPlayerGps(); });
   document.getElementById('gmRematch').addEventListener('click', async () => {
     const btn = document.getElementById('gmRematch');
     btn.disabled = true;

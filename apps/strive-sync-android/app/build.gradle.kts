@@ -77,4 +77,7 @@ dependencies {
 
     // Wearable Data Layer (Phone ↔ Watch MessageClient)
     implementation(libs.play.services.wearable)
+
+    // Coil (이미지 로딩 — GPS 스크린샷 미리보기)
+    implementation("io.coil-kt:coil-compose:2.7.0")
 }
