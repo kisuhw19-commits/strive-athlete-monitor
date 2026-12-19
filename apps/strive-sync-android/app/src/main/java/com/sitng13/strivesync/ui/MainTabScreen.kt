@@ -48,7 +48,7 @@ private data class TabItem(val label: String, val icon: ImageVector)
 
 private val tabs = listOf(
     TabItem("HOME", Icons.Filled.Home),
-    TabItem("세션 입력", Icons.Filled.Edit),
+    TabItem("컨디션 입력", Icons.Filled.Edit),
     TabItem("신체", Icons.Filled.Person),
     TabItem("동기화", Icons.Filled.Sync)
 )

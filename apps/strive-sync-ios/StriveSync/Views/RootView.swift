@@ -111,7 +111,7 @@ struct MainTabView: View {
 
             SessionInputView()
                 .tabItem {
-                    Label("세션 입력", systemImage: "square.and.pencil")
+                    Label("컨디션 입력", systemImage: "square.and.pencil")
                 }
 
             BodyCompositionView()
