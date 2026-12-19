@@ -21,6 +21,7 @@ jobs:
             exit 1
           fi
           RESP=$(curl -sS -X POST "$SUPABASE_URL/functions/v1/morning-sync-push" \
+            -H "apikey: $SERVICE_ROLE_KEY" \
             -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
             -H "Content-Type: application/json" \
             -d '{}')
