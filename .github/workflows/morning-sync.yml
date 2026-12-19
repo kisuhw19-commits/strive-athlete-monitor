@@ -14,10 +14,10 @@ jobs:
       - name: Invoke morning-sync-push Edge Function
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: |
           if [ -z "$SUPABASE_URL" ] || [ -z "$SERVICE_ROLE_KEY" ]; then
-            echo "❌ SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY secrets 미설정"
+            echo "❌ SUPABASE_URL / SUPABASE_SERVICE_KEY secrets 미설정"
             exit 1
           fi
           RESP=$(curl -sS -X POST "$SUPABASE_URL/functions/v1/morning-sync-push" \
