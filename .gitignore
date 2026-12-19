@@ -76,3 +76,7 @@ logs/
 apps/*/.bkit/runtime/
 apps/*/.bkit/state/
 apps/*/.bkit/audit/
+
+# Firebase / FCM
+*-firebase-adminsdk-*.json
+firebase-adminsdk-*.json
