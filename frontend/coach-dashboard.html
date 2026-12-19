@@ -3558,6 +3558,7 @@
                   <th style="text-align:center;">날짜</th>
                   <th style="text-align:center;">세션</th>
                   <th style="text-align:center;">소스</th>
+                  <th style="text-align:right;">Dur</th>
                   <th style="text-align:right;">TD</th>
                   <th style="text-align:right;">HSR</th>
                   <th style="text-align:right;">Sprint</th>
@@ -3569,7 +3570,7 @@
                 </tr>
               </thead>
               <tbody id="gmPlayerUploadBody">
-                <tr><td colspan="13" class="gps-table-empty">불러오는 중…</td></tr>
+                <tr><td colspan="14" class="gps-table-empty">불러오는 중…</td></tr>
               </tbody>
             </table>
           </div>
@@ -9177,7 +9178,7 @@
       const items = data?.items || [];
       if (badge) badge.textContent = String(items.length);
       if (items.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="13" class="gps-table-empty">대기 중인 선수 자가 업로드 없음</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="14" class="gps-table-empty">대기 중인 선수 자가 업로드 없음</td></tr>';
         return;
       }
       const fmtNum = (v, d=0) => v == null ? '—' : Number(v).toLocaleString(undefined, { maximumFractionDigits: d });
@@ -9197,6 +9198,7 @@
           <td style="text-align:center;">${escapeHtml(r.date)}</td>
           <td style="text-align:center;">${periodKr}</td>
           <td style="text-align:center; font-size:11px;">${sourceKr}</td>
+          <td style="text-align:right;">${fmtNum(r.duration_min)}</td>
           <td style="text-align:right;">${fmtNum(r.td_m)}</td>
           <td style="text-align:right;">${fmtNum(r.hsr_m)}</td>
           <td style="text-align:right;">${fmtNum(r.sprint_m)}</td>
