@@ -20,7 +20,12 @@ jobs:
             echo "❌ SUPABASE_URL / SUPABASE_SERVICE_KEY secrets 미설정"
             exit 1
           fi
-          RESP=$(curl -sS -X POST "$SUPABASE_URL/functions/v1/morning-sync-push" \
+          # URL 정규화: trailing slash + /rest/v1 subpath 제거 → base URL 복원
+          BASE="${SUPABASE_URL%/}"
+          BASE="${BASE%/rest/v1}"
+          BASE="${BASE%/}"
+          echo "Base URL (sanitized): $BASE"
+          RESP=$(curl -sS -X POST "$BASE/functions/v1/morning-sync-push" \
             -H "apikey: $SERVICE_ROLE_KEY" \
             -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
             -H "Content-Type: application/json" \
