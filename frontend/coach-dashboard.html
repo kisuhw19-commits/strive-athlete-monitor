@@ -8257,22 +8257,13 @@
     }
     if (personals.length) {
       const g = document.createElement('optgroup'); g.label = '🧑 개인';
-      // 전체 개인 선수 묶음
-      if (personals.length >= 1) {
-        const o = document.createElement('option');
-        o.value = `personal_all`;
-        o.textContent = `👥 개인 선수 전체 (${personals.length}명)`;
-        g.appendChild(o);
-      }
-      for (const t of personals) {
-        const p0 = (t.players && t.players[0]) || null;
-        const pid = p0 ? p0.player_id : t.team_id;
-        const pname = p0 ? (p0.display_name || p0.player_id) : t.team_name;
-        const o = document.createElement('option');
-        o.value = `personal:${t.team_id}:${pid}`;
-        o.textContent = pname;
-        g.appendChild(o);
-      }
+      // 개인 선수는 개별 분해하지 않고 "개인 선수 (N명)" 하나로만 노출.
+      // 선수별 상세는 PERSONAL DATA 탭 / 선수 관리 탭에서 접근.
+      const totalCount = personals.reduce((sum, t) => sum + ((t.players && t.players.length) || 1), 0);
+      const o = document.createElement('option');
+      o.value = `personal_all`;
+      o.textContent = `👥 개인 선수 (${totalCount}명)`;
+      g.appendChild(o);
       sel.appendChild(g);
     }
     if (!teams.length && !personals.length) {
