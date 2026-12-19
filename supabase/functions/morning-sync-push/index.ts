@@ -139,29 +139,47 @@ Deno.serve(async (req: Request): Promise<Response> => {
     auth: { persistSession: false },
   });
 
-  // 활성 iOS device_tokens 조회
-  // RLS 우회 (service_role) — 선수 토큰 + 선수명 조인
-  let query = supa.from("device_tokens")
-    .select(`
-      token, device_type, bundle_id,
-      player:players!inner(id, display_name, team_id, pending_approval)
-    `)
+  // 활성 iOS device_tokens — 2단계 쿼리 (FK 없이도 작동)
+  // 1) device_tokens 조회
+  const { data: tokRows, error: tokErr } = await supa
+    .from("device_tokens")
+    .select("token, device_type, bundle_id, player_id")
     .eq("device_type", "ios")
     .not("token", "is", null);
-  if (body.team_id) query = query.eq("player.team_id", body.team_id);
+  if (tokErr) return json({ ok: false, error: "query_failed", message: tokErr.message }, 500);
 
-  const { data: rows, error } = await query;
-  if (error) return json({ ok: false, error: "query_failed", message: error.message }, 500);
+  if (!tokRows || tokRows.length === 0) {
+    return json({ ok: true, sent: 0, failed: 0, message: "no_ios_device_tokens" }, 200);
+  }
 
-  const targets: SendTarget[] = (rows || [])
-    .filter((r: any) => r.player && !r.player.pending_approval)
-    .map((r: any) => ({
-      player_id: r.player.id,
-      display_name: r.player.display_name,
-      token: r.token,
-      device_type: r.device_type,
-      bundle_id: r.bundle_id,
-    }));
+  // 2) 해당 player_id 들로 players 조회
+  const playerIds = Array.from(new Set(tokRows.map((r: any) => r.player_id).filter(Boolean)));
+  let pQuery = supa.from("players")
+    .select("id, display_name, team_id, pending_approval")
+    .in("id", playerIds);
+  if (body.team_id) pQuery = pQuery.eq("team_id", body.team_id);
+
+  const { data: pRows, error: pErr } = await pQuery;
+  if (pErr) return json({ ok: false, error: "query_failed", message: pErr.message }, 500);
+
+  const playerMap = new Map<string, any>();
+  for (const p of (pRows || [])) {
+    if (!p.pending_approval) playerMap.set(p.id, p);
+  }
+
+  const targets: SendTarget[] = tokRows
+    .map((r: any) => {
+      const p = playerMap.get(r.player_id);
+      if (!p) return null;
+      return {
+        player_id: p.id,
+        display_name: p.display_name,
+        token: r.token,
+        device_type: r.device_type,
+        bundle_id: r.bundle_id,
+      };
+    })
+    .filter(Boolean) as SendTarget[];
 
   if (targets.length === 0) {
     return json({ ok: true, sent: 0, failed: 0, message: "no_active_ios_devices" }, 200);
