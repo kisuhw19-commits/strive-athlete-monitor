@@ -3974,18 +3974,20 @@
 
       <table class="gps-table" id="pmTable" data-sortable="true" style="width:100%; table-layout:fixed;">
         <colgroup>
-          <col style="width:7%;" />
-          <col style="width:15%;" />
           <col style="width:6%;" />
           <col style="width:8%;" />
-          <col style="width:18%;" />
-          <col style="width:10%;" />
-          <col style="width:11%;" />
-          <col style="width:25%;" />
+          <col style="width:14%;" />
+          <col style="width:5%;" />
+          <col style="width:7%;" />
+          <col style="width:17%;" />
+          <col style="width:9%;" />
+          <col style="width:12%;" />
+          <col style="width:22%;" />
         </colgroup>
         <thead>
           <tr>
             <th style="text-align:center;">상태</th>
+            <th style="text-align:center;">소집팀</th>
             <th style="text-align:left;">이름</th>
             <th style="text-align:right;">등번호</th>
             <th style="text-align:center;">포지션</th>
@@ -3996,7 +3998,7 @@
           </tr>
         </thead>
         <tbody id="pmTableBody">
-          <tr><td colspan="8" class="gps-table-empty">불러오는 중…</td></tr>
+          <tr><td colspan="9" class="gps-table-empty">불러오는 중…</td></tr>
         </tbody>
       </table>
     </div>
@@ -7199,15 +7201,15 @@
     const tbody = document.getElementById('pmTableBody');
     const sub = document.getElementById('pmSub');
     if (!tbody) return;
-    tbody.innerHTML = '<tr><td colspan="8" class="gps-table-empty">불러오는 중…</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="9" class="gps-table-empty">불러오는 중…</td></tr>';
     try {
-      const teamId = currentLiveTeamId();
-      const data = await liveRpc('get_team_players_full', { p_team_id: teamId });
+      // 선수 관리 탭은 컨텍스트 무관 — 코치가 관리하는 모든 팀 선수 통합
+      const data = await liveRpc('get_team_players_full', { p_team_id: null });
       PM_STATE.players = data.players || [];
       sub.textContent = `전체 ${PM_STATE.players.length}명 · 대기 ${PM_STATE.players.filter((p) => p.pending).length} · 활성 ${PM_STATE.players.filter((p) => !p.pending && p.is_active !== false).length}`;
       renderPlayersManageTable();
     } catch (e) {
-      tbody.innerHTML = `<tr><td colspan="8" class="gps-table-empty" style="color:var(--red-500);">${escapeHtml(e.message)}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="9" class="gps-table-empty" style="color:var(--red-500);">${escapeHtml(e.message)}</td></tr>`;
     }
   }
   function renderPlayersManageTable() {
@@ -7216,10 +7218,11 @@
     const list = PM_STATE.players.filter((p) => {
       if (!q) return true;
       return (p.display_name || '').toLowerCase().includes(q)
-        || (p.origin_team || '').toLowerCase().includes(q);
+        || (p.origin_team || '').toLowerCase().includes(q)
+        || (p.team_id || '').toLowerCase().includes(q);
     });
     if (list.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" class="gps-table-empty">선수 없음</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="9" class="gps-table-empty">선수 없음</td></tr>';
       return;
     }
     tbody.innerHTML = list.map((p) => {
@@ -7239,8 +7242,10 @@
            <span style="color:var(--slate-500);">·</span>
            <button type="button" class="link pm-del-btn" data-pid="${escapeHtml(p.player_id)}" style="font-size:11px; color:var(--red-500);">🗑</button>`;
 
+      const teamLabel = p.team_id === 'personal' ? '개인' : (p.team_id || '—').toUpperCase();
       return `<tr>
         <td style="text-align:center;"><span style="font-size:10.5px; font-weight:600; padding:2px 7px; border-radius:6px; ${badgeStyle}">${badge}</span></td>
+        <td style="text-align:center; font-size:11px; font-weight:600; color:var(--slate-600);">${escapeHtml(teamLabel)}</td>
         <td style="overflow:hidden; text-overflow:ellipsis;"><b>${escapeHtml(p.display_name || '')}</b></td>
         <td style="text-align:right; font-variant-numeric:tabular-nums;">${p.jersey ? '#' + escapeHtml(p.jersey) : '—'}</td>
         <td style="text-align:center;">${escapeHtml(p.position || '—')}</td>
