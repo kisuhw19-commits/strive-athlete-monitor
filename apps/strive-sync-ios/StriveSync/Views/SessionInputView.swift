@@ -1,14 +1,33 @@
-// SessionInputView.swift — 선수 매일 세션 입력 (3가지만, 30초 이내).
-// ① 오전/오후 · ② 운동 강도 1-10 · ③ 특이사항
-// + (선택) GPS 데이터 — 수치 입력 또는 스크린샷 이미지 업로드
+// SessionInputView.swift — 선수 "컨디션 입력" 탭.
+// 상단 토글: [웰니스 입력] / [세션 입력]
+//   · 웰니스: 수면·피로·근육통·스트레스·기분 + 체중 + 특이사항 → submit_my_wellness
+//   · 세션:  오전/오후 · RPE 1-10 · 특이사항 + GPS 선택 → submit_my_daily_input / submit_my_gps_session
 
 import SwiftUI
 import PhotosUI
 
+enum ConditionMode: String, CaseIterable, Identifiable {
+    case wellness = "🌅 웰니스 입력"
+    case session  = "🏃 세션 입력"
+    var id: String { rawValue }
+}
+
 struct SessionInputView: View {
+    @State private var mode: ConditionMode = .wellness
+
+    // 세션
     @State private var period: SessionPeriod? = nil
     @State private var rpe: Int = 0           // 0 = 미선택
     @State private var note: String = ""
+
+    // 웰니스
+    @State private var wSleep: Double = 7.5
+    @State private var wFatigue: Int = 0
+    @State private var wSoreness: Int = 0
+    @State private var wStress: Int = 0
+    @State private var wMood: Int = 0
+    @State private var wWeight: String = ""
+    @State private var wNote: String = ""
 
     @State private var isSubmitting = false
     @State private var submitResult: String?
@@ -42,7 +61,156 @@ struct SessionInputView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 24) {
+                VStack(spacing: 20) {
+                    // 상단 토글 — 웰니스 / 세션
+                    Picker("", selection: $mode) {
+                        ForEach(ConditionMode.allCases) { m in
+                            Text(m.rawValue).tag(m)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(.top, 4)
+
+                    if mode == .wellness {
+                        wellnessForm()
+                    } else {
+                        sessionForm()
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 16)
+            }
+            .background(Color(.systemGroupedBackground))
+            .navigationTitle("컨디션 입력")
+            .alert("저장 완료", isPresented: $showSuccess) {
+                Button("확인") {
+                    if mode == .wellness {
+                        wFatigue = 0; wSoreness = 0; wStress = 0; wMood = 0
+                        wWeight = ""; wNote = ""
+                    } else {
+                        rpe = 0; note = ""; period = nil
+                    }
+                }
+            } message: {
+                Text(mode == .wellness ? "오늘 웰니스가 저장됐어요." : "오늘 세션이 저장됐어요.")
+            }
+        }
+    }
+
+    // MARK: - 웰니스 폼
+
+    @ViewBuilder
+    private func wellnessForm() -> some View {
+        VStack(spacing: 20) {
+            sectionCard(title: "수면 시간 (어제 밤)") {
+                HStack {
+                    Text(String(format: "%.1f h", wSleep))
+                        .font(.title2).fontWeight(.bold)
+                        .frame(minWidth: 80, alignment: .leading)
+                    Slider(value: $wSleep, in: 3...12, step: 0.5)
+                }
+            }
+            sectionCard(title: "피로도 (1 가벼움 → 10 매우 피곤)") { pills($wFatigue, color: .orange) }
+            sectionCard(title: "근육통 (1 없음 → 10 심함)")         { pills($wSoreness, color: .red) }
+            sectionCard(title: "스트레스 (1 낮음 → 10 매우 높음)")   { pills($wStress, color: .purple) }
+            sectionCard(title: "기분 (1 매우 나쁨 → 10 매우 좋음)")  { pills($wMood, color: .green) }
+            sectionCard(title: "체중 (선택 · kg)") {
+                TextField("예: 68.5", text: $wWeight)
+                    .keyboardType(.decimalPad)
+                    .padding(10)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(Color(.systemGray6)))
+            }
+            sectionCard(title: "특이사항 (선택)") {
+                TextField("", text: $wNote,
+                    prompt: Text("몸 상태에 대한 메모").foregroundStyle(.secondary.opacity(0.6)),
+                    axis: .vertical)
+                    .lineLimit(2...5)
+                    .padding(10)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(Color(.systemGray6)))
+            }
+
+            saveButton(label: "✓ 웰니스 저장", enabled: wFatigue > 0 || wSoreness > 0 || wStress > 0 || wMood > 0) {
+                Task { await submitWellness() }
+            }
+            if let r = submitResult, !showSuccess {
+                Text(r).font(.caption)
+                    .foregroundStyle(r.hasPrefix("✓") ? .green : .red)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func pills(_ bind: Binding<Int>, color: Color) -> some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 6) {
+                ForEach(1...5, id: \.self) { n in pill(n, bind: bind, color: color) }
+            }
+            HStack(spacing: 6) {
+                ForEach(6...10, id: \.self) { n in pill(n, bind: bind, color: color) }
+            }
+        }
+    }
+    @ViewBuilder
+    private func pill(_ n: Int, bind: Binding<Int>, color: Color) -> some View {
+        let selected = bind.wrappedValue == n
+        Button {
+            bind.wrappedValue = n
+        } label: {
+            Text("\(n)")
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(selected ? .white : color)
+                .frame(maxWidth: .infinity, minHeight: 42)
+                .background(RoundedRectangle(cornerRadius: 10)
+                    .fill(selected ? color : color.opacity(0.15)))
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private func saveButton(label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                if isSubmitting { ProgressView().tint(.white).padding(.trailing, 4) }
+                Text(isSubmitting ? "저장 중…" : label)
+                    .font(.headline).fontWeight(.bold).foregroundStyle(.white)
+            }
+            .frame(maxWidth: .infinity).padding(.vertical, 14)
+            .background(RoundedRectangle(cornerRadius: 12)
+                .fill(enabled && !isSubmitting ? Color.accentColor : Color.gray.opacity(0.4)))
+        }
+        .disabled(!enabled || isSubmitting)
+    }
+
+    private func submitWellness() async {
+        isSubmitting = true
+        submitResult = nil
+        defer { isSubmitting = false }
+        var input = WellnessInput()
+        input.sleepHours = wSleep
+        if wFatigue > 0  { input.fatigue  = wFatigue }
+        if wSoreness > 0 { input.soreness = wSoreness }
+        if wStress > 0   { input.stress   = wStress }
+        if wMood > 0     { input.mood     = wMood }
+        if let w = Double(wWeight), w > 20 { input.weightKg = w }
+        if !wNote.isEmpty { input.note = wNote }
+        do {
+            let resp = try await WellnessService.shared.submit(input)
+            if resp.ok {
+                submitResult = "✓ 저장됨"
+                showSuccess = true
+            } else {
+                submitResult = "❌ \(resp.error ?? "실패"): \(resp.message ?? "")"
+            }
+        } catch {
+            submitResult = "❌ \(error.localizedDescription)"
+        }
+    }
+
+    // MARK: - 세션 폼 (기존 로직 보존)
+
+    @ViewBuilder
+    private func sessionForm() -> some View {
+        VStack(spacing: 24) {
                     // ──────────── ① 오전 / 오후 ────────────
                     sectionCard(title: "세션 시간대") {
                         HStack(spacing: 12) {
@@ -114,24 +282,8 @@ struct SessionInputView: View {
                                 .foregroundStyle(r.hasPrefix("✓") ? .green : .red)
                         }
                     }
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 16)
-            }
-            .background(Color(.systemGroupedBackground))
-            .navigationTitle("세션 입력")
-            .alert("저장 완료", isPresented: $showSuccess) {
-                Button("확인") {
-                    // 입력 초기화 (다음 세션 입력 대비)
-                    rpe = 0
-                    note = ""
-                    period = nil
-                }
-            } message: {
-                Text("오늘 세션이 저장됐어요.")
-            }
-        }
-    }
+        } // VStack(spacing: 24)
+    } // sessionForm
 
     // MARK: - 카드 컨테이너
 
