@@ -83,19 +83,17 @@ declare
   v_player_team text;
   v_config      jsonb;
 begin
-  select tm.team_id into v_coach_team
-    from public.team_members tm
-   where tm.user_id = v_uid and tm.role = 'coach' limit 1;
-  if v_coach_team is null then
-    return jsonb_build_object('ok', false, 'error', 'not_coach');
-  end if;
-
   select team_id into v_player_team from public.players where id = p_player_id;
   if v_player_team is null then
     return jsonb_build_object('ok', false, 'error', 'player_not_found');
   end if;
-  if v_player_team <> v_coach_team then
-    return jsonb_build_object('ok', false, 'error', 'wrong_team');
+
+  -- 코치 체크: 해당 player.team_id 에 대해 coach 역할이 있어야 함 (여러 팀 관리 지원)
+  if not exists(
+    select 1 from public.team_members
+     where user_id = v_uid and role = 'coach' and team_id = v_player_team
+  ) and coalesce(auth.role() = 'service_role', false) = false then
+    return jsonb_build_object('ok', false, 'error', 'not_coach_for_team');
   end if;
 
   if p_display_name is not null and trim(p_display_name) <> '' then
@@ -225,19 +223,16 @@ declare
   v_player_team text;
   v_config      jsonb;
 begin
-  select tm.team_id into v_coach_team
-    from public.team_members tm
-   where tm.user_id = v_uid and tm.role = 'coach' limit 1;
-  if v_coach_team is null then
-    return jsonb_build_object('ok', false, 'error', 'not_coach');
-  end if;
-
   select team_id into v_player_team from public.players where id = p_player_id;
   if v_player_team is null then
     return jsonb_build_object('ok', false, 'error', 'player_not_found');
   end if;
-  if v_player_team <> v_coach_team then
-    return jsonb_build_object('ok', false, 'error', 'wrong_team');
+
+  if not exists(
+    select 1 from public.team_members
+     where user_id = v_uid and role = 'coach' and team_id = v_player_team
+  ) and coalesce(auth.role() = 'service_role', false) = false then
+    return jsonb_build_object('ok', false, 'error', 'not_coach_for_team');
   end if;
 
   select coalesce(config, '{}'::jsonb) into v_config
