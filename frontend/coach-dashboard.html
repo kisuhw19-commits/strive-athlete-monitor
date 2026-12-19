@@ -10357,7 +10357,16 @@
     const ctx = window.STRIVE_CURRENT_CONTEXT;
     const contexts = window.STRIVE_COACH_CONTEXTS || [];
     if (!ctx) return;
-    const currentCtx = contexts.find((c) => c.team_id === ctx.teamId);
+    // personal_all 가상 컨텍스트: 모든 개인 선수 합침
+    let currentCtx;
+    if (ctx.kind === 'personal_all') {
+      const allPersonalPlayers = contexts
+        .filter((c) => c.is_personal)
+        .flatMap((c) => c.players || []);
+      currentCtx = { team_id: 'personal_all', team_name: '개인 선수', is_personal: true, players: allPersonalPlayers };
+    } else {
+      currentCtx = contexts.find((c) => c.team_id === ctx.teamId);
+    }
     if (!currentCtx) return;
     // 개인 모드 → 그 선수 자동
     if (ctx.kind === 'personal' && ctx.playerId) {
