@@ -1041,6 +1041,10 @@
       <span class="meta"><b>🆕 2026-12-15 ~ 12-19</b> GPS DATA TREND 탭 — 지표별 컬러 (TD 연두·HSR 주황·Sprint 빨강·Max.V 노랑). Y축 라벨 제거 + 호버 툴팁 3줄 (평균/최대/최소). 중간 빈 날짜 x축 자리 유지, 양 끝 바-라벨 중심 정렬 (padL/padR 32px), <code>preserveAspectRatio</code> 제거로 세로 왜곡 해결, 바 폭 48px 상한, 호버 범위 바 폭 안으로 제한 (빈 공간 미반응). 테이블을 차트 영역 (가운데 1fr) 안으로 이동 — 좌/우 사이드바 사이 공백 제거.</span>
     </li>
     <li class="done">
+      <b>Phase U-17 · 컨디션 입력 (웰니스 + 세션) 2-mode + 개인 일정 CRUD ⭐</b>
+      <span class="meta"><b>🆕 2026-12-19</b> 기존 "세션 입력" 탭 → <b>"컨디션 입력"</b> 으로 개명 + 상단 토글 2-mode: <b>🌅 웰니스 입력</b> (수면·피로·근육통·스트레스·기분 + 체중) / <b>🏃 세션 입력</b> (기존 유지). 신규 <code>submit_my_wellness</code> RPC (security invoker, Google Sheets 안 거쳐도 iOS/Android 앱에서 바로 저장). 추가로 <b>개인 선수 일정 CRUD</b> — <code>match_schedule.owner_player_id</code> 컬럼 신설 + <code>submit_my_schedule</code>/<code>update_my_schedule</code>/<code>delete_my_schedule</code>/<code>get_my_week_schedule_editable</code> RPC. iOS: HOME 주간 카드에 날짜 선택 시 "+ 일정 추가" 버튼 → AddScheduleSheet (훈련/경기/휴식/기타 + 시간/장소/메모). iOS Build 30·31 · Android Alpha 6 배포 (웰니스 포함, 개인 일정 CRUD 는 iOS 우선).</span>
+    </li>
+    <li class="done">
       <b>Phase U-16 · 선수 모바일 GPS 자가 업로드 📱</b>
       <span class="meta"><b>🆕 2026-12-19</b> iOS/Android 세션 입력 탭에 "🏃 GPS 데이터 (선택)" 접기 섹션 추가. <b>탭 전환</b>: [수치 입력] / [이미지 업로드]. 수치: TD·HSR·Sprint·ACC·DEC·Max.V 6칸 선수가 직접 입력. 이미지: PhotosPicker(iOS)/GetContent(Android) 로 Catapult/Playertek 스크린샷 선택 → Supabase Storage <code>gps-screenshots</code> bucket 자기 폴더만 업로드 가능 (RLS). 신규 <code>submit_my_gps_session</code> RPC (security invoker, 자기 player_id 고정, <code>payload.gps_sessions[]</code> append — 코치 CSV 와 동일 저장소). 코치 측: GPS 관리 탭에 <b>📱 선수 자가 업로드 대기</b> 섹션 + 썸네일 signed URL 조회 + ✓ 승인 버튼 (<code>coach_verify_player_gps</code> → verified_at 기록). iOS Build 27 · Android Alpha 4 배포.</span>
     </li>

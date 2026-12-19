@@ -13,6 +13,8 @@ struct PlayerScheduleCompactSection: View {
     @State private var isLoading = true
     @State private var errorMessage: String?
     @State private var selectedIdx: Int? = nil
+    @State private var showAddSheet = false
+    @State private var addSheetDate: Date = Date()
 
     var body: some View {
         VStack(spacing: 12) {
@@ -140,10 +142,33 @@ struct PlayerScheduleCompactSection: View {
                     sessionRow(s)
                 }
             }
+
+            // + 일정 추가 버튼
+            Button {
+                addSheetDate = parseDate(day.date) ?? Date()
+                showAddSheet = true
+            } label: {
+                Label("일정 추가", systemImage: "plus.circle.fill")
+                    .font(.caption).fontWeight(.semibold)
+                    .frame(maxWidth: .infinity).padding(.vertical, 8)
+            }
+            .buttonStyle(.bordered)
+            .tint(.accentColor)
+            .padding(.top, 2)
         }
         .padding()
         .background(Color(.tertiarySystemGroupedBackground))
         .cornerRadius(10)
+        .sheet(isPresented: $showAddSheet) {
+            AddScheduleSheet(defaultDate: addSheetDate) {
+                Task { await reload() }
+            }
+        }
+    }
+
+    private func parseDate(_ iso: String) -> Date? {
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.timeZone = TimeZone.current
+        return f.date(from: iso)
     }
 
     @ViewBuilder
