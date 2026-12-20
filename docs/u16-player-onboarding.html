@@ -327,51 +327,59 @@
   </div>
 
   <div class="morning">
-    <h3>🌅 매일 아침 — 모닝 웰니스 (30초)</h3>
+    <h3>🌅 매일 아침 — 웰니스 입력 (30초)</h3>
     <ul>
-      <li>일어나서 <b>코치가 준 웹 링크</b> 접속 (카톡으로 받은 링크)</li>
-      <li>내 이름 선택 → 수면·피로·근육통·스트레스·기분 (각 1-10) + 체중 입력</li>
-      <li>제출 → 결과가 앱 HOME 탭 "웰니스" 섹션에 표시</li>
+      <li>앱 열기 → "<b>컨디션 입력</b>" 탭 → 상단 <b>🌅 웰니스 입력</b> 선택</li>
+      <li>수면 시간 + 피로·근육통·스트레스·기분 (각 1~10) + 체중 입력</li>
+      <li>저장 → HOME / 코치 대시보드에 바로 반영</li>
     </ul>
   </div>
 
   <div class="daily">
-    <h3>🏃 매일 저녁 — 자각도 입력 (30초)</h3>
+    <h3>🏃 훈련/경기 후 — 세션 입력 (30초~1분)</h3>
     <ul>
       <li>훈련/경기 끝나고 10분 내에 앱 열기</li>
-      <li>"<b>세션 입력</b>" 탭 → 오전/오후 선택 → <b>RPE 1~10</b> 선택</li>
-      <li>통증 있으면 특이사항에 짧게 기입 ("오른쪽 햄스트링 약간 땡김" 등)</li>
+      <li>"<b>컨디션 입력</b>" 탭 → 상단 <b>🏃 세션 입력</b> 선택</li>
+      <li><b>오전/오후</b> 선택 → <b>RPE 1~10</b> 선택 → (선택) 특이사항 기입</li>
       <li>저장 → 끝</li>
+      <li style="color:#065F46; margin-top:4px;">📱 <b>(선택) GPS 데이터</b>: 하단 접기 섹션 펼쳐서 수치 직접 입력 또는 Catapult/Playertek 스크린샷 업로드</li>
     </ul>
   </div>
 
   <div class="auto">
-    <h3>⌚ 워치가 있다면 (iOS / Android 공통)</h3>
+    <h3>⌚ 워치 데이터 — 완전 자동 (iOS / Android 공통)</h3>
     <ul>
-      <li>HRV (심박변이도) — 수면 중 측정</li>
-      <li>안정시 심박수 (RHR)</li>
-      <li>수면 시간 · 품질</li>
+      <li>HRV (심박변이도) · 안정시 심박수 (RHR) · 수면 시간</li>
+      <li><b>매일 아침 07:30 서버가 폰을 자동으로 깨워</b> 전날 데이터 수집</li>
+      <li>선수는 아무것도 할 필요 없음 (워치만 차고 자면 끝)</li>
     </ul>
     <div style="font-size:11.5px; color:#1D4ED8; margin-top:8px;">
-      ⏱ 폰이 자동으로 백그라운드 수집. iOS 는 <b>HealthKit</b>, Android 는 <b>Health Connect</b> 경유.
+      ⏱ iOS: <b>HealthKit</b> · Android: <b>Health Connect</b> 경유. 코치가 09-10시 대시보드 확인 시 데이터 완비.
     </div>
   </div>
 
   <h2>📊 HOME 탭에서 보이는 것</h2>
   <ul style="font-size:12.5px; line-height:1.6; padding-left:20px; margin:0 0 12px; color:var(--ink);">
-    <li><b>이번 주 일정</b>: 월~일 카드 (훈련 · 경기 · 휴식)</li>
+    <li><b>이번 주 일정</b>: 월~일 카드 (훈련 · 경기 · 휴식). 개인 선수는 날짜 선택 시 "+ 일정 추가" 가능 (iOS)</li>
     <li><b>운동 (GPS·RPE)</b>: 거리·HSR·스프린트·최고속도·Player Load + RPE·sRPE 추이 차트</li>
     <li><b>웰니스 (모닝)</b>: 총점·체중·수면·피로·통증·스트레스·기분 추이</li>
     <li><b>웨어러블 (HRV·RHR·수면)</b>: 워치 자동 수집 (워치 없으면 비어있음)</li>
-    <li><b>통증 기록 30일</b></li>
+  </ul>
+
+  <h2>⚖️ 체성분은 "신체" 탭</h2>
+  <ul style="font-size:12.5px; line-height:1.6; padding-left:20px; margin:0 0 12px; color:var(--ink);">
+    <li>체중·신장·체지방·골격근량 측정했을 때만 (매일 아님)</li>
+    <li>신체 탭 → 수치 입력 → 저장. 최근 20건 추세 자동 표시</li>
   </ul>
 
   <div class="warn-box">
-    <b>⚠️ 반드시 지킬 것</b><br/>
-    • 워치 사용 시 <b>잠잘 때도 차고 자기</b> (샤워·충전 빼고 24시간)<br/>
-    • iOS: 설정 → Health → "KFA_MU16" 권한 끊지 않기<br/>
-    • Android: 설정 → 앱 → KFA_MU16 → Health Connect 권한 유지<br/>
-    • 매일 아침 웰니스 + 저녁 RPE 꼭 입력
+    <b>⚠️ 반드시 지킬 것 (필독)</b><br/>
+    ① 🔔 <b>알림 권한 "허용"</b> — 아침 자동 동기화에 필수 (알림은 안 뜨지만 토큰 필요)<br/>
+    ② 💗 건강 데이터 권한 <b>모두 허용</b> — iOS 건강/Android Health Connect<br/>
+    ③ 🚫 <b>앱을 강제 종료하지 마세요</b> — 홈 버튼으로 나가서 백그라운드로만 유지. 앱 스위처에서 위로 쓸어올려 지우면 자동 동기화 끊김<br/>
+    ④ 🔋 <b>Android</b>: 설정 → 앱 → KFA_MU16 → 배터리 → <b>"제한 없음"</b> (삼성은 "최적화되지 않은 앱"에 추가)<br/>
+    ⑤ ⌚ 워치 <b>잠잘 때도 차고</b> 자기 (샤워·충전 빼고 24시간)<br/>
+    ⑥ 매일 아침 <b>웰니스</b> + 훈련 후 <b>세션 입력</b> 꼭 (워치 데이터는 자동이지만 주관적 컨디션은 본인만 알 수 있음)
   </div>
 
   <div class="foot">
