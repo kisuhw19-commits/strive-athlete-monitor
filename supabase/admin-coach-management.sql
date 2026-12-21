@@ -426,6 +426,159 @@ revoke all on function public.admin_delete_team(text) from public, anon;
 grant execute on function public.admin_delete_team(text) to authenticated, service_role;
 
 -- =========================================================================
+-- 10b) admin_team_detail — 구단 상세 (코치 + 선수 전체)
+-- =========================================================================
+drop function if exists public.admin_team_detail(text);
+
+create function public.admin_team_detail(p_team_id text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, auth
+stable
+as $$
+declare v_result jsonb;
+begin
+  if not public.is_admin() then
+    return jsonb_build_object('ok', false, 'error', 'forbidden');
+  end if;
+
+  select jsonb_build_object(
+    'ok', true,
+    'team', (
+      select jsonb_build_object(
+        'team_id', t.team_id,
+        'team_name', t.team_name,
+        'is_personal', coalesce(t.is_personal, false),
+        'brand_name', t.brand_name,
+        'logo_url', t.logo_url,
+        'primary_color', t.primary_color
+      )
+      from public.teams t where t.team_id = p_team_id
+    ),
+    'coaches', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'user_id', tm.user_id,
+        'email', u.email,
+        'added_at', tm.created_at
+      ) order by tm.created_at)
+      from public.team_members tm
+      join auth.users u on u.id = tm.user_id
+      where tm.team_id = p_team_id and tm.role = 'coach'
+    ), '[]'::jsonb),
+    'pending_coaches', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'user_id', p.user_id,
+        'email', u.email,
+        'display_name', p.display_name,
+        'requested_at', p.requested_at
+      ) order by p.requested_at)
+      from public.coach_members_pending p
+      join auth.users u on u.id = p.user_id
+      where p.team_id = p_team_id and p.approved_at is null
+    ), '[]'::jsonb),
+    'players', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'player_id', p.id,
+        'display_name', p.display_name,
+        'position', p.position,
+        'birthdate', p.birthdate,
+        'pending', coalesce(p.pending_approval, false),
+        'jersey', pc.config->>'jersey',
+        'origin_team', pc.config->>'origin_team',
+        'user_email', u.email
+      ) order by coalesce(p.pending_approval, false) desc, p.display_name)
+      from public.players p
+      left join public.player_configs pc on pc.player_id = p.id
+      left join public.team_members tm on tm.player_id = p.id and tm.role = 'player'
+      left join auth.users u on u.id = tm.user_id
+      where p.team_id = p_team_id
+    ), '[]'::jsonb)
+  ) into v_result;
+
+  return v_result;
+end;
+$$;
+grant execute on function public.admin_team_detail(text) to authenticated;
+alter function public.admin_team_detail(text) owner to postgres;
+
+-- =========================================================================
+-- 10c) admin_update_team — 구단 정보 수정
+-- =========================================================================
+drop function if exists public.admin_update_team(text, text, text, text, text);
+
+create function public.admin_update_team(
+  p_team_id       text,
+  p_team_name     text default null,
+  p_brand_name    text default null,
+  p_logo_url      text default null,
+  p_primary_color text default null
+)
+returns jsonb
+language plpgsql security definer set search_path = public volatile
+as $$
+begin
+  if not public.is_admin() then
+    return jsonb_build_object('ok', false, 'error', 'forbidden');
+  end if;
+  update public.teams
+     set team_name     = coalesce(nullif(trim(p_team_name), ''), team_name),
+         brand_name    = coalesce(nullif(trim(p_brand_name), ''), brand_name),
+         logo_url      = coalesce(nullif(trim(p_logo_url), ''), logo_url),
+         primary_color = coalesce(nullif(trim(p_primary_color), ''), primary_color)
+   where team_id = p_team_id;
+  return jsonb_build_object('ok', true, 'team_id', p_team_id);
+end;
+$$;
+grant execute on function public.admin_update_team(text, text, text, text, text) to authenticated;
+alter function public.admin_update_team(text, text, text, text, text) owner to postgres;
+
+-- =========================================================================
+-- 10d) admin_remove_coach — 코치 제거 (팀에서 분리, 계정은 유지)
+-- =========================================================================
+drop function if exists public.admin_remove_coach(uuid, text);
+
+create function public.admin_remove_coach(p_user_id uuid, p_team_id text)
+returns jsonb
+language plpgsql security definer set search_path = public volatile
+as $$
+begin
+  if not public.is_admin() then
+    return jsonb_build_object('ok', false, 'error', 'forbidden');
+  end if;
+  delete from public.team_members
+   where user_id = p_user_id and team_id = p_team_id and role = 'coach';
+  delete from public.coach_members_pending
+   where user_id = p_user_id and team_id = p_team_id;
+  return jsonb_build_object('ok', true);
+end;
+$$;
+grant execute on function public.admin_remove_coach(uuid, text) to authenticated;
+alter function public.admin_remove_coach(uuid, text) owner to postgres;
+
+-- =========================================================================
+-- 10e) admin_delete_player — 선수 완전 삭제 (player + daily_inputs 등 cascade)
+-- =========================================================================
+drop function if exists public.admin_delete_player(text);
+
+create function public.admin_delete_player(p_player_id text)
+returns jsonb
+language plpgsql security definer set search_path = public volatile
+as $$
+begin
+  if not public.is_admin() then
+    return jsonb_build_object('ok', false, 'error', 'forbidden');
+  end if;
+  delete from public.team_members    where player_id = p_player_id;
+  delete from public.player_configs  where player_id = p_player_id;
+  delete from public.players         where id = p_player_id;  -- cascade로 daily_inputs 등
+  return jsonb_build_object('ok', true, 'player_id', p_player_id);
+end;
+$$;
+grant execute on function public.admin_delete_player(text) to authenticated;
+alter function public.admin_delete_player(text) owner to postgres;
+
+-- =========================================================================
 -- 11) 함수 owner → postgres (RLS bypass)
 -- =========================================================================
 alter function public.is_admin()                                           owner to postgres;

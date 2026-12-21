@@ -115,6 +115,53 @@
   </div>
 </div>
 
+<!-- 구단 상세 모달 -->
+<div id="teamModal" class="hidden" style="position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:999; display:flex; align-items:center; justify-content:center; padding:20px;">
+  <div style="background:#14161C; border:1px solid #272B35; border-radius:14px; max-width:900px; width:100%; max-height:90vh; overflow-y:auto;">
+    <div style="padding:20px 24px; border-bottom:1px solid #272B35; display:flex; align-items:center; justify-content:space-between;">
+      <h2 id="tmTitle" style="margin:0; font-size:17px;">구단 상세</h2>
+      <button onclick="closeTeamModal()" style="background:transparent; border:0; color:#A3A9B6; font-size:22px; cursor:pointer;">×</button>
+    </div>
+    <div style="padding:20px 24px;">
+      <!-- 구단 정보 편집 -->
+      <h3 style="font-size:13px; color:#A3A9B6; margin:0 0 10px; text-transform:uppercase;">🏟 구단 정보</h3>
+      <div class="form-row"><label>팀 이름</label><input id="tmTeamName" /></div>
+      <div class="form-row"><label>브랜드명</label><input id="tmBrandName" /></div>
+      <div class="form-row"><label>로고 URL</label><input id="tmLogoUrl" placeholder="또는 파일 업로드로 교체" /></div>
+      <div class="form-row"><label>로고 교체</label><input id="tmLogoFile" type="file" accept="image/*" style="padding:5px;" /></div>
+      <div class="form-row"><label>하이라이트 색</label><input id="tmColor" type="color" /></div>
+      <div class="form-row"><label></label><button class="btn btn-primary" onclick="saveTeamInfo()">💾 구단 정보 저장</button></div>
+      <div id="tmSaveMsg"></div>
+
+      <hr style="border:0; border-top:1px solid #272B35; margin:20px 0;" />
+
+      <!-- 코치 리스트 -->
+      <h3 style="font-size:13px; color:#A3A9B6; margin:0 0 10px; text-transform:uppercase;">🧑‍🏫 코치 <span id="tmCoachCount" style="color:#C6F432;">0</span></h3>
+      <table>
+        <thead><tr><th>이메일</th><th>등록 시각</th><th>액션</th></tr></thead>
+        <tbody id="tmCoachBody"><tr><td colspan="3" class="empty">—</td></tr></tbody>
+      </table>
+
+      <div id="tmPendingBlock" style="margin-top:12px; display:none;">
+        <h3 style="font-size:12px; color:#F5A524; margin:0 0 8px;">⏳ 승인 대기 <span id="tmPendingCount">0</span></h3>
+        <table>
+          <thead><tr><th>이름</th><th>이메일</th><th>신청 시각</th><th>액션</th></tr></thead>
+          <tbody id="tmPendingBody"></tbody>
+        </table>
+      </div>
+
+      <hr style="border:0; border-top:1px solid #272B35; margin:20px 0;" />
+
+      <!-- 선수 리스트 -->
+      <h3 style="font-size:13px; color:#A3A9B6; margin:0 0 10px; text-transform:uppercase;">👥 선수 <span id="tmPlayerCount" style="color:#C6F432;">0</span></h3>
+      <table>
+        <thead><tr><th>상태</th><th>이름</th><th>번호</th><th>포지션</th><th>원 소속</th><th>이메일</th><th>액션</th></tr></thead>
+        <tbody id="tmPlayerBody"><tr><td colspan="7" class="empty">—</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
 <!-- 관리자 대시보드 -->
 <div id="adminScreen" class="hidden">
   <header>
@@ -345,11 +392,10 @@ async function loadTeams() {
         <td style="text-align:center;">${t.player_code_count}</td>
         <td style="text-align:center;">${t.coach_code_count}</td>
         <td><span class="color-chip" style="background:${t.primary_color || '#C6F432'};"></span><code style="color:var(--sub); background:transparent;">${t.primary_color || '—'}</code></td>
-        <td style="text-align:center;">${
-          isProtected
-            ? '<span style="color:var(--mute); font-size:11px;">기본 팀</span>'
-            : `<button class="btn btn-danger btn-small" onclick="deleteTeam('${t.team_id}', '${(t.brand_name || t.team_name).replace(/'/g, '\\\'')}', ${t.player_count})">🗑 삭제</button>`
-        }</td>
+        <td style="text-align:center; white-space:nowrap;">
+          <button class="btn btn-secondary btn-small" onclick="openTeamDetail('${t.team_id}')">📋 상세</button>
+          ${isProtected ? '' : `<button class="btn btn-danger btn-small" style="margin-left:4px;" onclick="deleteTeam('${t.team_id}', '${(t.brand_name || t.team_name).replace(/'/g, '\\\'')}', ${t.player_count})">🗑</button>`}
+        </td>
       </tr>
     `;
     }).join('');
@@ -383,6 +429,133 @@ async function loadPendingCoaches() {
     body.innerHTML = `<tr><td colspan="5" class="empty" style="color:var(--red);">${e.message}</td></tr>`;
   }
 }
+
+// ───── 구단 상세 모달 ─────
+let currentTeamId = null;
+window.openTeamDetail = async (teamId) => {
+  currentTeamId = teamId;
+  qs('teamModal').classList.remove('hidden');
+  await loadTeamDetail(teamId);
+};
+window.closeTeamModal = () => {
+  qs('teamModal').classList.add('hidden');
+  currentTeamId = null;
+};
+
+async function loadTeamDetail(teamId) {
+  try {
+    const data = await rpc('admin_team_detail', { p_team_id: teamId });
+    const t = data.team || {};
+    qs('tmTitle').textContent = `📋 ${t.brand_name || t.team_name || teamId}`;
+    qs('tmTeamName').value = t.team_name || '';
+    qs('tmBrandName').value = t.brand_name || '';
+    qs('tmLogoUrl').value = t.logo_url || '';
+    qs('tmColor').value = t.primary_color || '#C6F432';
+    qs('tmLogoFile').value = '';
+    qs('tmSaveMsg').innerHTML = '';
+
+    const coaches = data.coaches || [];
+    qs('tmCoachCount').textContent = coaches.length;
+    qs('tmCoachBody').innerHTML = coaches.length === 0
+      ? '<tr><td colspan="3" class="empty">등록된 코치 없음</td></tr>'
+      : coaches.map((c) => `<tr>
+          <td>${c.email || '—'}</td>
+          <td style="color:var(--mute); font-size:11.5px;">${c.added_at ? new Date(c.added_at).toLocaleDateString('ko-KR') : '—'}</td>
+          <td><button class="btn btn-danger btn-small" onclick="removeCoach('${c.user_id}', '${c.email}')">🗑 제거</button></td>
+        </tr>`).join('');
+
+    const pending = data.pending_coaches || [];
+    if (pending.length > 0) {
+      qs('tmPendingBlock').style.display = 'block';
+      qs('tmPendingCount').textContent = pending.length;
+      qs('tmPendingBody').innerHTML = pending.map((p) => `<tr>
+          <td>${p.display_name || '—'}</td>
+          <td>${p.email}</td>
+          <td style="color:var(--mute); font-size:11.5px;">${new Date(p.requested_at).toLocaleString('ko-KR', { hour12: false })}</td>
+          <td>
+            <button class="btn btn-primary btn-small" onclick="approveCoachFromModal('${p.user_id}', true)">✓ 승인</button>
+            <button class="btn btn-danger btn-small" onclick="approveCoachFromModal('${p.user_id}', false)">✗ 거절</button>
+          </td>
+        </tr>`).join('');
+    } else {
+      qs('tmPendingBlock').style.display = 'none';
+    }
+
+    const players = data.players || [];
+    qs('tmPlayerCount').textContent = players.length;
+    qs('tmPlayerBody').innerHTML = players.length === 0
+      ? '<tr><td colspan="7" class="empty">등록된 선수 없음</td></tr>'
+      : players.map((p) => {
+          const badge = p.pending
+            ? '<span style="color:#F5A524; font-weight:600; font-size:11px;">⏳ 대기</span>'
+            : '<span style="color:#34D399; font-weight:600; font-size:11px;">● 활성</span>';
+          return `<tr>
+            <td style="text-align:center;">${badge}</td>
+            <td><b>${p.display_name || '—'}</b></td>
+            <td style="text-align:right;">${p.jersey ? '#' + p.jersey : '—'}</td>
+            <td style="text-align:center;">${p.position || '—'}</td>
+            <td style="color:var(--sub); font-size:11.5px;">${p.origin_team || '—'}</td>
+            <td style="color:var(--mute); font-size:11.5px;">${p.user_email || '—'}</td>
+            <td><button class="btn btn-danger btn-small" onclick="deletePlayer('${p.player_id}', '${(p.display_name || '').replace(/'/g, '\\\'')}')">🗑 삭제</button></td>
+          </tr>`;
+        }).join('');
+  } catch (e) {
+    qs('tmSaveMsg').innerHTML = `<div class="msg err">❌ ${e.message}</div>`;
+  }
+}
+
+window.saveTeamInfo = async () => {
+  if (!currentTeamId) return;
+  const msg = qs('tmSaveMsg');
+  const file = qs('tmLogoFile').files[0];
+  try {
+    let logoUrl = qs('tmLogoUrl').value.trim();
+    if (file) {
+      const path = `${currentTeamId}.${file.name.split('.').pop()}`;
+      const up = await sb.storage.from('team-logos').upload(path, file, { upsert: true });
+      if (up.error) throw new Error('로고 업로드: ' + up.error.message);
+      const { data: pu } = sb.storage.from('team-logos').getPublicUrl(path);
+      logoUrl = pu.publicUrl + '?t=' + Date.now();   // 캐시 우회
+    }
+    await rpc('admin_update_team', {
+      p_team_id: currentTeamId,
+      p_team_name: qs('tmTeamName').value.trim() || null,
+      p_brand_name: qs('tmBrandName').value.trim() || null,
+      p_logo_url: logoUrl || null,
+      p_primary_color: qs('tmColor').value,
+    });
+    showMsg(msg, '✓ 저장됨', 'ok');
+    await loadTeamDetail(currentTeamId);
+    loadTeams();
+  } catch (e) { showMsg(msg, '❌ ' + e.message, 'err'); }
+};
+
+window.removeCoach = async (userId, email) => {
+  if (!confirm(`"${email}" 코치를 이 팀에서 제거할까요?\n(계정 자체는 유지되고 team_members 매핑만 삭제)`)) return;
+  try {
+    await rpc('admin_remove_coach', { p_user_id: userId, p_team_id: currentTeamId });
+    await loadTeamDetail(currentTeamId);
+    loadTeams();
+  } catch (e) { alert('실패: ' + e.message); }
+};
+
+window.deletePlayer = async (playerId, name) => {
+  if (!confirm(`"${name}" (${playerId}) 선수를 완전 삭제할까요?\n daily_inputs 등 모든 데이터 함께 삭제됩니다.`)) return;
+  try {
+    await rpc('admin_delete_player', { p_player_id: playerId });
+    await loadTeamDetail(currentTeamId);
+    loadTeams();
+  } catch (e) { alert('실패: ' + e.message); }
+};
+
+window.approveCoachFromModal = async (userId, approve) => {
+  try {
+    await rpc('admin_approve_coach', { p_user_id: userId, p_approve: approve });
+    await loadTeamDetail(currentTeamId);
+    loadTeams();
+    loadPendingCoaches();
+  } catch (e) { alert('실패: ' + e.message); }
+};
 
 window.deleteTeam = async (teamId, teamName, playerCount) => {
   const warn = playerCount > 0
