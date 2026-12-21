@@ -200,7 +200,7 @@
           </div>
         </div>
       </div>
-      <div class="form-row" style="margin-top:14px;"><label></label><button class="btn btn-primary" onclick="saveTeamInfo()">💾 구단 정보 저장</button></div>
+      <div class="form-row" style="margin-top:14px;"><label></label><button class="btn btn-primary" id="tmSaveBtn" type="button">💾 구단 정보 저장</button></div>
       <div id="tmSaveMsg"></div>
 
       <hr style="border:0; border-top:1px solid #272B35; margin:20px 0;" />
@@ -447,6 +447,19 @@ function bindPreviewInputs() {
     const el = qs(id); if (el) el.addEventListener('input', updateTmPreview);
   });
   const tmFile = qs('tmLogoFile'); if (tmFile) tmFile.addEventListener('change', updateTmPreview);
+  // 구단 정보 저장 버튼 — inline onclick 대신 안전하게 바인딩
+  const tmSave = qs('tmSaveBtn');
+  if (tmSave && !tmSave._bound) {
+    tmSave.addEventListener('click', () => window.saveTeamInfo && window.saveTeamInfo());
+    tmSave._bound = true;
+  }
+  // 모달 닫기 × 버튼도 동일 처리 (안전)
+  const tmClose = document.querySelector('#teamModal button[onclick="closeTeamModal()"]');
+  if (tmClose && !tmClose._bound) {
+    tmClose.onclick = null;
+    tmClose.addEventListener('click', () => window.closeTeamModal && window.closeTeamModal());
+    tmClose._bound = true;
+  }
 }
 
 async function rpc(fn, body) {
