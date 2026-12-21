@@ -39,7 +39,7 @@ as $$
 declare
   v_player_id text;
   v_team_id   text;
-  v_new_id    bigint;
+  v_new_id    text;
 begin
   select tm.player_id, tm.team_id into v_player_id, v_team_id
     from public.team_members tm
@@ -91,10 +91,10 @@ grant execute on function public.submit_my_schedule(date, text, text, time, int,
 -- =========================================================================
 -- 2) update_my_schedule
 -- =========================================================================
-drop function if exists public.update_my_schedule(bigint, text, date, text, time, int, text, text, text);
+drop function if exists public.update_my_schedule(text, text, date, text, time, int, text, text, text);
 
 create function public.update_my_schedule(
-  p_id           bigint,
+  p_id           text,
   p_kind         text,              -- 'match' | 'training' | 'rest' | 'other'
   p_date         date default null,
   p_title        text default null,
@@ -123,7 +123,7 @@ begin
   end if;
 
   if p_kind = 'match' then
-    select owner_player_id into v_owner from public.match_schedule where id = p_id;
+    select owner_player_id into v_owner from public.match_schedule where id::text = p_id;
     if v_owner is null then
       return jsonb_build_object('ok', false, 'error', 'team_match_not_owned');
     end if;
@@ -136,10 +136,10 @@ begin
       opponent     = coalesce(p_opponent, p_title, opponent),
       venue        = coalesce(p_location, venue),
       notes        = coalesce(p_note, notes)
-    where id = p_id;
+    where id::text = p_id;
     return jsonb_build_object('ok', true, 'kind', 'match', 'id', p_id);
   else
-    select player_id into v_owner from public.training_plan where id = p_id;
+    select player_id into v_owner from public.training_plan where id::text = p_id;
     if v_owner is null or v_owner <> v_player_id then
       return jsonb_build_object('ok', false, 'error', 'not_owner');
     end if;
@@ -156,7 +156,7 @@ begin
         )), ''),
         description
       )
-    where id = p_id;
+    where id::text = p_id;
     return jsonb_build_object('ok', true, 'kind', p_kind, 'id', p_id);
   end if;
 exception
@@ -165,17 +165,17 @@ exception
 end;
 $$;
 
-revoke all on function public.update_my_schedule(bigint, text, date, text, time, int, text, text, text) from public, anon;
-grant execute on function public.update_my_schedule(bigint, text, date, text, time, int, text, text, text)
+revoke all on function public.update_my_schedule(text, text, date, text, time, int, text, text, text) from public, anon;
+grant execute on function public.update_my_schedule(text, text, date, text, time, int, text, text, text)
   to authenticated, service_role;
 
 -- =========================================================================
 -- 3) delete_my_schedule
 -- =========================================================================
-drop function if exists public.delete_my_schedule(bigint, text);
+drop function if exists public.delete_my_schedule(text, text);
 
 create function public.delete_my_schedule(
-  p_id   bigint,
+  p_id   text,
   p_kind text   -- 'match' | 'training' | 'rest' | 'other'
 )
 returns jsonb
@@ -197,25 +197,25 @@ begin
   end if;
 
   if p_kind = 'match' then
-    select owner_player_id into v_owner from public.match_schedule where id = p_id;
+    select owner_player_id into v_owner from public.match_schedule where id::text = p_id;
     if v_owner is null or v_owner <> v_player_id then
       return jsonb_build_object('ok', false, 'error', 'not_owner');
     end if;
-    delete from public.match_schedule where id = p_id;
+    delete from public.match_schedule where id::text = p_id;
   else
-    select player_id into v_owner from public.training_plan where id = p_id;
+    select player_id into v_owner from public.training_plan where id::text = p_id;
     if v_owner is null or v_owner <> v_player_id then
       return jsonb_build_object('ok', false, 'error', 'not_owner');
     end if;
-    delete from public.training_plan where id = p_id;
+    delete from public.training_plan where id::text = p_id;
   end if;
 
   return jsonb_build_object('ok', true);
 end;
 $$;
 
-revoke all on function public.delete_my_schedule(bigint, text) from public, anon;
-grant execute on function public.delete_my_schedule(bigint, text)
+revoke all on function public.delete_my_schedule(text, text) from public, anon;
+grant execute on function public.delete_my_schedule(text, text)
   to authenticated, service_role;
 
 -- =========================================================================

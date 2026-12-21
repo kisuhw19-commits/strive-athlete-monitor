@@ -62,14 +62,14 @@ final class ScheduleService {
     }
 
     @discardableResult
-    func update(id: Int64, _ input: ScheduleInput) async throws -> Bool {
+    func update(id: String, _ input: ScheduleInput) async throws -> Bool {
         var body = inputToBody(input)
         body["p_id"] = id
         return try await call(rpc: "update_my_schedule", body: body)
     }
 
     @discardableResult
-    func delete(id: Int64, kind: ScheduleKind) async throws -> Bool {
+    func delete(id: String, kind: ScheduleKind) async throws -> Bool {
         try await call(rpc: "delete_my_schedule", body: ["p_id": id, "p_kind": kind.rawValue])
     }
 
