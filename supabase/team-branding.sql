@@ -43,6 +43,14 @@ begin
   end if;
 
   with my_teams as (
+    -- 관리자 (kisuhw19@gmail.com) 는 전체 팀 접근
+    select t.team_id
+      from public.teams t
+     where (
+       select (u.email = 'kisuhw19@gmail.com')
+         from auth.users u where u.id = v_uid
+     )
+    union
     select distinct tm.team_id
       from public.team_members tm
      where tm.user_id = v_uid and tm.role = 'coach'

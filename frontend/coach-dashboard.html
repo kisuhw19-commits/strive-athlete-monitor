@@ -13812,14 +13812,17 @@
     window.STRIVE_COACH_CONTEXTS = contexts;
     populateContextDropdown(contexts);
     if (contexts.length > 0) {
-      const first = contexts[0];
+      // URL ?team=xxx 파라미터 우선 (admin 바로가기 플로우)
+      const urlTeam = new URLSearchParams(location.search).get('team');
+      let target = urlTeam ? contexts.find((c) => c.team_id === urlTeam) : null;
+      if (!target) target = contexts[0];
       const sel = document.getElementById('contextSelect');
       let val;
-      if (!first.is_personal) {
-        val = `team:${first.team_id}`;
+      if (!target.is_personal) {
+        val = `team:${target.team_id}`;
       } else {
-        const pid = (first.players && first.players[0] && first.players[0].player_id) || first.team_id;
-        val = `personal:${first.team_id}:${pid}`;
+        const pid = (target.players && target.players[0] && target.players[0].player_id) || target.team_id;
+        val = `personal:${target.team_id}:${pid}`;
       }
       sel.value = val;
       applyContextSelection(val);
