@@ -624,11 +624,15 @@ async function loadPendingCoaches() {
 let currentTeamId = null;
 window.openTeamDetail = async (teamId) => {
   currentTeamId = teamId;
-  qs('teamModal').classList.remove('hidden');
+  const modal = qs('teamModal');
+  modal.dataset.teamId = teamId;   // dataset 에도 저장 (scope-safe)
+  modal.classList.remove('hidden');
   await loadTeamDetail(teamId);
 };
 window.closeTeamModal = () => {
-  qs('teamModal').classList.add('hidden');
+  const modal = qs('teamModal');
+  modal.classList.add('hidden');
+  modal.dataset.teamId = '';
   currentTeamId = null;
 };
 
@@ -698,20 +702,22 @@ async function loadTeamDetail(teamId) {
 }
 
 window.saveTeamInfo = async () => {
-  if (!currentTeamId) return;
+  // scope-safe: dataset 우선, 그다음 currentTeamId
+  const teamId = qs('teamModal').dataset.teamId || currentTeamId;
+  if (!teamId) { alert('teamId 를 찾을 수 없습니다. 모달을 다시 열어주세요.'); return; }
   const msg = qs('tmSaveMsg');
   const file = qs('tmLogoFile').files[0];
   try {
     let logoUrl = qs('tmLogoUrl').value.trim();
     if (file) {
-      const path = `${currentTeamId}.${file.name.split('.').pop()}`;
+      const path = `${teamId}.${file.name.split('.').pop()}`;
       const up = await sb.storage.from('team-logos').upload(path, file, { upsert: true });
       if (up.error) throw new Error('로고 업로드: ' + up.error.message);
       const { data: pu } = sb.storage.from('team-logos').getPublicUrl(path);
       logoUrl = pu.publicUrl + '?t=' + Date.now();   // 캐시 우회
     }
     await rpc('admin_update_team', {
-      p_team_id: currentTeamId,
+      p_team_id: teamId,
       p_team_name: qs('tmTeamName').value.trim() || null,
       p_brand_name: qs('tmBrandName').value.trim() || null,
       p_logo_url: logoUrl || null,
@@ -720,33 +726,41 @@ window.saveTeamInfo = async () => {
       p_topbar_color: qs('tmTopbarColor').value,
     });
     showMsg(msg, '✓ 저장됨', 'ok');
-    await loadTeamDetail(currentTeamId);
+    await loadTeamDetail(teamId);
     loadTeams();
   } catch (e) { showMsg(msg, '❌ ' + e.message, 'err'); }
 };
 
+function _currentTeamId() {
+  return qs('teamModal').dataset.teamId || currentTeamId || null;
+}
+
 window.removeCoach = async (userId, email) => {
+  const tid = _currentTeamId();
+  if (!tid) { alert('teamId 를 찾을 수 없습니다.'); return; }
   if (!confirm(`"${email}" 코치를 이 팀에서 제거할까요?\n(계정 자체는 유지되고 team_members 매핑만 삭제)`)) return;
   try {
-    await rpc('admin_remove_coach', { p_user_id: userId, p_team_id: currentTeamId });
-    await loadTeamDetail(currentTeamId);
+    await rpc('admin_remove_coach', { p_user_id: userId, p_team_id: tid });
+    await loadTeamDetail(tid);
     loadTeams();
   } catch (e) { alert('실패: ' + e.message); }
 };
 
 window.deletePlayer = async (playerId, name) => {
+  const tid = _currentTeamId();
   if (!confirm(`"${name}" (${playerId}) 선수를 완전 삭제할까요?\n daily_inputs 등 모든 데이터 함께 삭제됩니다.`)) return;
   try {
     await rpc('admin_delete_player', { p_player_id: playerId });
-    await loadTeamDetail(currentTeamId);
+    if (tid) await loadTeamDetail(tid);
     loadTeams();
   } catch (e) { alert('실패: ' + e.message); }
 };
 
 window.approveCoachFromModal = async (userId, approve) => {
+  const tid = _currentTeamId();
   try {
     await rpc('admin_approve_coach', { p_user_id: userId, p_approve: approve });
-    await loadTeamDetail(currentTeamId);
+    if (tid) await loadTeamDetail(tid);
     loadTeams();
     loadPendingCoaches();
   } catch (e) { alert('실패: ' + e.message); }
