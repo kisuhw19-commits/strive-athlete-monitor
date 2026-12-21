@@ -82,20 +82,18 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
 
   try {
-    // ───── 1) microlink 로 스크린샷 + og:image 동시 추출
+    // ───── 1) microlink 로 스크린샷 + og:image 동시 추출 (무료 tier — 기본 파라미터만)
     const mlQs = new URLSearchParams({
       url: targetUrl.toString(),
       screenshot: "true",
       meta: "true",
-      "viewport.width": "1366",
-      "viewport.height": "768",
-      waitUntil: "networkidle0",
     });
     const mlResp = await fetch(`${MICROLINK_URL}/?${mlQs.toString()}`, {
       headers: { Accept: "application/json" },
     });
     if (!mlResp.ok) {
-      return json({ ok: false, error: "screenshot_failed", message: `microlink HTTP ${mlResp.status}` }, 502, h);
+      const body = await mlResp.text().catch(() => "");
+      return json({ ok: false, error: "screenshot_failed", message: `microlink HTTP ${mlResp.status}: ${body.slice(0, 200)}` }, 502, h);
     }
     const ml = await mlResp.json();
     const shotUrl = ml?.data?.screenshot?.url;
