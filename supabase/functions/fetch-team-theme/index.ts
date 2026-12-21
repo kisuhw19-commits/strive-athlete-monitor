@@ -118,24 +118,36 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const mediaType = imgResp.headers.get("content-type")?.split(";")[0] || "image/png";
 
     // ───── 3) Claude Vision 호출
-    const prompt = `이 스포츠 구단 홈페이지 스크린샷을 분석해서 코치 대시보드 테마에 쓸 7개 영역 색상을 뽑아줘.
+    const prompt = `이 스포츠 구단 홈페이지 스크린샷을 보고 아래 지침대로 11-slot 테마를 만들어줘.
 
-출력 포맷 — JSON 하나만, 다른 글자 없이:
+## 1단계 — 구단의 공식 컬러 3개 파악
+- **primary**: 가장 많이 쓰이고 구단의 아이덴티티를 대표하는 메인 컬러 (로고/유니폼 베이스)
+- **secondary**: 보조로 자주 쓰이는 컬러
+- **tertiary**: 강조/포인트로 쓰이는 컬러 (경계선·버튼·하이라이트에 자주 등장)
+
+## 2단계 — 역할 배분 원칙
+- **page_bg** = primary (본문 전체를 구단 메인 컬러로 채움 — 가장 넓은 면적)
+- **card_bg** = primary 보다 살짝 어둡거나 밝은 톤 (카드가 배경에서 자연스럽게 구분되도록)
+- **topbar_bg** = secondary (상단 토픠에 보조 컬러)
+- **topbar_border**, **brand_bar**, **section_bar**, **active_tab**, **player_accent**, **button_bg** = tertiary 중심 (포인트·강조)
+  · 단조로움 피하기 위해 일부는 secondary 와 tertiary 섞어도 됨
+- **topbar_text** = topbar_bg 대비 가독성 확보 (어두운 배경 → 밝은 글자 #F2F4F7 or 흰색, 밝은 배경 → 어두운 글자 #0F172A)
+- **body_text** = card_bg/page_bg 대비 가독성 확보 (같은 규칙)
+
+## 출력 포맷 — JSON 하나만, 주석/설명 없이
 {
-  "topbar_bg":      "#RRGGBB",  // 상단 네비게이션 배경
-  "topbar_border":  "#RRGGBB",  // 상단 네비 아래 경계선/강조선
-  "brand_bar":      "#RRGGBB",  // 로고/브랜드명 주변 포인트
-  "section_bar":    "#RRGGBB",  // 섹션 헤더 포인트 (주 title 색)
-  "active_tab":     "#RRGGBB",  // 활성 메뉴 하이라이트
-  "player_accent":  "#RRGGBB",  // 주요 강조색 (버튼 테두리/링크 등)
-  "button_bg":      "#RRGGBB",  // CTA 버튼 배경
-  "page_bg":        "#RRGGBB",  // 본문 전체 배경
-  "card_bg":        "#RRGGBB",  // 카드/섹션 블록 배경
-  "topbar_text":    "#RRGGBB",  // 탑바 글자 (topbar_bg 대비 가독성)
-  "body_text":      "#RRGGBB"   // 본문/카드 글자 (page_bg·card_bg 대비 가독성)
-}
-
-구단의 아이덴티티 (주 색상 + 보조 색상) 를 반영하되, 어두운 배경에서도 가독성 유지되는 조합으로.`;
+  "topbar_bg":      "#RRGGBB",
+  "topbar_border":  "#RRGGBB",
+  "brand_bar":      "#RRGGBB",
+  "section_bar":    "#RRGGBB",
+  "active_tab":     "#RRGGBB",
+  "player_accent":  "#RRGGBB",
+  "button_bg":      "#RRGGBB",
+  "page_bg":        "#RRGGBB",
+  "card_bg":        "#RRGGBB",
+  "topbar_text":    "#RRGGBB",
+  "body_text":      "#RRGGBB"
+}`;
 
     const aResp = await fetch(ANTHROPIC_URL, {
       method: "POST",
