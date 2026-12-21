@@ -29,8 +29,15 @@ grant execute on function public.is_admin() to authenticated, service_role;
 -- 2) team_invite_codes 확장
 -- =========================================================================
 alter table public.team_invite_codes add column if not exists role text not null default 'player';
-alter table public.team_invite_codes add constraint team_invite_codes_role_chk
-  check (role in ('player', 'coach')) not valid;
+-- constraint 중복 방지 (이미 있으면 skip)
+do $$ begin
+  if not exists (
+    select 1 from pg_constraint where conname = 'team_invite_codes_role_chk'
+  ) then
+    alter table public.team_invite_codes add constraint team_invite_codes_role_chk
+      check (role in ('player', 'coach')) not valid;
+  end if;
+end $$;
 
 -- =========================================================================
 -- 3) coach_users (승인 대기 코치 추적용 보조 테이블)
