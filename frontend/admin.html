@@ -623,6 +623,7 @@ async function loadPendingCoaches() {
 // ───── 구단 상세 모달 ─────
 let currentTeamId = null;
 window.openTeamDetail = async (teamId) => {
+  console.log('[openTeamDetail] called with teamId =', teamId);
   currentTeamId = teamId;
   const modal = qs('teamModal');
   modal.dataset.teamId = teamId;   // dataset 에도 저장 (scope-safe)
