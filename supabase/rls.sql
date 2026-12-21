@@ -16,6 +16,11 @@ create or replace function public.current_user_is_coach_of(_team_id text)
 returns boolean language sql security definer stable as $$
   select
     coalesce(auth.role() = 'service_role', false)
+    -- 관리자 (kisuhw19@gmail.com) 는 전체 팀 coach 권한
+    or exists(
+      select 1 from auth.users u
+      where u.id = auth.uid() and lower(u.email) = 'kisuhw19@gmail.com'
+    )
     or exists(
       select 1 from public.team_members
       where user_id = auth.uid() and team_id = _team_id and role = 'coach'

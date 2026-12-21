@@ -8508,15 +8508,17 @@
     return { r, g, b, lum, onColor };
   }
 
-  // 팀별 브랜딩 — 3색 테마 (page bg + topbar + accent) 전면 적용
+  // 팀별 브랜딩 — 다크 테마 유지, topbar + accent 만 교체
+  // (배경 전체를 바꾸면 카드 레이아웃이 깨져서 사용자가 당황함 — 안전하게 접근)
   function applyTeamBranding(teamId) {
     const contexts = window.STRIVE_COACH_CONTEXTS || [];
     const ctx = teamId ? contexts.find((c) => c.team_id === teamId) : null;
     const brandName = ctx?.brand_name || ctx?.team_name || 'SH PERFORMANCE LAB';
     const logoUrl = ctx?.logo_url || 'sh-logo.png';
     const primary = ctx?.primary_color || '#C6F432';
-    const bgPage = ctx?.background_color || '#0A0B0F';
     const bgTopbar = ctx?.topbar_color || '#14161C';
+    // background_color 는 topbar 아래 좁은 띠(그라데이션) 로만 사용 — page 전체 배경은 그대로 다크 유지
+    const accent2 = ctx?.background_color;
 
     // 상단 로고 + 텍스트
     const logoImg = document.querySelector('.brand .logo img');
@@ -8524,31 +8526,21 @@
     const nameEl = document.querySelector('.brand .name');
     if (nameEl) nameEl.innerHTML = `${brandName} <span class="subtitle">(코치 대시보드)</span>`;
 
-    // CSS 변수 동적 설정 — accent + page + topbar + 글자 대비 자동
     const p = colorMeta(primary);
-    const bg = colorMeta(bgPage);
     const tb = colorMeta(bgTopbar);
-    // 카드는 배경과 반대 명도 (어두운 배경 → 화이트 카드)
-    const cardBg = bg.lum < 0.5 ? '#FFFFFF' : '#14161C';
-    const cardOn = bg.lum < 0.5 ? '#0F172A' : '#F2F4F7';
-    const cardBorder = bg.lum < 0.5 ? '#E2E8F0' : 'rgba(255,255,255,0.08)';
 
     const root = document.documentElement.style;
     root.setProperty('--team-primary', primary);
     root.setProperty('--team-primary-rgb', `${p.r}, ${p.g}, ${p.b}`);
     root.setProperty('--team-primary-soft', `rgba(${p.r}, ${p.g}, ${p.b}, 0.14)`);
     root.setProperty('--team-primary-on', p.onColor);
-    root.setProperty('--bg-page', bgPage);
-    root.setProperty('--bg-page-grad', 'none');   // 그라데이션 off (단색 유지)
-    root.setProperty('--bg-elevated', bgTopbar);
-    root.setProperty('--bg-card', cardBg);
-    root.setProperty('--team-on-page', bg.onColor);
+    root.setProperty('--bg-elevated', bgTopbar);                   // topbar
     root.setProperty('--team-on-topbar', tb.onColor);
-    root.setProperty('--team-on-card', cardOn);
-    root.setProperty('--team-card-border', cardBorder);
-
-    // body 클래스 — light-card 모드면 CSS 가 slate 체계를 다크 글자로 override
-    document.body.classList.toggle('theme-light-card', bg.lum < 0.5 && !!ctx?.background_color);
+    root.setProperty('--team-accent2', accent2 || primary);        // 부가 띠 색
+    // page 배경 복원 (이전 세션에서 다른 팀 설정이 남아있을 수 있어 명시적 초기화)
+    root.removeProperty('--bg-page');
+    root.removeProperty('--bg-card');
+    document.body.classList.remove('theme-light-card');
 
     document.title = `${brandName} · 코치 대시보드`;
   }
