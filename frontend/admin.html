@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>SH PERFORMANCE LAB · 관리자 통합 운영</title>
+<link rel="icon" type="image/png" sizes="32x32" href="./favicon.png" />
+<link rel="apple-touch-icon" href="./sh-logo.png" />
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.46.1/dist/umd/supabase.min.js"></script>
+<style>
+  :root {
+    --bg-page: #0A0B0F;
+    --bg-card: #14161C;
+    --bg-elev: #1C1F27;
+    --border: #272B35;
+    --text:   #F2F4F7;
+    --sub:    #A3A9B6;
+    --mute:   #7C8392;
+    --blue:   #6E95FF;
+    --volt:   #C6F432;
+    --amber:  #F5A524;
+    --red:    #FF5C5C;
+    --green:  #34D399;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Pretendard', Arial, sans-serif;
+    background: var(--bg-page); color: var(--text);
+    min-height: 100vh;
+  }
+  header {
+    display: flex; align-items: center; gap: 12px;
+    padding: 16px 24px; border-bottom: 1px solid var(--border);
+    background: var(--bg-card);
+  }
+  header .logo img { width: 32px; height: 32px; border-radius: 6px; display: block; }
+  header h1 { font-size: 16px; margin: 0; }
+  header h1 .accent { color: var(--volt); margin-left: 6px; font-size: 11px; font-weight: 600; padding: 2px 8px; background: #1F2A0B; border-radius: 999px; }
+  header .user { margin-left: auto; font-size: 12px; color: var(--sub); }
+  header .user b { color: var(--text); }
+  header button { background: transparent; border: 1px solid var(--border); color: var(--sub); padding: 6px 12px; border-radius: 6px; font-size: 12px; cursor: pointer; }
+  header button:hover { color: var(--text); border-color: var(--volt); }
+
+  main { max-width: 1400px; margin: 0 auto; padding: 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+
+  .card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 20px;
+  }
+  .card.full { grid-column: 1 / -1; }
+  .card h2 { font-size: 15px; margin: 0 0 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; }
+  .card h2 .count { background: var(--volt); color: #0A0B0F; padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+
+  .form-row { display: grid; grid-template-columns: 120px 1fr; gap: 12px; align-items: center; margin-bottom: 10px; }
+  .form-row label { color: var(--sub); font-size: 13px; }
+  .form-row input, .form-row select {
+    width: 100%; padding: 8px 10px; background: var(--bg-elev); color: var(--text);
+    border: 1px solid var(--border); border-radius: 6px; font-size: 13px;
+  }
+  .form-row input:focus, .form-row select:focus { outline: none; border-color: var(--volt); }
+
+  .btn {
+    padding: 10px 16px; border-radius: 8px; border: 0; cursor: pointer;
+    font-size: 13px; font-weight: 700;
+  }
+  .btn-primary { background: var(--volt); color: #0A0B0F; }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-secondary { background: var(--bg-elev); color: var(--text); border: 1px solid var(--border); }
+  .btn-danger { background: transparent; color: var(--red); border: 1px solid var(--red); }
+  .btn-small { padding: 4px 10px; font-size: 11px; font-weight: 600; }
+  .btn-link { background: transparent; color: var(--blue); border: 0; cursor: pointer; font-size: 12px; padding: 0; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table th { text-align: left; padding: 8px 10px; color: var(--sub); font-weight: 600; border-bottom: 1px solid var(--border); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+  table td { padding: 10px; border-bottom: 1px solid var(--border); color: var(--text); }
+  table tr:last-child td { border-bottom: 0; }
+  code { background: var(--bg-elev); padding: 2px 6px; border-radius: 4px; color: var(--volt); font-family: 'SF Mono', Menlo, monospace; font-size: 11.5px; }
+  .color-chip { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: middle; margin-right: 6px; border: 1px solid var(--border); }
+  .logo-thumb { width: 28px; height: 28px; border-radius: 4px; vertical-align: middle; margin-right: 6px; object-fit: cover; }
+
+  .msg { margin-top: 10px; font-size: 12.5px; padding: 8px 10px; border-radius: 6px; }
+  .msg.ok  { background: rgba(52,211,153,0.12); color: var(--green); }
+  .msg.err { background: rgba(255,92,92,0.12); color: var(--red); }
+
+  .hidden { display: none; }
+  .empty { padding: 24px; text-align: center; color: var(--mute); font-size: 13px; }
+
+  /* 로그인 화면 */
+  #loginScreen {
+    display: none; min-height: 100vh;
+    align-items: center; justify-content: center;
+    background: var(--bg-page);
+  }
+  #loginScreen.active { display: flex; }
+  #loginScreen .box {
+    background: var(--bg-card); border: 1px solid var(--border);
+    padding: 32px; border-radius: 14px; width: 360px;
+  }
+  #loginScreen h1 { font-size: 18px; margin: 0 0 20px; }
+  #loginScreen .err { color: var(--red); font-size: 12px; margin-top: 8px; }
+</style>
+</head>
+<body>
+
+<!-- 로그인 화면 -->
+<div id="loginScreen">
+  <div class="box">
+    <h1>🔐 관리자 로그인</h1>
+    <div class="form-row"><label>이메일</label><input id="liEmail" type="email" placeholder="kisuhw19@gmail.com" /></div>
+    <div class="form-row"><label>비밀번호</label><input id="liPw" type="password" /></div>
+    <button class="btn btn-primary" style="width:100%; margin-top:8px;" id="liBtn">로그인</button>
+    <div class="err" id="liErr"></div>
+  </div>
+</div>
+
+<!-- 관리자 대시보드 -->
+<div id="adminScreen" class="hidden">
+  <header>
+    <div class="logo"><img src="sh-logo.png" alt="SH" /></div>
+    <h1>SH PERFORMANCE LAB <span class="accent">ADMIN</span></h1>
+    <div class="user">관리자: <b id="userEmail">—</b></div>
+    <button id="btnLogout">로그아웃</button>
+  </header>
+
+  <main>
+    <!-- 신규 구단 추가 -->
+    <section class="card">
+      <h2>➕ 신규 구단 추가</h2>
+      <div class="form-row"><label>팀 ID (slug)</label><input id="ctTeamId" placeholder="예: fc-oo (소문자·하이픈)" /></div>
+      <div class="form-row"><label>팀 이름</label><input id="ctTeamName" placeholder="예: FC OO" /></div>
+      <div class="form-row"><label>브랜드명</label><input id="ctBrandName" placeholder="대시보드 상단 표시 (비우면 팀 이름)" /></div>
+      <div class="form-row"><label>로고 이미지</label><input id="ctLogoFile" type="file" accept="image/*" style="padding:5px;" /></div>
+      <div class="form-row"><label>하이라이트 색</label><input id="ctColor" type="color" value="#C6F432" /></div>
+      <div class="form-row"><label></label>
+        <button class="btn btn-primary" id="ctBtn">신규 구단 생성</button>
+      </div>
+      <div id="ctMsg"></div>
+    </section>
+
+    <!-- 코치 초대 코드 발급 -->
+    <section class="card">
+      <h2>🎟 코치 초대 코드 발급</h2>
+      <div class="form-row"><label>팀 선택</label><select id="ccTeamSelect"></select></div>
+      <div class="form-row"><label>코드 (선택)</label><input id="ccCode" placeholder="비우면 자동 — COACH-XXX-XXXX" /></div>
+      <div class="form-row"><label>메모</label><input id="ccLabel" placeholder="예: 2027 FC OO 수석코치" /></div>
+      <div class="form-row"><label>최대 사용 수</label><input id="ccMax" type="number" value="3" min="1" /></div>
+      <div class="form-row"><label></label>
+        <button class="btn btn-primary" id="ccBtn">코치 코드 발급</button>
+      </div>
+      <div id="ccMsg"></div>
+    </section>
+
+    <!-- 승인 대기 코치 -->
+    <section class="card full">
+      <h2>🙋 승인 대기 코치 <span class="count" id="pcCount">0</span></h2>
+      <table>
+        <thead><tr><th>신청 시각</th><th>이메일</th><th>이름</th><th>구단</th><th>액션</th></tr></thead>
+        <tbody id="pcBody"><tr><td colspan="5" class="empty">불러오는 중…</td></tr></tbody>
+      </table>
+    </section>
+
+    <!-- 전체 구단 -->
+    <section class="card full">
+      <h2>🏟 전체 구단 운영 현황</h2>
+      <table>
+        <thead><tr><th>로고</th><th>팀 이름</th><th>ID</th><th>선수</th><th>코치</th><th>선수코드</th><th>코치코드</th><th>컬러</th></tr></thead>
+        <tbody id="teamBody"><tr><td colspan="8" class="empty">불러오는 중…</td></tr></tbody>
+      </table>
+    </section>
+  </main>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://zxmminqdsmyoafpudtqr.supabase.co';
+const SUPABASE_ANON = 'sb_publishable__KqWDcJ_3-PIhwHIm6OzHg_9R2Fb6O5';
+const ADMIN_EMAIL = 'kisuhw19@gmail.com';
+
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON, { auth: { persistSession: true, autoRefreshToken: true } });
+
+function qs(id) { return document.getElementById(id); }
+function showMsg(el, text, kind) { el.innerHTML = `<div class="msg ${kind}">${text}</div>`; setTimeout(() => { el.innerHTML = ''; }, 5000); }
+
+// 세션 체크
+(async function init() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (session && session.user.email?.toLowerCase() === ADMIN_EMAIL) {
+    showAdmin(session.user.email);
+  } else {
+    qs('loginScreen').classList.add('active');
+    qs('adminScreen').classList.add('hidden');
+  }
+})();
+
+// 로그인
+qs('liBtn').addEventListener('click', async () => {
+  const email = qs('liEmail').value.trim();
+  const pw = qs('liPw').value;
+  const err = qs('liErr');
+  err.textContent = '';
+  const { data, error } = await sb.auth.signInWithPassword({ email, password: pw });
+  if (error) { err.textContent = error.message; return; }
+  if (data.user.email?.toLowerCase() !== ADMIN_EMAIL) {
+    err.textContent = '관리자 계정 아님 (kisuhw19@gmail.com 필요)';
+    await sb.auth.signOut();
+    return;
+  }
+  showAdmin(data.user.email);
+});
+
+qs('btnLogout').addEventListener('click', async () => {
+  await sb.auth.signOut();
+  location.reload();
+});
+
+function showAdmin(email) {
+  qs('userEmail').textContent = email;
+  qs('loginScreen').classList.remove('active');
+  qs('adminScreen').classList.remove('hidden');
+  loadTeams();
+  loadPendingCoaches();
+}
+
+async function rpc(fn, body) {
+  const { data, error } = await sb.rpc(fn, body || {});
+  if (error) throw new Error(error.message);
+  if (data && data.ok === false) throw new Error(data.error + (data.message ? ': ' + data.message : ''));
+  return data;
+}
+
+// 구단 생성
+qs('ctBtn').addEventListener('click', async () => {
+  const teamId = qs('ctTeamId').value.trim().toLowerCase();
+  const teamName = qs('ctTeamName').value.trim();
+  const brand = qs('ctBrandName').value.trim();
+  const color = qs('ctColor').value;
+  const file = qs('ctLogoFile').files[0];
+  const msg = qs('ctMsg');
+  if (!teamId || !teamName) { showMsg(msg, '팀 ID / 이름 필수', 'err'); return; }
+  qs('ctBtn').disabled = true;
+  try {
+    let logoUrl = null;
+    if (file) {
+      const path = `${teamId}.${file.name.split('.').pop()}`;
+      const up = await sb.storage.from('team-logos').upload(path, file, { upsert: true });
+      if (up.error) throw new Error('로고 업로드: ' + up.error.message);
+      const { data: pu } = sb.storage.from('team-logos').getPublicUrl(path);
+      logoUrl = pu.publicUrl;
+    }
+    await rpc('admin_create_team', {
+      p_team_id: teamId, p_team_name: teamName,
+      p_brand_name: brand || null, p_logo_url: logoUrl, p_primary_color: color, p_is_personal: false,
+    });
+    showMsg(msg, `✓ 생성됨: ${teamId}`, 'ok');
+    qs('ctTeamId').value = ''; qs('ctTeamName').value = ''; qs('ctBrandName').value = ''; qs('ctLogoFile').value = '';
+    loadTeams();
+  } catch (e) {
+    showMsg(msg, '❌ ' + e.message, 'err');
+  } finally { qs('ctBtn').disabled = false; }
+});
+
+// 코치 초대 코드 발급
+qs('ccBtn').addEventListener('click', async () => {
+  const teamId = qs('ccTeamSelect').value;
+  const code = qs('ccCode').value.trim() || null;
+  const label = qs('ccLabel').value.trim() || null;
+  const max = parseInt(qs('ccMax').value, 10) || 3;
+  const msg = qs('ccMsg');
+  try {
+    const r = await rpc('admin_issue_coach_code', { p_team_id: teamId, p_code: code, p_label: label, p_max_uses: max });
+    const url = `${location.origin}${location.pathname.replace(/[^/]*$/, '')}coach-join.html#code=${r.code}`;
+    showMsg(msg, `✓ 발급: <code>${r.code}</code> · 코치에게 공유: <a href="${url}" target="_blank" style="color:var(--blue);">${url}</a>`, 'ok');
+    qs('ccCode').value = ''; qs('ccLabel').value = '';
+    loadTeams();
+  } catch (e) {
+    showMsg(msg, '❌ ' + e.message, 'err');
+  }
+});
+
+// 전체 구단 로드
+async function loadTeams() {
+  const body = qs('teamBody');
+  const sel = qs('ccTeamSelect');
+  try {
+    const data = await rpc('admin_list_teams');
+    const teams = data.teams || [];
+    if (teams.length === 0) { body.innerHTML = '<tr><td colspan="8" class="empty">구단 없음</td></tr>'; return; }
+    body.innerHTML = teams.map((t) => `
+      <tr>
+        <td>${t.logo_url ? `<img class="logo-thumb" src="${t.logo_url}" alt="" />` : '—'}</td>
+        <td><b>${t.brand_name || t.team_name}</b>${t.is_personal ? ' <span style="color:var(--mute); font-size:11px;">(개인)</span>' : ''}</td>
+        <td><code>${t.team_id}</code></td>
+        <td style="text-align:center;">${t.player_count}</td>
+        <td style="text-align:center;">${t.coach_count}</td>
+        <td style="text-align:center;">${t.player_code_count}</td>
+        <td style="text-align:center;">${t.coach_code_count}</td>
+        <td><span class="color-chip" style="background:${t.primary_color || '#C6F432'};"></span><code style="color:var(--sub); background:transparent;">${t.primary_color || '—'}</code></td>
+      </tr>
+    `).join('');
+    sel.innerHTML = teams.filter((t) => !t.is_personal).map((t) => `<option value="${t.team_id}">${t.brand_name || t.team_name} (${t.team_id})</option>`).join('');
+  } catch (e) {
+    body.innerHTML = `<tr><td colspan="8" class="empty" style="color:var(--red);">${e.message}</td></tr>`;
+  }
+}
+
+// 승인 대기 코치
+async function loadPendingCoaches() {
+  const body = qs('pcBody');
+  try {
+    const data = await rpc('admin_list_pending_coaches');
+    const items = data.items || [];
+    qs('pcCount').textContent = items.length;
+    if (items.length === 0) { body.innerHTML = '<tr><td colspan="5" class="empty">승인 대기 없음</td></tr>'; return; }
+    body.innerHTML = items.map((i) => `
+      <tr>
+        <td style="color:var(--mute); font-size:11.5px;">${new Date(i.requested_at).toLocaleString('ko-KR', { hour12: false })}</td>
+        <td>${i.email}</td>
+        <td>${i.display_name || '—'}</td>
+        <td>${i.team_name || i.team_id}</td>
+        <td>
+          <button class="btn btn-primary btn-small" onclick="approveCoach('${i.user_id}', true)">✓ 승인</button>
+          <button class="btn btn-danger btn-small" onclick="approveCoach('${i.user_id}', false)">✗ 거절</button>
+        </td>
+      </tr>
+    `).join('');
+  } catch (e) {
+    body.innerHTML = `<tr><td colspan="5" class="empty" style="color:var(--red);">${e.message}</td></tr>`;
+  }
+}
+
+window.approveCoach = async (userId, approve) => {
+  if (!approve && !confirm('거절하시겠습니까? (승인 대기 큐에서 제거)')) return;
+  try {
+    await rpc('admin_approve_coach', { p_user_id: userId, p_approve: approve });
+    loadPendingCoaches();
+    loadTeams();
+  } catch (e) { alert('실패: ' + e.message); }
+};
+</script>
+
+</body>
+</html>

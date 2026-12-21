@@ -135,12 +135,19 @@ begin
     return jsonb_build_object('ok', false, 'error', 'empty_code');
   end if;
 
-  select * into v_row
+  -- security definer 이므로 RLS bypass. 명시적으로 함수 owner 권한으로 조회.
+  select code, team_id, is_active, expires_at, uses_count, max_uses, coalesce(role, 'player') as role
+    into v_row
     from public.team_invite_codes
-   where code = v_code and is_active = true;
+   where upper(code) = v_code
+     and coalesce(is_active, true) = true;
 
   if not found then
-    return jsonb_build_object('ok', false, 'error', 'invalid_code');
+    return jsonb_build_object('ok', false, 'error', 'invalid_code', 'debug_code', v_code);
+  end if;
+  -- 선수 가입 흐름에서 코치 코드 입력 차단 (코치 코드는 /join-coach.html 에서만 사용)
+  if v_row.role != 'player' then
+    return jsonb_build_object('ok', false, 'error', 'coach_code_not_allowed');
   end if;
 
   if v_row.expires_at is not null and v_row.expires_at < now() then

@@ -1,0 +1,332 @@
+-- Strive Athlete Monitor — 관리자 통합 운영 (신규 구단 추가 + 코치 가입/승인)
+--
+-- 코드 모델:
+--   team_invite_codes.role = 'player' (기본) or 'coach'
+--     player 코드 → 선수 가입 (기존)
+--     coach  코드 → 코치 가입 (승인 대기 → 관리자 승인)
+--
+-- 관리자 = kisuhw19@gmail.com (하드코딩)
+--
+-- 적용: Supabase SQL Editor → 전체 실행 (idempotent)
+
+-- =========================================================================
+-- 1) 공통: 관리자 체크
+-- =========================================================================
+create or replace function public.is_admin()
+returns boolean
+language sql
+security definer
+stable
+as $$
+  select exists(
+    select 1 from auth.users
+    where id = auth.uid() and lower(email) = 'kisuhw19@gmail.com'
+  );
+$$;
+grant execute on function public.is_admin() to authenticated, service_role;
+
+-- =========================================================================
+-- 2) team_invite_codes 확장
+-- =========================================================================
+alter table public.team_invite_codes add column if not exists role text not null default 'player';
+alter table public.team_invite_codes add constraint team_invite_codes_role_chk
+  check (role in ('player', 'coach')) not valid;
+
+-- =========================================================================
+-- 3) coach_users (승인 대기 코치 추적용 보조 테이블)
+--    이미 team_members 에 coach role 로 들어가지만 "승인 대기" 상태 표시 필요
+-- =========================================================================
+create table if not exists public.coach_members_pending (
+  user_id      uuid primary key references auth.users(id) on delete cascade,
+  team_id      text not null references public.teams(team_id) on delete cascade,
+  display_name text,
+  requested_at timestamptz not null default now(),
+  approved_at  timestamptz,
+  approved_by  uuid references auth.users(id)
+);
+
+-- =========================================================================
+-- 4) coach_self_register — 코치 자가가입 (가입 코드 검증 + pending 저장)
+-- =========================================================================
+drop function if exists public.coach_self_register(text, text);
+
+create function public.coach_self_register(
+  p_code         text,
+  p_display_name text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+volatile
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_row record;
+begin
+  if v_uid is null then
+    return jsonb_build_object('ok', false, 'error', 'not_authenticated');
+  end if;
+
+  select * into v_row
+    from public.team_invite_codes
+   where upper(code) = upper(trim(p_code)) and is_active = true;
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'invalid_code');
+  end if;
+  if v_row.role != 'coach' then
+    return jsonb_build_object('ok', false, 'error', 'not_coach_code');
+  end if;
+  if v_row.expires_at is not null and v_row.expires_at < now() then
+    return jsonb_build_object('ok', false, 'error', 'expired_code');
+  end if;
+  if v_row.max_uses is not null and v_row.uses_count >= v_row.max_uses then
+    return jsonb_build_object('ok', false, 'error', 'code_exhausted');
+  end if;
+
+  -- 승인 대기 큐에 추가
+  insert into public.coach_members_pending (user_id, team_id, display_name)
+  values (v_uid, v_row.team_id, p_display_name)
+  on conflict (user_id) do update set team_id = excluded.team_id, display_name = excluded.display_name;
+
+  -- 코드 사용 횟수 증가
+  update public.team_invite_codes
+     set uses_count = uses_count + 1
+   where code = v_row.code;
+
+  return jsonb_build_object('ok', true, 'team_id', v_row.team_id);
+end;
+$$;
+grant execute on function public.coach_self_register(text, text) to authenticated;
+
+-- =========================================================================
+-- 5) admin_list_pending_coaches — 관리자용 승인 대기 목록
+-- =========================================================================
+drop function if exists public.admin_list_pending_coaches();
+
+create function public.admin_list_pending_coaches()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, auth
+stable
+as $$
+declare v_result jsonb;
+begin
+  if not public.is_admin() then
+    return jsonb_build_object('ok', false, 'error', 'forbidden');
+  end if;
+
+  select jsonb_build_object(
+    'ok', true,
+    'items', coalesce(jsonb_agg(
+      jsonb_build_object(
+        'user_id', p.user_id,
+        'email', u.email,
+        'display_name', p.display_name,
+        'team_id', p.team_id,
+        'team_name', t.team_name,
+        'requested_at', p.requested_at
+      ) order by p.requested_at desc
+    ), '[]'::jsonb)
+  ) into v_result
+  from public.coach_members_pending p
+  join auth.users u on u.id = p.user_id
+  left join public.teams t on t.team_id = p.team_id
+  where p.approved_at is null;
+
+  return v_result;
+end;
+$$;
+grant execute on function public.admin_list_pending_coaches() to authenticated;
+
+-- =========================================================================
+-- 6) admin_approve_coach — 승인 → team_members 에 coach role 추가
+-- =========================================================================
+drop function if exists public.admin_approve_coach(uuid, boolean);
+
+create function public.admin_approve_coach(p_user_id uuid, p_approve boolean default true)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+volatile
+as $$
+declare v_team text;
+begin
+  if not public.is_admin() then
+    return jsonb_build_object('ok', false, 'error', 'forbidden');
+  end if;
+
+  select team_id into v_team from public.coach_members_pending where user_id = p_user_id;
+  if v_team is null then
+    return jsonb_build_object('ok', false, 'error', 'not_pending');
+  end if;
+
+  if p_approve then
+    insert into public.team_members (user_id, team_id, role)
+    values (p_user_id, v_team, 'coach')
+    on conflict do nothing;
+    update public.coach_members_pending
+       set approved_at = now(), approved_by = auth.uid()
+     where user_id = p_user_id;
+    return jsonb_build_object('ok', true, 'approved', true, 'team_id', v_team);
+  else
+    delete from public.coach_members_pending where user_id = p_user_id;
+    return jsonb_build_object('ok', true, 'approved', false);
+  end if;
+end;
+$$;
+grant execute on function public.admin_approve_coach(uuid, boolean) to authenticated;
+
+-- =========================================================================
+-- 7) admin_list_teams — 전체 구단 리스트 (운영 상태 포함)
+-- =========================================================================
+drop function if exists public.admin_list_teams();
+
+create function public.admin_list_teams()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+stable
+as $$
+declare v_result jsonb;
+begin
+  if not public.is_admin() then
+    return jsonb_build_object('ok', false, 'error', 'forbidden');
+  end if;
+
+  select jsonb_build_object(
+    'ok', true,
+    'teams', coalesce(jsonb_agg(
+      jsonb_build_object(
+        'team_id', t.team_id,
+        'team_name', t.team_name,
+        'is_personal', coalesce(t.is_personal, false),
+        'brand_name', t.brand_name,
+        'logo_url', t.logo_url,
+        'primary_color', t.primary_color,
+        'player_count', (
+          select count(*) from public.players p
+           where p.team_id = t.team_id and coalesce(p.pending_approval, false) = false
+        ),
+        'coach_count', (
+          select count(*) from public.team_members tm
+           where tm.team_id = t.team_id and tm.role = 'coach'
+        ),
+        'player_code_count', (
+          select count(*) from public.team_invite_codes c
+           where c.team_id = t.team_id and c.is_active = true and coalesce(c.role, 'player') = 'player'
+        ),
+        'coach_code_count', (
+          select count(*) from public.team_invite_codes c
+           where c.team_id = t.team_id and c.is_active = true and c.role = 'coach'
+        )
+      ) order by t.is_personal, t.team_id
+    ), '[]'::jsonb)
+  ) into v_result
+  from public.teams t;
+
+  return v_result;
+end;
+$$;
+grant execute on function public.admin_list_teams() to authenticated;
+
+-- =========================================================================
+-- 8) admin_create_team — 신규 구단 추가
+-- =========================================================================
+drop function if exists public.admin_create_team(text, text, text, text, text, boolean);
+
+create function public.admin_create_team(
+  p_team_id       text,
+  p_team_name     text,
+  p_brand_name    text default null,
+  p_logo_url      text default null,
+  p_primary_color text default null,
+  p_is_personal   boolean default false
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+volatile
+as $$
+begin
+  if not public.is_admin() then
+    return jsonb_build_object('ok', false, 'error', 'forbidden');
+  end if;
+
+  insert into public.teams (team_id, team_name, is_personal, brand_name, logo_url, primary_color)
+  values (lower(trim(p_team_id)), p_team_name, coalesce(p_is_personal, false),
+          nullif(trim(coalesce(p_brand_name, '')), ''),
+          nullif(trim(coalesce(p_logo_url, '')), ''),
+          nullif(trim(coalesce(p_primary_color, '')), ''))
+  on conflict (team_id) do update set
+    team_name     = excluded.team_name,
+    brand_name    = coalesce(excluded.brand_name, teams.brand_name),
+    logo_url      = coalesce(excluded.logo_url, teams.logo_url),
+    primary_color = coalesce(excluded.primary_color, teams.primary_color);
+
+  return jsonb_build_object('ok', true, 'team_id', lower(trim(p_team_id)));
+exception
+  when others then
+    return jsonb_build_object('ok', false, 'error', 'db_error', 'message', SQLERRM);
+end;
+$$;
+grant execute on function public.admin_create_team(text, text, text, text, text, boolean) to authenticated;
+
+-- =========================================================================
+-- 9) admin_issue_coach_code — 코치 초대 코드 발급
+-- =========================================================================
+drop function if exists public.admin_issue_coach_code(text, text, text, int);
+
+create function public.admin_issue_coach_code(
+  p_team_id  text,
+  p_code     text default null,
+  p_label    text default null,
+  p_max_uses int  default 3
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+volatile
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_code text := p_code;
+begin
+  if not public.is_admin() then
+    return jsonb_build_object('ok', false, 'error', 'forbidden');
+  end if;
+
+  if v_code is null then
+    v_code := 'COACH-' || upper(p_team_id) || '-' || upper(substr(md5(gen_random_uuid()::text), 1, 4));
+  else
+    v_code := upper(trim(v_code));
+  end if;
+
+  insert into public.team_invite_codes (code, team_id, label, created_by, is_active, max_uses, role)
+  values (v_code, p_team_id, coalesce(p_label, '코치 초대'), v_uid, true, p_max_uses, 'coach');
+
+  return jsonb_build_object('ok', true, 'code', v_code);
+exception
+  when unique_violation then
+    return jsonb_build_object('ok', false, 'error', 'code_already_exists', 'code', v_code);
+  when others then
+    return jsonb_build_object('ok', false, 'error', 'db_error', 'message', SQLERRM);
+end;
+$$;
+grant execute on function public.admin_issue_coach_code(text, text, text, int) to authenticated;
+
+-- =========================================================================
+-- 10) 함수 owner → postgres (RLS bypass)
+-- =========================================================================
+alter function public.is_admin()                                           owner to postgres;
+alter function public.coach_self_register(text, text)                      owner to postgres;
+alter function public.admin_list_pending_coaches()                         owner to postgres;
+alter function public.admin_approve_coach(uuid, boolean)                   owner to postgres;
+alter function public.admin_list_teams()                                   owner to postgres;
+alter function public.admin_create_team(text, text, text, text, text, boolean) owner to postgres;
+alter function public.admin_issue_coach_code(text, text, text, int)        owner to postgres;
