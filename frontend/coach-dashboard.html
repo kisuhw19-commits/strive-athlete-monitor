@@ -8492,10 +8492,13 @@
     if (nameEl) nameEl.innerHTML = `${brandName} <span class="subtitle">(코치 대시보드)</span>`;
 
     const root = document.documentElement.style;
-    // page 배경 복원 (이전 팀 세팅 잔존 방지)
+    // 잔존 방지: 먼저 초기화
     root.removeProperty('--bg-page');
     root.removeProperty('--bg-card');
     document.body.classList.remove('theme-light-card');
+    // theme 에 page_bg/card_bg 있으면 적용
+    if (theme.page_bg) root.setProperty('--bg-page', theme.page_bg);
+    if (theme.card_bg) root.setProperty('--bg-card', theme.card_bg);
 
     // 7-slot CSS 변수
     const topbarBg     = theme.topbar_bg     || ctx?.topbar_color || '#14161C';

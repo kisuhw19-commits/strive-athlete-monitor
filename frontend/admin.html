@@ -215,6 +215,8 @@
       <div class="form-row"><label>🎯 ⑤ 활성 탭</label><input id="tmTh_active_tab" type="color" value="#C6F432" /></div>
       <div class="form-row"><label>🧑 ⑥ 선수 선택 accent</label><input id="tmTh_player_accent" type="color" value="#C6F432" /></div>
       <div class="form-row"><label>🔘 ⑦ 주요 버튼</label><input id="tmTh_button_bg" type="color" value="#C6F432" /></div>
+      <div class="form-row"><label>🌌 ⑧ 본문 배경</label><input id="tmTh_page_bg" type="color" value="#0A0B0F" /></div>
+      <div class="form-row"><label>🗂 ⑨ 카드 배경</label><input id="tmTh_card_bg" type="color" value="#14161C" /></div>
       <input id="tmBgColor" type="hidden" value="#0A0B0F" />
       <input id="tmTopbarColor" type="hidden" value="#14161C" />
       <!-- 실시간 미리보기 -->
@@ -311,7 +313,8 @@
       <div class="form-row"><label>🎯 ⑤ 활성 탭</label><input id="ctTh_active_tab" type="color" value="#C6F432" /></div>
       <div class="form-row"><label>🧑 ⑥ 선수 선택 accent</label><input id="ctTh_player_accent" type="color" value="#C6F432" /></div>
       <div class="form-row"><label>🔘 ⑦ 주요 버튼</label><input id="ctTh_button_bg" type="color" value="#C6F432" /></div>
-      <!-- legacy (호환 유지, 지금은 영향 없음) -->
+      <div class="form-row"><label>🌌 ⑧ 본문 배경</label><input id="ctTh_page_bg" type="color" value="#0A0B0F" /></div>
+      <div class="form-row"><label>🗂 ⑨ 카드 배경</label><input id="ctTh_card_bg" type="color" value="#14161C" /></div>
       <input id="ctBgColor" type="hidden" value="#0A0B0F" />
       <input id="ctTopbarColor" type="hidden" value="#14161C" />
       <!-- 실시간 미리보기 -->
@@ -397,9 +400,9 @@ function _onColor(hex) { return _lum(hex) > 0.55 ? '#0F172A' : '#F8FAFC'; }
 function paintPreview(elId, { brand, logo, theme }) {
   const el = document.getElementById(elId);
   if (!el) return;
-  // 다크 테마 기본 유지, 7-slot 만 override
-  el.style.setProperty('--p-bg', '#0A0B0F');
-  el.style.setProperty('--p-card', '#14161C');
+  // 다크 테마 기본 유지, 9-slot override
+  el.style.setProperty('--p-bg', theme.page_bg || '#0A0B0F');
+  el.style.setProperty('--p-card', theme.card_bg || '#14161C');
   el.style.setProperty('--p-on-card', '#F2F4F7');
   el.style.setProperty('--p-on-top', _onColor(theme.topbar_bg));
   el.style.setProperty('--p-on-page', '#F2F4F7');
@@ -428,6 +431,8 @@ function _themeFromInputs(prefix) {
     active_tab:    qs(`${prefix}_active_tab`).value,
     player_accent: qs(`${prefix}_player_accent`).value,
     button_bg:     qs(`${prefix}_button_bg`).value,
+    page_bg:       qs(`${prefix}_page_bg`).value,
+    card_bg:       qs(`${prefix}_card_bg`).value,
   };
 }
 function updateCtPreview() {
@@ -515,11 +520,13 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 function bindPreviewInputs() {
   const ctIds = ['ctColor', 'ctBrandName', 'ctTeamName', 'ctLogoAutoUrl',
-    'ctTh_topbar_bg','ctTh_topbar_border','ctTh_brand_bar','ctTh_section_bar','ctTh_active_tab','ctTh_player_accent','ctTh_button_bg'];
+    'ctTh_topbar_bg','ctTh_topbar_border','ctTh_brand_bar','ctTh_section_bar','ctTh_active_tab','ctTh_player_accent','ctTh_button_bg',
+    'ctTh_page_bg','ctTh_card_bg'];
   ctIds.forEach((id) => { const el = qs(id); if (el) el.addEventListener('input', updateCtPreview); });
   const ctFile = qs('ctLogoFile'); if (ctFile) ctFile.addEventListener('change', updateCtPreview);
   const tmIds = ['tmColor', 'tmBrandName', 'tmTeamName', 'tmLogoUrl',
-    'tmTh_topbar_bg','tmTh_topbar_border','tmTh_brand_bar','tmTh_section_bar','tmTh_active_tab','tmTh_player_accent','tmTh_button_bg'];
+    'tmTh_topbar_bg','tmTh_topbar_border','tmTh_brand_bar','tmTh_section_bar','tmTh_active_tab','tmTh_player_accent','tmTh_button_bg',
+    'tmTh_page_bg','tmTh_card_bg'];
   tmIds.forEach((id) => { const el = qs(id); if (el) el.addEventListener('input', updateTmPreview); });
   const tmFile = qs('tmLogoFile'); if (tmFile) tmFile.addEventListener('change', updateTmPreview);
   // 구단 정보 저장 버튼 — inline onclick 대신 안전하게 바인딩
@@ -627,6 +634,8 @@ qs('ctAiThemeBtn').addEventListener('click', async () => {
     setIf('ctTh_active_tab',    th.active_tab);
     setIf('ctTh_player_accent', th.player_accent);
     setIf('ctTh_button_bg',     th.button_bg);
+    setIf('ctTh_page_bg',       th.page_bg);
+    setIf('ctTh_card_bg',       th.card_bg);
     if (data.logo_url && !qs('ctLogoAutoUrl').value) qs('ctLogoAutoUrl').value = data.logo_url;
     aim.textContent = '✓ 7-slot 자동 채움 완료 — preview 확인 후 미세 조정';
     aim.style.color = 'var(--green)';
@@ -804,6 +813,8 @@ async function loadTeamDetail(teamId) {
     qs('tmTh_active_tab').value    = th.active_tab    || fb;
     qs('tmTh_player_accent').value = th.player_accent || fb;
     qs('tmTh_button_bg').value     = th.button_bg     || fb;
+    qs('tmTh_page_bg').value       = th.page_bg       || '#0A0B0F';
+    qs('tmTh_card_bg').value       = th.card_bg       || '#14161C';
     updateTmPreview();
     qs('tmLogoFile').value = '';
     qs('tmSaveMsg').innerHTML = '';
