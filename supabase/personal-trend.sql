@@ -81,48 +81,53 @@ begin
            ) as dec_count,
            -- 세션별 상세 (UI 펼치기용)
            public.gps_sessions_from_payload(di.payload) as gps_sessions,
-           -- 웨어러블 — apple_health → samsung_health → whoop → wearable 폴백 체인 + source 추적
+           -- 웨어러블 — whoop → apple_health → samsung_health → wearable 폴백 체인 (WHOOP 최우선)
            coalesce(
+             (di.payload->'whoop'->>'hrv_sdnn_ms')::numeric,       -- WHOOP 는 whoop-daily-pull 이 hrv_sdnn_ms 로 저장 (RMSSD 값 사용)
+             (di.payload->'whoop'->>'hrv_rmssd_ms')::numeric,      -- 레거시 폴백
              (di.payload->'apple_health'->>'hrv_sdnn_ms')::numeric,
              (di.payload->'samsung_health'->>'hrv_rmssd_ms')::numeric,
-             (di.payload->'whoop'->>'hrv_rmssd_ms')::numeric,
              (di.payload->'wearable'->>'hrv_ms')::numeric
            ) as hrv_ms,
            case
-             when (di.payload->'apple_health'->>'hrv_sdnn_ms')     is not null then 'apple_health'
-             when (di.payload->'samsung_health'->>'hrv_rmssd_ms')  is not null then 'samsung_health'
-             when (di.payload->'whoop'->>'hrv_rmssd_ms')           is not null then 'whoop'
-             when (di.payload->'wearable'->>'hrv_ms')              is not null then 'wearable'
+             when (di.payload->'whoop'->>'hrv_sdnn_ms')  is not null
+               or (di.payload->'whoop'->>'hrv_rmssd_ms') is not null then 'whoop'
+             when (di.payload->'apple_health'->>'hrv_sdnn_ms')    is not null then 'apple_health'
+             when (di.payload->'samsung_health'->>'hrv_rmssd_ms') is not null then 'samsung_health'
+             when (di.payload->'wearable'->>'hrv_ms')             is not null then 'wearable'
              else null
            end as hrv_source,
            coalesce(
+             (di.payload->'whoop'->>'resting_hr_bpm')::numeric,
              (di.payload->'apple_health'->>'resting_hr_bpm')::numeric,
              (di.payload->'samsung_health'->>'resting_hr_bpm')::numeric,
-             (di.payload->'whoop'->>'resting_hr_bpm')::numeric,
              (di.payload->'wearable'->>'resting_hr_bpm')::numeric
            ) as rhr_bpm,
            case
-             when (di.payload->'apple_health'->>'resting_hr_bpm')    is not null then 'apple_health'
-             when (di.payload->'samsung_health'->>'resting_hr_bpm')  is not null then 'samsung_health'
-             when (di.payload->'whoop'->>'resting_hr_bpm')           is not null then 'whoop'
-             when (di.payload->'wearable'->>'resting_hr_bpm')        is not null then 'wearable'
+             when (di.payload->'whoop'->>'resting_hr_bpm')         is not null then 'whoop'
+             when (di.payload->'apple_health'->>'resting_hr_bpm')  is not null then 'apple_health'
+             when (di.payload->'samsung_health'->>'resting_hr_bpm')is not null then 'samsung_health'
+             when (di.payload->'wearable'->>'resting_hr_bpm')      is not null then 'wearable'
              else null
            end as rhr_source,
            coalesce(
+             (di.payload->'whoop'->>'sleep_hours')::numeric,
              (di.payload->'apple_health'->>'sleep_hours')::numeric,
              (di.payload->'samsung_health'->>'sleep_hours')::numeric,
-             (di.payload->'whoop'->>'sleep_hours')::numeric,
              (di.payload->'wearable'->>'sleep_hours')::numeric,
              (di.payload->'wellness_self_report'->>'sleep_hours')::numeric
            ) as sleep_hours,
            case
+             when (di.payload->'whoop'->>'sleep_hours')                is not null then 'whoop'
              when (di.payload->'apple_health'->>'sleep_hours')         is not null then 'apple_health'
              when (di.payload->'samsung_health'->>'sleep_hours')       is not null then 'samsung_health'
-             when (di.payload->'whoop'->>'sleep_hours')                is not null then 'whoop'
              when (di.payload->'wearable'->>'sleep_hours')             is not null then 'wearable'
              when (di.payload->'wellness_self_report'->>'sleep_hours') is not null then 'self_report'
              else null
            end as sleep_source,
+           -- WHOOP 전용 지표
+           (di.payload->'whoop'->>'recovery_score')::numeric as recovery_score,
+           (di.payload->'whoop'->>'day_strain')::numeric     as day_strain,
            di.wellness_score,
            di.injury_reported
       from public.daily_inputs di
@@ -181,6 +186,8 @@ begin
                       'rhr_source',     rhr_source,
                       'sleep_hours',    sleep_hours,
                       'sleep_source',   sleep_source,
+                      'recovery_score', recovery_score,
+                      'day_strain',     day_strain,
                       'wellness_score', wellness_score,
                       'injury_reported', injury_reported
                     )

@@ -3723,6 +3723,25 @@
           </div>
         </div>
 
+        <!-- WHOOP 전용 카드 (연결된 선수만 표시) -->
+        <div class="personal-summary" id="whoopCardRow" style="display:none; margin-top:10px;">
+          <div class="psum-card" id="whoopRecoveryCard" style="border-left: 3px solid #10B981;">
+            <div class="psum-label">⌚ WHOOP Recovery</div>
+            <div class="psum-value" id="whoopRecoveryValue">—</div>
+            <div class="psum-sub" id="whoopRecoverySub">—</div>
+          </div>
+          <div class="psum-card" id="whoopStrainCard" style="border-left: 3px solid #F97316;">
+            <div class="psum-label">🔥 Day Strain</div>
+            <div class="psum-value" id="whoopStrainValue">—</div>
+            <div class="psum-sub" id="whoopStrainSub">0~21 스케일</div>
+          </div>
+          <div class="psum-card" id="whoopSleepCard" style="border-left: 3px solid #60A5FA;">
+            <div class="psum-label">💤 수면 (WHOOP)</div>
+            <div class="psum-value" id="whoopSleepValue">—</div>
+            <div class="psum-sub" id="whoopSleepSub">—</div>
+          </div>
+        </div>
+
         <!-- 통합 다중 라인 차트 (정규화 0~100%) -->
         <div class="personal-charts-wrap">
           <div class="pcard-head">
@@ -10655,6 +10674,70 @@
     } else {
       nextMatch.querySelector('.psum-value').textContent = '—';
       nextMatch.querySelector('.psum-sub').textContent = 'SCHEDULE 에 등록된 경기 없음';
+    }
+
+    // 4. WHOOP 전용 카드 (연결 시에만 표시)
+    renderWhoopCards(series);
+  }
+
+  function renderWhoopCards(reverseSeries) {
+    const row = document.getElementById('whoopCardRow');
+    if (!row) return;
+    // series 는 reverse 된 상태 (최신 → 과거). WHOOP 소스가 1개라도 있으면 표시.
+    const latestWhoop = reverseSeries.find((r) =>
+      r.recovery_score != null || r.day_strain != null || r.hrv_source === 'whoop');
+    if (!latestWhoop) {
+      row.style.display = 'none';
+      return;
+    }
+    row.style.display = '';
+
+    // Recovery Score (0-100)
+    const rec = latestWhoop.recovery_score;
+    const recVal = document.getElementById('whoopRecoveryValue');
+    const recSub = document.getElementById('whoopRecoverySub');
+    if (rec != null) {
+      recVal.textContent = `${Math.round(rec)} / 100`;
+      let zone = '', color = '';
+      if (rec >= 67) { zone = '🟢 녹색 (회복됨)'; color = '#10B981'; }
+      else if (rec >= 34) { zone = '🟡 노랑 (적응 중)'; color = '#F59E0B'; }
+      else { zone = '🔴 빨강 (회복 필요)'; color = '#EF4444'; }
+      recSub.textContent = zone;
+      recVal.style.color = color;
+    } else {
+      recVal.textContent = '—';
+      recSub.textContent = '오늘 데이터 없음';
+    }
+
+    // Day Strain (0-21)
+    const strain = latestWhoop.day_strain;
+    const strainVal = document.getElementById('whoopStrainValue');
+    const strainSub = document.getElementById('whoopStrainSub');
+    if (strain != null) {
+      strainVal.textContent = strain.toFixed(1);
+      let label = '';
+      if (strain >= 18) label = '⚠️ All Out';
+      else if (strain >= 14) label = '🔥 Strenuous';
+      else if (strain >= 10) label = '💪 Moderate';
+      else label = '🧘 Light';
+      strainSub.textContent = label;
+    } else {
+      strainVal.textContent = '—';
+      strainSub.textContent = '세션 기록 없음';
+    }
+
+    // WHOOP Sleep (오늘자)
+    const sleep = latestWhoop.sleep_hours;
+    const sleepVal = document.getElementById('whoopSleepValue');
+    const sleepSub = document.getElementById('whoopSleepSub');
+    if (sleep != null && latestWhoop.sleep_source === 'whoop') {
+      sleepVal.textContent = `${sleep.toFixed(1)} h`;
+      sleepSub.textContent = sleep >= 7.5 ? '✓ 양호 (7.5h+)'
+                           : sleep >= 6.5 ? '⚠ 부족 (<7.5h)'
+                           : '🔴 심한 부족 (<6.5h)';
+    } else {
+      sleepVal.textContent = '—';
+      sleepSub.textContent = 'WHOOP 수면 기록 없음';
     }
   }
 
