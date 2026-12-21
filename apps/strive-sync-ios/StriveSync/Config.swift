@@ -9,4 +9,9 @@ enum Config {
 
     // BGTaskSchedulerPermittedIdentifiers (Info.plist) 와 동일해야 함
     static let backgroundTaskIdentifier = "com.strive.athletemonitor.daily-sync"
+
+    // WHOOP OAuth client ID (앱이 authorize URL 조립용).
+    // Client Secret 은 Supabase Edge Function Secret 에만 존재.
+    // ⚠ 사용자가 WHOOP Developer 에서 발급받은 Client ID 로 교체 필요.
+    static let whoopClientId = "WHOOP_CLIENT_ID_HERE"
 }

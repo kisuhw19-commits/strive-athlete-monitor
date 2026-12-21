@@ -1,10 +1,14 @@
 // MainView.swift — 메인 화면.
-// HealthKit 권한 · 최신 지표 · 수동 동기화 · 자동 동기화 토글 · 로그아웃.
+// HealthKit 권한 · 최신 지표 · 수동 동기화 · 자동 동기화 토글 · WHOOP 연결 · 로그아웃.
 
 import SwiftUI
+import AuthenticationServices
 
 struct MainView: View {
     @EnvironmentObject var auth: SupabaseAuth
+    @State private var whoopStatus: WhoopConnectionStatus?
+    @State private var whoopLoading = false
+    @State private var whoopError: String?
 
     @State private var isSyncing = false
     @State private var lastResult: String?
@@ -137,6 +141,44 @@ struct MainView: View {
                     Text("Apple Watch 에 저장된 과거 데이터를 날짜별로 Supabase 에 저장합니다. 몇 분 걸릴 수 있어요.")
                 }
 
+                Section("⌚ WHOOP 연결 (선택)") {
+                    if let s = whoopStatus, s.connected == true {
+                        HStack {
+                            Image(systemName: "checkmark.seal.fill").foregroundStyle(.green)
+                            Text("WHOOP 연결됨")
+                        }
+                        if let p = s.last_pull_at {
+                            LabeledContent("마지막 동기화") {
+                                Text(p.prefix(16).replacingOccurrences(of: "T", with: " "))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        if let e = s.last_pull_error, !e.isEmpty {
+                            Text("⚠ \(e)").font(.caption).foregroundStyle(.orange).lineLimit(2)
+                        }
+                        Button("WHOOP 연결 해제", role: .destructive) {
+                            Task {
+                                _ = await WhoopService.shared.disconnect()
+                                whoopStatus = await WhoopService.shared.fetchStatus()
+                            }
+                        }
+                    } else {
+                        Text("WHOOP 밴드/마우스피스 사용 시 연결하면 매일 아침 자동으로 Recovery/Strain/수면 데이터를 가져옵니다.")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Button {
+                            Task { await startWhoopOAuth() }
+                        } label: {
+                            if whoopLoading {
+                                HStack { ProgressView(); Text("연결 중…") }
+                            } else {
+                                Label("WHOOP 연결하기", systemImage: "link.badge.plus")
+                            }
+                        }
+                        .disabled(whoopLoading)
+                        if let e = whoopError { Text("❌ \(e)").font(.caption).foregroundStyle(.red) }
+                    }
+                }
+
                 Section {
                     Button("로그아웃", role: .destructive) {
                         auth.signOut()
@@ -154,6 +196,7 @@ struct MainView: View {
             .task {
                 await refreshHealth()
                 if autoSync { BackgroundSyncScheduler.scheduleNext() }
+                whoopStatus = await WhoopService.shared.fetchStatus()
             }
         }
     }
@@ -217,5 +260,54 @@ struct MainView: View {
         } catch {
             backfillResult = "❌ \(error.localizedDescription)"
         }
+    }
+
+    // MARK: - WHOOP OAuth
+
+    private func startWhoopOAuth() async {
+        whoopError = nil
+        whoopLoading = true
+        defer { whoopLoading = false }
+        guard let token = await SupabaseAuth.shared.validAccessToken() else {
+            whoopError = "로그인 필요"
+            return
+        }
+        guard let url = WhoopService.shared.authorizeURL(userJwt: token, clientId: Config.whoopClientId) else {
+            whoopError = "URL 조립 실패"
+            return
+        }
+        do {
+            _ = try await openOAuthSession(url: url, scheme: "com.sitng13.strivesync")
+            // 서버가 redirect 받으면 token 저장함. 상태 갱신.
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            whoopStatus = await WhoopService.shared.fetchStatus()
+            if whoopStatus?.connected != true {
+                whoopError = "연결 미확인 — 다시 시도해주세요"
+            }
+        } catch {
+            whoopError = error.localizedDescription
+        }
+    }
+
+    private func openOAuthSession(url: URL, scheme: String) async throws -> URL {
+        try await withCheckedThrowingContinuation { cont in
+            let session = ASWebAuthenticationSession(url: url, callbackURLScheme: scheme) { cb, err in
+                if let err { cont.resume(throwing: err); return }
+                if let cb { cont.resume(returning: cb); return }
+                cont.resume(throwing: URLError(.badServerResponse))
+            }
+            session.presentationContextProvider = OAuthPresenter.shared
+            session.prefersEphemeralWebBrowserSession = true
+            if !session.start() { cont.resume(throwing: URLError(.cannotFindHost)) }
+        }
+    }
+}
+
+final class OAuthPresenter: NSObject, ASWebAuthenticationPresentationContextProviding {
+    static let shared = OAuthPresenter()
+    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+        if let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+           let window = scene.windows.first { return window }
+        return ASPresentationAnchor()
     }
 }

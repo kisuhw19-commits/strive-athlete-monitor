@@ -1,0 +1,32 @@
+name: WHOOP Daily Pull
+
+# 매일 06:30 KST (21:30 UTC) — morning wearable sync 보다 조금 앞서
+# 선수 WHOOP 데이터를 서버에서 직접 pull → Supabase 저장
+on:
+  schedule:
+    - cron: '30 21 * * *'    # 21:30 UTC = 06:30 KST
+  workflow_dispatch:
+
+jobs:
+  pull:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Invoke whoop-daily-pull Edge Function
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SERVICE_ROLE_KEY" ]; then
+            echo "❌ SUPABASE_URL / SUPABASE_SERVICE_KEY secrets 미설정"
+            exit 1
+          fi
+          BASE="${SUPABASE_URL%/}"
+          BASE="${BASE%/rest/v1}"
+          BASE="${BASE%/}"
+          RESP=$(curl -sS -X POST "$BASE/functions/v1/whoop-daily-pull" \
+            -H "apikey: $SERVICE_ROLE_KEY" \
+            -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{}')
+          echo "Response: $RESP"
+          echo "$RESP" | grep -q '"ok":true' || exit 1
