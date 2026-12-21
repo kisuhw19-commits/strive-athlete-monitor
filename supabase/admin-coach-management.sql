@@ -321,7 +321,47 @@ $$;
 grant execute on function public.admin_issue_coach_code(text, text, text, int) to authenticated;
 
 -- =========================================================================
--- 10) 함수 owner → postgres (RLS bypass)
+-- 10) admin_delete_team — 구단 완전 삭제 (연쇄 정리)
+-- =========================================================================
+drop function if exists public.admin_delete_team(text);
+
+create function public.admin_delete_team(p_team_id text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+volatile
+as $$
+declare
+  v_team_id text := trim(p_team_id);
+  v_player_count int;
+begin
+  if not public.is_admin() then
+    return jsonb_build_object('ok', false, 'error', 'forbidden');
+  end if;
+  if v_team_id in ('mu16', 'personal') then
+    return jsonb_build_object('ok', false, 'error', 'protected_team',
+      'message', 'MU16/personal 은 삭제 불가');
+  end if;
+
+  select count(*) into v_player_count from public.players where team_id = v_team_id;
+
+  -- 연쇄 삭제 (FK cascade 없는 테이블 포함)
+  delete from public.team_invite_codes      where team_id = v_team_id;
+  delete from public.team_members           where team_id = v_team_id;
+  delete from public.coach_members_pending  where team_id = v_team_id;
+  delete from public.players                where team_id = v_team_id;   -- cascade로 daily_inputs 등 삭제
+  delete from public.teams                  where team_id = v_team_id;
+
+  return jsonb_build_object('ok', true, 'team_id', v_team_id, 'deleted_players', v_player_count);
+end;
+$$;
+
+revoke all on function public.admin_delete_team(text) from public, anon;
+grant execute on function public.admin_delete_team(text) to authenticated, service_role;
+
+-- =========================================================================
+-- 11) 함수 owner → postgres (RLS bypass)
 -- =========================================================================
 alter function public.is_admin()                                           owner to postgres;
 alter function public.coach_self_register(text, text)                      owner to postgres;
@@ -330,3 +370,4 @@ alter function public.admin_approve_coach(uuid, boolean)                   owner
 alter function public.admin_list_teams()                                   owner to postgres;
 alter function public.admin_create_team(text, text, text, text, text, boolean) owner to postgres;
 alter function public.admin_issue_coach_code(text, text, text, int)        owner to postgres;
+alter function public.admin_delete_team(text)                              owner to postgres;

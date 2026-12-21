@@ -176,8 +176,8 @@
     <section class="card full">
       <h2>🏟 전체 구단 운영 현황</h2>
       <table>
-        <thead><tr><th>로고</th><th>팀 이름</th><th>ID</th><th>선수</th><th>코치</th><th>선수코드</th><th>코치코드</th><th>컬러</th></tr></thead>
-        <tbody id="teamBody"><tr><td colspan="8" class="empty">불러오는 중…</td></tr></tbody>
+        <thead><tr><th>로고</th><th>팀 이름</th><th>ID</th><th>선수</th><th>코치</th><th>선수코드</th><th>코치코드</th><th>컬러</th><th style="text-align:center;">액션</th></tr></thead>
+        <tbody id="teamBody"><tr><td colspan="9" class="empty">불러오는 중…</td></tr></tbody>
       </table>
     </section>
   </main>
@@ -271,9 +271,10 @@ qs('ctAutoBtn').addEventListener('click', async () => {
   } finally { qs('ctAutoBtn').disabled = false; }
 });
 
-// 구단 생성
+// 구단 생성 — team_id 공백·특수문자 → 하이픈 정규화
 qs('ctBtn').addEventListener('click', async () => {
-  const teamId = qs('ctTeamId').value.trim().toLowerCase();
+  const teamId = qs('ctTeamId').value.trim().toLowerCase()
+    .replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
   const teamName = qs('ctTeamName').value.trim();
   const brand = qs('ctBrandName').value.trim();
   const color = qs('ctColor').value;
@@ -330,8 +331,11 @@ async function loadTeams() {
   try {
     const data = await rpc('admin_list_teams');
     const teams = data.teams || [];
-    if (teams.length === 0) { body.innerHTML = '<tr><td colspan="8" class="empty">구단 없음</td></tr>'; return; }
-    body.innerHTML = teams.map((t) => `
+    if (teams.length === 0) { body.innerHTML = '<tr><td colspan="9" class="empty">구단 없음</td></tr>'; return; }
+    const protectedIds = new Set(['mu16', 'personal']);
+    body.innerHTML = teams.map((t) => {
+      const isProtected = protectedIds.has(t.team_id);
+      return `
       <tr>
         <td>${t.logo_url ? `<img class="logo-thumb" src="${t.logo_url}" alt="" />` : '—'}</td>
         <td><b>${t.brand_name || t.team_name}</b>${t.is_personal ? ' <span style="color:var(--mute); font-size:11px;">(개인)</span>' : ''}</td>
@@ -341,8 +345,14 @@ async function loadTeams() {
         <td style="text-align:center;">${t.player_code_count}</td>
         <td style="text-align:center;">${t.coach_code_count}</td>
         <td><span class="color-chip" style="background:${t.primary_color || '#C6F432'};"></span><code style="color:var(--sub); background:transparent;">${t.primary_color || '—'}</code></td>
+        <td style="text-align:center;">${
+          isProtected
+            ? '<span style="color:var(--mute); font-size:11px;">기본 팀</span>'
+            : `<button class="btn btn-danger btn-small" onclick="deleteTeam('${t.team_id}', '${(t.brand_name || t.team_name).replace(/'/g, '\\\'')}', ${t.player_count})">🗑 삭제</button>`
+        }</td>
       </tr>
-    `).join('');
+    `;
+    }).join('');
     sel.innerHTML = teams.filter((t) => !t.is_personal).map((t) => `<option value="${t.team_id}">${t.brand_name || t.team_name} (${t.team_id})</option>`).join('');
   } catch (e) {
     body.innerHTML = `<tr><td colspan="8" class="empty" style="color:var(--red);">${e.message}</td></tr>`;
@@ -373,6 +383,18 @@ async function loadPendingCoaches() {
     body.innerHTML = `<tr><td colspan="5" class="empty" style="color:var(--red);">${e.message}</td></tr>`;
   }
 }
+
+window.deleteTeam = async (teamId, teamName, playerCount) => {
+  const warn = playerCount > 0
+    ? `⚠️ "${teamName}" (${teamId}) 삭제\n\n현재 선수 ${playerCount}명의 모든 데이터가 영구 삭제됩니다.\n\n정말 삭제하시겠습니까?`
+    : `"${teamName}" (${teamId}) 삭제하시겠습니까?`;
+  if (!confirm(warn)) return;
+  try {
+    const r = await rpc('admin_delete_team', { p_team_id: teamId });
+    alert(`✅ 삭제됨: ${r.team_id} (선수 ${r.deleted_players}명 함께 정리)`);
+    loadTeams();
+  } catch (e) { alert('실패: ' + e.message); }
+};
 
 window.approveCoach = async (userId, approve) => {
   if (!approve && !confirm('거절하시겠습니까? (승인 대기 큐에서 제거)')) return;
