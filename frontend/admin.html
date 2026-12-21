@@ -23,7 +23,7 @@
     --red:    #FF5C5C;
     --green:  #34D399;
   }
-  /* ===== 팀 테마 미리보기 ===== */
+  /* ===== 팀 테마 미리보기 (7-slot) ===== */
   .tp-preview {
     border: 1px solid var(--border);
     border-radius: 10px;
@@ -31,43 +31,68 @@
     margin-top: 10px;
     font-family: inherit;
     --p-bg: #0A0B0F;
-    --p-top: #14161C;
-    --p-accent: #C6F432;
     --p-card: #14161C;
     --p-on-card: #F2F4F7;
     --p-on-top: #F2F4F7;
     --p-on-page: #F2F4F7;
-    --p-mute-card: rgba(15,23,42,0.55);
-    --p-accent-on: #0A0B0F;
+    --p-mute-card: rgba(255,255,255,0.55);
+    --p-top: #14161C;
+    --p-topbar-border: #C6F432;
+    --p-brand-bar: #C6F432;
+    --p-section-bar: #C6F432;
+    --p-active-tab: #C6F432;
+    --p-player-accent: #C6F432;
+    --p-button-bg: #C6F432;
+    --p-button-on: #0A0B0F;
   }
   .tp-top {
     background: var(--p-top); color: var(--p-on-top);
     padding: 10px 12px; display: flex; align-items: center; gap: 10px;
-    border-bottom: 2px solid var(--p-accent);
+    border-bottom: 2px solid var(--p-topbar-border);
   }
   .tp-logo {
     width: 28px; height: 28px; border-radius: 6px; background: #fff;
-    overflow: hidden; display: flex; align-items: center; justify-content: center;
+    overflow: hidden; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
   }
   .tp-logo img { width: 100%; height: 100%; object-fit: contain; }
-  .tp-brand { font-weight: 700; font-size: 13.5px; }
+  .tp-brand {
+    font-weight: 700; font-size: 13.5px;
+    border-left: 3px solid var(--p-brand-bar);
+    padding-left: 8px;
+  }
   .tp-brand-sub { opacity: 0.6; font-size: 11px; margin-left: 4px; }
+  .tp-tab {
+    font-size: 11px; padding: 4px 8px; color: rgba(255,255,255,0.5); cursor: default;
+  }
+  .tp-tab-active {
+    color: var(--p-active-tab);
+    border-bottom: 2px solid var(--p-active-tab);
+    font-weight: 700;
+  }
   .tp-body { background: var(--p-bg); color: var(--p-on-page); padding: 12px; }
+  .tp-section-head h4 {
+    margin: 0 0 8px; font-size: 12.5px;
+    border-left: 3px solid var(--p-section-bar);
+    padding-left: 8px;
+  }
   .tp-card {
     background: var(--p-card); color: var(--p-on-card);
-    border-radius: 8px; padding: 12px; margin-bottom: 8px;
-    border-left: 3px solid var(--p-accent);
+    border-radius: 8px; padding: 10px; margin-bottom: 8px;
   }
-  .tp-card h4 { margin: 0 0 6px; font-size: 12.5px; color: var(--p-on-card); }
-  .tp-card p  { margin: 0; font-size: 11.5px; color: var(--p-mute-card); line-height: 1.5; }
+  .tp-player, .tp-player-active {
+    padding: 6px 10px; margin: 3px 0; font-size: 11.5px; border-radius: 4px;
+  }
+  .tp-player { color: var(--p-mute-card); }
+  .tp-player-active {
+    border-left: 3px solid var(--p-player-accent);
+    background: rgba(0,0,0,0.3);
+    color: var(--p-on-card);
+    font-weight: 600;
+  }
   .tp-row { display: flex; gap: 6px; }
   .tp-btn {
-    background: var(--p-accent); color: var(--p-accent-on);
+    background: var(--p-button-bg); color: var(--p-button-on);
     border: 0; padding: 7px 12px; border-radius: 6px; font-weight: 700; font-size: 11.5px; cursor: default;
-  }
-  .tp-btn-ghost {
-    background: transparent; color: var(--p-accent);
-    border: 1px solid var(--p-accent); padding: 6px 11px; border-radius: 6px; font-weight: 600; font-size: 11.5px; cursor: default;
   }
   .tp-label {
     font-size: 11px; color: var(--mute); margin: 6px 0 4px; letter-spacing: 0.05em; text-transform: uppercase;
@@ -178,25 +203,37 @@
       <div class="form-row"><label>브랜드명</label><input id="tmBrandName" /></div>
       <div class="form-row"><label>로고 URL</label><input id="tmLogoUrl" placeholder="또는 파일 업로드로 교체" /></div>
       <div class="form-row"><label>로고 교체</label><input id="tmLogoFile" type="file" accept="image/*" style="padding:5px;" /></div>
-      <div class="form-row"><label>🎨 Accent (버튼/강조)</label><input id="tmColor" type="color" /></div>
-      <div class="form-row"><label>🖼 배경색 (page)</label><input id="tmBgColor" type="color" value="#0A0B0F" /></div>
-      <div class="form-row"><label>🪪 탑바색 (앰블럼 영역)</label><input id="tmTopbarColor" type="color" value="#14161C" /></div>
-      <div class="form-row"><label></label><div style="font-size:11px; color:var(--mute);">카드는 자동으로 배경과 반대 명도로 결정 (어두운 배경 → 화이트 카드).</div></div>
+      <div class="form-row"><label>🎨 기본 Accent (fallback)</label><input id="tmColor" type="color" /></div>
+      <!-- 7-slot 세부 테마 -->
+      <div class="form-row"><label style="color:var(--volt); font-weight:700;">🎛 7-Slot 테마 (위치별)</label>
+        <div style="font-size:11px; color:var(--mute);">slot 별로 다른 색 지정 가능. 비우면 기본 Accent.</div>
+      </div>
+      <div class="form-row"><label>🪪 ① 탑바 배경</label><input id="tmTh_topbar_bg" type="color" value="#14161C" /></div>
+      <div class="form-row"><label>📏 ② 탑바 하단 띠</label><input id="tmTh_topbar_border" type="color" value="#C6F432" /></div>
+      <div class="form-row"><label>🏷 ③ 브랜드명 세로선</label><input id="tmTh_brand_bar" type="color" value="#C6F432" /></div>
+      <div class="form-row"><label>📋 ④ 섹션 헤더 세로선</label><input id="tmTh_section_bar" type="color" value="#C6F432" /></div>
+      <div class="form-row"><label>🎯 ⑤ 활성 탭</label><input id="tmTh_active_tab" type="color" value="#C6F432" /></div>
+      <div class="form-row"><label>🧑 ⑥ 선수 선택 accent</label><input id="tmTh_player_accent" type="color" value="#C6F432" /></div>
+      <div class="form-row"><label>🔘 ⑦ 주요 버튼</label><input id="tmTh_button_bg" type="color" value="#C6F432" /></div>
+      <input id="tmBgColor" type="hidden" value="#0A0B0F" />
+      <input id="tmTopbarColor" type="hidden" value="#14161C" />
       <!-- 실시간 미리보기 -->
       <div class="tp-label">👀 코치 대시보드 미리보기</div>
       <div class="tp-preview" id="tmPreview">
         <div class="tp-top">
-          <div class="tp-logo"><img id="tmpLogo" src="sh-logo.png" alt="" /></div>
-          <div><span class="tp-brand" id="tmpBrand">—</span><span class="tp-brand-sub">(코치 대시보드)</span></div>
+          <div class="tp-logo"><img src="sh-logo.png" alt="" /></div>
+          <div style="flex:1;"><span class="tp-brand">—</span><span class="tp-brand-sub">(코치 대시보드)</span></div>
+          <span class="tp-tab tp-tab-active">HOME</span><span class="tp-tab">SCHEDULE</span>
         </div>
         <div class="tp-body">
+          <div class="tp-section-head"><h4>📋 이번 주 일정</h4></div>
           <div class="tp-card">
-            <h4>📋 이번 주 일정</h4>
-            <p>샘플 카드 — 실제 대시보드에서는 선수 KPI·일정·웰니스가 표시됩니다.</p>
+            <div class="tp-player-active">🧑 홍길동 (선택됨)</div>
+            <div class="tp-player">👤 김철수</div>
           </div>
           <div class="tp-row">
             <button class="tp-btn">📤 CSV 내보내기</button>
-            <button class="tp-btn-ghost">선수 초대</button>
+            <button class="tp-btn">선수 초대</button>
           </div>
         </div>
       </div>
@@ -260,25 +297,38 @@
       <div class="form-row"><label>로고 파일 업로드</label><input id="ctLogoFile" type="file" accept="image/*" style="padding:5px;" />
       </div>
       <div class="form-row"><label></label><div style="font-size:11px; color:var(--mute);">파일 업로드 시 → Storage 저장 · URL 입력만 시 → 외부 URL 그대로 사용</div></div>
-      <div class="form-row"><label>🎨 Accent (버튼/강조)</label><input id="ctColor" type="color" value="#C6F432" /></div>
-      <div class="form-row"><label>🖼 배경색 (page)</label><input id="ctBgColor" type="color" value="#0A0B0F" /></div>
-      <div class="form-row"><label>🪪 탑바색 (앰블럼 영역)</label><input id="ctTopbarColor" type="color" value="#14161C" /></div>
-      <div class="form-row"><label></label><div style="font-size:11px; color:var(--mute);">홈페이지 자동추출은 theme-color(1개)만 가능합니다. 나머지는 수동 지정하세요.</div></div>
+      <div class="form-row"><label>🎨 기본 Accent (fallback)</label><input id="ctColor" type="color" value="#C6F432" /></div>
+      <!-- 7-slot 세부 테마 -->
+      <div class="form-row"><label style="color:var(--volt); font-weight:700;">🎛 7-Slot 테마 (위치별)</label>
+        <div style="font-size:11px; color:var(--mute);">각 slot 비워두면 기본 Accent 로 fallback. 색을 지정하면 해당 위치만 그 색으로.</div>
+      </div>
+      <div class="form-row"><label>🪪 ① 탑바 배경</label><input id="ctTh_topbar_bg" type="color" value="#14161C" /></div>
+      <div class="form-row"><label>📏 ② 탑바 하단 띠</label><input id="ctTh_topbar_border" type="color" value="#C6F432" /></div>
+      <div class="form-row"><label>🏷 ③ 브랜드명 세로선</label><input id="ctTh_brand_bar" type="color" value="#C6F432" /></div>
+      <div class="form-row"><label>📋 ④ 섹션 헤더 세로선</label><input id="ctTh_section_bar" type="color" value="#C6F432" /></div>
+      <div class="form-row"><label>🎯 ⑤ 활성 탭</label><input id="ctTh_active_tab" type="color" value="#C6F432" /></div>
+      <div class="form-row"><label>🧑 ⑥ 선수 선택 accent</label><input id="ctTh_player_accent" type="color" value="#C6F432" /></div>
+      <div class="form-row"><label>🔘 ⑦ 주요 버튼</label><input id="ctTh_button_bg" type="color" value="#C6F432" /></div>
+      <!-- legacy (호환 유지, 지금은 영향 없음) -->
+      <input id="ctBgColor" type="hidden" value="#0A0B0F" />
+      <input id="ctTopbarColor" type="hidden" value="#14161C" />
       <!-- 실시간 미리보기 -->
       <div class="tp-label">👀 코치 대시보드 미리보기</div>
       <div class="tp-preview" id="ctPreview">
         <div class="tp-top">
-          <div class="tp-logo"><img id="ctpLogo" src="sh-logo.png" alt="" /></div>
-          <div><span class="tp-brand" id="ctpBrand">FC 이름</span><span class="tp-brand-sub">(코치 대시보드)</span></div>
+          <div class="tp-logo"><img src="sh-logo.png" alt="" /></div>
+          <div style="flex:1;"><span class="tp-brand">FC 이름</span><span class="tp-brand-sub">(코치 대시보드)</span></div>
+          <span class="tp-tab tp-tab-active">HOME</span><span class="tp-tab">SCHEDULE</span>
         </div>
         <div class="tp-body">
+          <div class="tp-section-head"><h4>📋 이번 주 일정</h4></div>
           <div class="tp-card">
-            <h4>📋 이번 주 일정</h4>
-            <p>샘플 카드 — 실제 대시보드에서는 선수 KPI·일정·웰니스가 표시됩니다.</p>
+            <div class="tp-player-active">🧑 홍길동 (선택됨)</div>
+            <div class="tp-player">👤 김철수</div>
           </div>
           <div class="tp-row">
             <button class="tp-btn">📤 CSV 내보내기</button>
-            <button class="tp-btn-ghost">선수 초대</button>
+            <button class="tp-btn">선수 초대</button>
           </div>
         </div>
       </div>
@@ -342,35 +392,47 @@ function _lum(hex) {
   return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
 }
 function _onColor(hex) { return _lum(hex) > 0.55 ? '#0F172A' : '#F8FAFC'; }
-function paintPreview(elId, { brand, logo, bg, top, accent }) {
+function paintPreview(elId, { brand, logo, theme }) {
   const el = document.getElementById(elId);
   if (!el) return;
-  const bgLum = _lum(bg);
-  const cardBg = bgLum < 0.5 ? '#FFFFFF' : '#14161C';
-  const cardOn = bgLum < 0.5 ? '#0F172A' : '#F2F4F7';
-  const muteOnCard = bgLum < 0.5 ? 'rgba(15,23,42,0.55)' : 'rgba(255,255,255,0.55)';
-  el.style.setProperty('--p-bg', bg);
-  el.style.setProperty('--p-top', top);
-  el.style.setProperty('--p-accent', accent);
-  el.style.setProperty('--p-card', cardBg);
-  el.style.setProperty('--p-on-card', cardOn);
-  el.style.setProperty('--p-on-top', _onColor(top));
-  el.style.setProperty('--p-on-page', _onColor(bg));
-  el.style.setProperty('--p-mute-card', muteOnCard);
-  el.style.setProperty('--p-accent-on', _onColor(accent));
+  // 다크 테마 기본 유지, 7-slot 만 override
+  el.style.setProperty('--p-bg', '#0A0B0F');
+  el.style.setProperty('--p-card', '#14161C');
+  el.style.setProperty('--p-on-card', '#F2F4F7');
+  el.style.setProperty('--p-on-top', _onColor(theme.topbar_bg));
+  el.style.setProperty('--p-on-page', '#F2F4F7');
+  el.style.setProperty('--p-mute-card', 'rgba(255,255,255,0.55)');
+  // slot
+  el.style.setProperty('--p-top', theme.topbar_bg);
+  el.style.setProperty('--p-topbar-border', theme.topbar_border);
+  el.style.setProperty('--p-brand-bar', theme.brand_bar);
+  el.style.setProperty('--p-section-bar', theme.section_bar);
+  el.style.setProperty('--p-active-tab', theme.active_tab);
+  el.style.setProperty('--p-player-accent', theme.player_accent);
+  el.style.setProperty('--p-button-bg', theme.button_bg);
+  el.style.setProperty('--p-button-on', _onColor(theme.button_bg));
   // brand 이름 + 로고
   const brandEl = el.querySelector('.tp-brand');
   if (brandEl) brandEl.textContent = brand || 'FC 이름';
   const logoEl = el.querySelector('.tp-logo img');
   if (logoEl && logo) logoEl.src = logo;
 }
+function _themeFromInputs(prefix) {
+  return {
+    topbar_bg:     qs(`${prefix}_topbar_bg`).value,
+    topbar_border: qs(`${prefix}_topbar_border`).value,
+    brand_bar:     qs(`${prefix}_brand_bar`).value,
+    section_bar:   qs(`${prefix}_section_bar`).value,
+    active_tab:    qs(`${prefix}_active_tab`).value,
+    player_accent: qs(`${prefix}_player_accent`).value,
+    button_bg:     qs(`${prefix}_button_bg`).value,
+  };
+}
 function updateCtPreview() {
   const file = qs('ctLogoFile').files[0];
   const brand = qs('ctBrandName').value.trim() || qs('ctTeamName').value.trim() || 'FC 이름';
-  const applyLogo = (src) => paintPreview('ctPreview', {
-    brand, logo: src,
-    bg: qs('ctBgColor').value, top: qs('ctTopbarColor').value, accent: qs('ctColor').value,
-  });
+  const theme = _themeFromInputs('ctTh');
+  const applyLogo = (src) => paintPreview('ctPreview', { brand, logo: src, theme });
   if (file) {
     const reader = new FileReader();
     reader.onload = (e) => applyLogo(e.target.result);
@@ -382,10 +444,8 @@ function updateCtPreview() {
 function updateTmPreview() {
   const file = qs('tmLogoFile').files[0];
   const brand = qs('tmBrandName').value.trim() || qs('tmTeamName').value.trim() || '구단';
-  const applyLogo = (src) => paintPreview('tmPreview', {
-    brand, logo: src,
-    bg: qs('tmBgColor').value, top: qs('tmTopbarColor').value, accent: qs('tmColor').value,
-  });
+  const theme = _themeFromInputs('tmTh');
+  const applyLogo = (src) => paintPreview('tmPreview', { brand, logo: src, theme });
   if (file) {
     const reader = new FileReader();
     reader.onload = (e) => applyLogo(e.target.result);
@@ -452,15 +512,13 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 });
 function bindPreviewInputs() {
-  // 신규 구단 섹션
-  ['ctBgColor', 'ctTopbarColor', 'ctColor', 'ctBrandName', 'ctTeamName', 'ctLogoAutoUrl'].forEach((id) => {
-    const el = qs(id); if (el) el.addEventListener('input', updateCtPreview);
-  });
+  const ctIds = ['ctColor', 'ctBrandName', 'ctTeamName', 'ctLogoAutoUrl',
+    'ctTh_topbar_bg','ctTh_topbar_border','ctTh_brand_bar','ctTh_section_bar','ctTh_active_tab','ctTh_player_accent','ctTh_button_bg'];
+  ctIds.forEach((id) => { const el = qs(id); if (el) el.addEventListener('input', updateCtPreview); });
   const ctFile = qs('ctLogoFile'); if (ctFile) ctFile.addEventListener('change', updateCtPreview);
-  // 상세 모달 — 열 때마다 loadTeamDetail 끝에서 추가로 bind, 여기선 input 들에 미리 바인딩
-  ['tmBgColor', 'tmTopbarColor', 'tmColor', 'tmBrandName', 'tmTeamName', 'tmLogoUrl'].forEach((id) => {
-    const el = qs(id); if (el) el.addEventListener('input', updateTmPreview);
-  });
+  const tmIds = ['tmColor', 'tmBrandName', 'tmTeamName', 'tmLogoUrl',
+    'tmTh_topbar_bg','tmTh_topbar_border','tmTh_brand_bar','tmTh_section_bar','tmTh_active_tab','tmTh_player_accent','tmTh_button_bg'];
+  tmIds.forEach((id) => { const el = qs(id); if (el) el.addEventListener('input', updateTmPreview); });
   const tmFile = qs('tmLogoFile'); if (tmFile) tmFile.addEventListener('change', updateTmPreview);
   // 구단 정보 저장 버튼 — inline onclick 대신 안전하게 바인딩
   const tmSave = qs('tmSaveBtn');
@@ -557,10 +615,20 @@ qs('ctBtn').addEventListener('click', async () => {
       const { data: pu } = sb.storage.from('team-logos').getPublicUrl(path);
       logoUrl = pu.publicUrl;
     }
+    const theme = {
+      topbar_bg:      qs('ctTh_topbar_bg').value,
+      topbar_border:  qs('ctTh_topbar_border').value,
+      brand_bar:      qs('ctTh_brand_bar').value,
+      section_bar:    qs('ctTh_section_bar').value,
+      active_tab:     qs('ctTh_active_tab').value,
+      player_accent:  qs('ctTh_player_accent').value,
+      button_bg:      qs('ctTh_button_bg').value,
+    };
     await rpc('admin_create_team', {
       p_team_id: teamId, p_team_name: teamName,
       p_brand_name: brand || null, p_logo_url: logoUrl,
       p_primary_color: color, p_background_color: bgColor, p_topbar_color: topbarColor,
+      p_theme: theme,
       p_is_personal: false,
     });
     showMsg(msg, `✓ 생성됨: ${teamId}`, 'ok');
@@ -681,6 +749,15 @@ async function loadTeamDetail(teamId) {
     qs('tmColor').value = t.primary_color || '#C6F432';
     qs('tmBgColor').value = t.background_color || '#0A0B0F';
     qs('tmTopbarColor').value = t.topbar_color || '#14161C';
+    const th = t.theme || {};
+    const fb = t.primary_color || '#C6F432';
+    qs('tmTh_topbar_bg').value     = th.topbar_bg     || t.topbar_color || '#14161C';
+    qs('tmTh_topbar_border').value = th.topbar_border || fb;
+    qs('tmTh_brand_bar').value     = th.brand_bar     || fb;
+    qs('tmTh_section_bar').value   = th.section_bar   || fb;
+    qs('tmTh_active_tab').value    = th.active_tab    || fb;
+    qs('tmTh_player_accent').value = th.player_accent || fb;
+    qs('tmTh_button_bg').value     = th.button_bg     || fb;
     updateTmPreview();
     qs('tmLogoFile').value = '';
     qs('tmSaveMsg').innerHTML = '';
@@ -750,6 +827,15 @@ window.saveTeamInfo = async () => {
       const { data: pu } = sb.storage.from('team-logos').getPublicUrl(path);
       logoUrl = pu.publicUrl + '?t=' + Date.now();   // 캐시 우회
     }
+    const theme = {
+      topbar_bg:      qs('tmTh_topbar_bg').value,
+      topbar_border:  qs('tmTh_topbar_border').value,
+      brand_bar:      qs('tmTh_brand_bar').value,
+      section_bar:    qs('tmTh_section_bar').value,
+      active_tab:     qs('tmTh_active_tab').value,
+      player_accent:  qs('tmTh_player_accent').value,
+      button_bg:      qs('tmTh_button_bg').value,
+    };
     await rpc('admin_update_team', {
       p_team_id: teamId,
       p_team_name: qs('tmTeamName').value.trim() || null,
@@ -758,6 +844,7 @@ window.saveTeamInfo = async () => {
       p_primary_color: qs('tmColor').value,
       p_background_color: qs('tmBgColor').value,
       p_topbar_color: qs('tmTopbarColor').value,
+      p_theme: theme,
     });
     showMsg(msg, '✓ 저장됨', 'ok');
     await loadTeamDetail(teamId);

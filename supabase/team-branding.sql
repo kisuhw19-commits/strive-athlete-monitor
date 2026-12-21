@@ -10,16 +10,18 @@
 -- =========================================================================
 alter table public.teams
   add column if not exists brand_name text,
-  add column if not exists logo_url text,            -- Storage URL (예: https://xxx.supabase.co/storage/v1/object/public/team-logos/mu16.png)
-  add column if not exists primary_color text,       -- accent hex (예: '#B4FF39')
-  add column if not exists background_color text,    -- 전체 페이지 배경 hex (예: '#5B1A3A' 자주색)
-  add column if not exists topbar_color text;        -- 상단 토픠(엠블럼 영역) 배경 hex (예: '#7DD3FC' 하늘색)
+  add column if not exists logo_url text,            -- Storage URL
+  add column if not exists primary_color text,       -- accent hex (legacy — theme 안쓸때 fallback)
+  add column if not exists background_color text,    -- legacy (지금은 미사용, 호환)
+  add column if not exists topbar_color text,        -- legacy (지금은 theme.topbar_bg 가 우선)
+  add column if not exists theme jsonb;              -- 7-slot 테마: {topbar_bg, topbar_border, brand_bar, section_bar, active_tab, player_accent, button_bg}
 
 comment on column public.teams.brand_name is '대시보드 상단 표시명. null 이면 team_name fallback';
 comment on column public.teams.logo_url is '로고 이미지 public URL. null 이면 기본 SH 로고';
-comment on column public.teams.primary_color is 'accent/강조 hex 색상 (버튼·테두리·링크). null 이면 기본 Volt';
-comment on column public.teams.background_color is '페이지 배경 hex. null 이면 기본 다크 (#0A0B0F)';
-comment on column public.teams.topbar_color is '상단 토픠 배경 hex. null 이면 기본 (#14161C)';
+comment on column public.teams.primary_color is 'accent/강조 hex 색상 (legacy — theme 미설정시 fallback)';
+comment on column public.teams.background_color is 'legacy (전체 다크 테마 유지로 미사용)';
+comment on column public.teams.topbar_color is 'legacy (theme.topbar_bg 가 우선)';
+comment on column public.teams.theme is '7-slot 색상 JSON: topbar_bg / topbar_border / brand_bar / section_bar / active_tab / player_accent / button_bg';
 
 -- =========================================================================
 -- 2) get_coach_contexts 확장 — 기존 컬럼 유지 + 브랜딩 3종 추가
@@ -65,6 +67,7 @@ begin
       t.primary_color,
       t.background_color,
       t.topbar_color,
+      t.theme,
       (
         select coalesce(jsonb_agg(
           jsonb_build_object(
@@ -96,6 +99,7 @@ begin
       'primary_color',    primary_color,
       'background_color', background_color,
       'topbar_color',     topbar_color,
+      'theme',            theme,
       'player_count',     player_count,
       'players',          players
     ) order by is_personal, team_id

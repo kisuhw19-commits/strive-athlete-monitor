@@ -58,77 +58,43 @@
       --team-primary-rgb: 198, 244, 50;
       --team-primary-soft: rgba(198, 244, 50, 0.14);
     }
-    /* 선택한 context 뱃지에 team-primary 적용 */
-    .ctx-select-wrap { border-color: var(--team-primary) !important; }
-    .brand .name { border-left: 3px solid var(--team-primary); padding-left: 10px; margin-left: 2px; }
-    /* 상단 토픠 — 팀 컬러 띠 */
+    /* ====== 7-slot 팀 테마 변수 ======
+       --th-topbar-bg      : 상단 토픠 배경
+       --th-topbar-border  : 상단 토픠 하단 띠
+       --th-brand-bar      : 브랜드명 왼쪽 세로선
+       --th-section-bar    : HOME 섹션 헤더 왼쪽 세로선
+       --th-active-tab     : 활성 탭 글자색 + 밑줄
+       --th-player-accent  : 선택된 선수 좌측 accent
+       --th-button-bg      : 주요 버튼 배경 (CSV·전송·초대 등)
+    ================================= */
     header.topbar {
-      border-bottom: 2px solid var(--team-primary) !important;
-      box-shadow: 0 2px 16px rgba(var(--team-primary-rgb), 0.12);
+      background: var(--th-topbar-bg, var(--bg-elevated)) !important;
+      border-bottom: 2px solid var(--th-topbar-border, var(--team-primary)) !important;
     }
-    /* 좌측 brand 영역 그라데이션 */
-    header.topbar .brand {
-      padding-left: 12px;
-      background: linear-gradient(90deg, var(--team-primary-soft) 0%, transparent 100%);
-      border-radius: 6px;
+    .ctx-select-wrap { border-color: var(--th-brand-bar, var(--team-primary)) !important; }
+    .brand .name {
+      border-left: 3px solid var(--th-brand-bar, var(--team-primary));
+      padding-left: 10px; margin-left: 2px;
     }
-    /* 사이드바 선택된 선수 좌측 accent */
-    .pside-item.active { border-left: 3px solid var(--team-primary); background: var(--team-primary-soft); }
-    /* 활성 탭 (하단 .active 아이템) */
-    .tab-button.active, .section-tab.active { color: var(--team-primary) !important; border-bottom-color: var(--team-primary) !important; }
-    /* HOME 카드 상단 accent — 주요 KPI 섹션 */
-    .home-section-head h3 { border-left: 3px solid var(--team-primary); padding-left: 10px; }
-    /* 주요 액션 버튼 — team color 로 override (가독성: 다크 배경 글자 사용) */
-    .btn-team-primary {
-      background: var(--team-primary) !important; color: #0A0B0F !important;
+    .home-section-head h3 {
+      border-left: 3px solid var(--th-section-bar, var(--team-primary));
+      padding-left: 10px;
+    }
+    .tab-button.active, .section-tab.active {
+      color: var(--th-active-tab, var(--team-primary)) !important;
+      border-bottom-color: var(--th-active-tab, var(--team-primary)) !important;
+    }
+    .pside-item.active {
+      border-left: 3px solid var(--th-player-accent, var(--team-primary));
+      background: var(--th-player-accent-soft, transparent);
+    }
+    /* 주요 액션 버튼: .btn-team-primary 또는 .btn-theme — 둘 다 지원 */
+    .btn-team-primary, .btn-theme {
+      background: var(--th-button-bg, var(--team-primary)) !important;
+      color: var(--th-button-on, #0A0B0F) !important;
       border: 0 !important; font-weight: 700 !important;
     }
 
-    /* ========================================================
-       Light-card mode — 배경이 어둡고 카드가 화이트일 때
-       slate 글자 체계를 다크로 반전. topbar/card 안의 텍스트가 읽힘.
-       ======================================================== */
-    body.theme-light-card {
-      --slate-500: #64748B;
-      --slate-700: #334155;
-      --slate-800: #1E293B;
-      --slate-900: #0F172A;
-      --border-subtle: rgba(15,23,42,0.08);
-      --border-strong: rgba(15,23,42,0.18);
-    }
-    body.theme-light-card header.topbar {
-      background: var(--bg-elevated);
-      color: var(--team-on-topbar);
-      border-bottom: 2px solid var(--team-primary) !important;
-    }
-    body.theme-light-card header.topbar .brand .name,
-    body.theme-light-card header.topbar .brand .subtitle,
-    body.theme-light-card header.topbar .user,
-    body.theme-light-card header.topbar .user * { color: var(--team-on-topbar); }
-    body.theme-light-card .home-card,
-    body.theme-light-card .section-card,
-    body.theme-light-card .pside,
-    body.theme-light-card .modal-card,
-    body.theme-light-card .pending-card,
-    body.theme-light-card .ctx-select-wrap {
-      background: var(--bg-card);
-      color: var(--team-on-card);
-      border-color: var(--team-card-border);
-    }
-    body.theme-light-card input[type="date"],
-    body.theme-light-card input[type="text"],
-    body.theme-light-card input[type="email"],
-    body.theme-light-card input[type="password"],
-    body.theme-light-card select,
-    body.theme-light-card textarea {
-      background: #F8FAFC;
-      color: #0F172A;
-      border-color: #CBD5E1;
-    }
-    body.theme-light-card input[type="date"]::-webkit-calendar-picker-indicator {
-      filter: none;
-    }
-    body.theme-light-card code { color: #0F172A; background: #F1F5F9; }
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
@@ -8508,17 +8474,16 @@
     return { r, g, b, lum, onColor };
   }
 
-  // 팀별 브랜딩 — 다크 테마 유지, topbar + accent 만 교체
-  // (배경 전체를 바꾸면 카드 레이아웃이 깨져서 사용자가 당황함 — 안전하게 접근)
+  // 팀별 브랜딩 — 다크 테마 구조 유지 + 7-slot theme 로 각 위치 개별 색상
+  // theme JSON: { topbar_bg, topbar_border, brand_bar, section_bar, active_tab, player_accent, button_bg }
   function applyTeamBranding(teamId) {
     const contexts = window.STRIVE_COACH_CONTEXTS || [];
     const ctx = teamId ? contexts.find((c) => c.team_id === teamId) : null;
     const brandName = ctx?.brand_name || ctx?.team_name || 'SH PERFORMANCE LAB';
     const logoUrl = ctx?.logo_url || 'sh-logo.png';
-    const primary = ctx?.primary_color || '#C6F432';
-    const bgTopbar = ctx?.topbar_color || '#14161C';
-    // background_color 는 topbar 아래 좁은 띠(그라데이션) 로만 사용 — page 전체 배경은 그대로 다크 유지
-    const accent2 = ctx?.background_color;
+    const fallback = ctx?.primary_color || '#C6F432';
+    const theme = ctx?.theme || {};
+    const slot = (k) => theme[k] || fallback;
 
     // 상단 로고 + 텍스트
     const logoImg = document.querySelector('.brand .logo img');
@@ -8526,21 +8491,34 @@
     const nameEl = document.querySelector('.brand .name');
     if (nameEl) nameEl.innerHTML = `${brandName} <span class="subtitle">(코치 대시보드)</span>`;
 
-    const p = colorMeta(primary);
-    const tb = colorMeta(bgTopbar);
-
     const root = document.documentElement.style;
-    root.setProperty('--team-primary', primary);
-    root.setProperty('--team-primary-rgb', `${p.r}, ${p.g}, ${p.b}`);
-    root.setProperty('--team-primary-soft', `rgba(${p.r}, ${p.g}, ${p.b}, 0.14)`);
-    root.setProperty('--team-primary-on', p.onColor);
-    root.setProperty('--bg-elevated', bgTopbar);                   // topbar
-    root.setProperty('--team-on-topbar', tb.onColor);
-    root.setProperty('--team-accent2', accent2 || primary);        // 부가 띠 색
-    // page 배경 복원 (이전 세션에서 다른 팀 설정이 남아있을 수 있어 명시적 초기화)
+    // page 배경 복원 (이전 팀 세팅 잔존 방지)
     root.removeProperty('--bg-page');
     root.removeProperty('--bg-card');
     document.body.classList.remove('theme-light-card');
+
+    // 7-slot CSS 변수
+    const topbarBg     = theme.topbar_bg     || ctx?.topbar_color || '#14161C';
+    const topbarBorder = slot('topbar_border');
+    const brandBar     = slot('brand_bar');
+    const sectionBar   = slot('section_bar');
+    const activeTab    = slot('active_tab');
+    const playerAccent = slot('player_accent');
+    const buttonBg     = slot('button_bg');
+    root.setProperty('--th-topbar-bg', topbarBg);
+    root.setProperty('--th-topbar-border', topbarBorder);
+    root.setProperty('--th-brand-bar', brandBar);
+    root.setProperty('--th-section-bar', sectionBar);
+    root.setProperty('--th-active-tab', activeTab);
+    const pa = colorMeta(playerAccent);
+    root.setProperty('--th-player-accent', playerAccent);
+    root.setProperty('--th-player-accent-soft', `rgba(${pa.r}, ${pa.g}, ${pa.b}, 0.14)`);
+    root.setProperty('--th-button-bg', buttonBg);
+    root.setProperty('--th-button-on', colorMeta(buttonBg).onColor);
+
+    // legacy 호환 (기존 --team-primary 참조하는 CSS 를 위해)
+    root.setProperty('--team-primary', fallback);
+    root.setProperty('--bg-elevated', topbarBg);
 
     document.title = `${brandName} · 코치 대시보드`;
   }
