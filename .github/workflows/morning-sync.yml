@@ -1,10 +1,12 @@
 name: Morning Wearable Sync Push
 
-# 매일 아침 07:30 KST (22:30 UTC) 에 silent push 발송 → 선수 iOS 앱 깨우기
+# 매일 아침 07:30 / 08:00 / 08:30 KST 3회 silent push (cron skip 대비 안전마진)
 # 코치가 09:00~10:00 대시보드 확인 시 전날 수면/HRV 데이터 완비 상태
 on:
   schedule:
     - cron: '30 22 * * *'    # 22:30 UTC = 07:30 KST
+    - cron: '0 23 * * *'     # 23:00 UTC = 08:00 KST
+    - cron: '30 23 * * *'    # 23:30 UTC = 08:30 KST
   workflow_dispatch:         # 수동 트리거 (테스트용)
 
 jobs:
