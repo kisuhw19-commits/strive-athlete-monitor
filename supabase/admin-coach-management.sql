@@ -328,6 +328,64 @@ $$;
 grant execute on function public.admin_issue_coach_code(text, text, text, int) to authenticated;
 
 -- =========================================================================
+-- 9b) my_coach_status — 로그인한 사용자의 코치 승인 상태 조회
+--     반환: { status: 'approved' | 'pending' | 'none', team_id, team_name }
+-- =========================================================================
+drop function if exists public.my_coach_status();
+
+create function public.my_coach_status()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, auth
+stable
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_team text;
+  v_team_name text;
+  v_brand text;
+begin
+  if v_uid is null then
+    return jsonb_build_object('ok', false, 'error', 'not_authenticated');
+  end if;
+
+  -- 1) 이미 승인된 coach
+  select tm.team_id into v_team
+    from public.team_members tm
+   where tm.user_id = v_uid and tm.role = 'coach'
+   limit 1;
+  if v_team is not null then
+    select team_name, brand_name into v_team_name, v_brand
+      from public.teams where team_id = v_team;
+    return jsonb_build_object(
+      'ok', true, 'status', 'approved',
+      'team_id', v_team, 'team_name', v_team_name, 'brand_name', v_brand
+    );
+  end if;
+
+  -- 2) 승인 대기 중
+  select p.team_id into v_team
+    from public.coach_members_pending p
+   where p.user_id = v_uid and p.approved_at is null;
+  if v_team is not null then
+    select team_name, brand_name into v_team_name, v_brand
+      from public.teams where team_id = v_team;
+    return jsonb_build_object(
+      'ok', true, 'status', 'pending',
+      'team_id', v_team, 'team_name', v_team_name, 'brand_name', v_brand
+    );
+  end if;
+
+  -- 3) 코치 아님
+  return jsonb_build_object('ok', true, 'status', 'none');
+end;
+$$;
+
+grant execute on function public.my_coach_status() to authenticated;
+alter function public.my_coach_status() owner to postgres;
+
+-- =========================================================================
 -- 10) admin_delete_team — 구단 완전 삭제 (연쇄 정리)
 -- =========================================================================
 drop function if exists public.admin_delete_team(text);

@@ -13582,6 +13582,72 @@
   }
 
   // ───── Init ─────
+  // 코치 승인 대기 overlay (전체 대시보드 가림)
+  function showCoachPendingOverlay(statusJson) {
+    const isPending = statusJson?.status === 'pending';
+    const teamLabel = statusJson?.brand_name || statusJson?.team_name || statusJson?.team_id || '';
+    const html = `
+      <div id="pendingOverlay" style="position:fixed; inset:0; background:#0A0B0F; z-index:99999; display:flex; align-items:center; justify-content:center; padding:20px;">
+        <div style="max-width:440px; background:#14161C; border:1px solid #272B35; border-radius:14px; padding:32px; text-align:center;">
+          <div style="font-size:48px; margin-bottom:12px;">${isPending ? '⏳' : '🔒'}</div>
+          <h2 style="margin:0 0 10px; color:#F2F4F7; font-size:18px;">
+            ${isPending ? '승인 대기 중' : '접근 권한 없음'}
+          </h2>
+          <p style="color:#A3A9B6; font-size:13.5px; line-height:1.7; margin:0 0 20px;">
+            ${isPending
+              ? `<b style="color:#C6F432;">${teamLabel}</b> 코치로 가입 신청 완료.<br/>관리자 승인 후 대시보드에 접속할 수 있습니다.`
+              : '이 계정은 코치로 등록되어 있지 않습니다.<br/>관리자에게 코치 초대 코드를 요청하세요.'}
+          </p>
+          <div style="background:#1C1F27; padding:12px; border-radius:8px; font-size:12px; color:#A3A9B6; margin-bottom:16px;">
+            <div style="display:flex; justify-content:space-between;">
+              <span>상태</span>
+              <span id="pendOvStatus" style="color:${isPending ? '#F5A524' : '#7C8392'}; font-weight:600;">
+                ${isPending ? '⏳ 대기 중' : '— 미등록'}
+              </span>
+            </div>
+            <div style="display:flex; justify-content:space-between; margin-top:4px;">
+              <span>마지막 확인</span>
+              <span id="pendOvTime" style="color:#7C8392;">${new Date().toLocaleTimeString('ko-KR', { hour12: false })}</span>
+            </div>
+          </div>
+          <button id="pendOvCheck" style="width:100%; padding:14px; background:#C6F432; color:#0A0B0F; border:0; border-radius:10px; font-size:14px; font-weight:700; cursor:pointer;">
+            승인 상태 다시 확인
+          </button>
+          <button id="pendOvLogout" style="width:100%; margin-top:8px; padding:12px; background:transparent; color:#7C8392; border:1px solid #272B35; border-radius:8px; font-size:12.5px; cursor:pointer;">
+            로그아웃
+          </button>
+          ${isPending ? '<div style="text-align:center; margin-top:10px; font-size:11px; color:#7C8392;">10초마다 자동 확인</div>' : ''}
+        </div>
+      </div>`;
+    document.body.insertAdjacentHTML('beforeend', html);
+
+    async function recheck() {
+      try {
+        const { data: { session } } = await window.StriveAuth.supabase.auth.getSession();
+        if (!session) { location.reload(); return; }
+        const r = await fetch(`${window.STRIVE_SUPABASE_URL}/rest/v1/rpc/my_coach_status`, {
+          method: 'POST',
+          headers: {
+            'apikey': window.STRIVE_SUPABASE_ANON_KEY,
+            'Authorization': `Bearer ${session.access_token}`,
+            'Content-Type': 'application/json',
+          },
+          body: '{}',
+        });
+        const j = await r.json();
+        const t = document.getElementById('pendOvTime');
+        if (t) t.textContent = new Date().toLocaleTimeString('ko-KR', { hour12: false });
+        if (j?.status === 'approved') { location.reload(); }
+      } catch (e) { /* ignore */ }
+    }
+    document.getElementById('pendOvCheck').onclick = recheck;
+    document.getElementById('pendOvLogout').onclick = async () => {
+      if (window.StriveAuth?.supabase) await window.StriveAuth.supabase.auth.signOut();
+      location.reload();
+    };
+    if (isPending) setInterval(recheck, 10000);
+  }
+
   (async function initWithAuth() {
     // auth-client 로드 대기
     let tries = 0;
@@ -13598,6 +13664,28 @@
           chip.innerHTML = window.StriveAuth.userChipHtml(session.user.email || '선수/코치');
           window.StriveAuth.bindLogoutHandler(chip);
         }
+
+        // 🚧 코치 승인 체크 — pending 이면 대기 overlay 표시 후 return
+        try {
+          const email = (session.user.email || '').toLowerCase();
+          // 관리자 (kisuhw19@gmail.com) 는 bypass
+          if (email !== 'kisuhw19@gmail.com') {
+            const statusResp = await fetch(`${window.STRIVE_SUPABASE_URL}/rest/v1/rpc/my_coach_status`, {
+              method: 'POST',
+              headers: {
+                'apikey': window.STRIVE_SUPABASE_ANON_KEY,
+                'Authorization': `Bearer ${session.access_token}`,
+                'Content-Type': 'application/json',
+              },
+              body: '{}',
+            });
+            const statusJson = await statusResp.json().catch(() => null);
+            if (statusJson?.status === 'pending' || statusJson?.status === 'none') {
+              showCoachPendingOverlay(statusJson);
+              return;  // 전체 대시보드 로드 중단
+            }
+          }
+        } catch (e) { console.warn('[coach-status] check failed', e); }
       }
     }
     renderTop();

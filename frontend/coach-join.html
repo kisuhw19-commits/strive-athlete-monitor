@@ -50,6 +50,22 @@
       이미 가입 완료했나요? <a id="switchMode">기존 계정으로 로그인 후 코드 사용</a>
     </div>
   </div>
+
+  <!-- 대기 안내 -->
+  <div id="pendingStep" style="display:none;">
+    <div class="team-badge" id="pendingBadge" style="background: rgba(245,165,36,0.1); border-color: #F5A524; color: #F5A524; font-size:22px;">⏳ 승인 대기 중</div>
+    <div style="font-size:13px; color:#A3A9B6; line-height:1.7; margin-bottom:18px; text-align:center;">
+      가입이 완료되었습니다.<br/>
+      관리자가 승인하면 코치 대시보드에<br/>접속할 수 있습니다.
+    </div>
+    <div style="background: #1C1F27; padding: 12px; border-radius: 8px; font-size: 12px; color: #A3A9B6; margin-bottom: 12px;">
+      <div style="display:flex; justify-content:space-between; margin-bottom:6px;"><span>상태</span><span id="pendStatus" style="color: #F5A524; font-weight:600;">⏳ 대기 중</span></div>
+      <div style="display:flex; justify-content:space-between;"><span>마지막 확인</span><span id="pendTime" style="color:#7C8392;">—</span></div>
+    </div>
+    <button class="btn" id="checkBtn">승인 상태 확인</button>
+    <div style="text-align:center; margin-top:10px; font-size:11px; color:#7C8392;">10초마다 자동 확인</div>
+    <div id="pendMsg"></div>
+  </div>
 </div>
 
 <script>
@@ -116,6 +132,34 @@ qs('switchMode').addEventListener('click', () => {
   qs('switchMode').textContent = signinMode ? '처음 가입하는 경우 →' : '기존 계정으로 로그인 후 코드 사용';
 });
 
+// 승인 상태 폴링
+let pendTimer = null;
+async function checkStatus() {
+  const { data, error } = await sb.rpc('my_coach_status');
+  qs('pendTime').textContent = new Date().toLocaleTimeString('ko-KR', { hour12: false });
+  if (error) { qs('pendStatus').innerHTML = '<span style="color:#FF5C5C;">조회 실패</span>'; return; }
+  if (data?.status === 'approved') {
+    if (pendTimer) clearInterval(pendTimer);
+    qs('pendStatus').innerHTML = '<span style="color:#34D399;">✅ 승인 완료</span>';
+    qs('pendingBadge').innerHTML = `✅ ${data.brand_name || data.team_name} 코치 승인 완료`;
+    qs('pendingBadge').style.borderColor = '#34D399';
+    qs('pendingBadge').style.color = '#34D399';
+    qs('pendingBadge').style.background = 'rgba(52,211,153,0.1)';
+    qs('checkBtn').innerHTML = '→ 코치 대시보드로 이동';
+    qs('checkBtn').onclick = () => { location.href = './coach-dashboard.html'; };
+  } else if (data?.status === 'pending') {
+    qs('pendStatus').innerHTML = '<span style="color:#F5A524;">⏳ 대기 중</span>';
+  } else {
+    qs('pendStatus').innerHTML = '<span style="color:#7C8392;">코치 계정 없음</span>';
+    if (pendTimer) clearInterval(pendTimer);
+  }
+}
+function startPendingPoll() {
+  checkStatus();
+  pendTimer = setInterval(checkStatus, 10000);
+}
+qs('checkBtn')?.addEventListener('click', checkStatus);
+
 qs('signupBtn').addEventListener('click', async () => {
   const name = qs('name').value.trim();
   const email = qs('email').value.trim();
@@ -140,8 +184,11 @@ qs('signupBtn').addEventListener('click', async () => {
     if (error) throw new Error(error.message);
     if (data?.ok === false) throw new Error(data.error);
 
-    showMsg(msg, `✅ 가입 완료 — 관리자 승인을 기다려주세요.<br/>승인되면 코치 대시보드에 접속 가능합니다.<br/><br/><a href="./coach-dashboard.html" style="color:#C6F432;">→ 대시보드 로그인 화면</a>`, 'ok');
-    qs('signupBtn').style.display = 'none';
+    // 가입 성공 → 대기 화면으로 전환 (signup 폼 숨김)
+    qs('codeStep').style.display = 'none';
+    qs('signupStep').style.display = 'none';
+    qs('pendingStep').style.display = 'block';
+    startPendingPoll();
   } catch (e) {
     showMsg(msg, '❌ ' + e.message, 'err');
   } finally { qs('signupBtn').disabled = false; }
