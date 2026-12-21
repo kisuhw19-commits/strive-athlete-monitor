@@ -12,43 +12,49 @@
   <link rel="shortcut icon" href="./icons/favicon.ico" />
   <style>
     :root {
-      /* 다크 테마 — 고급 / 전문 느낌 (Linear/Vercel/Arc 류) */
-      /* slate 스케일 인버트: 숫자 ↑ = 더 밝은 전경 (텍스트) · 숫자 ↓ = 더 어두운 배경 */
-      --slate-900: #F1F5F9;   /* 최상단 텍스트 */
-      --slate-800: #E2E8F0;
-      --slate-700: #CBD5E1;   /* 본문 텍스트 */
-      --slate-600: #94A3B8;
-      --slate-500: #64748B;   /* 캡션/보조 */
-      --slate-400: #475569;
-      --slate-300: #334155;   /* 저조한 보더 */
-      --slate-200: #1E293B;   /* 카드 보더/디바이더 */
-      --slate-100: #141B2D;   /* 엘리베이티드 (호버/셀렉트) */
-      --slate-50:  #0F1623;   /* 카드 배경 */
+      /* SH PERFORMANCE LAB 공식 팔레트 — 볼트 그린 액센트 */
+      --slate-900: #F2F4F7;   /* 글씨 (기본) — 제목·숫자 */
+      --slate-800: #E2E6ED;
+      --slate-700: #A3A9B6;   /* 글씨 (보조) — 날짜·설명 */
+      --slate-600: #A3A9B6;
+      --slate-500: #7C8392;   /* 글씨 (흐림) — 예시 안내 */
+      --slate-400: #5A6070;
+      --slate-300: #3A3F4A;   /* 저조한 보더 */
+      --slate-200: #272B35;   /* 카드 보더/디바이더 (경계선) */
+      --slate-100: #1C1F27;   /* 엘리베이티드 (호버·드롭다운·입력창) */
+      --slate-50:  #14161C;   /* 카드 배경 */
 
       /* 세미틱 */
-      --bg-page:      #070A14;
-      --bg-page-grad: linear-gradient(180deg, #080C1A 0%, #060912 100%);
-      --bg-card:      #0F1623;
-      --bg-elevated:  #141B2D;
-      --border-subtle: rgba(255,255,255,0.06);
-      --border-strong: rgba(255,255,255,0.10);
-      --card-shadow:  0 1px 2px rgba(0,0,0,0.3), 0 1px 1px rgba(0,0,0,0.2);
+      --bg-page:      #0A0B0F;
+      --bg-page-grad: linear-gradient(180deg, #0C0D12 0%, #08090D 100%);
+      --bg-card:      #14161C;
+      --bg-elevated:  #1C1F27;
+      --border-subtle: rgba(255,255,255,0.05);
+      --border-strong: rgba(255,255,255,0.12);
+      --card-shadow:  0 1px 2px rgba(0,0,0,0.4), 0 1px 1px rgba(0,0,0,0.25);
 
-      --blue-500:  #60A5FA;   /* 액센트 — 다크 위에 더 밝게 */
-      --blue-600:  #3B82F6;
-      --blue-50:   #1E3A8A;   /* 배지/하이라이트 배경 */
+      /* 정보 블루 — 링크·토요일 */
+      --blue-500:  #6E95FF;
+      --blue-600:  #5276E6;
+      --blue-50:   #1A2740;
+
       --emerald:   #34D399;
       --emerald-50:#064E3B;
-      --amber:     #FBBF24;
-      --amber-50:  #78350F;
-      --orange-500:#FB923C;
-      --orange-50: #7C2D12;
-      --red-500:   #F87171;
-      --red-50:    #7F1D1D;
+
+      /* 주의 — 컨디션 주의·데이터 지연 배너 */
+      --amber:     #F5A524;
+      --amber-50:  #7A4E0A;
+      --orange-500:#F5A524;
+      --orange-50: #7A4E0A;
+
+      /* 위험 — 컨디션 위험·일요일 */
+      --red-500:   #FF5C5C;
+      --red-50:    #7A1F1F;
+
       --violet:    #A78BFA;
 
-      /* 팀 브랜딩 하이라이트 (applyTeamBranding 가 JS 에서 동적 변경) */
-      --team-primary: #B4FF39;
+      /* 브랜드 볼트 — 선택된 탭·주요 버튼·진행률 (JS applyTeamBranding 가 동적 교체 가능) */
+      --team-primary: #C6F432;
     }
     /* 선택한 context 뱃지에 team-primary 적용 */
     .ctx-select-wrap { border-color: var(--team-primary) !important; }
