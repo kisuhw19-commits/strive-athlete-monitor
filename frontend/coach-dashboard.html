@@ -70,7 +70,10 @@
     header.topbar {
       background: var(--th-topbar-bg, var(--bg-elevated)) !important;
       border-bottom: 2px solid var(--th-topbar-border, var(--team-primary)) !important;
+      color: var(--th-topbar-text, inherit);
     }
+    header.topbar * { color: inherit; }
+    body { color: var(--th-body-text, var(--slate-700)); }
     .ctx-select-wrap { border-color: var(--th-brand-bar, var(--team-primary)) !important; }
     .brand .name {
       border-left: 3px solid var(--th-brand-bar, var(--team-primary));
@@ -8499,6 +8502,11 @@
     // theme 에 page_bg/card_bg 있으면 적용
     if (theme.page_bg) root.setProperty('--bg-page', theme.page_bg);
     if (theme.card_bg) root.setProperty('--bg-card', theme.card_bg);
+    // 글자색
+    root.removeProperty('--th-topbar-text');
+    root.removeProperty('--th-body-text');
+    if (theme.topbar_text) root.setProperty('--th-topbar-text', theme.topbar_text);
+    if (theme.body_text)   root.setProperty('--th-body-text',   theme.body_text);
 
     // 7-slot CSS 변수
     const topbarBg     = theme.topbar_bg     || ctx?.topbar_color || '#14161C';

@@ -129,8 +129,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
   "active_tab":     "#RRGGBB",  // 활성 메뉴 하이라이트
   "player_accent":  "#RRGGBB",  // 주요 강조색 (버튼 테두리/링크 등)
   "button_bg":      "#RRGGBB",  // CTA 버튼 배경
-  "page_bg":        "#RRGGBB",  // 본문 전체 배경 (일반적으로 어두운 톤 또는 흰색)
-  "card_bg":        "#RRGGBB"   // 카드/섹션 블록 배경 (page_bg 와 살짝 다른 톤)
+  "page_bg":        "#RRGGBB",  // 본문 전체 배경
+  "card_bg":        "#RRGGBB",  // 카드/섹션 블록 배경
+  "topbar_text":    "#RRGGBB",  // 탑바 글자 (topbar_bg 대비 가독성)
+  "body_text":      "#RRGGBB"   // 본문/카드 글자 (page_bg·card_bg 대비 가독성)
 }
 
 구단의 아이덴티티 (주 색상 + 보조 색상) 를 반영하되, 어두운 배경에서도 가독성 유지되는 조합으로.`;
