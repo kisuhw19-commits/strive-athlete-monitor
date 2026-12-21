@@ -12885,6 +12885,19 @@
     if (!el) return;
     const ctx = window.STRIVE_CURRENT_CONTEXT;
     const contexts = window.STRIVE_COACH_CONTEXTS || [];
+
+    // personal_all 가상 컨텍스트 처리
+    if (ctx?.kind === 'personal_all' || ctx?.teamId === 'personal_all') {
+      const totalPlayers = contexts.filter((c) => c.is_personal)
+        .reduce((sum, c) => sum + (c.players?.length || 0), 0);
+      el.innerHTML = `
+        <span class="ctx-kind personal">🧑 개인</span>
+        <span class="ctx-name">개인 선수</span>
+        <span class="ctx-meta">${totalPlayers}명 · 모든 개인 선수 일정이 이 캘린더에서 통합 표시됩니다</span>
+      `;
+      return;
+    }
+
     const cur = contexts.find((c) => c.team_id === ctx?.teamId);
     if (!cur) { el.innerHTML = ''; return; }
     const isPersonal = cur.is_personal;

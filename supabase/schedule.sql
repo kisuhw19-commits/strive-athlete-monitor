@@ -158,13 +158,25 @@ begin
   end;
   v_last := (v_first + interval '1 month' - interval '1 day')::date;
 
-  -- 권한: 팀 멤버만 (RLS 가 이미 걸러주지만 일관 응답 위해 체크)
-  if not exists (
-    select 1 from public.team_members tm
-     where tm.team_id = p_team_id and tm.user_id = auth.uid()
-  ) and (select auth.role()) != 'service_role' then
-    return jsonb_build_object('ok', false, 'error', 'forbidden_team',
-      'message', '팀 멤버만 조회 가능');
+  -- personal_all 특수 처리: 코치가 관리하는 모든 personal team 선수의 일정 통합
+  -- 그 외: 지정된 team 멤버만 조회 가능
+  if p_team_id != 'personal_all' then
+    if not exists (
+      select 1 from public.team_members tm
+       where tm.team_id = p_team_id and tm.user_id = auth.uid()
+    ) and (select auth.role()) != 'service_role' then
+      return jsonb_build_object('ok', false, 'error', 'forbidden_team',
+        'message', '팀 멤버만 조회 가능');
+    end if;
+  else
+    -- personal_all 은 코치만 접근 가능
+    if not exists (
+      select 1 from public.team_members tm
+       where tm.user_id = auth.uid() and tm.role = 'coach'
+    ) and (select auth.role()) != 'service_role' then
+      return jsonb_build_object('ok', false, 'error', 'forbidden_team',
+        'message', '코치만 조회 가능');
+    end if;
   end if;
 
   with d as (
@@ -186,7 +198,10 @@ begin
              order by m.kickoff_time nulls last
            ) as matches
       from public.match_schedule m
-     where m.team_id = p_team_id
+     where (
+             (p_team_id = 'personal_all' and m.team_id = 'personal')
+             or (p_team_id != 'personal_all' and m.team_id = p_team_id)
+           )
        and m.match_date between v_first and v_last
      group by m.match_date
   ),
@@ -207,7 +222,10 @@ begin
            ) as plans
       from public.training_plan p
       left join public.players pl on pl.id = p.player_id
-     where p.team_id = p_team_id
+     where (
+             (p_team_id = 'personal_all' and p.team_id = 'personal')
+             or (p_team_id != 'personal_all' and p.team_id = p_team_id)
+           )
        and p.plan_date between v_first and v_last
      group by p.plan_date
   )
