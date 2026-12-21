@@ -108,7 +108,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const imgResp = await fetch(shotUrl);
     if (!imgResp.ok) return json({ ok: false, error: "screenshot_fetch_failed" }, 502, h);
     const buf = new Uint8Array(await imgResp.arrayBuffer());
-    const b64 = btoa(String.fromCharCode(...buf));
+    // 큰 이미지 (수십만 바이트) 스택 오버플로우 방지 — 32KB 단위 chunk
+    let binary = "";
+    const CHUNK = 0x8000;
+    for (let i = 0; i < buf.length; i += CHUNK) {
+      binary += String.fromCharCode.apply(null, Array.from(buf.subarray(i, i + CHUNK)));
+    }
+    const b64 = btoa(binary);
     const mediaType = imgResp.headers.get("content-type")?.split(";")[0] || "image/png";
 
     // ───── 3) Claude Vision 호출
