@@ -32,7 +32,7 @@ create function public.submit_my_schedule(
 )
 returns jsonb
 language plpgsql
-security invoker
+security definer
 set search_path = public
 volatile
 as $$
@@ -106,7 +106,7 @@ create function public.update_my_schedule(
 )
 returns jsonb
 language plpgsql
-security invoker
+security definer
 set search_path = public
 volatile
 as $$
@@ -180,7 +180,7 @@ create function public.delete_my_schedule(
 )
 returns jsonb
 language plpgsql
-security invoker
+security definer
 set search_path = public
 volatile
 as $$
