@@ -23,6 +23,55 @@
     --red:    #FF5C5C;
     --green:  #34D399;
   }
+  /* ===== 팀 테마 미리보기 ===== */
+  .tp-preview {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    margin-top: 10px;
+    font-family: inherit;
+    --p-bg: #0A0B0F;
+    --p-top: #14161C;
+    --p-accent: #C6F432;
+    --p-card: #14161C;
+    --p-on-card: #F2F4F7;
+    --p-on-top: #F2F4F7;
+    --p-on-page: #F2F4F7;
+    --p-mute-card: rgba(15,23,42,0.55);
+    --p-accent-on: #0A0B0F;
+  }
+  .tp-top {
+    background: var(--p-top); color: var(--p-on-top);
+    padding: 10px 12px; display: flex; align-items: center; gap: 10px;
+    border-bottom: 2px solid var(--p-accent);
+  }
+  .tp-logo {
+    width: 28px; height: 28px; border-radius: 6px; background: #fff;
+    overflow: hidden; display: flex; align-items: center; justify-content: center;
+  }
+  .tp-logo img { width: 100%; height: 100%; object-fit: contain; }
+  .tp-brand { font-weight: 700; font-size: 13.5px; }
+  .tp-brand-sub { opacity: 0.6; font-size: 11px; margin-left: 4px; }
+  .tp-body { background: var(--p-bg); color: var(--p-on-page); padding: 12px; }
+  .tp-card {
+    background: var(--p-card); color: var(--p-on-card);
+    border-radius: 8px; padding: 12px; margin-bottom: 8px;
+    border-left: 3px solid var(--p-accent);
+  }
+  .tp-card h4 { margin: 0 0 6px; font-size: 12.5px; color: var(--p-on-card); }
+  .tp-card p  { margin: 0; font-size: 11.5px; color: var(--p-mute-card); line-height: 1.5; }
+  .tp-row { display: flex; gap: 6px; }
+  .tp-btn {
+    background: var(--p-accent); color: var(--p-accent-on);
+    border: 0; padding: 7px 12px; border-radius: 6px; font-weight: 700; font-size: 11.5px; cursor: default;
+  }
+  .tp-btn-ghost {
+    background: transparent; color: var(--p-accent);
+    border: 1px solid var(--p-accent); padding: 6px 11px; border-radius: 6px; font-weight: 600; font-size: 11.5px; cursor: default;
+  }
+  .tp-label {
+    font-size: 11px; color: var(--mute); margin: 6px 0 4px; letter-spacing: 0.05em; text-transform: uppercase;
+  }
   * { box-sizing: border-box; }
   body {
     margin: 0; padding: 0;
@@ -133,7 +182,25 @@
       <div class="form-row"><label>🖼 배경색 (page)</label><input id="tmBgColor" type="color" value="#0A0B0F" /></div>
       <div class="form-row"><label>🪪 탑바색 (앰블럼 영역)</label><input id="tmTopbarColor" type="color" value="#14161C" /></div>
       <div class="form-row"><label></label><div style="font-size:11px; color:var(--mute);">카드는 자동으로 배경과 반대 명도로 결정 (어두운 배경 → 화이트 카드).</div></div>
-      <div class="form-row"><label></label><button class="btn btn-primary" onclick="saveTeamInfo()">💾 구단 정보 저장</button></div>
+      <!-- 실시간 미리보기 -->
+      <div class="tp-label">👀 코치 대시보드 미리보기</div>
+      <div class="tp-preview" id="tmPreview">
+        <div class="tp-top">
+          <div class="tp-logo"><img id="tmpLogo" src="sh-logo.png" alt="" /></div>
+          <div><span class="tp-brand" id="tmpBrand">—</span><span class="tp-brand-sub">(코치 대시보드)</span></div>
+        </div>
+        <div class="tp-body">
+          <div class="tp-card">
+            <h4>📋 이번 주 일정</h4>
+            <p>샘플 카드 — 실제 대시보드에서는 선수 KPI·일정·웰니스가 표시됩니다.</p>
+          </div>
+          <div class="tp-row">
+            <button class="tp-btn">📤 CSV 내보내기</button>
+            <button class="tp-btn-ghost">선수 초대</button>
+          </div>
+        </div>
+      </div>
+      <div class="form-row" style="margin-top:14px;"><label></label><button class="btn btn-primary" onclick="saveTeamInfo()">💾 구단 정보 저장</button></div>
       <div id="tmSaveMsg"></div>
 
       <hr style="border:0; border-top:1px solid #272B35; margin:20px 0;" />
@@ -197,7 +264,25 @@
       <div class="form-row"><label>🖼 배경색 (page)</label><input id="ctBgColor" type="color" value="#0A0B0F" /></div>
       <div class="form-row"><label>🪪 탑바색 (앰블럼 영역)</label><input id="ctTopbarColor" type="color" value="#14161C" /></div>
       <div class="form-row"><label></label><div style="font-size:11px; color:var(--mute);">홈페이지 자동추출은 theme-color(1개)만 가능합니다. 나머지는 수동 지정하세요.</div></div>
-      <div class="form-row"><label></label>
+      <!-- 실시간 미리보기 -->
+      <div class="tp-label">👀 코치 대시보드 미리보기</div>
+      <div class="tp-preview" id="ctPreview">
+        <div class="tp-top">
+          <div class="tp-logo"><img id="ctpLogo" src="sh-logo.png" alt="" /></div>
+          <div><span class="tp-brand" id="ctpBrand">FC 이름</span><span class="tp-brand-sub">(코치 대시보드)</span></div>
+        </div>
+        <div class="tp-body">
+          <div class="tp-card">
+            <h4>📋 이번 주 일정</h4>
+            <p>샘플 카드 — 실제 대시보드에서는 선수 KPI·일정·웰니스가 표시됩니다.</p>
+          </div>
+          <div class="tp-row">
+            <button class="tp-btn">📤 CSV 내보내기</button>
+            <button class="tp-btn-ghost">선수 초대</button>
+          </div>
+        </div>
+      </div>
+      <div class="form-row" style="margin-top:14px;"><label></label>
         <button class="btn btn-primary" id="ctBtn">신규 구단 생성</button>
       </div>
       <div id="ctMsg"></div>
@@ -247,6 +332,69 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON, { auth: { p
 function qs(id) { return document.getElementById(id); }
 function showMsg(el, text, kind) { el.innerHTML = `<div class="msg ${kind}">${text}</div>`; setTimeout(() => { el.innerHTML = ''; }, 5000); }
 
+// ───── 테마 미리보기 유틸 ─────
+function _lum(hex) {
+  const h = (hex || '#000').replace('#', '');
+  const f = h.length === 3 ? h.split('').map((c) => c + c).join('') : h.slice(0, 6);
+  const r = parseInt(f.slice(0, 2), 16) || 0;
+  const g = parseInt(f.slice(2, 4), 16) || 0;
+  const b = parseInt(f.slice(4, 6), 16) || 0;
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+}
+function _onColor(hex) { return _lum(hex) > 0.55 ? '#0F172A' : '#F8FAFC'; }
+function paintPreview(elId, { brand, logo, bg, top, accent }) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  const bgLum = _lum(bg);
+  const cardBg = bgLum < 0.5 ? '#FFFFFF' : '#14161C';
+  const cardOn = bgLum < 0.5 ? '#0F172A' : '#F2F4F7';
+  const muteOnCard = bgLum < 0.5 ? 'rgba(15,23,42,0.55)' : 'rgba(255,255,255,0.55)';
+  el.style.setProperty('--p-bg', bg);
+  el.style.setProperty('--p-top', top);
+  el.style.setProperty('--p-accent', accent);
+  el.style.setProperty('--p-card', cardBg);
+  el.style.setProperty('--p-on-card', cardOn);
+  el.style.setProperty('--p-on-top', _onColor(top));
+  el.style.setProperty('--p-on-page', _onColor(bg));
+  el.style.setProperty('--p-mute-card', muteOnCard);
+  el.style.setProperty('--p-accent-on', _onColor(accent));
+  // brand 이름 + 로고
+  const brandEl = el.querySelector('.tp-brand');
+  if (brandEl) brandEl.textContent = brand || 'FC 이름';
+  const logoEl = el.querySelector('.tp-logo img');
+  if (logoEl && logo) logoEl.src = logo;
+}
+function updateCtPreview() {
+  const file = qs('ctLogoFile').files[0];
+  const brand = qs('ctBrandName').value.trim() || qs('ctTeamName').value.trim() || 'FC 이름';
+  const applyLogo = (src) => paintPreview('ctPreview', {
+    brand, logo: src,
+    bg: qs('ctBgColor').value, top: qs('ctTopbarColor').value, accent: qs('ctColor').value,
+  });
+  if (file) {
+    const reader = new FileReader();
+    reader.onload = (e) => applyLogo(e.target.result);
+    reader.readAsDataURL(file);
+  } else {
+    applyLogo(qs('ctLogoAutoUrl').value.trim() || 'sh-logo.png');
+  }
+}
+function updateTmPreview() {
+  const file = qs('tmLogoFile').files[0];
+  const brand = qs('tmBrandName').value.trim() || qs('tmTeamName').value.trim() || '구단';
+  const applyLogo = (src) => paintPreview('tmPreview', {
+    brand, logo: src,
+    bg: qs('tmBgColor').value, top: qs('tmTopbarColor').value, accent: qs('tmColor').value,
+  });
+  if (file) {
+    const reader = new FileReader();
+    reader.onload = (e) => applyLogo(e.target.result);
+    reader.readAsDataURL(file);
+  } else {
+    applyLogo(qs('tmLogoUrl').value.trim() || 'sh-logo.png');
+  }
+}
+
 // 세션 체크
 (async function init() {
   const { data: { session } } = await sb.auth.getSession();
@@ -285,6 +433,20 @@ function showAdmin(email) {
   qs('adminScreen').classList.remove('hidden');
   loadTeams();
   loadPendingCoaches();
+  bindPreviewInputs();
+  updateCtPreview();
+}
+function bindPreviewInputs() {
+  // 신규 구단 섹션
+  ['ctBgColor', 'ctTopbarColor', 'ctColor', 'ctBrandName', 'ctTeamName', 'ctLogoAutoUrl'].forEach((id) => {
+    const el = qs(id); if (el) el.addEventListener('input', updateCtPreview);
+  });
+  const ctFile = qs('ctLogoFile'); if (ctFile) ctFile.addEventListener('change', updateCtPreview);
+  // 상세 모달 — 열 때마다 loadTeamDetail 끝에서 추가로 bind, 여기선 input 들에 미리 바인딩
+  ['tmBgColor', 'tmTopbarColor', 'tmColor', 'tmBrandName', 'tmTeamName', 'tmLogoUrl'].forEach((id) => {
+    const el = qs(id); if (el) el.addEventListener('input', updateTmPreview);
+  });
+  const tmFile = qs('tmLogoFile'); if (tmFile) tmFile.addEventListener('change', updateTmPreview);
 }
 
 async function rpc(fn, body) {
@@ -464,6 +626,7 @@ async function loadTeamDetail(teamId) {
     qs('tmColor').value = t.primary_color || '#C6F432';
     qs('tmBgColor').value = t.background_color || '#0A0B0F';
     qs('tmTopbarColor').value = t.topbar_color || '#14161C';
+    updateTmPreview();
     qs('tmLogoFile').value = '';
     qs('tmSaveMsg').innerHTML = '';
 
