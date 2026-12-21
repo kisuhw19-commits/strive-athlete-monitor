@@ -14,7 +14,12 @@ struct SignupView: View {
     @State private var displayName = ""
     @State private var nameEnglish = ""
     @State private var originTeam = ""
-    @State private var ageGroup = "MU16"
+    @State private var ageGroup = ""       // resolve 결과로 자동 설정
+    @State private var teamId = ""         // resolve 결과
+    @State private var teamLabel = ""      // UI 표시용 (예: "U16 소집")
+    @State private var inviteCode = ""     // 선수 입력
+    @State private var codeResolving = false
+    @State private var codeResolveError: String?
     @State private var jerseyText = ""
     @State private var position = "CF"
     @State private var birthdate = Calendar.current.date(from: DateComponents(year: 2010, month: 1, day: 1))!
@@ -24,7 +29,6 @@ struct SignupView: View {
     @State private var showSuccess = false
 
     private let positions = ["GK", "CB", "FB", "MF", "WF", "CF"]
-    private let ageGroups = ["MU16", "개인"]
     private let positionLabels: [String: String] = [
         "GK": "GK (골키퍼)", "CB": "CB (센터백)", "FB": "FB (풀백)",
         "MF": "MF (미드필더)", "WF": "WF (윙 포워드)", "CF": "CF (센터 포워드)"
@@ -32,7 +36,8 @@ struct SignupView: View {
 
     private var canSubmit: Bool {
         !email.isEmpty && password.count >= 6 && !displayName.isEmpty
-            && !originTeam.isEmpty && (Int(jerseyText) ?? 0) >= 1 && (Int(jerseyText) ?? 0) <= 99
+            && !originTeam.isEmpty && !teamId.isEmpty      // 코드 resolve 완료 필수
+            && (Int(jerseyText) ?? 0) >= 1 && (Int(jerseyText) ?? 0) <= 99
     }
 
     var body: some View {
@@ -48,16 +53,37 @@ struct SignupView: View {
                         .textContentType(.newPassword)
                 }
 
+                Section("팀 초대 코드") {
+                    HStack {
+                        TextField("예: MU16-2026", text: $inviteCode)
+                            .textInputAutocapitalization(.characters)
+                            .autocorrectionDisabled()
+                            .onChange(of: inviteCode) { _, _ in
+                                teamId = ""; teamLabel = ""; codeResolveError = nil
+                            }
+                        if codeResolving { ProgressView() }
+                        Button("확인") {
+                            Task { await resolveCode() }
+                        }
+                        .disabled(inviteCode.isEmpty || codeResolving)
+                    }
+                    if !teamLabel.isEmpty {
+                        Label("\(teamLabel) 로 가입됩니다", systemImage: "checkmark.seal.fill")
+                            .foregroundStyle(.green).font(.caption)
+                    }
+                    if let err = codeResolveError {
+                        Label(err, systemImage: "xmark.octagon.fill")
+                            .foregroundStyle(.red).font(.caption)
+                    }
+                    Text("코치가 공유한 팀 코드를 입력하고 '확인'을 누르세요.")
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+
                 Section("선수 정보") {
                     TextField("이름 (한글)", text: $displayName)
                     TextField("영문 이름 (예: Minjun Kim)", text: $nameEnglish)
                         .textInputAutocapitalization(.words)
                     TextField("원 소속팀 (예: 울산HDU18)", text: $originTeam)
-                    Picker("소집 연령", selection: $ageGroup) {
-                        ForEach(ageGroups, id: \.self) { g in
-                            Text(g).tag(g)
-                        }
-                    }
                     HStack {
                         Text("등번호")
                         Spacer()
@@ -155,7 +181,7 @@ struct SignupView: View {
             "p_jersey": Int(jerseyText) ?? 0,
             "p_position": position,
             "p_birthdate": birthdateStr,
-            "p_team_id": ageGroup == "개인" ? "personal" : ageGroup.lowercased(),  // 소집 연령 = team_id (개인 → "personal")
+            "p_team_id": teamId,              // resolve 결과 사용 (invite code 로 결정됨)
             "p_name_english": nameEnglish.trimmingCharacters(in: .whitespaces)
         ]
         req.httpBody = try? JSONSerialization.data(withJSONObject: body)
@@ -184,6 +210,49 @@ struct SignupView: View {
             }
         } catch {
             errorMsg = "네트워크 오류: \(error.localizedDescription)"
+        }
+    }
+
+    // 팀 초대 코드 검증 — 성공 시 team_id / age_group 세팅, 실패 시 에러 표시
+    private func resolveCode() async {
+        codeResolving = true
+        codeResolveError = nil
+        defer { codeResolving = false }
+        guard let url = URL(string: "\(Config.supabaseURL)/rest/v1/rpc/resolve_invite_code") else {
+            codeResolveError = "URL 오류"; return
+        }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue(Config.anonKey, forHTTPHeaderField: "apikey")
+        req.setValue(Config.anonKey, forHTTPHeaderField: "Authorization")   // anon 가능 (가입 전)
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try? JSONSerialization.data(withJSONObject: [
+            "p_code": inviteCode.uppercased().trimmingCharacters(in: .whitespaces)
+        ])
+        do {
+            let (data, _) = try await URLSession.shared.data(for: req)
+            guard let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                codeResolveError = "응답 해석 실패"; return
+            }
+            if let ok = j["ok"] as? Bool, ok {
+                teamId = (j["team_id"] as? String) ?? ""
+                ageGroup = (j["age_group"] as? String) ?? ""
+                let brand = (j["brand_name"] as? String) ?? (j["team_name"] as? String) ?? teamId
+                teamLabel = brand
+            } else {
+                let err = (j["error"] as? String) ?? "invalid_code"
+                codeResolveError = {
+                    switch err {
+                    case "empty_code": return "코드를 입력하세요"
+                    case "invalid_code": return "유효하지 않은 코드입니다"
+                    case "expired_code": return "만료된 코드입니다"
+                    case "code_exhausted": return "사용 횟수가 초과된 코드입니다"
+                    default: return err
+                    }
+                }()
+            }
+        } catch {
+            codeResolveError = error.localizedDescription
         }
     }
 }

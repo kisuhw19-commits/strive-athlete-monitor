@@ -32,8 +32,13 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import io.ktor.client.statement.bodyAsText
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.util.Calendar
 import java.util.Locale
@@ -57,7 +62,12 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
     var displayName by remember { mutableStateOf("") }
     var nameEnglish by remember { mutableStateOf("") }
     var originTeam by remember { mutableStateOf("") }
-    var ageGroup by remember { mutableStateOf("MU16") }
+    var ageGroup by remember { mutableStateOf("") }
+    var teamId by remember { mutableStateOf("") }
+    var teamLabel by remember { mutableStateOf("") }
+    var inviteCode by remember { mutableStateOf("") }
+    var codeResolving by remember { mutableStateOf(false) }
+    var codeResolveError by remember { mutableStateOf<String?>(null) }
     var jerseyText by remember { mutableStateOf("") }
     var position by remember { mutableStateOf("CF") }
     var birthYear by remember { mutableStateOf(2010) }
@@ -75,11 +85,10 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
         "GK" to "GK (골키퍼)", "CB" to "CB (센터백)", "FB" to "FB (풀백)",
         "MF" to "MF (미드필더)", "WF" to "WF (윙 포워드)", "CF" to "CF (센터 포워드)"
     )
-    val ageGroups = listOf("MU16", "개인")
 
     val jerseyInt = jerseyText.toIntOrNull() ?: 0
     val canSubmit = email.isNotBlank() && password.length >= 6 && displayName.isNotBlank() &&
-            originTeam.isNotBlank() && jerseyInt in 1..99 && !isSubmitting
+            originTeam.isNotBlank() && teamId.isNotBlank() && jerseyInt in 1..99 && !isSubmitting
 
     Column(
         modifier = Modifier
@@ -130,7 +139,63 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
             label = { Text("원 소속팀 (예: 울산HDU18)") },
             singleLine = true, modifier = Modifier.fillMaxWidth()
         )
-        DropdownField(label = "소집 연령", options = ageGroups, selected = ageGroup, display = { it }) { ageGroup = it }
+        // 팀 초대 코드 입력
+        Text("팀 초대 코드", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = inviteCode,
+                onValueChange = { inviteCode = it.uppercase(); teamId = ""; teamLabel = ""; codeResolveError = null },
+                label = { Text("예: MU16-2026") },
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+            Button(
+                onClick = {
+                    scope.launch {
+                        codeResolving = true; codeResolveError = null
+                        try {
+                            val client = HttpClient(OkHttp) {
+                                install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                            }
+                            val resp = client.post("${Config.SUPABASE_URL}/rest/v1/rpc/resolve_invite_code") {
+                                header("apikey", Config.SUPABASE_ANON_KEY)
+                                header("Authorization", "Bearer ${Config.SUPABASE_ANON_KEY}")
+                                contentType(ContentType.Application.Json)
+                                setBody(buildJsonObject { put("p_code", inviteCode.trim()) }.toString())
+                            }
+                            val body = resp.bodyAsText()
+                            val root = Json.parseToJsonElement(body).jsonObject
+                            if (root["ok"]?.jsonPrimitive?.booleanOrNull == true) {
+                                teamId = root["team_id"]?.jsonPrimitive?.content ?: ""
+                                ageGroup = root["age_group"]?.jsonPrimitive?.content ?: ""
+                                teamLabel = root["brand_name"]?.jsonPrimitive?.contentOrNull
+                                    ?: root["team_name"]?.jsonPrimitive?.contentOrNull ?: teamId
+                            } else {
+                                codeResolveError = when (root["error"]?.jsonPrimitive?.content) {
+                                    "empty_code" -> "코드를 입력하세요"
+                                    "invalid_code" -> "유효하지 않은 코드"
+                                    "expired_code" -> "만료된 코드"
+                                    "code_exhausted" -> "사용 횟수 초과"
+                                    else -> root["error"]?.jsonPrimitive?.content ?: "확인 실패"
+                                }
+                            }
+                        } catch (e: Exception) {
+                            codeResolveError = e.localizedMessage
+                        } finally { codeResolving = false }
+                    }
+                },
+                enabled = inviteCode.isNotBlank() && !codeResolving
+            ) {
+                if (codeResolving) CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                else Text("확인")
+            }
+        }
+        if (teamLabel.isNotEmpty()) {
+            Text("✓ $teamLabel 로 가입됩니다", fontSize = 11.sp, color = androidx.compose.ui.graphics.Color(0xFF22C55E))
+        }
+        codeResolveError?.let { Text("❌ $it", fontSize = 11.sp, color = MaterialTheme.colorScheme.error) }
+        Text("코치가 공유한 팀 코드를 입력하고 '확인'을 누르세요.",
+             fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedTextField(
             value = jerseyText, onValueChange = { jerseyText = it.filter(Char::isDigit).take(2) },
             label = { Text("등번호 (1-99)") },
@@ -184,7 +249,7 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
                             put("p_jersey", jerseyInt)
                             put("p_position", position)
                             put("p_birthdate", birthStr)
-                            put("p_team_id", if (ageGroup == "개인") "personal" else ageGroup.lowercase(Locale.US))
+                            put("p_team_id", teamId)
                             put("p_name_english", nameEnglish.trim())
                         }
                         val client = HttpClient(OkHttp) {

@@ -487,48 +487,25 @@
     }
   });
 
-  // ───── Hash 파라미터 (#team=mu16 or #team=personal) 처리 ─────
-  // 팀별 전용 URL 로만 가입 허용. 해시 없으면 안내 화면.
+  // join.html 은 더 이상 웹 가입을 지원하지 않음.
+  // → 앱 설치 안내 페이지로 전환 (코치가 공유한 팀 초대 코드로 앱에서 직접 가입)
   (function() {
-    const TEAM_CONFIG = {
-      'mu16':     { age_group: 'MU16', label: 'U16 소집',    color: '#B4FF39' },
-      'personal': { age_group: '개인', label: '개인 선수',    color: '#60A5FA' },
-    };
-    const hash = (location.hash || '').replace(/^#/, '');
-    const params = new URLSearchParams(hash);
-    const teamSlug = (params.get('team') || '').toLowerCase().trim();
-    const cfg = TEAM_CONFIG[teamSlug];
-
-    const field = document.getElementById('field-age-group');
-    const hiddenInput = document.getElementById('input-age-group');
-    const displayInput = document.getElementById('input-age-group-display');
-    const help = document.getElementById('age-group-help');
-
-    if (cfg) {
-      // 전용 URL — 소속 자동 고정, 상단에 라벨 노출
-      hiddenInput.value = cfg.age_group;
-      displayInput.value = cfg.label + ' (자동 설정)';
-      help.textContent = `이 링크로 가입하면 자동으로 "${cfg.label}" 로 등록됩니다.`;
-      field.style.display = '';
-      // 상단 브랜드 라벨에 팀 표시
-      const titleEl = document.querySelector('.brand .title, h1, header h1');
-      if (titleEl) titleEl.innerHTML = `${cfg.label} 가입 <span style="color:${cfg.color}; font-weight:800;">●</span>`;
-      document.title = `${cfg.label} 가입`;
-    } else {
-      // 해시 없음 — 안내 메시지 (가입 폼 숨김)
-      const form = document.querySelector('form');
-      if (form) form.style.display = 'none';
-      const notice = document.createElement('div');
-      notice.style.cssText = 'max-width:460px; margin:40px auto; padding:24px; background:#FEF3C7; border:1px solid #FCD34D; border-radius:12px; color:#78350F; font-size:14px; line-height:1.6; text-align:center;';
-      notice.innerHTML = `
-        <div style="font-size:36px; margin-bottom:8px;">🔗</div>
-        <b style="font-size:16px;">전용 가입 링크가 필요합니다</b><br/><br/>
-        코치가 공유한 가입 링크를 사용해 주세요.<br/>
-        (링크 끝에 <code style="background:#FFFBEB; padding:2px 6px; border-radius:4px;">#team=mu16</code> 또는 <code style="background:#FFFBEB; padding:2px 6px; border-radius:4px;">#team=personal</code> 이 포함됩니다.)<br/><br/>
-        <span style="font-size:12px; color:#92400E;">문의: 코치에게 연락</span>
-      `;
-      document.body.insertBefore(notice, document.body.firstChild);
-    }
+    const form = document.querySelector('form');
+    if (form) form.style.display = 'none';
+    const notice = document.createElement('div');
+    notice.style.cssText = 'max-width:520px; margin:40px auto; padding:28px; background:#1E293B; border-radius:14px; color:#F1F5F9; font-size:14px; line-height:1.7; text-align:center; box-shadow: 0 25px 60px -15px rgba(0,0,0,0.5);';
+    notice.innerHTML = `
+      <div style="font-size:40px; margin-bottom:12px;">📱</div>
+      <b style="font-size:18px; color:#B4FF39;">앱에서 가입해주세요</b><br/><br/>
+      SH PERFORMANCE LAB 앱을 설치한 뒤<br/>
+      <b style="color:#B4FF39;">앱 안에서 회원가입</b> → <b style="color:#B4FF39;">팀 초대 코드 입력</b><br/>
+      하시면 자동으로 해당 팀으로 가입됩니다.<br/><br/>
+      <a href="../docs/u16-player-onboarding.html" style="display:inline-block; padding:12px 24px; background:#B4FF39; color:#0F172A; border-radius:10px; text-decoration:none; font-weight:700;">앱 설치 가이드 →</a>
+      <br/><br/>
+      <span style="font-size:12px; color:#94A3B8;">팀 초대 코드는 코치에게 문의하세요.</span>
+    `;
+    document.body.insertBefore(notice, document.body.firstChild);
+    document.title = 'SH PERFORMANCE LAB · 가입 안내';
   })();
 
   // 시작
