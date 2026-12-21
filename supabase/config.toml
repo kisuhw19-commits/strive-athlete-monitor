@@ -11,3 +11,7 @@ verify_jwt = false
 # (verify_jwt 는 켜두어도 무방하지만 Dashboard preflight OPTIONS 통과를 위해 끈다)
 [functions.fetch-team-brand]
 verify_jwt = false
+
+# AI 테마 추출 — 함수 내부에서 admin JWT 검증
+[functions.fetch-team-theme]
+verify_jwt = false

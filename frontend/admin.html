@@ -283,10 +283,12 @@
     <section class="card">
       <h2>➕ 신규 구단 추가</h2>
       <div class="form-row"><label>🪄 홈페이지 URL</label>
-        <div style="display:flex; gap:6px;">
-          <input id="ctAutoUrl" placeholder="예: fcseoul.com (자동 로고·색상 추출)" style="flex:1;" />
-          <button class="btn btn-secondary btn-small" id="ctAutoBtn" style="padding:8px 12px;">🪄 자동 추출</button>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <input id="ctAutoUrl" placeholder="예: fcseoul.com" style="flex:1; min-width:200px;" />
+          <button class="btn btn-secondary btn-small" id="ctAutoBtn" style="padding:8px 12px;" title="theme-color 1개만 추출 (가벼움)">🪄 기본 추출</button>
+          <button class="btn btn-primary btn-small" id="ctAiThemeBtn" style="padding:8px 12px;" title="스크린샷 + Claude Vision → 7-slot 자동">🤖 AI 테마</button>
         </div>
+        <div id="ctAiMsg" style="font-size:11px; color:var(--mute); margin-top:4px;"></div>
       </div>
       <div class="form-row"><label>팀 ID (slug)</label><input id="ctTeamId" placeholder="예: fc-oo (소문자·하이픈)" /></div>
       <div class="form-row"><label>팀 이름</label><input id="ctTeamName" placeholder="예: FC OO" /></div>
@@ -589,6 +591,50 @@ qs('ctAutoBtn').addEventListener('click', async () => {
   } catch (e) {
     showMsg(msg, '❌ ' + e.message, 'err');
   } finally { qs('ctAutoBtn').disabled = false; }
+});
+
+// 🤖 AI 테마 추출 — 스크린샷 + Claude Vision → 7-slot 자동 세팅
+qs('ctAiThemeBtn').addEventListener('click', async () => {
+  const url = qs('ctAutoUrl').value.trim();
+  const aim = qs('ctAiMsg');
+  if (!url) { aim.textContent = '❌ URL 먼저 입력'; aim.style.color = '#FF5C5C'; return; }
+  qs('ctAiThemeBtn').disabled = true;
+  aim.textContent = '⏳ 스크린샷 생성 중 (~10초) · Claude Vision 분석 중...';
+  aim.style.color = 'var(--amber)';
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    const resp = await fetch(`${SUPABASE_URL}/functions/v1/fetch-team-theme`, {
+      method: 'POST',
+      headers: {
+        'apikey': SUPABASE_ANON,
+        'Authorization': `Bearer ${session?.access_token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ url }),
+    });
+    const data = await resp.json();
+    if (!data.ok) {
+      aim.textContent = `❌ ${data.error}${data.message ? ': ' + data.message.slice(0, 120) : ''}`;
+      aim.style.color = '#FF5C5C';
+      return;
+    }
+    const th = data.theme || {};
+    const setIf = (id, v) => { if (v && /^#[0-9a-fA-F]{6}$/.test(v)) qs(id).value = v; };
+    setIf('ctTh_topbar_bg',     th.topbar_bg);
+    setIf('ctTh_topbar_border', th.topbar_border);
+    setIf('ctTh_brand_bar',     th.brand_bar);
+    setIf('ctTh_section_bar',   th.section_bar);
+    setIf('ctTh_active_tab',    th.active_tab);
+    setIf('ctTh_player_accent', th.player_accent);
+    setIf('ctTh_button_bg',     th.button_bg);
+    if (data.logo_url && !qs('ctLogoAutoUrl').value) qs('ctLogoAutoUrl').value = data.logo_url;
+    aim.textContent = '✓ 7-slot 자동 채움 완료 — preview 확인 후 미세 조정';
+    aim.style.color = 'var(--green)';
+    updateCtPreview();
+  } catch (e) {
+    aim.textContent = '❌ ' + e.message;
+    aim.style.color = '#FF5C5C';
+  } finally { qs('ctAiThemeBtn').disabled = false; }
 });
 
 // 구단 생성 — team_id 공백·특수문자 → 하이픈 정규화
