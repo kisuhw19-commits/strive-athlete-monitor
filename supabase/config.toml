@@ -12,7 +12,6 @@ verify_jwt = false
 [functions.fetch-team-brand]
 verify_jwt = false
 
-# AI 테마 추출 — Dashboard 에서 slug 'swift-handler' 로 배포됨 (template 잔재)
-# 함수 내부에서 admin JWT 검증
-[functions.swift-handler]
+# AI 테마 추출 — CLI 배포 (slug 정확히 fetch-team-theme)
+[functions.fetch-team-theme]
 verify_jwt = false

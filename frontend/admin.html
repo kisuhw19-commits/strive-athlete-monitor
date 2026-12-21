@@ -603,7 +603,7 @@ qs('ctAiThemeBtn').addEventListener('click', async () => {
   aim.style.color = 'var(--amber)';
   try {
     const { data: { session } } = await sb.auth.getSession();
-    const resp = await fetch(`${SUPABASE_URL}/functions/v1/swift-handler`, {
+    const resp = await fetch(`${SUPABASE_URL}/functions/v1/fetch-team-theme`, {
       method: 'POST',
       headers: {
         'apikey': SUPABASE_ANON,
