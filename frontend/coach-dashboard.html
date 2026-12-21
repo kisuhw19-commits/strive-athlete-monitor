@@ -8423,15 +8423,17 @@
       sel.appendChild(o);
     }
     sel.addEventListener('change', onContextChange);
+    maybeHideContextDropdown();
   }
 
   // 팀별 브랜딩 — 상단 로고/팀명/하이라이트 컬러 자동 교체
   function applyTeamBranding(teamId) {
     const contexts = window.STRIVE_COACH_CONTEXTS || [];
     const ctx = teamId ? contexts.find((c) => c.team_id === teamId) : null;
-    const brandName = ctx?.brand_name || 'SH PERFORMANCE LAB';
+    // brand_name > team_name > 기본
+    const brandName = ctx?.brand_name || ctx?.team_name || 'SH PERFORMANCE LAB';
     const logoUrl = ctx?.logo_url || 'sh-logo.png';
-    const primary = ctx?.primary_color || '#B4FF39';
+    const primary = ctx?.primary_color || '#C6F432';
 
     // 상단 로고 + 텍스트
     const logoImg = document.querySelector('.brand .logo img');
@@ -8444,6 +8446,22 @@
     document.documentElement.style.setProperty('--team-primary', primary);
     // 탭 title
     document.title = `${brandName} · 코치 대시보드`;
+  }
+
+  // 담당 팀이 1개면 컨텍스트 드롭다운 자동 숨김 (불필요)
+  function maybeHideContextDropdown() {
+    const contexts = window.STRIVE_COACH_CONTEXTS || [];
+    const nonPersonal = contexts.filter((c) => !c.is_personal);
+    const hasPersonal = contexts.some((c) => c.is_personal);
+    // 총 선택지: 팀 N개 + (개인 선수가 있으면 +1)
+    const totalChoices = nonPersonal.length + (hasPersonal ? 1 : 0);
+    const wrap = document.querySelector('.ctx-select-wrap');
+    if (!wrap) return;
+    if (totalChoices <= 1) {
+      wrap.style.display = 'none';
+    } else {
+      wrap.style.display = '';
+    }
   }
 
   function applyContextSelection(val) {
