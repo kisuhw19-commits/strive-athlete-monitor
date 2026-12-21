@@ -19,6 +19,7 @@
 		334B40ACC8DFB3DCA8FD91F6 /* StriveSyncApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFF14E292E0A62AF30801210 /* StriveSyncApp.swift */; };
 		3A5DEB31163DB6E8E1FF8209 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CDF9584C0FF943EF50C85A2 /* RootView.swift */; };
 		3D221B52A40EFFDF71A10A3C /* PlayerScheduleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D93A611CF2774E03C8C8B99 /* PlayerScheduleView.swift */; };
+		449C3D6B68C6C3FA810BC2F3 /* WhoopService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F4448EF37B325D71CC0F1CF /* WhoopService.swift */; };
 		49F8850BC57188D2B3D6B9C5 /* WellnessService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76A1FF566F57AEB137786936 /* WellnessService.swift */; };
 		6114DF2F4FFF5B845718AD46 /* MappingCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = E278D353410FF34E7C3C542A /* MappingCache.swift */; };
 		71D648CB9C2E53CA97C449DC /* MyStatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8CF326632DC026448F11B12 /* MyStatsView.swift */; };
@@ -61,6 +62,7 @@
 		895DBA9ACE85A5066485AF7D /* PlayerGpsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerGpsService.swift; sourceTree = "<group>"; };
 		8F7DCF1E6BA8719A63822FEB /* SyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncService.swift; sourceTree = "<group>"; };
 		913742BB3BC1193852122922 /* GpsUploadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GpsUploadView.swift; sourceTree = "<group>"; };
+		9F4448EF37B325D71CC0F1CF /* WhoopService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhoopService.swift; sourceTree = "<group>"; };
 		A1984CC747EEDDB0450E3B92 /* AddScheduleSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddScheduleSheet.swift; sourceTree = "<group>"; };
 		A1F7BE803917853A8850C401 /* HealthKitService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitService.swift; sourceTree = "<group>"; };
 		A5F172B5822A5D9580A2B454 /* MainView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainView.swift; sourceTree = "<group>"; };
@@ -123,6 +125,7 @@
 				8F7DCF1E6BA8719A63822FEB /* SyncService.swift */,
 				60870B37265C75E5A11DCFEF /* TeamRosterService.swift */,
 				76A1FF566F57AEB137786936 /* WellnessService.swift */,
+				9F4448EF37B325D71CC0F1CF /* WhoopService.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -259,6 +262,7 @@
 				8A39E0AD80B8B76A9196D0BE /* SyncService.swift in Sources */,
 				EF03A6212D1B39AEF009F3D0 /* TeamRosterService.swift in Sources */,
 				49F8850BC57188D2B3D6B9C5 /* WellnessService.swift in Sources */,
+				449C3D6B68C6C3FA810BC2F3 /* WhoopService.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

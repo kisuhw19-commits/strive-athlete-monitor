@@ -6,10 +6,9 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>KFA_MU16 · 코치 대시보드</title>
-  <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
-  <link rel="icon" type="image/png" sizes="16x16" href="./icons/favicon-16.png" />
-  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <title>SH PERFORMANCE LAB · 코치 대시보드</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="./favicon.png" />
+  <link rel="apple-touch-icon" href="./sh-logo.png" />
   <link rel="shortcut icon" href="./icons/favicon.ico" />
   <style>
     :root {
@@ -100,11 +99,12 @@
       display: flex; align-items: center; gap: 12px;
     }
     .brand .logo {
-      width: 32px; height: 32px; border-radius: 8px;
-      background: linear-gradient(135deg, var(--blue-500), var(--violet));
-      color: white; display: flex; align-items: center; justify-content: center;
-      font-weight: 800; font-size: 16px;
+      width: 36px; height: 36px; border-radius: 8px;
+      background: #101014; color: white;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 14px; overflow: hidden;
     }
+    .brand .logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .brand .name { font-weight: 700; font-size: 16px; }
     .brand .subtitle { font-size: 12px; color: var(--slate-400); margin-left: 2px; }
     .topbar .date { font-size: 13px; color: var(--slate-300); }
@@ -2992,9 +2992,9 @@
 
   <header class="topbar">
     <div class="brand">
-      <div class="logo">S</div>
+      <div class="logo"><img src="sh-logo.png" alt="SH" /></div>
       <div>
-        <div class="name">KFA_MU16 · Athlete Monitor <span class="subtitle">(코치 대시보드)</span></div>
+        <div class="name">SH PERFORMANCE LAB <span class="subtitle">(코치 대시보드)</span></div>
       </div>
       <div class="ctx-select-wrap">
         <span class="ctx-select-label">컨텍스트</span>
