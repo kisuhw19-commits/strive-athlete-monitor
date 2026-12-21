@@ -176,6 +176,7 @@
 const SUPABASE_URL = 'https://zxmminqdsmyoafpudtqr.supabase.co';
 const SUPABASE_ANON = 'sb_publishable__KqWDcJ_3-PIhwHIm6OzHg_9R2Fb6O5';
 const ADMIN_EMAIL = 'kisuhw19@gmail.com';
+const PUBLIC_BASE = 'https://kisuhw19-commits.github.io/strive-athlete-monitor/frontend';
 
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON, { auth: { persistSession: true, autoRefreshToken: true } });
 
@@ -269,8 +270,8 @@ qs('ccBtn').addEventListener('click', async () => {
   const msg = qs('ccMsg');
   try {
     const r = await rpc('admin_issue_coach_code', { p_team_id: teamId, p_code: code, p_label: label, p_max_uses: max });
-    const url = `${location.origin}${location.pathname.replace(/[^/]*$/, '')}coach-join.html#code=${r.code}`;
-    showMsg(msg, `✓ 발급: <code>${r.code}</code> · 코치에게 공유: <a href="${url}" target="_blank" style="color:var(--blue);">${url}</a>`, 'ok');
+    const url = `${PUBLIC_BASE}/coach-join.html#code=${r.code}`;
+    showMsg(msg, `✓ 발급: <code>${r.code}</code> · 코치에게 공유: <a href="${url}" target="_blank" style="color:var(--blue);">${url}</a> <button class="btn btn-small btn-secondary" style="margin-left:6px;" onclick="navigator.clipboard.writeText('${url}'); this.textContent='✓ 복사됨';">📋 복사</button>`, 'ok');
     qs('ccCode').value = ''; qs('ccLabel').value = '';
     loadTeams();
   } catch (e) {
