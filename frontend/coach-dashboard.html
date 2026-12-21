@@ -4002,6 +4002,43 @@
   <!-- 👥 선수 관리 섹션 -->
   <section id="section-players" class="section" role="tabpanel">
     <div style="padding: 16px;">
+      <!-- 🎟 팀 초대 코드 관리 (접기 섹션) -->
+      <details id="inviteCodesBlock" style="margin-bottom:14px; background:#141B2D; border:1px solid #1E293B; border-radius:10px;">
+        <summary style="padding:10px 14px; cursor:pointer; font-size:13px; font-weight:700; color:#F1F5F9;">
+          🎟 팀 초대 코드 관리 <span id="inviteCodesCount" style="margin-left:6px; background:#60A5FA; color:#0F172A; padding:1px 7px; border-radius:999px; font-size:11px;">0</span>
+        </summary>
+        <div style="padding: 10px 14px 14px 14px;">
+          <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap; align-items:center;">
+            <select id="icTeamId" style="padding:6px 10px; font-size:12.5px; border-radius:6px; background:var(--bg-card); color:var(--slate-900); border:1px solid var(--rule);">
+              <option value="mu16">mu16 (U16)</option>
+              <option value="personal">personal (개인)</option>
+            </select>
+            <input type="text" id="icCode" placeholder="코드 (예: MU16-2027 · 비우면 자동)" style="padding:6px 10px; font-size:12.5px; border-radius:6px; background:var(--bg-card); color:var(--slate-900); border:1px solid var(--rule); width:220px;" />
+            <input type="text" id="icLabel" placeholder="메모 (예: 2027 봄소집)" style="padding:6px 10px; font-size:12.5px; border-radius:6px; background:var(--bg-card); color:var(--slate-900); border:1px solid var(--rule); width:180px;" />
+            <input type="number" id="icMaxUses" placeholder="최대 사용 (비우면 무제한)" min="1" style="padding:6px 10px; font-size:12.5px; border-radius:6px; background:var(--bg-card); color:var(--slate-900); border:1px solid var(--rule); width:160px;" />
+            <button type="button" class="gup-btn" id="icIssueBtn" style="font-size:12px; padding:6px 12px; background:#10B981; color:white; border:0; border-radius:6px; cursor:pointer;">+ 코드 발급</button>
+            <button type="button" class="link" id="icReload" style="font-size:12px;">↻ 새로고침</button>
+          </div>
+          <table class="gps-table" id="icTable" style="width:100%; font-size:12px;">
+            <thead>
+              <tr>
+                <th style="text-align:left;">코드</th>
+                <th style="text-align:center;">팀</th>
+                <th style="text-align:left;">메모</th>
+                <th style="text-align:right;">사용/최대</th>
+                <th style="text-align:center;">만료일</th>
+                <th style="text-align:center;">상태</th>
+                <th style="text-align:center;">액션</th>
+              </tr>
+            </thead>
+            <tbody id="icBody">
+              <tr><td colspan="7" class="gps-table-empty">불러오는 중…</td></tr>
+            </tbody>
+          </table>
+          <div id="icResult" style="margin-top:10px; font-size:11.5px;"></div>
+        </div>
+      </details>
+
       <div style="display:flex; align-items:center; gap:12px; margin-bottom:14px;">
         <h2 style="margin:0; font-size:16px;">👥 선수 관리</h2>
         <div style="flex:1; font-size:12px; color:var(--slate-500);" id="pmSub">
@@ -7229,6 +7266,7 @@
           }
         } else if (name === 'players') {
           if (typeof loadPlayersManage === 'function') loadPlayersManage();
+          if (typeof loadInviteCodes === 'function') loadInviteCodes();
         }
       } catch (e) { console.warn('[switchSection auto-load]', e); }
     }, 0);
@@ -7367,6 +7405,88 @@
     }
   });
   document.getElementById('pmReload').addEventListener('click', loadPlayersManage);
+
+  // ───── 🎟 팀 초대 코드 관리 ─────
+  async function loadInviteCodes() {
+    const tbody = document.getElementById('icBody');
+    const badge = document.getElementById('inviteCodesCount');
+    if (!tbody) return;
+    try {
+      const data = await liveRpc('coach_list_invite_codes', {});
+      const codes = (data?.codes || []).filter((c) => c.is_active);
+      if (badge) badge.textContent = String(codes.length);
+      const all = data?.codes || [];
+      if (all.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="gps-table-empty">등록된 코드 없음 — 위 폼으로 발급하세요</td></tr>';
+        return;
+      }
+      tbody.innerHTML = all.map((c) => {
+        const exp = c.expires_at ? new Date(c.expires_at).toLocaleDateString('ko-KR') : '무기한';
+        const uses = c.max_uses ? `${c.uses_count} / ${c.max_uses}` : `${c.uses_count} / ∞`;
+        const status = c.is_active
+          ? '<span style="color:#34D399; font-weight:600;">● 활성</span>'
+          : '<span style="color:var(--slate-500);">○ 비활성</span>';
+        return `<tr>
+          <td style="font-family:monospace; font-weight:700; color:#60A5FA;">${escapeHtml(c.code)}</td>
+          <td style="text-align:center;">${escapeHtml(c.team_id)}</td>
+          <td style="font-size:11.5px; color:var(--slate-500);">${escapeHtml(c.label || '—')}</td>
+          <td style="text-align:right; font-variant-numeric:tabular-nums;">${uses}</td>
+          <td style="text-align:center; font-size:11px; color:var(--slate-500);">${exp}</td>
+          <td style="text-align:center;">${status}</td>
+          <td style="text-align:center; white-space:nowrap;">
+            <button type="button" class="link ic-copy" data-code="${escapeHtml(c.code)}" style="font-size:11px; color:var(--slate-600);">📋 복사</button>
+            <span style="color:var(--slate-500);">·</span>
+            <button type="button" class="link ic-toggle" data-code="${escapeHtml(c.code)}" data-active="${c.is_active}" style="font-size:11px; color:${c.is_active ? 'var(--orange-500)' : '#34D399'};">${c.is_active ? '비활성' : '활성'}</button>
+          </td>
+        </tr>`;
+      }).join('');
+      tbody.querySelectorAll('.ic-copy').forEach((b) => b.addEventListener('click', () => {
+        navigator.clipboard.writeText(b.dataset.code);
+        const r = document.getElementById('icResult');
+        r.innerHTML = `<span style="color:#34D399;">✓ 복사됨: <code>${escapeHtml(b.dataset.code)}</code></span>`;
+        setTimeout(() => { r.innerHTML = ''; }, 2000);
+      }));
+      tbody.querySelectorAll('.ic-toggle').forEach((b) => b.addEventListener('click', async () => {
+        const newActive = b.dataset.active !== 'true';
+        try {
+          await liveRpc('coach_toggle_invite_code', { p_code: b.dataset.code, p_is_active: newActive });
+          await loadInviteCodes();
+        } catch (e) { alert('실패: ' + e.message); }
+      }));
+    } catch (e) {
+      tbody.innerHTML = `<tr><td colspan="7" class="gps-table-empty" style="color:var(--red-500);">${escapeHtml(e.message)}</td></tr>`;
+    }
+  }
+
+  document.getElementById('icIssueBtn')?.addEventListener('click', async () => {
+    const teamId = document.getElementById('icTeamId').value;
+    const code = document.getElementById('icCode').value.trim() || null;
+    const label = document.getElementById('icLabel').value.trim() || null;
+    const maxUsesRaw = document.getElementById('icMaxUses').value.trim();
+    const maxUses = maxUsesRaw ? parseInt(maxUsesRaw, 10) : null;
+    const r = document.getElementById('icResult');
+    try {
+      const resp = await liveRpc('coach_issue_invite_code', {
+        p_team_id: teamId,
+        p_code: code,
+        p_label: label,
+        p_expires_at: null,
+        p_max_uses: maxUses,
+      });
+      if (resp?.ok) {
+        r.innerHTML = `<span style="color:#34D399;">✓ 코드 발급 완료: <code style="background:#1E3A8A; padding:2px 8px; border-radius:4px; color:white; font-weight:700;">${escapeHtml(resp.code)}</code></span>`;
+        document.getElementById('icCode').value = '';
+        document.getElementById('icLabel').value = '';
+        document.getElementById('icMaxUses').value = '';
+        await loadInviteCodes();
+      } else {
+        r.innerHTML = `<span style="color:var(--red-500);">❌ ${resp?.error || '실패'}</span>`;
+      }
+    } catch (e) {
+      r.innerHTML = `<span style="color:var(--red-500);">❌ ${escapeHtml(e.message)}</span>`;
+    }
+  });
+  document.getElementById('icReload')?.addEventListener('click', loadInviteCodes);
   document.getElementById('pmSearch').addEventListener('input', (e) => {
     PM_STATE.filter = e.target.value;
     renderPlayersManageTable();
