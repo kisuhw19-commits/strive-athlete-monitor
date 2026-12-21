@@ -6,19 +6,21 @@
 -- 적용: Supabase SQL Editor → 전체 실행 (idempotent)
 
 -- =========================================================================
--- 1) team_invite_codes 테이블
+-- 1) team_invite_codes 테이블 (기존 테이블 있으면 컬럼 ADD, 없으면 CREATE)
 -- =========================================================================
 create table if not exists public.team_invite_codes (
   code          text primary key,
   team_id       text not null references public.teams(team_id) on delete cascade,
-  label         text,                  -- 코치가 메모 ("U16 소집 1차", "개인 상시" 등)
-  created_by    uuid not null references auth.users(id),
-  created_at    timestamptz not null default now(),
-  expires_at    timestamptz,           -- null = 무기한
-  max_uses      int,                   -- null = 무제한
-  uses_count    int not null default 0,
-  is_active     boolean not null default true
+  created_by    uuid references auth.users(id),
+  created_at    timestamptz not null default now()
 );
+
+-- 기존 테이블에 신규 컬럼 ADD (중복 add 방지 if not exists)
+alter table public.team_invite_codes add column if not exists label text;
+alter table public.team_invite_codes add column if not exists expires_at timestamptz;
+alter table public.team_invite_codes add column if not exists max_uses int;
+alter table public.team_invite_codes add column if not exists uses_count int not null default 0;
+alter table public.team_invite_codes add column if not exists is_active boolean not null default true;
 
 create index if not exists team_invite_codes_team_idx on public.team_invite_codes(team_id);
 create index if not exists team_invite_codes_active_idx on public.team_invite_codes(is_active) where is_active = true;
