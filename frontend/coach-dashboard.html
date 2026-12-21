@@ -46,7 +46,13 @@
       --red-500:   #F87171;
       --red-50:    #7F1D1D;
       --violet:    #A78BFA;
+
+      /* 팀 브랜딩 하이라이트 (applyTeamBranding 가 JS 에서 동적 변경) */
+      --team-primary: #B4FF39;
     }
+    /* 선택한 context 뱃지에 team-primary 적용 */
+    .ctx-select-wrap { border-color: var(--team-primary) !important; }
+    .brand .name { border-left: 3px solid var(--team-primary); padding-left: 10px; margin-left: 2px; }
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
@@ -8274,12 +8280,34 @@
     sel.addEventListener('change', onContextChange);
   }
 
+  // 팀별 브랜딩 — 상단 로고/팀명/하이라이트 컬러 자동 교체
+  function applyTeamBranding(teamId) {
+    const contexts = window.STRIVE_COACH_CONTEXTS || [];
+    const ctx = teamId ? contexts.find((c) => c.team_id === teamId) : null;
+    const brandName = ctx?.brand_name || 'SH PERFORMANCE LAB';
+    const logoUrl = ctx?.logo_url || 'sh-logo.png';
+    const primary = ctx?.primary_color || '#B4FF39';
+
+    // 상단 로고 + 텍스트
+    const logoImg = document.querySelector('.brand .logo img');
+    if (logoImg) logoImg.src = logoUrl;
+    const nameEl = document.querySelector('.brand .name');
+    if (nameEl) {
+      nameEl.innerHTML = `${brandName} <span class="subtitle">(코치 대시보드)</span>`;
+    }
+    // CSS primary 컬러 동적 변경 (버튼/링크 하이라이트)
+    document.documentElement.style.setProperty('--team-primary', primary);
+    // 탭 title
+    document.title = `${brandName} · 코치 대시보드`;
+  }
+
   function applyContextSelection(val) {
     if (!val) return;
     // 개인 전체 묶음 처리
     if (val === 'personal_all') {
       window.STRIVE_CURRENT_CONTEXT = { kind: 'personal_all', teamId: 'personal_all', playerId: null };
       document.body.classList.remove('personal-mode');
+      applyTeamBranding(null);
       if (typeof renderPlayerList === 'function') renderPlayerList();
       if (document.getElementById('section-team-overview')?.classList.contains('active')) {
         if (typeof loadHomeWeekly === 'function') loadHomeWeekly();
@@ -8288,6 +8316,7 @@
     }
     const [kind, teamId, playerId] = val.split(':');
     window.STRIVE_CURRENT_CONTEXT = { kind, teamId, playerId: playerId || null };
+    applyTeamBranding(teamId);
     if (kind === 'personal') {
       document.body.classList.add('personal-mode');
       if (playerId && typeof selectPlayer === 'function') selectPlayer(playerId);

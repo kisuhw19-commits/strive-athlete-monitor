@@ -1,0 +1,108 @@
+-- Strive Athlete Monitor — 팀별 브랜딩 (로고 · 팀명 · 하이라이트 컬러)
+--
+-- teams 테이블에 브랜딩 컬럼 3종 추가 + get_coach_contexts RPC 가 함께 반환.
+-- 로고는 Supabase Storage 'team-logos' bucket 에 보관 (public read).
+--
+-- 적용: Supabase SQL Editor → 전체 실행 (idempotent)
+
+-- =========================================================================
+-- 1) teams 테이블 확장
+-- =========================================================================
+alter table public.teams
+  add column if not exists brand_name text,
+  add column if not exists logo_url text,            -- Storage URL (예: https://xxx.supabase.co/storage/v1/object/public/team-logos/mu16.png)
+  add column if not exists primary_color text;       -- hex (예: '#B4FF39')
+
+comment on column public.teams.brand_name is '대시보드 상단 표시명. null 이면 team_name fallback';
+comment on column public.teams.logo_url is '로고 이미지 public URL. null 이면 기본 SH 로고';
+comment on column public.teams.primary_color is '하이라이트 hex 색상. null 이면 기본 blue';
+
+-- =========================================================================
+-- 2) get_coach_contexts 확장 — 기존 컬럼 유지 + 브랜딩 3종 추가
+-- =========================================================================
+-- 기존 함수 정의 확인 후 교체. 반환 컬럼이 늘어나는 것이므로 drop + create.
+drop function if exists public.get_coach_contexts();
+
+create function public.get_coach_contexts()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, auth
+stable
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_result jsonb;
+begin
+  if v_uid is null then
+    return '[]'::jsonb;
+  end if;
+
+  with my_teams as (
+    select distinct tm.team_id
+      from public.team_members tm
+     where tm.user_id = v_uid and tm.role = 'coach'
+  ),
+  team_rows as (
+    select
+      t.team_id,
+      t.team_name,
+      coalesce(t.is_personal, false) as is_personal,
+      t.brand_name,
+      t.logo_url,
+      t.primary_color,
+      (
+        select coalesce(jsonb_agg(
+          jsonb_build_object(
+            'player_id',    p.id,
+            'display_name', p.display_name,
+            'position',     p.position
+          ) order by p.display_name
+        ), '[]'::jsonb)
+        from public.players p
+        where p.team_id = t.team_id
+          and coalesce(p.pending_approval, false) = false
+      ) as players,
+      (
+        select count(*)
+        from public.players p
+        where p.team_id = t.team_id
+          and coalesce(p.pending_approval, false) = false
+      ) as player_count
+    from public.teams t
+    where t.team_id in (select team_id from my_teams)
+  )
+  select coalesce(jsonb_agg(
+    jsonb_build_object(
+      'team_id',        team_id,
+      'team_name',      team_name,
+      'is_personal',    is_personal,
+      'brand_name',     brand_name,
+      'logo_url',       logo_url,
+      'primary_color',  primary_color,
+      'player_count',   player_count,
+      'players',        players
+    ) order by is_personal, team_id
+  ), '[]'::jsonb)
+  into v_result
+  from team_rows;
+
+  return v_result;
+end;
+$$;
+
+revoke all on function public.get_coach_contexts() from public, anon;
+grant execute on function public.get_coach_contexts() to authenticated, service_role;
+
+-- =========================================================================
+-- 3) 기본값 시드 — SH PERFORMANCE LAB 본사 (team_id = 'main' 가상 or 전체 기본)
+--    각 팀별 브랜드는 아래 UPDATE 로 설정 (개발자가 Supabase Dashboard 에서 직접 editable)
+-- =========================================================================
+--  예시:
+--    update public.teams
+--       set brand_name = 'MU16 소집',
+--           logo_url = 'https://zxmminqdsmyoafpudtqr.supabase.co/storage/v1/object/public/team-logos/mu16.png',
+--           primary_color = '#B4FF39'
+--     where team_id = 'mu16';
+--
+--  개인 팀은 SH 본사 브랜드 유지 (null 이면 기본값 사용)
