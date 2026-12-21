@@ -433,9 +433,24 @@ function showAdmin(email) {
   qs('adminScreen').classList.remove('hidden');
   loadTeams();
   loadPendingCoaches();
-  bindPreviewInputs();
   updateCtPreview();
 }
+
+// DOMContentLoaded 시 이벤트 바인딩 일괄 등록 (showAdmin 대기 X)
+document.addEventListener('DOMContentLoaded', () => {
+  bindPreviewInputs();
+
+  // 전체 문서 click delegation — "📋 상세" 버튼 inline onclick 백업
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[onclick^="openTeamDetail"]');
+    if (!btn) return;
+    const m = btn.getAttribute('onclick').match(/openTeamDetail\(['"]([^'"]+)['"]\)/);
+    if (m && window.openTeamDetail) {
+      e.preventDefault();
+      window.openTeamDetail(m[1]);
+    }
+  });
+});
 function bindPreviewInputs() {
   // 신규 구단 섹션
   ['ctBgColor', 'ctTopbarColor', 'ctColor', 'ctBrandName', 'ctTeamName', 'ctLogoAutoUrl'].forEach((id) => {
