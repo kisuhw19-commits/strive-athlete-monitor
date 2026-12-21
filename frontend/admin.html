@@ -133,7 +133,7 @@
   .msg.ok  { background: rgba(52,211,153,0.12); color: var(--green); }
   .msg.err { background: rgba(255,92,92,0.12); color: var(--red); }
 
-  .hidden { display: none; }
+  .hidden { display: none !important; }
   .empty { padding: 24px; text-align: center; color: var(--mute); font-size: 13px; }
 
   /* 로그인 화면 */
@@ -658,11 +658,13 @@ window.openTeamDetail = async (teamId) => {
   const modal = qs('teamModal');
   modal.dataset.teamId = teamId;   // dataset 에도 저장 (scope-safe)
   modal.classList.remove('hidden');
+  modal.style.display = 'flex';    // inline style 복원 (close 때 none 됐으므로)
   await loadTeamDetail(teamId);
 };
 window.closeTeamModal = () => {
   const modal = qs('teamModal');
   modal.classList.add('hidden');
+  modal.style.display = 'none';          // inline style 명시적으로 덮기
   modal.dataset.teamId = '';
   currentTeamId = null;
 };
