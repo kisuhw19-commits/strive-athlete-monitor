@@ -450,7 +450,11 @@ function bindPreviewInputs() {
   // 구단 정보 저장 버튼 — inline onclick 대신 안전하게 바인딩
   const tmSave = qs('tmSaveBtn');
   if (tmSave && !tmSave._bound) {
-    tmSave.addEventListener('click', () => window.saveTeamInfo && window.saveTeamInfo());
+    tmSave.addEventListener('click', (e) => {
+      console.log('[tmSaveBtn clicked] saveTeamInfo typeof =', typeof window.saveTeamInfo, 'currentTeamId =', currentTeamId);
+      if (typeof window.saveTeamInfo === 'function') { window.saveTeamInfo(); }
+      else { alert('saveTeamInfo 함수가 로드되지 않았습니다. 콘솔 확인 필요.'); }
+    });
     tmSave._bound = true;
   }
   // 모달 닫기 × 버튼도 동일 처리 (안전)
