@@ -1,0 +1,13 @@
+# Supabase project config — CLI deploy 시 자동 적용
+# 수동 Dashboard 배포인 경우에도 참고용
+
+project_id = "zxmminqdsmyoafpudtqr"
+
+# WHOOP OAuth 콜백 — 브라우저 redirect 로 호출되므로 JWT 검증 비활성
+[functions.whoop-oauth-callback]
+verify_jwt = false
+
+# 구단 홈페이지에서 로고/색상 자동 추출 — 관리자 JWT 를 함수 내부에서 수동 검증
+# (verify_jwt 는 켜두어도 무방하지만 Dashboard preflight OPTIONS 통과를 위해 끈다)
+[functions.fetch-team-brand]
+verify_jwt = false
