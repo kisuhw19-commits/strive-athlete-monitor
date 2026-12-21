@@ -13655,37 +13655,44 @@
       await new Promise((r) => setTimeout(r, 50));
       tries++;
     }
-    if (window.StriveAuth) {
-      const session = await window.StriveAuth.ensureSession();
-      if (session) {
-        window.STRIVE_USER_JWT = session.access_token;
-        const chip = document.getElementById('authChip');
-        if (chip) {
-          chip.innerHTML = window.StriveAuth.userChipHtml(session.user.email || '선수/코치');
-          window.StriveAuth.bindLogoutHandler(chip);
-        }
+    if (!window.StriveAuth) {
+      // StriveAuth 로드 실패 — 세션 복구 불가, 빈 overlay
+      showCoachPendingOverlay({ status: 'none' });
+      return;
+    }
+    const session = await window.StriveAuth.ensureSession();
+    if (!session) {
+      // 로그인 세션 없음 — default 대시보드 노출 방지
+      showCoachPendingOverlay({ status: 'none' });
+      return;
+    }
+    window.STRIVE_USER_JWT = session.access_token;
+    const chip = document.getElementById('authChip');
+    if (chip) {
+      chip.innerHTML = window.StriveAuth.userChipHtml(session.user.email || '선수/코치');
+      window.StriveAuth.bindLogoutHandler(chip);
+    }
 
-        // 🚧 코치 승인 체크 — pending 이면 대기 overlay 표시 후 return
-        try {
-          const email = (session.user.email || '').toLowerCase();
-          // 관리자 (kisuhw19@gmail.com) 는 bypass
-          if (email !== 'kisuhw19@gmail.com') {
-            const statusResp = await fetch(`${window.STRIVE_SUPABASE_URL}/rest/v1/rpc/my_coach_status`, {
-              method: 'POST',
-              headers: {
-                'apikey': window.STRIVE_SUPABASE_ANON_KEY,
-                'Authorization': `Bearer ${session.access_token}`,
-                'Content-Type': 'application/json',
-              },
-              body: '{}',
-            });
-            const statusJson = await statusResp.json().catch(() => null);
-            if (statusJson?.status === 'pending' || statusJson?.status === 'none') {
-              showCoachPendingOverlay(statusJson);
-              return;  // 전체 대시보드 로드 중단
-            }
-          }
-        } catch (e) { console.warn('[coach-status] check failed', e); }
+    // 🚧 코치 승인 체크 — approved 가 아니면 전부 대기 overlay 후 return
+    const email = (session.user.email || '').toLowerCase();
+    if (email !== 'kisuhw19@gmail.com') {   // 관리자 bypass
+      let statusJson = null;
+      try {
+        const statusResp = await fetch(`${window.STRIVE_SUPABASE_URL}/rest/v1/rpc/my_coach_status`, {
+          method: 'POST',
+          headers: {
+            'apikey': window.STRIVE_SUPABASE_ANON_KEY,
+            'Authorization': `Bearer ${session.access_token}`,
+            'Content-Type': 'application/json',
+          },
+          body: '{}',
+        });
+        statusJson = await statusResp.json().catch(() => null);
+      } catch (e) { console.warn('[coach-status] check failed', e); }
+      // approved 외 모든 경우 (pending / none / RPC 실패 / null) overlay
+      if (!statusJson || statusJson.status !== 'approved') {
+        showCoachPendingOverlay(statusJson || { status: 'none' });
+        return;
       }
     }
     renderTop();
