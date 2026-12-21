@@ -75,7 +75,7 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
         "GK" to "GK (골키퍼)", "CB" to "CB (센터백)", "FB" to "FB (풀백)",
         "MF" to "MF (미드필더)", "WF" to "WF (윙 포워드)", "CF" to "CF (센터 포워드)"
     )
-    val ageGroups = listOf("MU15", "MU16", "MU17", "MU18", "MU19", "개인")
+    val ageGroups = listOf("MU16", "개인")
 
     val jerseyInt = jerseyText.toIntOrNull() ?: 0
     val canSubmit = email.isNotBlank() && password.length >= 6 && displayName.isNotBlank() &&
