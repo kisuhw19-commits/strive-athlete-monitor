@@ -244,14 +244,17 @@ grant execute on function public.admin_list_teams() to authenticated;
 -- 8) admin_create_team — 신규 구단 추가
 -- =========================================================================
 drop function if exists public.admin_create_team(text, text, text, text, text, boolean);
+drop function if exists public.admin_create_team(text, text, text, text, text, text, text, boolean);
 
 create function public.admin_create_team(
-  p_team_id       text,
-  p_team_name     text,
-  p_brand_name    text default null,
-  p_logo_url      text default null,
-  p_primary_color text default null,
-  p_is_personal   boolean default false
+  p_team_id          text,
+  p_team_name        text,
+  p_brand_name       text default null,
+  p_logo_url         text default null,
+  p_primary_color    text default null,
+  p_background_color text default null,
+  p_topbar_color     text default null,
+  p_is_personal      boolean default false
 )
 returns jsonb
 language plpgsql
@@ -264,16 +267,20 @@ begin
     return jsonb_build_object('ok', false, 'error', 'forbidden');
   end if;
 
-  insert into public.teams (team_id, team_name, is_personal, brand_name, logo_url, primary_color)
+  insert into public.teams (team_id, team_name, is_personal, brand_name, logo_url, primary_color, background_color, topbar_color)
   values (lower(trim(p_team_id)), p_team_name, coalesce(p_is_personal, false),
           nullif(trim(coalesce(p_brand_name, '')), ''),
           nullif(trim(coalesce(p_logo_url, '')), ''),
-          nullif(trim(coalesce(p_primary_color, '')), ''))
+          nullif(trim(coalesce(p_primary_color, '')), ''),
+          nullif(trim(coalesce(p_background_color, '')), ''),
+          nullif(trim(coalesce(p_topbar_color, '')), ''))
   on conflict (team_id) do update set
-    team_name     = excluded.team_name,
-    brand_name    = coalesce(excluded.brand_name, teams.brand_name),
-    logo_url      = coalesce(excluded.logo_url, teams.logo_url),
-    primary_color = coalesce(excluded.primary_color, teams.primary_color);
+    team_name        = excluded.team_name,
+    brand_name       = coalesce(excluded.brand_name, teams.brand_name),
+    logo_url         = coalesce(excluded.logo_url, teams.logo_url),
+    primary_color    = coalesce(excluded.primary_color, teams.primary_color),
+    background_color = coalesce(excluded.background_color, teams.background_color),
+    topbar_color     = coalesce(excluded.topbar_color, teams.topbar_color);
 
   return jsonb_build_object('ok', true, 'team_id', lower(trim(p_team_id)));
 exception
@@ -281,7 +288,7 @@ exception
     return jsonb_build_object('ok', false, 'error', 'db_error', 'message', SQLERRM);
 end;
 $$;
-grant execute on function public.admin_create_team(text, text, text, text, text, boolean) to authenticated;
+grant execute on function public.admin_create_team(text, text, text, text, text, text, text, boolean) to authenticated;
 
 -- =========================================================================
 -- 9) admin_issue_coach_code — 코치 초대 코드 발급
@@ -452,7 +459,9 @@ begin
         'is_personal', coalesce(t.is_personal, false),
         'brand_name', t.brand_name,
         'logo_url', t.logo_url,
-        'primary_color', t.primary_color
+        'primary_color', t.primary_color,
+        'background_color', t.background_color,
+        'topbar_color', t.topbar_color
       )
       from public.teams t where t.team_id = p_team_id
     ),
@@ -506,13 +515,16 @@ alter function public.admin_team_detail(text) owner to postgres;
 -- 10c) admin_update_team — 구단 정보 수정
 -- =========================================================================
 drop function if exists public.admin_update_team(text, text, text, text, text);
+drop function if exists public.admin_update_team(text, text, text, text, text, text, text);
 
 create function public.admin_update_team(
-  p_team_id       text,
-  p_team_name     text default null,
-  p_brand_name    text default null,
-  p_logo_url      text default null,
-  p_primary_color text default null
+  p_team_id          text,
+  p_team_name        text default null,
+  p_brand_name       text default null,
+  p_logo_url         text default null,
+  p_primary_color    text default null,
+  p_background_color text default null,
+  p_topbar_color     text default null
 )
 returns jsonb
 language plpgsql security definer set search_path = public volatile
@@ -522,16 +534,18 @@ begin
     return jsonb_build_object('ok', false, 'error', 'forbidden');
   end if;
   update public.teams
-     set team_name     = coalesce(nullif(trim(p_team_name), ''), team_name),
-         brand_name    = coalesce(nullif(trim(p_brand_name), ''), brand_name),
-         logo_url      = coalesce(nullif(trim(p_logo_url), ''), logo_url),
-         primary_color = coalesce(nullif(trim(p_primary_color), ''), primary_color)
+     set team_name        = coalesce(nullif(trim(p_team_name), ''), team_name),
+         brand_name       = coalesce(nullif(trim(p_brand_name), ''), brand_name),
+         logo_url         = coalesce(nullif(trim(p_logo_url), ''), logo_url),
+         primary_color    = coalesce(nullif(trim(p_primary_color), ''), primary_color),
+         background_color = coalesce(nullif(trim(p_background_color), ''), background_color),
+         topbar_color     = coalesce(nullif(trim(p_topbar_color), ''), topbar_color)
    where team_id = p_team_id;
   return jsonb_build_object('ok', true, 'team_id', p_team_id);
 end;
 $$;
-grant execute on function public.admin_update_team(text, text, text, text, text) to authenticated;
-alter function public.admin_update_team(text, text, text, text, text) owner to postgres;
+grant execute on function public.admin_update_team(text, text, text, text, text, text, text) to authenticated;
+alter function public.admin_update_team(text, text, text, text, text, text, text) owner to postgres;
 
 -- =========================================================================
 -- 10d) admin_remove_coach — 코치 제거 (팀에서 분리, 계정은 유지)
@@ -586,6 +600,6 @@ alter function public.coach_self_register(text, text)                      owner
 alter function public.admin_list_pending_coaches()                         owner to postgres;
 alter function public.admin_approve_coach(uuid, boolean)                   owner to postgres;
 alter function public.admin_list_teams()                                   owner to postgres;
-alter function public.admin_create_team(text, text, text, text, text, boolean) owner to postgres;
+alter function public.admin_create_team(text, text, text, text, text, text, text, boolean) owner to postgres;
 alter function public.admin_issue_coach_code(text, text, text, int)        owner to postgres;
 alter function public.admin_delete_team(text)                              owner to postgres;

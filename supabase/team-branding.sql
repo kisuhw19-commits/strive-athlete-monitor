@@ -11,11 +11,15 @@
 alter table public.teams
   add column if not exists brand_name text,
   add column if not exists logo_url text,            -- Storage URL (예: https://xxx.supabase.co/storage/v1/object/public/team-logos/mu16.png)
-  add column if not exists primary_color text;       -- hex (예: '#B4FF39')
+  add column if not exists primary_color text,       -- accent hex (예: '#B4FF39')
+  add column if not exists background_color text,    -- 전체 페이지 배경 hex (예: '#5B1A3A' 자주색)
+  add column if not exists topbar_color text;        -- 상단 토픠(엠블럼 영역) 배경 hex (예: '#7DD3FC' 하늘색)
 
 comment on column public.teams.brand_name is '대시보드 상단 표시명. null 이면 team_name fallback';
 comment on column public.teams.logo_url is '로고 이미지 public URL. null 이면 기본 SH 로고';
-comment on column public.teams.primary_color is '하이라이트 hex 색상. null 이면 기본 blue';
+comment on column public.teams.primary_color is 'accent/강조 hex 색상 (버튼·테두리·링크). null 이면 기본 Volt';
+comment on column public.teams.background_color is '페이지 배경 hex. null 이면 기본 다크 (#0A0B0F)';
+comment on column public.teams.topbar_color is '상단 토픠 배경 hex. null 이면 기본 (#14161C)';
 
 -- =========================================================================
 -- 2) get_coach_contexts 확장 — 기존 컬럼 유지 + 브랜딩 3종 추가
@@ -51,6 +55,8 @@ begin
       t.brand_name,
       t.logo_url,
       t.primary_color,
+      t.background_color,
+      t.topbar_color,
       (
         select coalesce(jsonb_agg(
           jsonb_build_object(
@@ -77,11 +83,13 @@ begin
       'team_id',        team_id,
       'team_name',      team_name,
       'is_personal',    is_personal,
-      'brand_name',     brand_name,
-      'logo_url',       logo_url,
-      'primary_color',  primary_color,
-      'player_count',   player_count,
-      'players',        players
+      'brand_name',       brand_name,
+      'logo_url',         logo_url,
+      'primary_color',    primary_color,
+      'background_color', background_color,
+      'topbar_color',     topbar_color,
+      'player_count',     player_count,
+      'players',          players
     ) order by is_personal, team_id
   ), '[]'::jsonb)
   into v_result

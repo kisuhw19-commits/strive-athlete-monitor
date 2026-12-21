@@ -83,6 +83,52 @@
       background: var(--team-primary) !important; color: #0A0B0F !important;
       border: 0 !important; font-weight: 700 !important;
     }
+
+    /* ========================================================
+       Light-card mode — 배경이 어둡고 카드가 화이트일 때
+       slate 글자 체계를 다크로 반전. topbar/card 안의 텍스트가 읽힘.
+       ======================================================== */
+    body.theme-light-card {
+      --slate-500: #64748B;
+      --slate-700: #334155;
+      --slate-800: #1E293B;
+      --slate-900: #0F172A;
+      --border-subtle: rgba(15,23,42,0.08);
+      --border-strong: rgba(15,23,42,0.18);
+    }
+    body.theme-light-card header.topbar {
+      background: var(--bg-elevated);
+      color: var(--team-on-topbar);
+      border-bottom: 2px solid var(--team-primary) !important;
+    }
+    body.theme-light-card header.topbar .brand .name,
+    body.theme-light-card header.topbar .brand .subtitle,
+    body.theme-light-card header.topbar .user,
+    body.theme-light-card header.topbar .user * { color: var(--team-on-topbar); }
+    body.theme-light-card .home-card,
+    body.theme-light-card .section-card,
+    body.theme-light-card .pside,
+    body.theme-light-card .modal-card,
+    body.theme-light-card .pending-card,
+    body.theme-light-card .ctx-select-wrap {
+      background: var(--bg-card);
+      color: var(--team-on-card);
+      border-color: var(--team-card-border);
+    }
+    body.theme-light-card input[type="date"],
+    body.theme-light-card input[type="text"],
+    body.theme-light-card input[type="email"],
+    body.theme-light-card input[type="password"],
+    body.theme-light-card select,
+    body.theme-light-card textarea {
+      background: #F8FAFC;
+      color: #0F172A;
+      border-color: #CBD5E1;
+    }
+    body.theme-light-card input[type="date"]::-webkit-calendar-picker-indicator {
+      filter: none;
+    }
+    body.theme-light-card code { color: #0F172A; background: #F1F5F9; }
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
@@ -8450,34 +8496,60 @@
     maybeHideContextDropdown();
   }
 
-  // 팀별 브랜딩 — 상단 로고/팀명/하이라이트 컬러 자동 교체
+  // hex → {r,g,b, lum(0~1), onColor(글자색)} 유틸
+  function colorMeta(hex) {
+    const h = (hex || '#000').replace('#', '').trim();
+    const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h.slice(0, 6);
+    const r = parseInt(full.slice(0, 2), 16) || 0;
+    const g = parseInt(full.slice(2, 4), 16) || 0;
+    const b = parseInt(full.slice(4, 6), 16) || 0;
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    const onColor = lum > 0.55 ? '#0F172A' : '#F8FAFC';
+    return { r, g, b, lum, onColor };
+  }
+
+  // 팀별 브랜딩 — 3색 테마 (page bg + topbar + accent) 전면 적용
   function applyTeamBranding(teamId) {
     const contexts = window.STRIVE_COACH_CONTEXTS || [];
     const ctx = teamId ? contexts.find((c) => c.team_id === teamId) : null;
-    // brand_name > team_name > 기본
     const brandName = ctx?.brand_name || ctx?.team_name || 'SH PERFORMANCE LAB';
     const logoUrl = ctx?.logo_url || 'sh-logo.png';
     const primary = ctx?.primary_color || '#C6F432';
+    const bgPage = ctx?.background_color || '#0A0B0F';
+    const bgTopbar = ctx?.topbar_color || '#14161C';
 
     // 상단 로고 + 텍스트
     const logoImg = document.querySelector('.brand .logo img');
     if (logoImg) logoImg.src = logoUrl;
     const nameEl = document.querySelector('.brand .name');
-    if (nameEl) {
-      nameEl.innerHTML = `${brandName} <span class="subtitle">(코치 대시보드)</span>`;
-    }
-    // CSS primary 컬러 동적 변경 (버튼/링크 하이라이트 + 파생 변수)
-    const hex = primary.replace('#', '').trim();
-    const full = hex.length === 3
-      ? hex.split('').map((c) => c + c).join('')
-      : hex.slice(0, 6);
-    const r = parseInt(full.slice(0, 2), 16) || 0;
-    const g = parseInt(full.slice(2, 4), 16) || 0;
-    const b = parseInt(full.slice(4, 6), 16) || 0;
-    document.documentElement.style.setProperty('--team-primary', primary);
-    document.documentElement.style.setProperty('--team-primary-rgb', `${r}, ${g}, ${b}`);
-    document.documentElement.style.setProperty('--team-primary-soft', `rgba(${r}, ${g}, ${b}, 0.14)`);
-    // 탭 title
+    if (nameEl) nameEl.innerHTML = `${brandName} <span class="subtitle">(코치 대시보드)</span>`;
+
+    // CSS 변수 동적 설정 — accent + page + topbar + 글자 대비 자동
+    const p = colorMeta(primary);
+    const bg = colorMeta(bgPage);
+    const tb = colorMeta(bgTopbar);
+    // 카드는 배경과 반대 명도 (어두운 배경 → 화이트 카드)
+    const cardBg = bg.lum < 0.5 ? '#FFFFFF' : '#14161C';
+    const cardOn = bg.lum < 0.5 ? '#0F172A' : '#F2F4F7';
+    const cardBorder = bg.lum < 0.5 ? '#E2E8F0' : 'rgba(255,255,255,0.08)';
+
+    const root = document.documentElement.style;
+    root.setProperty('--team-primary', primary);
+    root.setProperty('--team-primary-rgb', `${p.r}, ${p.g}, ${p.b}`);
+    root.setProperty('--team-primary-soft', `rgba(${p.r}, ${p.g}, ${p.b}, 0.14)`);
+    root.setProperty('--team-primary-on', p.onColor);
+    root.setProperty('--bg-page', bgPage);
+    root.setProperty('--bg-page-grad', 'none');   // 그라데이션 off (단색 유지)
+    root.setProperty('--bg-elevated', bgTopbar);
+    root.setProperty('--bg-card', cardBg);
+    root.setProperty('--team-on-page', bg.onColor);
+    root.setProperty('--team-on-topbar', tb.onColor);
+    root.setProperty('--team-on-card', cardOn);
+    root.setProperty('--team-card-border', cardBorder);
+
+    // body 클래스 — light-card 모드면 CSS 가 slate 체계를 다크 글자로 override
+    document.body.classList.toggle('theme-light-card', bg.lum < 0.5 && !!ctx?.background_color);
+
     document.title = `${brandName} · 코치 대시보드`;
   }
 
