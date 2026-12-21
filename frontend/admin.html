@@ -205,8 +205,11 @@
       <div class="form-row"><label>로고 교체</label><input id="tmLogoFile" type="file" accept="image/*" style="padding:5px;" /></div>
       <div class="form-row"><label>🎨 기본 Accent (fallback)</label><input id="tmColor" type="color" /></div>
       <!-- 7-slot 세부 테마 -->
-      <div class="form-row"><label style="color:var(--volt); font-weight:700;">🎛 7-Slot 테마 (위치별)</label>
-        <div style="font-size:11px; color:var(--mute);">slot 별로 다른 색 지정 가능. 비우면 기본 Accent.</div>
+      <div class="form-row"><label style="color:var(--volt); font-weight:700;">🎛 9-Slot 테마 (위치별)</label>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <div style="font-size:11px; color:var(--mute); flex:1;">slot 별로 다른 색. AI 로 자동 추출하거나 기본값으로 리셋.</div>
+          <button type="button" class="btn btn-secondary btn-small" id="tmThResetBtn" style="padding:4px 10px;">🔄 기본값</button>
+        </div>
       </div>
       <div class="form-row"><label>🪪 ① 탑바 배경</label><input id="tmTh_topbar_bg" type="color" value="#14161C" /></div>
       <div class="form-row"><label>📏 ② 탑바 하단 띠</label><input id="tmTh_topbar_border" type="color" value="#C6F432" /></div>
@@ -303,8 +306,11 @@
       <div class="form-row"><label></label><div style="font-size:11px; color:var(--mute);">파일 업로드 시 → Storage 저장 · URL 입력만 시 → 외부 URL 그대로 사용</div></div>
       <div class="form-row"><label>🎨 기본 Accent (fallback)</label><input id="ctColor" type="color" value="#C6F432" /></div>
       <!-- 7-slot 세부 테마 -->
-      <div class="form-row"><label style="color:var(--volt); font-weight:700;">🎛 7-Slot 테마 (위치별)</label>
-        <div style="font-size:11px; color:var(--mute);">각 slot 비워두면 기본 Accent 로 fallback. 색을 지정하면 해당 위치만 그 색으로.</div>
+      <div class="form-row"><label style="color:var(--volt); font-weight:700;">🎛 9-Slot 테마 (위치별)</label>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <div style="font-size:11px; color:var(--mute); flex:1;">각 slot 수동 지정 or 🤖 AI / 🔄 기본값.</div>
+          <button type="button" class="btn btn-secondary btn-small" id="ctThResetBtn" style="padding:4px 10px;">🔄 기본값</button>
+        </div>
       </div>
       <div class="form-row"><label>🪪 ① 탑바 배경</label><input id="ctTh_topbar_bg" type="color" value="#14161C" /></div>
       <div class="form-row"><label>📏 ② 탑바 하단 띠</label><input id="ctTh_topbar_border" type="color" value="#C6F432" /></div>
@@ -422,6 +428,17 @@ function paintPreview(elId, { brand, logo, theme }) {
   const logoEl = el.querySelector('.tp-logo img');
   if (logoEl && logo) logoEl.src = logo;
 }
+const THEME_DEFAULTS = {
+  topbar_bg: '#14161C', topbar_border: '#C6F432', brand_bar: '#C6F432',
+  section_bar: '#C6F432', active_tab: '#C6F432', player_accent: '#C6F432',
+  button_bg: '#C6F432', page_bg: '#0A0B0F', card_bg: '#14161C',
+};
+function resetThemeInputs(prefix) {
+  Object.entries(THEME_DEFAULTS).forEach(([k, v]) => {
+    const el = qs(`${prefix}_${k}`); if (el) el.value = v;
+  });
+  if (prefix === 'ctTh') updateCtPreview(); else updateTmPreview();
+}
 function _themeFromInputs(prefix) {
   return {
     topbar_bg:     qs(`${prefix}_topbar_bg`).value,
@@ -529,6 +546,10 @@ function bindPreviewInputs() {
     'tmTh_page_bg','tmTh_card_bg'];
   tmIds.forEach((id) => { const el = qs(id); if (el) el.addEventListener('input', updateTmPreview); });
   const tmFile = qs('tmLogoFile'); if (tmFile) tmFile.addEventListener('change', updateTmPreview);
+  const ctReset = qs('ctThResetBtn');
+  if (ctReset && !ctReset._bound) { ctReset.addEventListener('click', () => resetThemeInputs('ctTh')); ctReset._bound = true; }
+  const tmReset = qs('tmThResetBtn');
+  if (tmReset && !tmReset._bound) { tmReset.addEventListener('click', () => resetThemeInputs('tmTh')); tmReset._bound = true; }
   // 구단 정보 저장 버튼 — inline onclick 대신 안전하게 바인딩
   const tmSave = qs('tmSaveBtn');
   if (tmSave && !tmSave._bound) {
