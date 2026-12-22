@@ -2481,6 +2481,21 @@
       background: var(--bg-page) !important;
       background-image: none !important;
     }
+    /* 팀 배경 이미지 (body.has-bg-image 토글 시 활성) */
+    body.has-bg-image { position: relative; }
+    body.has-bg-image::before {
+      content: ''; position: fixed; inset: 0; z-index: -2;
+      background-image: var(--th-bg-image);
+      background-size: cover; background-position: center; background-attachment: fixed;
+    }
+    body.has-bg-image::after {
+      content: ''; position: fixed; inset: 0; z-index: -1;
+      background: var(--bg-page);
+      opacity: 0.78;
+    }
+    body.has-bg-image, body.has-bg-image .app, body.has-bg-image main {
+      background: transparent !important;
+    }
     .live-banner {
       background: rgba(251,191,36,0.1); color: var(--amber); border: 1px solid rgba(251,191,36,0.2); padding: 10px 14px; border-radius: 8px;
       margin: 14px 0; font-size: 13px; display: flex; align-items: center; gap: 8px;
@@ -8568,6 +8583,15 @@
     root.removeProperty('--th-body-text');
     if (theme.topbar_text) root.setProperty('--th-topbar-text', theme.topbar_text);
     if (theme.body_text)   root.setProperty('--th-body-text',   theme.body_text);
+
+    // 배경 이미지 (팀 사진)
+    if (theme.bg_image_url) {
+      root.setProperty('--th-bg-image', `url('${theme.bg_image_url}')`);
+      document.body.classList.add('has-bg-image');
+    } else {
+      root.removeProperty('--th-bg-image');
+      document.body.classList.remove('has-bg-image');
+    }
 
     // legacy 호환 (기존 --team-primary 참조하는 CSS 를 위해)
     root.setProperty('--team-primary', fallback);

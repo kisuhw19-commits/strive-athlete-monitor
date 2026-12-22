@@ -222,6 +222,8 @@
       <div class="form-row"><label>🗂 ⑨ 카드 배경</label><input id="tmTh_card_bg" type="color" value="#14161C" /></div>
       <div class="form-row"><label>📝 ⑩ 탑바 글자</label><input id="tmTh_topbar_text" type="color" value="#F2F4F7" /></div>
       <div class="form-row"><label>✍️ ⑪ 본문/카드 글자</label><input id="tmTh_body_text" type="color" value="#F2F4F7" /></div>
+      <div class="form-row"><label>🖼 배경 이미지 URL</label><input id="tmTh_bg_image_url" type="text" placeholder="https://... (비우면 배경 이미지 없음)" /></div>
+      <div class="form-row"><label>🖼 또는 파일 업로드</label><input id="tmTh_bg_image_file" type="file" accept="image/*" style="padding:5px;" /></div>
       <input id="tmBgColor" type="hidden" value="#0A0B0F" />
       <input id="tmTopbarColor" type="hidden" value="#14161C" />
       <!-- 실시간 미리보기 -->
@@ -325,6 +327,8 @@
       <div class="form-row"><label>🗂 ⑨ 카드 배경</label><input id="ctTh_card_bg" type="color" value="#14161C" /></div>
       <div class="form-row"><label>📝 ⑩ 탑바 글자</label><input id="ctTh_topbar_text" type="color" value="#F2F4F7" /></div>
       <div class="form-row"><label>✍️ ⑪ 본문/카드 글자</label><input id="ctTh_body_text" type="color" value="#F2F4F7" /></div>
+      <div class="form-row"><label>🖼 배경 이미지 URL</label><input id="ctTh_bg_image_url" type="text" placeholder="https://... (비우면 배경 이미지 없음)" /></div>
+      <div class="form-row"><label>🖼 또는 파일 업로드</label><input id="ctTh_bg_image_file" type="file" accept="image/*" style="padding:5px;" /></div>
       <input id="ctBgColor" type="hidden" value="#0A0B0F" />
       <input id="ctTopbarColor" type="hidden" value="#14161C" />
       <!-- 실시간 미리보기 -->
@@ -457,6 +461,7 @@ function _themeFromInputs(prefix) {
     card_bg:       qs(`${prefix}_card_bg`).value,
     topbar_text:   qs(`${prefix}_topbar_text`).value,
     body_text:     qs(`${prefix}_body_text`).value,
+    bg_image_url:  qs(`${prefix}_bg_image_url`).value.trim() || null,
   };
 }
 function updateCtPreview() {
@@ -852,6 +857,8 @@ async function loadTeamDetail(teamId) {
     qs('tmTh_card_bg').value       = th.card_bg       || '#14161C';
     qs('tmTh_topbar_text').value   = th.topbar_text   || '#F2F4F7';
     qs('tmTh_body_text').value     = th.body_text     || '#F2F4F7';
+    qs('tmTh_bg_image_url').value  = th.bg_image_url  || '';
+    qs('tmTh_bg_image_file').value = '';
     updateTmPreview();
     qs('tmLogoFile').value = '';
     qs('tmSaveMsg').innerHTML = '';
@@ -921,15 +928,16 @@ window.saveTeamInfo = async () => {
       const { data: pu } = sb.storage.from('team-logos').getPublicUrl(path);
       logoUrl = pu.publicUrl + '?t=' + Date.now();   // 캐시 우회
     }
-    const theme = {
-      topbar_bg:      qs('tmTh_topbar_bg').value,
-      topbar_border:  qs('tmTh_topbar_border').value,
-      brand_bar:      qs('tmTh_brand_bar').value,
-      section_bar:    qs('tmTh_section_bar').value,
-      active_tab:     qs('tmTh_active_tab').value,
-      player_accent:  qs('tmTh_player_accent').value,
-      button_bg:      qs('tmTh_button_bg').value,
-    };
+    const theme = _themeFromInputs('tmTh');
+    // 배경 이미지 파일 업로드 → Storage
+    const bgFile = qs('tmTh_bg_image_file').files[0];
+    if (bgFile) {
+      const path = `${teamId}-bg.${bgFile.name.split('.').pop()}`;
+      const up = await sb.storage.from('team-logos').upload(path, bgFile, { upsert: true });
+      if (up.error) throw new Error('배경 업로드: ' + up.error.message);
+      const { data: pu } = sb.storage.from('team-logos').getPublicUrl(path);
+      theme.bg_image_url = pu.publicUrl + '?t=' + Date.now();
+    }
     await rpc('admin_update_team', {
       p_team_id: teamId,
       p_team_name: qs('tmTeamName').value.trim() || null,
