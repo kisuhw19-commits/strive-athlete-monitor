@@ -356,9 +356,16 @@ declare
   v_team text;
   v_team_name text;
   v_brand text;
+  v_email text;
 begin
   if v_uid is null then
     return jsonb_build_object('ok', false, 'error', 'not_authenticated');
+  end if;
+
+  -- 0) 관리자 (kisuhw19@gmail.com) 는 자동 approved (전체 팀 접근)
+  select u.email into v_email from auth.users u where u.id = v_uid;
+  if lower(coalesce(v_email, '')) = 'kisuhw19@gmail.com' then
+    return jsonb_build_object('ok', true, 'status', 'approved', 'is_admin', true);
   end if;
 
   -- 1) 이미 승인된 coach
