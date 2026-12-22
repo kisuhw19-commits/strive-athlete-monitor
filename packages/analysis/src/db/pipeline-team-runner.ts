@@ -12,8 +12,8 @@
 //   await runner.runForDate(null, "2026-12-22");             // 전체 선수
 //   await runner.runForDate(null, "2026-12-22", { dryRun: true }); // 계산만, 저장 안 함
 
-import type { FullReportResult, PlayerConfig } from "../types.js";
-import { shiftDate } from "./date-util.js";
+import type { FullReportResult, HistorySeries, PlayerConfig } from "../types.js";
+import { diffDays, shiftDate } from "./date-util.js";
 import { InMemoryPlayerDataStore } from "./in-memory.js";
 import { runDailyPipeline, type RunDailyPipelineOptions } from "./pipeline.js";
 import {
@@ -53,13 +53,30 @@ export interface TeamPipelineStore {
   upsertDailyReport(playerId: string, date: string, report: FullReportResult): Promise<void>;
 }
 
-// 메모리 저장소에는 최근 28일만 싣기 때문에, 전체 기간이 필요한 두 값은 DB 결과를 쓴다.
+// 메모리 저장소에는 최근 기간만 싣기 때문에, 전체 기간이 필요한 두 값은 DB 결과를 쓴다.
 class WindowedStore extends InMemoryPlayerDataStore {
   constructor(
     private readonly recentTest: boolean,
     private readonly accumulated: number,
+    private readonly loadStart: string | null, // 부하 기록이 시작된 날 (null = 자르지 않음)
   ) {
     super();
+  }
+  // B-02 의 d(축적 일수) 를 지키기 위해, 기록 시작 전 날짜는 "부하 0" 이 아니라 아예 제외한다.
+  // 제외하지 않으면 기록 1~2주차 선수의 ACWR 이 부풀어 "danger → 회복" 으로 잘못 나온다.
+  override getHistorySeries(playerId: string, endDate: string, days: number): HistorySeries {
+    const h = super.getHistorySeries(playerId, endDate, days);
+    if (this.loadStart == null) return h;
+    const n = Math.min(days, Math.max(0, diffDays(endDate, this.loadStart) + 1));
+    const tail = <T>(a: ReadonlyArray<T>): T[] => a.slice(a.length - n);
+    return {
+      ...h, // HRV 는 자체 유효일수 규칙(D-03)이 있어 그대로 둔다
+      internal_duration_min: tail(h.internal_duration_min),
+      srpe_au: tail(h.srpe_au),
+      gps_acd_load: tail(h.gps_acd_load ?? []),
+      gps_hsr_sprint: tail(h.gps_hsr_sprint ?? []),
+      whoop_day_strain_load: tail(h.whoop_day_strain_load ?? []),
+    };
   }
   override hasRecentTestWithin30d(): boolean {
     return this.recentTest;
@@ -107,8 +124,11 @@ export class TeamPipelineRunner {
     options: TeamPipelineRunOptions,
   ): Promise<PlayerRunResult> {
     const { skipMissingInput = true, dryRun = false, ...pipelineOptions } = options;
-    const from = shiftDate(date, -((pipelineOptions.history_days ?? 28) - 1));
-    const rows = await this.store.listRawDailyInputs(playerId, from, date);
+    const days = pipelineOptions.history_days ?? 28;
+    const from = shiftDate(date, -(days - 1));
+    // 분석 창의 두 배를 읽어, 창 이전에도 부하 기록이 있었는지 확인한다.
+    const lookback = shiftDate(date, -(days * 2 - 1));
+    const rows = await this.store.listRawDailyInputs(playerId, lookback, date);
     const today = rows.find((r) => r.date === date);
     if (today == null) {
       if (skipMissingInput) {
@@ -125,9 +145,15 @@ export class TeamPipelineRunner {
     ]);
 
     const source = pickWearableSource(rows, config?.wearable_source);
-    const mem = new WindowedStore(recentTest, accumulated);
+    const normalized = rows.map((r) => ({ date: r.date, input: normalizeDailyInput(r, source) }));
+    const firstLoad = normalized
+      .filter(({ input: i }) => i.internal_load != null || i.external_load != null || i.whoop?.day_strain != null)
+      .map((r) => r.date)
+      .sort()[0];
+    const loadStart = firstLoad != null && firstLoad < from ? null : (firstLoad ?? date);
+    const mem = new WindowedStore(recentTest, accumulated, loadStart);
     mem.upsertPlayerConfig(playerId, config ?? {});
-    for (const r of rows) mem.upsertDailyInput(playerId, r.date, normalizeDailyInput(r, source));
+    for (const r of normalized) mem.upsertDailyInput(playerId, r.date, r.input);
     for (const r of reports) mem.upsertDailyReport(playerId, r.date, r.report);
 
     const report = runDailyPipeline(

@@ -135,6 +135,24 @@ describe("TeamPipelineRunner — 실제 저장 형식", () => {
     expect(c.acwr_rolling).toBeCloseTo(1);
     expect(c.hrv_baseline_ln).not.toBeNull();
   });
+  it("기록이 14일 미만이면 ACWR 을 계산하지 않아 거짓 회복 처방이 없다 (B-02)", async () => {
+    const run = async (n: number) => {
+      const { store, writes } = mockStore({ P1: appleDays().slice(-n) });
+      await new TeamPipelineRunner(store).runForDate(null, D);
+      return writes[0]!.body.report;
+    };
+    const short = await run(8);
+    expect(short.computed.acwr_rolling).toBeNull();
+    expect(short.prescription.state).toBe("regular");
+    expect((await run(20)).computed.acwr_rolling).toBeCloseTo(1); // 부분 계산도 실제 일수로 나눔
+    expect((await run(3)).tier).toBe("T1"); // 아주 짧아도 오류 없음
+  });
+  it("창 이전부터 기록이 있던 선수의 공백은 휴식으로 유지", async () => {
+    const old: RawDailyInputRow = { ...appleDays()[0]!, date: shiftDate(D, -40) };
+    const { store, writes } = mockStore({ P1: [old, ...appleDays().slice(-8)] });
+    await new TeamPipelineRunner(store).runForDate(null, D);
+    expect(writes[0]!.body.report.computed.acwr_rolling).toBeGreaterThan(1.5);
+  });
   it("통증 신고가 처방에 반영되고 원본은 그대로", async () => {
     const { store, writes } = mockStore({ P1: appleDays({ injury_reported: true }) });
     await new TeamPipelineRunner(store).runForDate(null, D);
