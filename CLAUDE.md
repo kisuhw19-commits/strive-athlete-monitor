@@ -1,7 +1,7 @@
 # Strive Athlete Monitor: Claude 작업 안내
 
 축구 선수의 훈련 부하·컨디션·부상 리스크를 모니터링하는 시스템. 화면 브랜드는 SH PERFORMANCE LAB, 앱 이름은 Strive Monitor.
-기준: 2026-12-22, 커밋 `8430731`. README.md는 2026-11-24 기준이라 현재 상태는 이 문서와 `git log`를 우선한다.
+기준: 2026-12-22, 커밋 `f6a8eee`. README.md는 2026-11-24 기준이라 현재 상태는 이 문서와 `git log`를 우선한다.
 
 ## 작업 규칙
 
@@ -36,7 +36,7 @@
 - `admin.html`: 구단·코치 관리
 - `player-form.html`: 선수 입력 PWA
 - `join.html` / `coach-join.html` / `coach-approve.html`: 가입·승인
-- `player-detail.html`: 선수 상세 (`?team=&player=`). 프로필만 동작하고 일정·GPS·컨디션·AI는 자리만 있음
+- `player-detail.html`: 선수 상세 (`?team=&player=`). 프로필·컨디션 동작, 일정·GPS·AI는 자리만 있음
 - `ai-lab.html`: AI 실험 화면
 
 ### coach-dashboard.html 읽는 법
@@ -64,6 +64,7 @@
 - Tier는 입력 데이터로 매일 자동 판정: T1 GPS+웨어러블+테스트, T2 웨어러블, T3 자가입력, T4 RPE+시간.
 - 처방은 권고이며, 의료 상담 배너는 코치에게만 보인다.
 - 팀 ID는 소문자 연령(`mu16`), 개인 선수는 `personal`. `fc-strive`는 옛 이름이다.
+- 웰니스 저장 형식은 3종이고 방향이 다르다(시트: 높을수록 좋음 / 앱 `*_1_10`: 피로·근육통·스트레스는 높을수록 나쁨 / 웹 폼: 1~5). 표시할 때 `player-detail.html`의 `normalizeWellness()`처럼 통일한다.
 - 날짜는 KST 기준. `supabase/app-timezone.sql` 참고.
 
 ## Supabase 규칙

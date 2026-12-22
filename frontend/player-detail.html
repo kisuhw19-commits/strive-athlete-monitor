@@ -64,6 +64,52 @@
   }
   .placeholder .icon { font-size: 36px; margin-bottom: 10px; }
   .placeholder .status { color: var(--amber); font-weight: 600; }
+  [hidden] { display: none !important; }
+
+  /* ───── 개인 컨디션 ───── */
+  .cond-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+  .cond-head h2 { margin: 0; }
+  .cond-days { display: flex; gap: 4px; }
+  .cond-days button {
+    background: transparent; border: 1px solid var(--border-subtle); color: var(--sub);
+    padding: 7px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; font-family: inherit; cursor: pointer;
+  }
+  .cond-days button[aria-pressed="true"] { background: rgba(198,244,50,0.14); color: var(--volt); border-color: rgba(198,244,50,0.4); }
+  .cond-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+  .cond-tile { background: rgba(255,255,255,0.025); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 14px 14px 10px; min-width: 0; }
+  .cond-tile .top { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--sub); font-weight: 600; }
+  .cond-tile .top .when { font-weight: 400; color: var(--mute); font-size: 11.5px; }
+  .cond-tile .val { font-size: 24px; font-weight: 700; margin-top: 4px; }
+  .cond-tile .val small { font-size: 13px; font-weight: 500; color: var(--sub); margin-left: 3px; }
+  .cond-tile .cmp { font-size: 12px; color: var(--sub); min-height: 18px; margin-top: 2px; }
+  .cond-tile .cmp b { font-weight: 700; }
+  .st-warn { color: var(--amber); } .st-bad { color: var(--red); } .st-ok { color: var(--green); }
+  .cond-plot { position: relative; margin-top: 8px; }
+  .cond-plot svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+  .cond-plot text { fill: var(--mute); font-size: 10.5px; font-family: inherit; }
+  .cond-tip {
+    position: absolute; top: -6px; pointer-events: none; white-space: nowrap; z-index: 5;
+    background: #23262F; border: 1px solid rgba(255,255,255,0.16); border-radius: 8px;
+    padding: 5px 9px; font-size: 12px; transform: translateX(-50%);
+  }
+  .cond-sub { font-size: 13px; font-weight: 700; margin: 20px 0 10px; }
+  .cond-sub span { font-weight: 400; color: var(--mute); font-size: 12px; margin-left: 6px; }
+  .well-row { display: grid; grid-template-columns: 74px 1fr 52px; align-items: center; gap: 10px; font-size: 13px; margin-bottom: 8px; }
+  .well-row .bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,0.07); overflow: hidden; }
+  .well-row .bar i { display: block; height: 100%; border-radius: 4px; background: var(--blue); }
+  .well-row .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .cond-note { font-size: 13px; color: var(--sub); margin-top: 10px; line-height: 1.6; overflow-wrap: anywhere; }
+  .cond-table-wrap { overflow-x: auto; }
+  .cond-table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .cond-table th, .cond-table td { padding: 8px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--border-subtle); }
+  .cond-table th { color: var(--mute); font-weight: 600; font-size: 11.5px; }
+  .cond-table th:first-child, .cond-table td:first-child { text-align: left; }
+  .cond-foot { font-size: 11.5px; color: var(--mute); line-height: 1.6; margin: 12px 0 0; }
+  details.cond-det summary { cursor: pointer; font-size: 13px; font-weight: 700; margin-top: 18px; padding: 6px 0; }
+  @media (max-width: 600px) {
+    main { padding: 0 12px; } .card { padding: 16px 14px; }
+    .player-meta { display: block; margin-left: 0; } #authChip { display: none; }
+  }
   .error {
     color: var(--red); padding: 20px; text-align: center; font-size: 14px;
   }
@@ -105,6 +151,19 @@
       </dl>
     </div>
 
+    <!-- 개인 컨디션 -->
+    <div class="card" id="condCard">
+      <div class="cond-head">
+        <h2>❤ 개인 컨디션</h2>
+        <div class="cond-days" id="condDays" role="group" aria-label="조회 기간">
+          <button type="button" data-days="14" aria-pressed="false">14일</button>
+          <button type="button" data-days="30" aria-pressed="true">30일</button>
+          <button type="button" data-days="90" aria-pressed="false">90일</button>
+        </div>
+      </div>
+      <div id="condBody"><div class="placeholder">불러오는 중...</div></div>
+    </div>
+
     <!-- 일정 placeholder -->
     <div class="card">
       <h2>📅 개인 일정</h2>
@@ -122,16 +181,6 @@
         <div class="icon">📊</div>
         이동거리 · 고강도 거리 · 스프린트 · 가감속 트렌드<br/>
         <span class="status">⏳ Phase 2 — GPS DATA 로직 이식 예정</span>
-      </div>
-    </div>
-
-    <!-- Personal Data placeholder -->
-    <div class="card">
-      <h2>❤ 개인 컨디션 데이터</h2>
-      <div class="placeholder">
-        <div class="icon">❤</div>
-        웰니스 · HRV · RHR · 수면 · 체중 · RPE 트렌드<br/>
-        <span class="status">⏳ Phase 2 — PERSONAL DATA 로직 이식 예정</span>
       </div>
     </div>
 
@@ -167,6 +216,199 @@ function showError(msg) {
   err.textContent = '❌ ' + msg;
   err.hidden = false;
 }
+
+// ───── 개인 컨디션 ─────
+const COND = { days: 30, rows: [], today: null, partial: null };
+const DAY_MS = 86400000;
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const toNum = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+const kstToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
+const addDays = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * DAY_MS).toISOString().slice(0, 10);
+const dayGap = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / DAY_MS);
+const md = (iso) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
+
+// dir: up=높을수록 좋음, down=낮을수록 좋음, none=좋고 나쁨 판정 안 함
+const COND_METRICS = [
+  { key: 'wellness', label: '웰니스',      unit: '점',  dec: 0, dir: 'up' },
+  { key: 'hrv',      label: 'HRV',         unit: 'ms',  dec: 0, dir: 'up' },
+  { key: 'rhr',      label: '안정시 심박', unit: 'bpm', dec: 0, dir: 'down' },
+  { key: 'sleep',    label: '수면',        unit: '시간', dec: 1, dir: 'up' },
+  { key: 'weight',   label: '체중',        unit: 'kg',  dec: 1, dir: 'none' },
+  { key: 'rpe',      label: 'RPE',         unit: '',    dec: 1, dir: 'none', bar: true },
+  { key: 'recovery', label: 'WHOOP 회복',  unit: '점',  dec: 0, dir: 'up' },
+];
+
+// 웰니스 저장 형식 3종을 "10점 만점, 높을수록 좋음" 으로 통일.
+//   구글 시트  : fatigue 등 1~10, 이미 높을수록 좋음, total /50
+//   선수 앱    : *_1_10, 피로·근육통·스트레스는 높을수록 나쁨 → 11-값. total 은 수면 입력 시 /50, 없으면 /40
+//   웹 폼(PWA) : mood·muscle_soreness·stress 1~5, 근육통·스트레스는 높을수록 나쁨. total 없음
+function normalizeWellness(w) {
+  if (!w || typeof w !== 'object') return null;
+  const n = (k) => toNum(w[k]);
+  const flip = (v, max) => (v == null ? null : max + 1 - v);
+  const x2 = (v) => (v == null ? null : v * 2);
+  let items, max = 50;
+  if (w.source === 'google_sheets_webapp') {
+    items = { sleep: n('sleep'), fatigue: n('fatigue'), soreness: n('muscle_soreness'), stress: n('stress'), mood: n('mood') };
+  } else if ('fatigue_1_10' in w || 'mood_1_10' in w) {
+    items = { sleep: null, fatigue: flip(n('fatigue_1_10'), 10), soreness: flip(n('soreness_1_10'), 10), stress: flip(n('stress_1_10'), 10), mood: n('mood_1_10') };
+    if (n('sleep_hours') == null) max = 40;
+  } else {
+    items = { sleep: null, fatigue: null, soreness: x2(flip(n('muscle_soreness'), 5)), stress: x2(flip(n('stress'), 5)), mood: x2(n('mood')) };
+  }
+  const total = n('total');
+  const has = total != null || Object.values(items).some((v) => v != null);
+  return has ? { items, total, max, pct: total == null ? null : (total / max) * 100, note: w.note || null } : null;
+}
+
+async function loadCondition() {
+  const body = document.getElementById('condBody');
+  COND.today = kstToday();
+  try {
+    const [trend, daily] = await Promise.all([
+      sb.rpc('get_personal_trend', { p_player: playerId, p_days: 90 }),
+      sb.from('daily_inputs')
+        .select('date, wellness:payload->wellness_self_report, weight_kg:payload->weight_kg, body_composition:payload->body_composition')
+        .eq('player_id', playerId).gte('date', addDays(COND.today, -89)).order('date'),
+    ]);
+    const trendErr = trend.error?.message || (trend.data?.ok === false ? (trend.data.message || trend.data.error) : null);
+    if (trendErr && daily.error) throw new Error(trendErr);
+    COND.partial = trendErr ? 'HRV · 심박 · 수면 · RPE' : daily.error ? '웰니스 · 체중' : null;
+    if (COND.partial) console.warn('[condition] partial', trendErr || daily.error);
+
+    const map = new Map();
+    const row = (d) => { if (!map.has(d)) map.set(d, { date: d }); return map.get(d); };
+    for (const s of (trendErr ? [] : trend.data?.series || [])) {
+      Object.assign(row(s.date), {
+        hrv: toNum(s.hrv_ms), rhr: toNum(s.rhr_bpm), sleep: toNum(s.sleep_hours), rpe: toNum(s.rpe),
+        recovery: toNum(s.recovery_score), injury: s.injury_reported === true,
+      });
+    }
+    for (const d of (daily.error ? [] : daily.data || [])) {
+      const w = normalizeWellness(d.wellness);
+      Object.assign(row(d.date), {
+        w, wellness: w?.pct ?? null,
+        weight: toNum(d.weight_kg) ?? toNum(d.body_composition?.weight_kg) ?? toNum(d.wellness?.weight_kg),
+      });
+    }
+    COND.rows = [...map.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
+    renderCondition();
+  } catch (e) {
+    body.innerHTML = `<div class="error">❌ 컨디션 데이터를 불러오지 못했습니다 — ${esc(e.message)}<br/><br/><button type="button" class="back-btn" id="condRetry">다시 시도</button></div>`;
+    document.getElementById('condRetry').addEventListener('click', loadCondition);
+  }
+}
+
+// 평소 대비 판정 — 코치 대시보드 PERSONAL DATA 표와 같은 기준 (90일 평균, z ±1.0 주의 / ±1.5 나쁨)
+function judge(m, pts) {
+  const v = pts.map((p) => p.v);
+  if (v.length < 3) return { text: '평소 값과 비교하려면 기록 3일 이상 필요' };
+  const mean = v.reduce((a, b) => a + b, 0) / v.length;
+  const std = Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / v.length);
+  const diff = v[v.length - 1] - mean;
+  const f = Math.abs(diff).toFixed(m.dec);
+  const text = Number(f) === 0 ? '평소와 같음' : `평소(${mean.toFixed(m.dec)})보다 ${f}${m.unit} ${diff > 0 ? '높음' : '낮음'}`;
+  // 3일 넘게 지난 기록은 현재 상태로 오해하지 않도록 판정을 붙이지 않음
+  if (m.dir === 'none' || dayGap(pts[pts.length - 1].d, COND.today) > 3) return { text };
+  const bad = std < 1e-9 ? 0 : (m.dir === 'up' ? -diff : diff) / std;
+  return { text, cls: bad >= 1.5 ? 'st-bad' : bad >= 1 ? 'st-warn' : 'st-ok', tag: bad >= 1.5 ? '⚠ 나쁨' : bad >= 1 ? '▲ 주의' : '● 양호' };
+}
+
+function condChart(m, from) {
+  const W = 300, H = 104, L = 4, R = 34, T = 12, B = 18;
+  const pts = COND.rows.filter((r) => r[m.key] != null && r.date >= from).map((r) => ({ d: r.date, v: r[m.key], i: dayGap(from, r.date) }));
+  if (!pts.length) return `<div class="placeholder" style="padding:34px 0;">이 기간 기록 없음</div>`;
+  let lo = Math.min(...pts.map((p) => p.v)), hi = Math.max(...pts.map((p) => p.v));
+  if (m.bar) { lo = 0; hi = 10; } else if (hi - lo < 10 ** -m.dec * 2) { lo -= 1; hi += 1; }
+  const step = (W - L - R) / COND.days;
+  const x = (i) => L + step * (i + 0.5), y = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  const out = [hi, lo].map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,0.09)"/><text x="${W - R + 5}" y="${y(v) + 3.5}">${v.toFixed(m.bar ? 0 : m.dec)}</text>`);
+  if (m.bar) {
+    const w = Math.max(1.5, Math.min(12, step - 2));
+    for (const p of pts) { const h = Math.max(1, y(0) - y(p.v)); out.push(`<rect x="${x(p.i) - w / 2}" y="${y(0) - h}" width="${w}" height="${h}" rx="${Math.min(2, w / 2)}" fill="#6E95FF"/>`); }
+  } else {
+    // 3일 넘게 비면 선을 끊어 "기록 없음" 을 드러냄
+    const path = pts.map((p, k) => `${k && p.i - pts[k - 1].i <= 3 ? 'L' : 'M'}${x(p.i).toFixed(1)},${y(p.v).toFixed(1)}`).join('');
+    out.push(`<path d="${path}" fill="none" stroke="#6E95FF" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`);
+    pts.forEach((p, k) => {
+      const last = k === pts.length - 1;
+      const alone = (!k || p.i - pts[k - 1].i > 3) && (last || pts[k + 1].i - p.i > 3);
+      if (last || alone || COND.days <= 30) out.push(`<circle cx="${x(p.i)}" cy="${y(p.v)}" r="${last ? 4 : 2.2}" fill="#6E95FF"/>`);
+    });
+  }
+  out.push(`<text x="${L}" y="${H - 4}">${md(from)}</text><text x="${W - R}" y="${H - 4}" text-anchor="end">오늘</text>`);
+  out.push(`<line class="hair" y1="${T}" y2="${H - B}" stroke="rgba(255,255,255,0.45)" visibility="hidden"/>`);
+  return `<div class="cond-plot" data-key="${m.key}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${m.label} 최근 ${COND.days}일 추세">${out.join('')}</svg><div class="cond-tip" hidden></div></div>`;
+}
+
+function renderCondition() {
+  const body = document.getElementById('condBody');
+  const from = addDays(COND.today, -(COND.days - 1));
+  const series = (k) => COND.rows.filter((r) => r[k] != null).map((r) => ({ d: r.date, v: r[k] }));
+  const used = COND_METRICS.filter((m) => series(m.key).length);
+  const wellRows = COND.rows.filter((r) => r.w);
+  const warn = COND.partial ? `<p class="cond-foot st-warn">⚠ ${COND.partial} 데이터를 불러오지 못해 일부만 표시합니다.</p>` : '';
+  if (!used.length && !wellRows.length) {
+    body.innerHTML = `${warn}<div class="placeholder"><div class="icon">❤</div>최근 90일 컨디션 기록이 없습니다.<br/>선수가 앱에서 웰니스를 입력하거나 웨어러블을 연결하면 표시됩니다.</div>`;
+    return;
+  }
+  const ago = (d) => { const g = dayGap(d, COND.today); return g <= 0 ? '오늘' : g === 1 ? '어제' : `${g}일 전`; };
+  const tiles = used.map((m) => {
+    const pts = series(m.key), last = pts[pts.length - 1], j = judge(m, pts);
+    return `<div class="cond-tile">
+      <div class="top"><span>${m.label}</span><span class="when">${md(last.d)} · ${ago(last.d)}</span></div>
+      <div class="val">${last.v.toFixed(m.dec)}<small>${m.unit}</small></div>
+      <div class="cmp">${j.tag ? `<b class="${j.cls}">${j.tag}</b> · ` : ''}${j.text}</div>
+      ${condChart(m, from)}
+    </div>`;
+  }).join('');
+
+  let well = '';
+  if (wellRows.length) {
+    const r = wellRows[wellRows.length - 1], names = { sleep: '수면', fatigue: '피로', soreness: '근육통', stress: '스트레스', mood: '기분' };
+    const bars = Object.entries(names).filter(([k]) => r.w.items[k] != null).map(([k, l]) => {
+      const v = r.w.items[k];
+      return `<div class="well-row"><span>${l}</span><span class="bar"><i style="width:${Math.max(0, Math.min(100, v * 10))}%"></i></span><span class="num">${v <= 5 ? '<b class="st-warn">▲</b> ' : ''}${v}/10</span></div>`;
+    }).join('');
+    well = `<div class="cond-sub">최근 웰니스 항목<span>${md(r.date)} · ${ago(r.date)}${r.w.total != null ? ` · 합계 ${r.w.total}/${r.w.max}` : ''} · 모든 항목 높을수록 좋음</span></div>
+      ${bars}${r.w.note ? `<div class="cond-note">📝 ${esc(r.w.note)}</div>` : ''}`;
+  }
+
+  const inRange = COND.rows.filter((r) => r.date >= from && (used.some((m) => r[m.key] != null) || r.injury)).reverse();
+  const table = `<details class="cond-det"><summary>날짜별 기록 보기 (${inRange.length}일)</summary><div class="cond-table-wrap"><table class="cond-table">
+    <thead><tr><th>날짜</th>${used.map((m) => `<th>${m.label}${m.unit ? ` (${m.unit})` : ''}</th>`).join('')}<th>통증 신고</th></tr></thead>
+    <tbody>${inRange.map((r) => `<tr><td>${md(r.date)}</td>${used.map((m) => `<td>${r[m.key] == null ? '—' : r[m.key].toFixed(m.dec)}</td>`).join('')}<td>${r.injury ? '<b class="st-bad">⚠ 있음</b>' : '—'}</td></tr>`).join('')}</tbody></table></div></details>`;
+
+  body.innerHTML = `${warn}<div class="cond-grid">${tiles}</div>${well}${table}
+    <p class="cond-foot">평소 = 최근 90일 평균. 평소보다 나쁜 쪽으로 크게 벗어나면 주의·나쁨으로 표시합니다. 3일 넘게 지난 기록은 판정하지 않습니다. 웰니스는 100점 만점으로 환산한 값입니다. 참고용이며 의학적 진단이 아닙니다.</p>`;
+  body.querySelectorAll('.cond-plot').forEach((el) => bindTip(el, from));
+}
+
+function bindTip(el, from) {
+  const m = COND_METRICS.find((x) => x.key === el.dataset.key);
+  const pts = COND.rows.filter((r) => r[m.key] != null && r.date >= from).map((r) => ({ d: r.date, v: r[m.key], i: dayGap(from, r.date) }));
+  const tip = el.querySelector('.cond-tip'), hair = el.querySelector('.hair');
+  const hide = () => { tip.hidden = true; hair.setAttribute('visibility', 'hidden'); };
+  const show = (e) => {
+    const box = el.getBoundingClientRect();
+    const step = (300 - 4 - 34) / COND.days;
+    const i = ((e.clientX - box.left) / box.width * 300 - 4) / step - 0.5;
+    const p = pts.reduce((a, b) => (Math.abs(b.i - i) < Math.abs(a.i - i) ? b : a));
+    const px = 4 + step * (p.i + 0.5);
+    hair.setAttribute('x1', px); hair.setAttribute('x2', px); hair.setAttribute('visibility', 'visible');
+    tip.textContent = `${md(p.d)}  ${p.v.toFixed(m.dec)}${m.unit}`;
+    tip.hidden = false;
+    tip.style.left = `${Math.max(45, Math.min(box.width - 45, px / 300 * box.width))}px`;
+  };
+  el.addEventListener('pointermove', show); el.addEventListener('pointerdown', show); el.addEventListener('pointerleave', hide);
+}
+
+document.getElementById('condDays').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  COND.days = Number(b.dataset.days);
+  document.querySelectorAll('#condDays button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  if (COND.rows.length) renderCondition();
+});
 
 (async function init() {
   if (!playerId) { showError('player 파라미터 필요'); return; }
@@ -206,6 +448,7 @@ function showError(msg) {
 
     document.getElementById('loadingMsg').hidden = true;
     document.getElementById('content').hidden = false;
+    loadCondition();
   } catch (e) {
     showError(e.message);
   }
