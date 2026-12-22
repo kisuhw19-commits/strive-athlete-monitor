@@ -46,24 +46,25 @@ begin
            ) is not null
   ),
   nextday as (
-    -- 다음날 회복 지표 — apple_health → samsung_health → whoop → wearable 폴백
+    -- 다음날 회복 지표 — whoop → apple_health → samsung_health → wearable 폴백 (기기 우선순위)
     select di.date,
            coalesce(
+             (di.payload->'whoop'->>'hrv_rmssd_ms')::numeric,
+             (di.payload->'whoop'->>'hrv_sdnn_ms')::numeric,
              (di.payload->'apple_health'->>'hrv_sdnn_ms')::numeric,
              (di.payload->'samsung_health'->>'hrv_rmssd_ms')::numeric,
-             (di.payload->'whoop'->>'hrv_rmssd_ms')::numeric,
              (di.payload->'wearable'->>'hrv_ms')::numeric
            ) as hrv_ms,
            coalesce(
+             (di.payload->'whoop'->>'resting_hr_bpm')::numeric,
              (di.payload->'apple_health'->>'resting_hr_bpm')::numeric,
              (di.payload->'samsung_health'->>'resting_hr_bpm')::numeric,
-             (di.payload->'whoop'->>'resting_hr_bpm')::numeric,
              (di.payload->'wearable'->>'resting_hr_bpm')::numeric
            ) as rhr_bpm,
            coalesce(
+             (di.payload->'whoop'->>'sleep_hours')::numeric,
              (di.payload->'apple_health'->>'sleep_hours')::numeric,
              (di.payload->'samsung_health'->>'sleep_hours')::numeric,
-             (di.payload->'whoop'->>'sleep_hours')::numeric,
              (di.payload->'wearable'->>'sleep_hours')::numeric,
              (di.payload->'wellness_self_report'->>'sleep_hours')::numeric
            ) as sleep_hours,

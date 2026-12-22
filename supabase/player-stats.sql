@@ -49,14 +49,18 @@ begin
   today_input as (
     select
       coalesce(
+        (di.payload->'whoop'->>'hrv_rmssd_ms')::numeric,
+        (di.payload->'whoop'->>'hrv_sdnn_ms')::numeric,
         (di.payload->'apple_health'->>'hrv_sdnn_ms')::numeric,
         (di.payload->'samsung_health'->>'hrv_rmssd_ms')::numeric
       ) as hrv,
       coalesce(
+        (di.payload->'whoop'->>'resting_hr_bpm')::numeric,
         (di.payload->'apple_health'->>'resting_hr_bpm')::numeric,
         (di.payload->'samsung_health'->>'resting_hr_bpm')::numeric
       ) as rhr,
       coalesce(
+        (di.payload->'whoop'->>'sleep_hours')::numeric,
         (di.payload->'apple_health'->>'sleep_hours')::numeric,
         (di.payload->'samsung_health'->>'sleep_hours')::numeric
       ) as sleep,
@@ -117,21 +121,23 @@ begin
     select
       to_char(di.date, 'YYYY-MM-DD') as date,
       coalesce(
+        (di.payload->'whoop'->>'hrv_rmssd_ms')::numeric,
+        (di.payload->'whoop'->>'hrv_sdnn_ms')::numeric,
         (di.payload->'apple_health'->>'hrv_sdnn_ms')::numeric,
         (di.payload->'samsung_health'->>'hrv_rmssd_ms')::numeric,
-        (di.payload->'wearable'->>'hrv_ms')::numeric,
-        (di.payload->'whoop'->>'hrv_rmssd_ms')::numeric
+        (di.payload->'wearable'->>'hrv_ms')::numeric
       ) as hrv,
       coalesce(
+        (di.payload->'whoop'->>'resting_hr_bpm')::numeric,
         (di.payload->'apple_health'->>'resting_hr_bpm')::numeric,
         (di.payload->'samsung_health'->>'resting_hr_bpm')::numeric,
         (di.payload->'wearable'->>'resting_hr_bpm')::numeric
       ) as rhr,
       coalesce(
+        (di.payload->'whoop'->>'sleep_hours')::numeric,
         (di.payload->'apple_health'->>'sleep_hours')::numeric,
         (di.payload->'samsung_health'->>'sleep_hours')::numeric,
-        (di.payload->'wearable'->>'sleep_hours')::numeric,
-        (di.payload->'whoop'->>'sleep_hours')::numeric
+        (di.payload->'wearable'->>'sleep_hours')::numeric
       ) as sleep,
       coalesce(
         nullif(di.payload->'internal_load'->>'rpe','')::numeric,

@@ -8,13 +8,13 @@ language sql
 immutable
 parallel safe
 as $$
-  -- 2026-12-09 ~ 12-16 베트남 MU16 4차 소집 진행 중
-  select 'Asia/Ho_Chi_Minh'::text
-  -- 복귀 후 'Asia/Seoul' 로 바꿔서 1회 실행
+  -- 해외 소집 시 현지 시간대로 바꿔 1회 실행, 복귀 후 'Asia/Seoul' 로 되돌림
+  -- (이력: 2026-12-09 ~ 12-16 베트남 소집 — 'Asia/Ho_Chi_Minh')
+  select 'Asia/Seoul'::text
 $$;
 
 grant execute on function public.app_timezone() to anon, authenticated, service_role;
 
 -- 사용 예:
---   select public.app_timezone();                           → 'Asia/Ho_Chi_Minh'
+--   select public.app_timezone();                           → 'Asia/Seoul'
 --   select (now() at time zone public.app_timezone())::date → 2026-12-10
