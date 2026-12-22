@@ -10878,18 +10878,20 @@
     const recent = document.getElementById('psumRecent');
     const nextMatch = document.getElementById('psumNextMatch');
 
-    // 1. 오늘 처방
+    // 1. 처방 — 오늘 리포트가 아니면 날짜를 밝히고, 데이터 부족(T0)은 "휴식" 으로 보이지 않게 한다
     const rep = data.latest_report;
-    if (rep) {
+    const isToday = rep?.date === todayIsoKr();
+    today.querySelector('.psum-label').textContent = rep?.date && !isToday ? `최근 처방 (${rep.date.slice(5)})` : '오늘 처방';
+    if (rep && rep.tier !== 'T0') {
       const state = rep.prescription?.state || '—';
       const labelKr = { regular: '정규 훈련', technical: '기술·전술', recovery: '회복', off_day: '휴식' }[state] || state;
       today.querySelector('.psum-value').textContent = labelKr;
-      const flags = (rep.flags || []).length;
-      const tier = rep.tier || '—';
-      today.querySelector('.psum-sub').textContent = `Tier ${tier} · 활성 플래그 ${flags}개`;
+      const flags = rep.aggregated_flags?.active_flags?.length ?? 0;
+      const lowConf = rep.confidence === 'low' || rep.confidence === 'advisory_only' ? ' · 데이터 부족, 참고용' : '';
+      today.querySelector('.psum-sub').textContent = `Tier ${rep.tier || '—'} · 활성 플래그 ${flags}개${lowConf}`;
     } else {
       today.querySelector('.psum-value').textContent = '—';
-      today.querySelector('.psum-sub').textContent = 'daily_report 없음 (파이프라인 미실행)';
+      today.querySelector('.psum-sub').textContent = '분석할 데이터 없음 (RPE·훈련시간·GPS·웨어러블 필요)';
     }
 
     // 2. 최근 세션 — series 마지막
@@ -10905,20 +10907,54 @@
       recent.querySelector('.psum-sub').textContent = '기록 없음';
     }
 
-    // 3. 다음 경기 — series 에서 md_offset 양수 가장 작은 거 or 경기 schedule 직접
-    // (여기서는 series 기반으로 간이 — 완전한 구현은 match_schedule 직접 조회)
-    const upcoming = series.filter((r) => r.md_offset != null && r.md_offset > 0).sort((a, b) => a.md_offset - b.md_offset)[0];
-    // series 가 비면 'MD+N' 구조를 가진 레코드가 없을 수 있음 → "기록된 경기 일정 참조"
-    if (upcoming) {
-      nextMatch.querySelector('.psum-value').textContent = `MD+${upcoming.md_offset}일 (다가오는 경기)`;
-      nextMatch.querySelector('.psum-sub').textContent = `SCHEDULE 탭에서 상세 확인`;
-    } else {
-      nextMatch.querySelector('.psum-value').textContent = '—';
-      nextMatch.querySelector('.psum-sub').textContent = 'SCHEDULE 에 등록된 경기 없음';
-    }
+    // 3. 다음 경기 — match_schedule 에서 오늘 이후 가장 가까운 경기
+    loadNextMatchCard(nextMatch, data.player);
 
     // 4. WHOOP 전용 카드 (연결 시에만 표시)
     renderWhoopCards(series);
+  }
+
+  async function loadNextMatchCard(card, player) {
+    const value = card.querySelector('.psum-value');
+    const sub = card.querySelector('.psum-sub');
+    const teamId = player?.team_id;
+    const todayIso = todayIsoKr();
+    value.textContent = '…';
+    sub.textContent = '';
+    card.dataset.pid = player?.player_id || '';
+    try {
+      if (!teamId) throw new Error('team_id 없음');
+      const qs = new URLSearchParams({
+        select: 'match_date,kickoff_time,opponent,home_away,competition',
+        team_id: `eq.${teamId}`, match_date: `gte.${todayIso}`,
+        // 팀 경기 + 이 선수가 직접 등록한 경기만 (다른 개인 선수의 경기 제외)
+        or: `(owner_player_id.is.null,owner_player_id.eq."${String(player.player_id).replace(/["\\]/g, '\\$&')}")`,
+        order: 'match_date.asc,kickoff_time.asc', limit: '1',
+      });
+      const res = await fetch(`${window.STRIVE_SUPABASE_URL}/rest/v1/match_schedule?${qs}`, {
+        headers: { 'apikey': window.STRIVE_SUPABASE_ANON_KEY, 'Authorization': `Bearer ${window.STRIVE_USER_JWT}` },
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const m = (await res.json())[0];
+      if (card.dataset.pid !== (player.player_id || '')) return; // 그 사이 다른 선수로 바뀜
+      if (!m) {
+        value.textContent = '—';
+        sub.textContent = '예정된 경기 없음 (TRAINING 탭에서 등록)';
+        return;
+      }
+      const left = Math.round((Date.parse(m.match_date) - Date.parse(todayIso)) / 86400000);
+      const place = { home: '홈', away: '원정', neutral: '중립' }[m.home_away];
+      value.textContent = left === 0 ? '오늘 (MD)' : `${left}일 뒤 (MD-${left})`;
+      sub.textContent = [
+        `${m.match_date.slice(5)}${m.kickoff_time ? ' ' + m.kickoff_time.slice(0, 5) : ''}`,
+        `vs ${m.opponent}`, place, m.competition,
+      ].filter(Boolean).join(' · ');
+    } catch (e) {
+      console.warn('[next-match]', e);
+      if (card.dataset.pid !== (player?.player_id || '')) return;
+      value.textContent = '—';
+      sub.textContent = '경기 일정을 불러오지 못했습니다';
+    }
   }
 
   function renderWhoopCards(reverseSeries) {

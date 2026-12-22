@@ -26,7 +26,7 @@
 | `agents/sports-science-advisor.md` | 공식·임계값의 단일 기준 문서 |
 | `qa/fixtures/*.yaml` | 공식·처방 회귀 테스트 기준값 |
 | `apps-script/` | 구글 시트 웰니스 → Supabase 동기화 |
-| `.github/workflows/` | WHOOP 06:30, 아침 푸시 07:30/08:00/08:30 (KST), 파이프라인 매시간 |
+| `.github/workflows/` | WHOOP 06:30, 아침 푸시 07:30/08:00/08:30 (KST), 파이프라인 매시간(전체 선수, 어제+오늘) |
 
 데이터 흐름: 앱·폼·시트·GPS CSV → Supabase RPC → `daily_inputs` → 파이프라인 → `daily_reports` → 코치 대시보드.
 
@@ -65,6 +65,7 @@
 - 처방은 권고이며, 의료 상담 배너는 코치에게만 보인다.
 - 팀 ID는 소문자 연령(`mu16`), 개인 선수는 `personal`. `fc-strive`는 옛 이름이다.
 - 웰니스 저장 형식은 3종이고 방향이 다르다(시트: 높을수록 좋음 / 앱 `*_1_10`: 피로·근육통·스트레스는 높을수록 나쁨 / 웹 폼: 1~5). 표시할 때 `player-detail.html`의 `normalizeWellness()`처럼 통일한다.
+- 자동 분석(`pipeline-team-runner.ts`)은 `daily_inputs`에 쓰지 않는다. 저장 형식이 바뀌면 `raw-input-normalizer.ts`와 테스트를 함께 고친다. Actions 로그도 공개이므로 선수 ID를 출력하지 않는다.
 - 날짜는 KST 기준. `supabase/app-timezone.sql` 참고.
 
 ## Supabase 규칙
