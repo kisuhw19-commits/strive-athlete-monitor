@@ -248,9 +248,10 @@ function normalizeWellness(w) {
   const flip = (v, max) => (v == null ? null : max + 1 - v);
   const x2 = (v) => (v == null ? null : v * 2);
   let items, max = 50;
-  if (w.source === 'google_sheets_webapp') {
+  const isApp = 'fatigue_1_10' in w || 'mood_1_10' in w;
+  if (w.source === 'google_sheets_webapp' || (!isApp && n('total') != null)) { // total 만 있고 source 없는 건 초기 시트 데이터
     items = { sleep: n('sleep'), fatigue: n('fatigue'), soreness: n('muscle_soreness'), stress: n('stress'), mood: n('mood') };
-  } else if ('fatigue_1_10' in w || 'mood_1_10' in w) {
+  } else if (isApp) {
     items = { sleep: null, fatigue: flip(n('fatigue_1_10'), 10), soreness: flip(n('soreness_1_10'), 10), stress: flip(n('stress_1_10'), 10), mood: n('mood_1_10') };
     if (n('sleep_hours') == null) max = 40;
   } else {

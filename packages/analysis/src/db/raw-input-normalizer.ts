@@ -126,12 +126,14 @@ function normalizeWellness(payload: Obj): DailyInputPayload["wellness_self_repor
   let mood: number | null;
   let muscle_soreness: number | null;
   let stress: number | null;
-  if (w.source === "google_sheets_webapp") {
+  const isApp = "mood_1_10" in w || "soreness_1_10" in w || "stress_1_10" in w;
+  // source 표기가 없던 초기 시트 데이터는 total 유무로 구분한다 (웹 폼은 total 이 없음)
+  if (w.source === "google_sheets_webapp" || (!isApp && num(w.total) != null)) {
     // 시트의 sleep 은 "수면 질" 점수라 시간으로 바꾸지 않는다.
     mood = tenToFive(num(w.mood));
     muscle_soreness = tenToFive(flipTen(num(w.muscle_soreness)));
     stress = tenToFive(flipTen(num(w.stress)));
-  } else if ("mood_1_10" in w || "soreness_1_10" in w || "stress_1_10" in w) {
+  } else if (isApp) {
     mood = tenToFive(num(w.mood_1_10));
     muscle_soreness = tenToFive(num(w.soreness_1_10));
     stress = tenToFive(num(w.stress_1_10));

@@ -31,6 +31,11 @@ describe("normalizeDailyInput — 웰니스 3형식", () => {
     expect(app.stress).toBeCloseTo(sheet.stress!);
     expect(app.sleep_hours).toBe(7.5);
     expect(sheet.sleep_hours).toBeNull(); // 질 점수를 시간으로 쓰지 않음
+    const oldSheet = normalizeDailyInput(
+      row({ wellness_self_report: { sleep: 9, mood: 8, muscle_soreness: 8, stress: 9, total: 42 } }),
+      null,
+    ).wellness_self_report!;
+    expect(oldSheet).toEqual(sheet);
   });
   it("양 끝값 1·10 → 1·5, 웹 폼 1~5 는 그대로", () => {
     const a = normalizeDailyInput(row({ wellness_self_report: { mood_1_10: 10, soreness_1_10: 1, stress_1_10: 10 } }), null).wellness_self_report!;
