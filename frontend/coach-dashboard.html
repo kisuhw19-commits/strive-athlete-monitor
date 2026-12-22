@@ -102,15 +102,16 @@
     .home-card, .section-card, .pside, .modal-card, .pending-card, .ctx-select-wrap {
       border: 1px solid rgba(128, 128, 128, 0.22) !important;
     }
-    /* HOME 상단 메인 카드 — 이번 주 일정 + 웰니스/세션 + 선수 초대 + 컨디션 이상 선수 를 하나로 묶음 */
+    /* HOME 섹션 카드 — 각 섹션(이번 주 일정 / 웰니스+세션 / 컨디션 이상) 개별 카드 */
     .home-main-card {
       background: var(--bg-card);
       border: 1px solid rgba(128, 128, 128, 0.22);
       border-radius: 14px;
       padding: 20px 22px;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
     .home-main-card .home-section-head:first-child { margin-top: 0; }
+    .home-main-card > :last-child { margin-bottom: 0; }
 
     * { box-sizing: border-box; }
     html, body {
@@ -4209,6 +4210,7 @@
     </div>
     <div class="home-week-grid" id="homeWeekGrid"></div>
     <div class="hw-tooltip" id="hwTooltip" hidden></div>
+    </div><!-- /.home-main-card 이번 주 일정 -->
 
     <!-- 알림 발송 모달 (fixed overlay — DOM 위치 무관) -->
     <div class="modal-overlay" id="notifyModal">
@@ -4236,6 +4238,7 @@
     </div>
 
     <!-- 오늘 웰니스 + 세션 입력 (1행 2열) -->
+    <div class="home-main-card">
     <div class="home-2col">
       <!-- 왼쪽: 오늘 모닝 웰니스 -->
       <div class="home-col">
@@ -4274,25 +4277,23 @@
       </div>
     </div>
 
-    <!-- 승인 대기 선수 (자가 가입) -->
+    </div><!-- /.home-main-card 웰니스+세션 -->
+
+    <!-- 승인 대기 선수 (자가 가입) — 조건부 (hidden) -->
     <div class="home-section-head" id="pendingHead" hidden>
       <h3>🙋 승인 대기 선수 <span class="pending-count" id="pendingCount"></span></h3>
       <button type="button" class="home-link" id="btnInviteCode" style="background:none;border:none;cursor:pointer;color:var(--emerald);font-weight:600;">🎟 초대 코드 발급</button>
     </div>
     <div class="pending-grid" id="pendingGrid" hidden></div>
-    <!-- 초대 코드 발급 버튼 (대기 선수 없어도 표시) -->
-    <div class="home-section-head" id="inviteHeadStandalone">
-      <h3 style="color: var(--slate-500);">선수 초대</h3>
-      <button type="button" class="home-link" id="btnInviteCodeStandalone" style="background:none;border:none;cursor:pointer;color:var(--emerald);font-weight:600;">🎟 초대 코드 발급</button>
-    </div>
 
     <!-- 컨디션 이상 선수 요약 -->
+    <div class="home-main-card">
     <div class="home-section-head">
       <h3>⚠ 컨디션 이상 선수</h3>
       <a href="#" class="home-link" id="homeAlertHint">선수 리스트 아래로</a>
     </div>
     <div class="home-alert-row" id="homeAlertRow"></div>
-    </div><!-- /.home-main-card -->
+    </div><!-- /.home-main-card 컨디션 이상 -->
 
     <!-- AI 어시스턴트 -->
     <section class="panel ai-panel home-ai-panel">
