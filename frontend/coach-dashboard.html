@@ -221,6 +221,22 @@
       color: var(--slate-900); border-bottom-color: var(--blue-500);
     }
     .main-nav .tab .ic { margin-right: 4px; font-size: 11px; }
+    /* PHYSICAL 서브 네비 */
+    .physical-subnav {
+      display: flex; gap: 6px; padding: 8px 24px;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .physical-subnav .psub {
+      background: transparent; border: 0; color: var(--slate-500);
+      padding: 7px 14px; border-radius: 8px; font-size: 12.5px;
+      cursor: pointer; font-family: inherit; font-weight: 600;
+    }
+    .physical-subnav .psub:hover { background: rgba(255,255,255,0.05); color: var(--slate-900); }
+    .physical-subnav .psub.active {
+      background: var(--th-player-accent-soft, rgba(198,244,50,0.14));
+      color: var(--th-active-tab, var(--team-primary));
+    }
 
     .section { display: none; }
     .section.active { display: block; }
@@ -3124,6 +3140,11 @@
     <button type="button" class="tab" data-section="players" role="tab" aria-selected="false">
       <span class="ic">👥</span>PLAYERS
     </button>
+  </nav>
+  <!-- PHYSICAL 서브 네비게이션 (PHYSICAL 탭 선택 시에만 노출) -->
+  <nav id="physicalSubnav" class="physical-subnav" hidden>
+    <button type="button" class="psub active" data-sub="gps">📊 GPS</button>
+    <button type="button" class="psub" data-sub="personal">❤ PERSONAL DATA</button>
   </nav>
 
   <!-- SCHEDULE 섹션 -->
@@ -7333,9 +7354,11 @@
   document.getElementById('pipelineRun').addEventListener('click', runPipeline);
 
   // ───── Main nav tabs (SCHEDULE / GPS / PERSONAL / TEAM OVERVIEW) ─────
+  // PHYSICAL 서브탭 상태 (gps / personal)
+  let PHYSICAL_SUB = 'gps';
   function switchSection(name) {
-    // PHYSICAL 탭은 당분간 GPS 섹션으로 라우팅 (추후 PHYSICAL 통합 섹션으로 교체)
-    const sectionTarget = (name === 'physical') ? 'gps' : name;
+    // PHYSICAL 탭 → 현재 서브탭(gps/personal) 섹션으로 라우팅 + 서브 네비 노출
+    const sectionTarget = (name === 'physical') ? ('gps' === PHYSICAL_SUB ? 'gps' : 'personal') : name;
     document.querySelectorAll('.main-nav .tab').forEach((b) => {
       const on = b.dataset.section === name;
       b.classList.toggle('active', on);
@@ -7344,6 +7367,9 @@
     document.querySelectorAll('.section').forEach((s) => {
       s.classList.toggle('active', s.id === `section-${sectionTarget}`);
     });
+    // PHYSICAL 서브 네비 토글
+    const sub = document.getElementById('physicalSubnav');
+    if (sub) sub.hidden = (name !== 'physical');
     try { history.replaceState(null, '', `#${name}`); } catch (_) {}
     // 섹션 전환 시 자동 로드 — JWT + 컨텍스트 있을 때만.
     // setTimeout 으로 defer: switchSection 이 initSection IIFE 안에서 호출될 때
@@ -7622,6 +7648,16 @@
   });
   document.querySelectorAll('.main-nav .tab').forEach((btn) => {
     btn.addEventListener('click', () => switchSection(btn.dataset.section));
+  });
+  // PHYSICAL 서브탭 (GPS / PERSONAL DATA)
+  document.querySelectorAll('#physicalSubnav .psub').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      PHYSICAL_SUB = btn.dataset.sub;
+      document.querySelectorAll('#physicalSubnav .psub').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+      switchSection('physical');
+    });
   });
   // 서브탭 (SCHEDULE/GPS/PERSONAL 내부) — 현재는 placeholder 라서 active 토글만
   document.querySelectorAll('.section-placeholder .sub-tabs').forEach((wrap) => {
