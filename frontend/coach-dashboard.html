@@ -2490,8 +2490,8 @@
     }
     body.has-bg-image::after {
       content: ''; position: fixed; inset: 0; z-index: -1;
-      background: var(--bg-page);
-      opacity: 0.78;
+      background: var(--th-topbar-bg, var(--bg-elevated));
+      opacity: 0.90;
     }
     body.has-bg-image, body.has-bg-image .app, body.has-bg-image main {
       background: transparent !important;
