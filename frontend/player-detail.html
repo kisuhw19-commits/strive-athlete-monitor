@@ -333,7 +333,7 @@ async function loadCondition() {
     const [trend, daily] = await Promise.all([
       sb.rpc('get_personal_trend', { p_player: playerId, p_days: 90 }),
       sb.from('daily_inputs')
-        .select('date, wellness:payload->wellness_self_report, weight_kg:payload->weight_kg, body_composition:payload->body_composition')
+        .select('date, wellness:payload->wellness_self_report, weight_kg:payload->weight_kg, body_composition:payload->body_composition, injury_reported, pain_areas:payload->pain_areas, pain_detail:payload->pain_detail')
         .eq('player_id', playerId).gte('date', addDays(COND.today, -89)).order('date'),
     ]);
     const trendErr = trend.error?.message || (trend.data?.ok === false ? (trend.data.message || trend.data.error) : null);
@@ -357,6 +357,7 @@ async function loadCondition() {
       const w = normalizeWellness(d.wellness);
       Object.assign(row(d.date), {
         w, wellness: w?.pct ?? null,
+        painAreas: Array.isArray(d.pain_areas) ? d.pain_areas.filter((x) => typeof x === 'string' && x !== '없음') : [], painDetail: d.pain_detail || null, painReported: d.injury_reported === true,
         weight: toNum(d.weight_kg) ?? toNum(d.body_composition?.weight_kg) ?? toNum(d.wellness?.weight_kg),
       });
     }
@@ -453,6 +454,10 @@ function renderCondition() {
     well = `<div class="cond-sub">최근 웰니스 항목<span>${md(r.date)} · ${ago(r.date)}${r.w.total != null ? ` · 합계 ${r.w.total}/${r.w.max}` : ''} · 모든 항목 높을수록 좋음</span></div>
       ${bars}${r.w.note ? `<div class="cond-note">📝 ${esc(r.w.note)}</div>` : ''}`;
   }
+
+  const pains = COND.rows.filter((r) => r.date >= from && (r.painReported || r.painAreas?.length)).reverse().slice(0, 5);
+  if (pains.length) well += `<div class="cond-sub">최근 통증 신고<span>${pains.length === 5 ? '최근 5건' : `${pains.length}건`}</span></div>
+    ${pains.map((r) => `<div class="cond-note"><b class="st-bad">${md(r.date)}</b> ${esc([r.painAreas.join(', '), r.painDetail].filter(Boolean).join(' — ') || '부위 미입력')}</div>`).join('')}`;
 
   const inRange = COND.rows.filter((r) => r.date >= from && (used.some((m) => r[m.key] != null) || r.injury)).reverse();
   const table = `<details class="cond-det"><summary>날짜별 기록 보기 (${inRange.length}일)</summary><div class="cond-table-wrap"><table class="cond-table">

@@ -65,7 +65,8 @@
     return true;
   }
 
-  function assess(player, rows, now) {
+  // open: 코치 복귀 확인 전인 부상 {since, areas} | null. undefined 면 부상 상태를 못 읽은 것 → 최근 7일 신고로 대신한다
+  function assess(player, rows, now, open) {
     const today = dateIn(player.timezone, now);
     const list = rows.filter((r) => r.date <= today && gap(r.date, today) <= 35).sort((a, b) => (a.date < b.date ? -1 : 1))
       .map((r) => ({ ...r, w: wellness(r.wellness) }));
@@ -73,14 +74,21 @@
     const past = list.filter((r) => r.date < today && gap(r.date, today) <= BASE_DAYS);
     const pain = [], check = [], info = [];
 
-    // 1) 통증 — 오늘, 또는 최근 7일 신고 뒤 "없음" 이라고 답한 적이 없으면 계속 보여준다
+    // 1) 통증 — 오늘 신고 + 코치가 복귀 확인하기 전인 부상 (명세 D-06)
+    const areasOf = (r) => (Array.isArray(r.pain) ? r.pain.filter((x) => typeof x === 'string' && x !== '없음') : []);
+    const say = (r) => [areasOf(r).join(', '), String(r.pain_detail || '').trim()].filter(Boolean).join(' — ');
+    const painToday = cur && (cur.injury === true || areasOf(cur).length > 0);
+    if (painToday) pain.push(`오늘 통증 신고${say(cur) ? `: ${say(cur)}` : ''}`);
+    if (open && open.since < today) {
+      const src = list.find((r) => r.date === open.since), txt = (src && say(src)) || (open.areas || []).join(', ');
+      pain.push(`${md(open.since)} 통증 신고${txt ? `: ${txt}` : ''} · 복귀 확인 전 ${gap(open.since, today) + 1}일째`);
+    }
     const notesOf = (r) => [r.w?.note, ...(Array.isArray(r.sessions) ? r.sessions.map((s) => String(s?.note || '').trim()) : [])].filter(Boolean);
-    for (const r of [...list].reverse()) {
+    if (open === undefined && !painToday) for (const r of [...list].reverse()) {
       const ago = gap(r.date, today);
       if (ago > PAIN_DAYS) break;
-      const areas = Array.isArray(r.pain) ? r.pain.filter((x) => typeof x === 'string' && x !== '없음') : [];
-      if (r.injury === true || areas.length) {
-        pain.push(`${ago === 0 ? '오늘' : md(r.date)} 통증 신고${areas.length ? `: ${areas.join(', ')}` : ''}${ago === 0 ? '' : ' · 이후 확인 안 됨'}`);
+      if (r.injury === true || areasOf(r).length) {
+        pain.push(`${md(r.date)} 통증 신고${say(r) ? `: ${say(r)}` : ''} · 이후 확인 안 됨`);
         break;
       }
       if (Array.isArray(r.pain) && r.pain.length === 0) break; // 선수가 직접 "없음"
@@ -140,10 +148,10 @@
     };
   }
 
-  function build(players, rows, now) {
+  function build(players, rows, now, injuries) {
     const by = new Map();
     for (const r of rows) { if (!by.has(r.player_id)) by.set(r.player_id, []); by.get(r.player_id).push(r); }
-    const all = players.map((p) => assess(p, by.get(p.id) || [], now)).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+    const all = players.map((p) => assess(p, by.get(p.id) || [], now, injuries ? injuries.get(p.id) || null : undefined)).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
     const g = (k) => all.filter((x) => x.group === k);
     return { all, pain: g('pain'), check: g('check').sort((a, b) => b.check.length - a.check.length), ok: g('ok'), missing: all.filter((x) => !x.answered), answered: all.filter((x) => x.answered).length };
   }
@@ -172,6 +180,18 @@
     return out;
   }
 
+  // 코치 복귀 확인 전인 부상. 함수가 아직 없는 DB 면 null
+  async function openInjuries(team) {
+    try {
+      const res = await fetch(`${root.STRIVE_SUPABASE_URL}/rest/v1/rpc/get_open_injuries`, {
+        method: 'POST', body: JSON.stringify({ p_team_id: team }),
+        headers: { apikey: root.STRIVE_SUPABASE_ANON_KEY, Authorization: `Bearer ${root.STRIVE_USER_JWT}`, 'Content-Type': 'application/json' },
+      });
+      const j = res.ok ? await res.json() : null;
+      return Array.isArray(j?.players) ? new Map(j.players.map((p) => [p.player_id, p])) : null;
+    } catch { return null; }
+  }
+
   async function load(opt = {}) {
     const card = document.getElementById('mcCard'), body = document.getElementById('mcBody');
     if (!card) return;
@@ -182,18 +202,20 @@
     if (team !== ST.team) { ST.team = team; ST.data = null; body.innerHTML = '<div class="mc-empty">불러오는 중…</div>'; document.getElementById('mcMeta').textContent = ''; }
     const t = encodeURIComponent(team), now = new Date();
     try {
-      const [ps, rows] = await Promise.all([
+      const [ps, rows, inj] = await Promise.all([
         getAll(`players?select=id,display_name,pending_approval,player_configs(config)&team_id=eq.${t}&order=id`),
         getAll('daily_inputs?select=player_id,date,injury:injury_reported,wellness:payload->wellness_self_report,whoop:payload->whoop,apple_health:payload->apple_health,'
-          + 'samsung_health:payload->samsung_health,garmin:payload->garmin,pain:payload->pain_areas,sessions:payload->rpe_sessions,players!inner(team_id)'
+          + 'samsung_health:payload->samsung_health,garmin:payload->garmin,pain:payload->pain_areas,pain_detail:payload->pain_detail,sessions:payload->rpe_sessions,players!inner(team_id)'
           + `&players.team_id=eq.${t}&date=gte.${addDays(dateIn(SEOUL, now), -36)}&order=player_id,date`),
+        openInjuries(team),
       ]);
       if (seq !== ST.seq) return;
       const players = ps.map((p) => {
         const c = (Array.isArray(p.player_configs) ? p.player_configs[0] : p.player_configs)?.config || {};
         return { id: p.id, name: p.display_name || p.id, team, timezone: c.timezone, off: p.pending_approval === true || c.is_active === false };
       }).filter((p) => !p.off);
-      ST.data = build(players, rows, now);
+      ST.data = build(players, rows, now, inj);
+      ST.injuryState = !!inj;
       render(now);
     } catch (e) {
       if (seq !== ST.seq) return;
@@ -230,7 +252,7 @@
       ${sec('check', '확인 필요', d.check)}
       ${d.missing.length ? `<div class="mc-sec miss"><h4>미수신 <span>${d.missing.length}명</span><button type="button" id="mcCopy">명단 복사</button></h4><p>오늘 웰니스 답이 없습니다. 정상이 아니라 <b>정보 없음</b>이니 훈련 전에 직접 확인해 주세요.</p><div class="mc-chips">${miss}</div></div>` : ''}
       ${d.ok.length ? `<details class="mc-sec ok"${ST.okOpen ? ' open' : ''}><summary>확인할 사항 없음 <span>${d.ok.length}명</span></summary>${d.ok.map(row).join('')}</details>` : ''}
-      <p class="mc-foot">피로·근육통은 10점 만점이며 높을수록 좋습니다. 본인의 최근 28일(기록 14일 이상)과 비교합니다. 통증은 신고 뒤 7일 동안, 선수가 "없음"이라고 답할 때까지 보여줍니다. 훈련 여부는 직접 확인한 뒤 결정해 주세요.</p>`;
+      <p class="mc-foot">피로·근육통은 10점 만점이며 높을수록 좋습니다. 본인의 최근 28일(기록 14일 이상)과 비교합니다. ${ST.injuryState ? '통증 신고는 코치가 복귀 확인을 할 때까지 보여줍니다.' : '통증 신고는 7일 동안, 선수가 "없음"이라고 답할 때까지 보여줍니다.'} 훈련 여부는 직접 확인한 뒤 결정해 주세요.</p>`;
     body.querySelector('details.ok')?.addEventListener('toggle', (e) => { ST.okOpen = e.target.open; });
     body.querySelector('#mcCopy')?.addEventListener('click', async (e) => {
       const text = `[컨디션 미입력 ${d.missing.length}명]\n${d.missing.map((p) => p.name).join(', ')}`;

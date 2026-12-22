@@ -68,6 +68,15 @@ describe("통증", () => {
     expect(run([{ date: d(8), injury: true }, ok]).group).toBe("ok");
     expect(run([{ date: d(1), injury: true }]).group).toBe("pain");
   });
+  it("증상까지 보여주고, 코치가 복귀 확인하기 전에는 '없음'이라고 답해도 남는다", () => {
+    const rows = [{ date: d(2), injury: true, pain: ["햄스트링"], pain_detail: "뛸 때 당김" }, { ...ok, pain: [] }];
+    const A = (open: any, rs: object[] = rows) => M.assess(P(), rs, NOW, open);
+    expect(A({ since: d(2), areas: ["햄스트링"] }).pain).toEqual(["12/21 통증 신고: 햄스트링 — 뛸 때 당김 · 복귀 확인 전 3일째"]);
+    expect(A(null).group).toBe("ok"); // 복귀 확인됨
+    expect(A(null, [{ ...ok, injury: true, pain: ["발목"], pain_detail: "접질림" }]).pain).toEqual(["오늘 통증 신고: 발목 — 접질림"]);
+    expect(A({ since: T, areas: ["발목"] }, [{ ...ok, injury: true, pain: ["발목"] }]).pain).toEqual(["오늘 통증 신고: 발목"]);
+    expect(A({ since: d(40), areas: ["무릎"] }, [ok]).pain[0]).toContain("무릎 · 복귀 확인 전 41일째");
+  });
   it("메모: 통증은 올리고, 없음·일반 메모는 올리지 않는다", () => {
     for (const s of ["왼쪽 종아리 뻐근", "무릎이 아파요", "통증 없는데 발목 불편", "허벅지 당김"]) expect([s, M.painNote(s)]).toEqual([s, true]);
     for (const s of ["통증 없음", "통증없습니다", "아픈 곳 없음", "몸 가벼움", "특이사항 없음", "안 아픔", "불편함은 없습니다", ""]) expect([s, M.painNote(s)]).toEqual([s, false]);

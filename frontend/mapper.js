@@ -6,6 +6,7 @@
 //   session.{session_type}
 //   wellness_self_report.{sleep_hours, mood, muscle_soreness, stress}  (T3 에서만)
 //   pain_areas: string[]                                               (없으면 omit)
+//   pain_detail: string | null                                         (통증 있음일 때 증상)
 // 플래그:
 //   injury_reported = pain_areas 에 '없음' 외 값이 있으면 true
 
@@ -26,6 +27,8 @@
     };
     if (hasPain) {
       payload.pain_areas = painList.filter(function (a) { return a !== "없음"; });
+      const detail = String(state.pain_detail || "").trim();
+      if (detail) payload.pain_detail = detail;
     }
     // "없음" 을 직접 누른 경우만 빈 목록을 보낸다 (부상 상태 해제는 코치의 복귀 확인으로만 한다)
     if (!hasPain && state.pain_none === true) payload.pain_areas = [];
