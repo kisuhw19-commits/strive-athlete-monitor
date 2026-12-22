@@ -7448,10 +7448,11 @@
            <button type="button" class="link pm-del-btn" data-pid="${escapeHtml(p.player_id)}" style="font-size:11px; color:var(--red-500);">🗑</button>`;
 
       const teamLabel = p.team_id === 'personal' ? '개인' : (p.team_id || '—').toUpperCase();
+      const detailUrl = `./player-detail.html?team=${encodeURIComponent(p.team_id || '')}&player=${encodeURIComponent(p.player_id)}`;
       return `<tr>
         <td style="text-align:center;"><span style="font-size:10.5px; font-weight:600; padding:2px 7px; border-radius:6px; ${badgeStyle}">${badge}</span></td>
         <td style="text-align:center; font-size:11px; font-weight:600; color:var(--slate-600);">${escapeHtml(teamLabel)}</td>
-        <td style="overflow:hidden; text-overflow:ellipsis;"><b>${escapeHtml(p.display_name || '')}</b></td>
+        <td style="overflow:hidden; text-overflow:ellipsis;"><a href="${detailUrl}" style="color:var(--text); text-decoration:none; font-weight:700;" title="선수 상세로 이동">${escapeHtml(p.display_name || '')} <span style="color:var(--volt); font-size:11px; margin-left:4px;">→</span></a></td>
         <td style="text-align:right; font-variant-numeric:tabular-nums;">${p.jersey ? '#' + escapeHtml(p.jersey) : '—'}</td>
         <td style="text-align:center;">${escapeHtml(p.position || '—')}</td>
         <td style="overflow:hidden; text-overflow:ellipsis;">${escapeHtml(p.origin_team || '—')}</td>
