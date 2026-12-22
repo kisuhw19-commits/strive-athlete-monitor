@@ -36,7 +36,7 @@
 - `admin.html`: 구단·코치 관리
 - `player-form.html`: 선수 입력 PWA
 - `join.html` / `coach-join.html` / `coach-approve.html`: 가입·승인
-- `player-detail.html`: 선수 상세 (`?team=&player=`). 프로필·컨디션·GPS 동작(GPS는 60분 이상 뛴 경기 평균 대비 %), 주간 일정(팀+개별+보강 처방, 읽기 전용) 동작. 일정 시각은 선수 활동 지역의 현지 시각이며 시간대는 `player_configs.config.timezone`(없으면 한국). 코치 화면의 일정 폼은 한국 시각으로 받아 저장할 때 현지 시각으로 바꾼다, AI는 자리만 있음
+- `player-detail.html`: 선수 상세 (`?team=&player=`). 프로필·컨디션·GPS 동작(GPS는 60분 이상 뛴 경기 평균 대비 %), 주간 일정(팀+개별+보강 처방, 읽기 전용) 동작. 시간대 규칙은 아래 도메인 규칙 참고, AI는 자리만 있음
 - `ai-lab.html`: AI 실험 화면
 
 ### coach-dashboard.html 읽는 법
@@ -68,6 +68,7 @@
 - 자동 분석(`pipeline-team-runner.ts`)은 `daily_inputs`에 쓰지 않는다. 저장 형식이 바뀌면 `raw-input-normalizer.ts`와 테스트를 함께 고친다. Actions 로그도 공개이므로 선수 ID를 출력하지 않는다.
 - WHOOP은 v2 API만 쓴다(v1 지원 종료). 날짜는 선수 현지의 기상일 기준이며 규칙은 `whoop-daily-pull/whoop-days.ts`, 시험은 `bun test supabase/functions/tests`. 두 기기 이상이면 WHOOP → Apple → Galaxy 순으로 쓴다(명세 §4.5.6). HRV는 기기마다 계산 방식이 달라 한 그래프에 섞지 않는다.
 - 날짜는 KST 기준. `supabase/app-timezone.sql` 참고.
+- 일정 시간대(`supabase/player-timezone.sql`): `match_schedule`·`training_plan`의 날짜·시각은 `timezone`(일정 장소)의 현지 시각이다. null이면 개인 일정은 선수 활동 지역, 팀 일정은 한국. 활동 지역은 `player_configs.config.timezone`이며 선수 앱이 휴대폰 시간대로 갱신하고, `timezone_source`가 `manual`이면 코치가 고정한 값을 유지한다. 코치 화면 폼은 한국 시각으로 받아 장소 시각으로 바꿔 저장한다.
 
 ## Supabase 규칙
 
@@ -83,7 +84,6 @@
 | `get_day_activity` | `ai-rpc-day-activity.sql`, `wearable-expand-functions.sql` |
 | `get_metric_ranking` | `ai-rpc-metric-ranking.sql`, `wearable-expand-functions.sql` |
 | `get_morning_readiness` | `ai-rpc-morning-readiness.sql`, `wearable-expand-functions.sql` |
-| `get_my_week_schedule` | `mu16-vietnam-schedule.sql`, `player-week-schedule.sql` |
 | `save_gps_raw_upload` | `gps-raw-uploads.sql`, `gps-upload-batches.sql` |
 
 - `*-sample.sql`, `seed.sql`, `ai-seed.sql`은 샘플 데이터다. 운영 DB에 실행하지 않는다.

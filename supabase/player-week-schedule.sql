@@ -3,6 +3,9 @@
 -- 각 날짜 type 분류: match > training > rest.
 -- 적용: Supabase SQL Editor → 전체 실행 (idempotent).
 
+-- 이 파일이 get_my_week_schedule 의 기준 정의다 (선수 앱 일정 탭이 사용).
+alter table public.training_plan add column if not exists session_time time;
+
 create or replace function public.get_my_week_schedule(
   p_week_start date default null  -- NULL 이면 이번 주 일요일 자동
 )
@@ -14,7 +17,8 @@ as $$
 declare
   v_player_id text;
   v_team_id   text;
-  v_today     date := (now() at time zone public.app_timezone())::date;
+  v_tz        text := public.app_timezone();
+  v_today     date;
   v_start     date;
   v_end       date;
   v_result    jsonb;
@@ -28,6 +32,14 @@ begin
   if v_player_id is null then
     return jsonb_build_object('ok', false, 'error', 'no_player_mapping');
   end if;
+
+  -- 선수 활동 지역의 날짜 기준 (player_configs.config.timezone, 없거나 잘못된 값이면 앱 기본값)
+  select z.name into v_tz
+    from public.player_configs pc
+    join pg_catalog.pg_timezone_names z on z.name = pc.config->>'timezone'
+   where pc.player_id = v_player_id;
+  v_tz    := coalesce(v_tz, public.app_timezone());
+  v_today := (now() at time zone v_tz)::date;
 
   -- 주 시작 = 일요일. 이번 주 일요일 = today - (dow(today))
   --   KST postgres extract(dow) : Sunday=0
@@ -49,10 +61,12 @@ begin
              'competition', competition,
              'venue',       venue,
              'result',      result,
-             'notes',       notes
+             'notes',       notes,
+             'timezone',    timezone
            ) as item
       from public.match_schedule
      where team_id = v_team_id
+       and (owner_player_id is null or owner_player_id = v_player_id)  -- 다른 선수의 개인 경기 제외
        and match_date between v_start and v_end
   ),
   trainings as (
@@ -61,13 +75,17 @@ begin
              'kind',         case when session_type in ('rest') then 'rest'
                                   when session_type in ('match_prep','boost','training','gym','technical') then 'training'
                                   when session_type in ('recovery') then 'recovery'
+                                  when session_type in ('travel') then 'rest'
+                                  when session_type in ('other') then 'other'
                                   else 'training' end,
              'session_type', session_type,
              'title',        title,
+             'time',         to_char(session_time, 'HH24:MI'),
              'duration_min', duration_min,
              'planned_rpe',  planned_rpe,
              'description',  description,
-             'is_individual',player_id is not null
+             'is_individual',player_id is not null,
+             'timezone',     timezone
            ) as item
       from public.training_plan
      where team_id = v_team_id

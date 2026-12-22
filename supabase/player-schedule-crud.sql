@@ -40,6 +40,7 @@ declare
   v_player_id text;
   v_team_id   text;
   v_new_id    text;
+  v_tz        text;
 begin
   select tm.player_id, tm.team_id into v_player_id, v_team_id
     from public.team_members tm
@@ -53,18 +54,22 @@ begin
     return jsonb_build_object('ok', false, 'error', 'invalid_kind');
   end if;
 
+  -- 앱은 휴대폰 시각으로 보내므로 휴대폰 시간대를 장소 시간대로 저장 (player-timezone.sql)
+  select coalesce(pc.config->>'phone_timezone', pc.config->>'timezone') into v_tz
+    from public.player_configs pc where pc.player_id = v_player_id;
+
   if p_kind = 'match' then
     insert into public.match_schedule
-      (team_id, owner_player_id, match_date, kickoff_time, opponent, home_away, competition, venue, notes)
+      (team_id, owner_player_id, match_date, kickoff_time, opponent, home_away, competition, venue, notes, timezone)
     values
       (v_team_id, v_player_id, p_date, p_start_time, coalesce(p_opponent, p_title, '경기'),
-       null, null, p_location, p_note)
+       null, null, p_location, p_note, v_tz)
     returning id into v_new_id;
     return jsonb_build_object('ok', true, 'kind', 'match', 'id', v_new_id);
   else
     -- training_plan: session_type 매핑
     insert into public.training_plan
-      (team_id, player_id, plan_date, session_type, title, duration_min, description)
+      (team_id, player_id, plan_date, session_type, title, duration_min, description, timezone)
     values
       (v_team_id, v_player_id, p_date,
        case p_kind when 'rest' then 'rest' when 'other' then 'other' else 'training' end,
@@ -74,7 +79,7 @@ begin
          case when p_start_time is not null then '⏰ ' || to_char(p_start_time, 'HH24:MI') end,
          case when p_location is not null then '📍 ' || p_location end,
          p_note
-       )), ''))
+       )), ''), v_tz)
     returning id into v_new_id;
     return jsonb_build_object('ok', true, 'kind', p_kind, 'id', v_new_id);
   end if;
