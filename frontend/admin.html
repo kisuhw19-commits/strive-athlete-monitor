@@ -931,12 +931,19 @@ window.saveTeamInfo = async () => {
     const theme = _themeFromInputs('tmTh');
     // 배경 이미지 파일 업로드 → Storage
     const bgFile = qs('tmTh_bg_image_file').files[0];
+    console.log('[saveTeamInfo] teamId =', teamId, ' bgFile =', bgFile?.name, ' theme.bg_image_url =', theme.bg_image_url);
     if (bgFile) {
-      const path = `${teamId}-bg.${bgFile.name.split('.').pop()}`;
-      const up = await sb.storage.from('team-logos').upload(path, bgFile, { upsert: true });
-      if (up.error) throw new Error('배경 업로드: ' + up.error.message);
+      const ext = (bgFile.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const path = `${teamId}-bg.${ext}`;
+      console.log('[saveTeamInfo] uploading to Storage path =', path, ' size =', bgFile.size);
+      const up = await sb.storage.from('team-logos').upload(path, bgFile, { upsert: true, contentType: bgFile.type });
+      if (up.error) {
+        console.error('[saveTeamInfo] upload error', up.error);
+        throw new Error('배경 업로드 실패: ' + up.error.message);
+      }
       const { data: pu } = sb.storage.from('team-logos').getPublicUrl(path);
       theme.bg_image_url = pu.publicUrl + '?t=' + Date.now();
+      console.log('[saveTeamInfo] bg_image_url →', theme.bg_image_url);
     }
     await rpc('admin_update_team', {
       p_team_id: teamId,
