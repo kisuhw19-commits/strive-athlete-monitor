@@ -80,3 +80,7 @@ apps/*/.bkit/audit/
 # Firebase / FCM
 *-firebase-adminsdk-*.json
 firebase-adminsdk-*.json
+
+# Claude 로컬 설정 · 전달 파일 (비밀값 포함 가능 — 커밋 금지)
+.claude/
+Claude outputs/

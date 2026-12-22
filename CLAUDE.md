@@ -1,0 +1,121 @@
+# Strive Athlete Monitor: Claude 작업 안내
+
+축구 선수의 훈련 부하·컨디션·부상 리스크를 모니터링하는 시스템. 화면 브랜드는 SH PERFORMANCE LAB, 앱 이름은 Strive Monitor.
+기준: 2026-12-22, 커밋 `8430731`. README.md는 2026-11-24 기준이라 현재 상태는 이 문서와 `git log`를 우선한다.
+
+## 작업 규칙
+
+1. **기준은 GitHub `main`이다.** 작업은 클로드에서만 한다. 시작할 때 `git fetch` 후 최신 `main`인지 확인하고, 소유자의 Mac 폴더 파일은 직접 고치지 않는다.
+2. 요청받은 웹 화면 수정은 시험을 통과하면 바로 `main`에 푸시한다. 시험에서 문제가 나오면 푸시하지 않고 먼저 알린다.
+3. 아래는 진행 전에 승인받는다: 데이터 삭제, 로그인·권한 변경, DB 수정, 요청 범위 밖의 파일 변경. DB SQL은 소유자가 Supabase SQL Editor에서 실행하고, 보안 관련 SQL은 실행이 끝난 뒤 푸시한다.
+4. `git add .` / `git add -A` 금지. 파일을 하나씩 지정한다. **이 저장소는 공개다.**
+5. 비밀번호, service_role 키, API 키, 선수 실명·건강 데이터를 코드·문서·명령어 인자에 넣지 않는다. 비밀값은 `.env.local`이나 Supabase/GitHub Secrets에만 둔다.
+6. 소유자는 피지컬 코치이고 개발 초보다. 한국어 존댓말로, 무엇이 달라지는지 결과부터 설명한다.
+
+## 구조
+
+| 경로 | 역할 |
+|---|---|
+| `frontend/` | 빌드 없는 HTML/JS. 화면마다 파일 하나 |
+| `supabase/*.sql` | 테이블, RLS, RPC. 기능별 파일 (마이그레이션 번호 없음) |
+| `supabase/functions/` | Deno Edge Functions: AI 질의·처방, 푸시, WHOOP, 팀 테마 |
+| `apps/strive-sync-ios/` | SwiftUI 앱. HealthKit, WHOOP, GPS |
+| `apps/strive-sync-android/` | Kotlin Compose 앱 + `wear/`. Health Connect, FCM |
+| `packages/formulas/` | 순수 계산 공식 (ACWR, sRPE, HRV 등) |
+| `packages/analysis/` | 일일 분석, 처방, CSV 파싱, 파이프라인 |
+| `agents/sports-science-advisor.md` | 공식·임계값의 단일 기준 문서 |
+| `qa/fixtures/*.yaml` | 공식·처방 회귀 테스트 기준값 |
+| `apps-script/` | 구글 시트 웰니스 → Supabase 동기화 |
+| `.github/workflows/` | WHOOP 06:30, 아침 푸시 07:30/08:00/08:30 (KST), 파이프라인 매시간 |
+
+데이터 흐름: 앱·폼·시트·GPS CSV → Supabase RPC → `daily_inputs` → 파이프라인 → `daily_reports` → 코치 대시보드.
+
+### 화면 파일
+
+- `coach-dashboard.html`: 코치 메인 (약 14,690줄)
+- `admin.html`: 구단·코치 관리
+- `player-form.html`: 선수 입력 PWA
+- `join.html` / `coach-join.html` / `coach-approve.html`: 가입·승인
+- `player-detail.html`: 선수 상세 (`?team=&player=`). 프로필만 동작하고 일정·GPS·컨디션·AI는 자리만 있음
+- `ai-lab.html`: AI 실험 화면
+
+### coach-dashboard.html 읽는 법
+
+통째로 읽지 않는다. `grep -n "// ─────"`로 구역을 찾고 그 부분만 읽는다.
+
+- 순서: CSS → HTML → 샘플 JSON(약 1,800줄, 읽지 않음) → JS
+- 탭 이름과 내부 이름이 다르다:
+
+| 화면 탭 | data-section | 실제 섹션 |
+|---|---|---|
+| HOME | `team-overview` | `section-team-overview` |
+| TRAINING | `schedule` | `section-schedule` |
+| MEDICAL | `medical` | `section-medical` (안내 문구만 있음) |
+| PHYSICAL | `physical` | 서브탭 `PHYSICAL_SUB`에 따라 `section-gps` 또는 `section-personal` |
+| PLAYERS | `players` | `section-players` |
+
+- 역할 분리: `coach-dashboard.html`은 팀 단위, `player-detail.html`은 선수 1명 단위.
+- 탭을 추가하거나 이름을 바꿀 때 세 곳을 함께 고친다: 메뉴 버튼, `switchSection()`의 데이터 로드 분기, `initSection()`의 `valid` 목록.
+- 탭별 데이터 로드는 `switchSection()`에 있다. 하단 `const`를 바로 참조하면 ReferenceError가 나므로 `setTimeout` 지연을 유지한다.
+
+## 도메인 규칙
+
+- 공식·임계값 변경 순서: `agents/sports-science-advisor.md` → `qa/fixtures` → 코드 → 테스트. 코드만 바꾸지 않는다.
+- Tier는 입력 데이터로 매일 자동 판정: T1 GPS+웨어러블+테스트, T2 웨어러블, T3 자가입력, T4 RPE+시간.
+- 처방은 권고이며, 의료 상담 배너는 코치에게만 보인다.
+- 팀 ID는 소문자 연령(`mu16`), 개인 선수는 `personal`. `fc-strive`는 옛 이름이다.
+- 날짜는 KST 기준. `supabase/app-timezone.sql` 참고.
+
+## Supabase 규칙
+
+- 권한은 RLS와 RPC 내부 검사로 지킨다. 새 `security definer` 함수에는 호출자 검사, `revoke ... from public, anon`, 필요한 `grant`를 함께 넣는다.
+- 관리자는 모든 팀의 coach로 `team_members`에 등록하는 방식이다 (`admin-backfill-coach.sql`, 새 팀은 `admin_create_team`이 자동 등록).
+- 관리자 판정은 `is_admin()` 외에 `rls.sql`, `schedule.sql`, `gps-trend.sql`, `team-branding.sql`, Edge Function, 화면에도 흩어져 있다. 바꿀 때 전부 찾는다.
+- 아래 함수는 두 파일에 정의돼 있어, 나중에 실행한 쪽이 적용된다. 수정 전에 운영 DB의 정의를 확인한다.
+
+| 함수 | 파일 |
+|---|---|
+| `alpha_self_register`, `alpha_approve_player` | `self-register.sql`, `self-register-v2.sql` |
+| `get_coach_contexts` | `coach-contexts.sql`, `team-branding.sql` |
+| `get_day_activity` | `ai-rpc-day-activity.sql`, `wearable-expand-functions.sql` |
+| `get_metric_ranking` | `ai-rpc-metric-ranking.sql`, `wearable-expand-functions.sql` |
+| `get_morning_readiness` | `ai-rpc-morning-readiness.sql`, `wearable-expand-functions.sql` |
+| `get_my_week_schedule` | `mu16-vietnam-schedule.sql`, `player-week-schedule.sql` |
+| `save_gps_raw_upload` | `gps-raw-uploads.sql`, `gps-upload-batches.sql` |
+
+- `*-sample.sql`, `seed.sql`, `ai-seed.sql`은 샘플 데이터다. 운영 DB에 실행하지 않는다.
+
+## 명령어
+
+```bash
+# 화면 확인 → http://localhost:8000/coach-dashboard.html
+python3 -m http.server 8000 --directory frontend
+
+# 테스트 (Mac에서 실행)
+npx -y pnpm@9.12.0 --filter @strive/formulas test
+npx -y pnpm@9.12.0 --filter @strive/analysis test
+
+# Android 빌드
+cd apps/strive-sync-android && ./gradlew :app:assembleDebug
+
+# iOS 프로젝트 재생성
+cd apps/strive-sync-ios && xcodegen generate
+```
+
+- analysis 테스트는 `frontend/data/sample-overview.json`을 다시 쓴다. 실행 뒤 `git status`를 확인한다.
+- `node_modules`는 Mac용이라 리눅스 셸에서는 vitest가 실행되지 않는다.
+- iOS `Info.plist` 값은 `project.yml`의 `info.properties`에서 바꾼다. `xcodegen generate`가 plist를 덮어쓴다.
+- `sw.js`는 캐시 우선 방식이다. 선수 PWA를 배포할 때 `CACHE_NAME` 버전을 올린다.
+
+## 배포
+
+- `main`에 푸시하면 GitHub Pages 화면에 반영된다. Vercel(`strive-player`) 주소도 함께 쓰이며, 자동 연동 여부는 확인되지 않았다.
+- Edge Function: `supabase functions deploy <이름>`. JWT 설정은 `supabase/config.toml`.
+- SQL: Supabase SQL Editor에서 해당 파일 실행.
+- 기능을 추가하면 `docs/brochure.html`과 `docs/brochure.md` 갱신 여부를 묻는다.
+
+## 완료 기준
+
+1. 바꾼 화면이나 테스트를 실제로 확인하고, 못 했으면 못 했다고 말한다.
+2. `git diff`로 의도한 파일만 바뀌었는지 본다.
+3. 바뀐 점, 확인한 방법, 남은 일을 짧게 보고한다.
