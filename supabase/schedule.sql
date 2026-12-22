@@ -141,7 +141,8 @@ create or replace function public.get_month_schedule(
 )
 returns jsonb
 language plpgsql
-security invoker
+security definer
+set search_path = public, auth
 stable
 as $$
 declare
@@ -264,6 +265,7 @@ $$;
 
 revoke all on function public.get_month_schedule(text, text) from public, anon;
 grant execute on function public.get_month_schedule(text, text) to authenticated, service_role;
+alter function public.get_month_schedule(text, text) owner to postgres;
 
 -- =========================================================================
 -- 사용 예 (주석)
