@@ -31,7 +31,6 @@ volatile
 as $$
 declare
   v_uid         uuid := auth.uid();
-  v_coach_team  text;
   v_player_team text;
   v_existing    jsonb;
   v_sessions    jsonb;
@@ -40,15 +39,6 @@ declare
 begin
   if v_uid is null then
     return jsonb_build_object('ok', false, 'error', 'not_authenticated');
-  end if;
-
-  select tm.team_id into v_coach_team
-    from public.team_members tm
-   where tm.user_id = v_uid and tm.role = 'coach'
-   limit 1;
-
-  if v_coach_team is null then
-    return jsonb_build_object('ok', false, 'error', 'not_coach');
   end if;
 
   select p.team_id into v_player_team
@@ -60,7 +50,8 @@ begin
     return jsonb_build_object('ok', false, 'error', 'player_not_found');
   end if;
 
-  if v_player_team <> v_coach_team then
+  -- 해당 선수 팀의 coach 인지 확인 (여러 팀 코치 · 관리자 지원 — rls.sql)
+  if not public.current_user_is_coach_of(v_player_team) then
     return jsonb_build_object('ok', false, 'error', 'wrong_team');
   end if;
 

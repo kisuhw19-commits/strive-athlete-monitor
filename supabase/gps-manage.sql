@@ -142,8 +142,6 @@ set search_path = public
 volatile
 as $$
 declare
-  v_uid               uuid := auth.uid();
-  v_coach_team        text;
   v_from_team         text;
   v_to_team           text;
   v_from_payload      jsonb;
@@ -153,19 +151,13 @@ declare
   v_to_sessions       jsonb;
   v_period            text;
 begin
-  select tm.team_id into v_coach_team
-    from public.team_members tm
-   where tm.user_id = v_uid and tm.role = 'coach' limit 1;
-  if v_coach_team is null then
-    return jsonb_build_object('ok', false, 'error', 'not_coach');
-  end if;
-
   select team_id into v_from_team from public.players where id = p_from_player_id;
   select team_id into v_to_team   from public.players where id = p_to_player_id;
   if v_from_team is null or v_to_team is null then
     return jsonb_build_object('ok', false, 'error', 'player_not_found');
   end if;
-  if v_from_team <> v_coach_team or v_to_team <> v_coach_team then
+  -- 같은 팀 안에서만 이동 + 그 팀의 coach 인지 확인 (여러 팀 코치 · 관리자 지원 — rls.sql)
+  if v_from_team <> v_to_team or not public.current_user_is_coach_of(v_from_team) then
     return jsonb_build_object('ok', false, 'error', 'wrong_team');
   end if;
 
@@ -260,8 +252,6 @@ set search_path = public
 volatile
 as $$
 declare
-  v_uid         uuid := auth.uid();
-  v_coach_team  text;
   v_player_team text;
   v_payload     jsonb;
   v_sessions    jsonb;
@@ -269,18 +259,11 @@ declare
   v_before_n    int;
   v_after_n     int;
 begin
-  select tm.team_id into v_coach_team
-    from public.team_members tm
-   where tm.user_id = v_uid and tm.role = 'coach' limit 1;
-  if v_coach_team is null then
-    return jsonb_build_object('ok', false, 'error', 'not_coach');
-  end if;
-
   select team_id into v_player_team from public.players where id = p_player_id;
   if v_player_team is null then
     return jsonb_build_object('ok', false, 'error', 'player_not_found');
   end if;
-  if v_player_team <> v_coach_team then
+  if not public.current_user_is_coach_of(v_player_team) then
     return jsonb_build_object('ok', false, 'error', 'wrong_team');
   end if;
 
