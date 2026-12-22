@@ -102,6 +102,15 @@
     .home-card, .section-card, .pside, .modal-card, .pending-card, .ctx-select-wrap {
       border: 1px solid rgba(128, 128, 128, 0.22) !important;
     }
+    /* HOME 상단 메인 카드 — 이번 주 일정 + 웰니스/세션 + 선수 초대 + 컨디션 이상 선수 를 하나로 묶음 */
+    .home-main-card {
+      background: var(--bg-card);
+      border: 1px solid rgba(128, 128, 128, 0.22);
+      border-radius: 14px;
+      padding: 20px 22px;
+      margin-bottom: 18px;
+    }
+    .home-main-card .home-section-head:first-child { margin-top: 0; }
 
     * { box-sizing: border-box; }
     html, body {
@@ -4193,6 +4202,7 @@
 
   <!-- HOME 주간 스케줄 미니 섹션 -->
   <div class="home-top">
+    <div class="home-main-card">
     <div class="home-section-head">
       <h3>이번 주 일정</h3>
       <a href="#schedule" class="home-link" id="homeToSchedule">SCHEDULE 전체 보기 →</a>
@@ -4282,6 +4292,7 @@
       <a href="#" class="home-link" id="homeAlertHint">선수 리스트 아래로</a>
     </div>
     <div class="home-alert-row" id="homeAlertRow"></div>
+    </div><!-- /.home-main-card -->
 
     <!-- AI 어시스턴트 -->
     <section class="panel ai-panel home-ai-panel">
