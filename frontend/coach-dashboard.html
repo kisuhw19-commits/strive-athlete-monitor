@@ -92,12 +92,13 @@
       border-left: 3px solid var(--th-player-accent, var(--team-primary));
       background: var(--th-player-accent-soft, transparent);
     }
-    /* 주요 액션 버튼: .btn-team-primary 또는 .btn-theme — 둘 다 지원 */
-    .btn-team-primary, .btn-theme {
+    /* 주요 액션 버튼 — team button 색상 적용 (CSV·미입력 알림 포함) */
+    .btn-team-primary, .btn-theme, .ss-notify-btn {
       background: var(--th-button-bg, var(--team-primary)) !important;
       color: var(--th-button-on, #0A0B0F) !important;
       border: 0 !important; font-weight: 700 !important;
     }
+    .ss-notify-btn:hover { filter: brightness(1.1); }
     /* 카드 경계 — page_bg 와 card_bg 가 비슷해도 윤곽선으로 구분되도록 subtle border 강제 */
     .home-card, .section-card, .pside, .modal-card, .pending-card, .ctx-select-wrap {
       border: 1px solid rgba(128, 128, 128, 0.22) !important;
@@ -8585,6 +8586,7 @@
     if (theme.body_text)   root.setProperty('--th-body-text',   theme.body_text);
 
     // 배경 이미지 (팀 사진)
+    console.log('[bg-image] theme.bg_image_url =', theme.bg_image_url);
     if (theme.bg_image_url) {
       root.setProperty('--th-bg-image', `url('${theme.bg_image_url}')`);
       document.body.classList.add('has-bg-image');
