@@ -98,6 +98,10 @@
       color: var(--th-button-on, #0A0B0F) !important;
       border: 0 !important; font-weight: 700 !important;
     }
+    /* 카드 경계 — page_bg 와 card_bg 가 비슷해도 윤곽선으로 구분되도록 subtle border 강제 */
+    .home-card, .section-card, .pside, .modal-card, .pending-card, .ctx-select-wrap {
+      border: 1px solid rgba(128, 128, 128, 0.22) !important;
+    }
 
     * { box-sizing: border-box; }
     html, body {

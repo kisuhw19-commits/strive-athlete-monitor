@@ -77,7 +77,9 @@ const PROMPT = `이 스포츠 구단 홈페이지 스크린샷을 보고 아래 
 
 ## 2단계 — 역할 배분 원칙
 - **page_bg** = primary (본문 전체를 구단 메인 컬러로 채움 — 가장 넓은 면적)
-- **card_bg** = primary 보다 살짝 어둡거나 밝은 톤 (카드가 배경에서 자연스럽게 구분되도록)
+- **card_bg** = primary 보다 **명도 15~25% 차이** 나는 톤 (page_bg 와 반드시 눈에 띄게 구분되어야 함 — 너무 비슷하면 카드 경계 안 보임)
+  · 어두운 primary → card_bg 는 더 밝게 (한 단계 lighten)
+  · 밝은 primary → card_bg 는 더 어둡게 (한 단계 darken)
 - **topbar_bg** = secondary (상단 토픠에 보조 컬러)
 - **topbar_border**, **brand_bar**, **section_bar**, **active_tab**, **player_accent**, **button_bg** = tertiary 중심 (포인트·강조)
   · 단조로움 피하기 위해 일부는 secondary 와 tertiary 섞어도 됨
