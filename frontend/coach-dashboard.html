@@ -8491,6 +8491,17 @@
     const onColor = lum > 0.55 ? '#0F172A' : '#F8FAFC';
     return { r, g, b, lum, onColor };
   }
+  // hex 를 percent 만큼 어둡게/밝게 (음수=어둡게, 양수=밝게, -100~+100)
+  function shadeColor(hex, percent) {
+    const m = colorMeta(hex);
+    const t = percent < 0 ? 0 : 255;
+    const p = Math.abs(percent) / 100;
+    const nr = Math.round((t - m.r) * p) + m.r;
+    const ng = Math.round((t - m.g) * p) + m.g;
+    const nb = Math.round((t - m.b) * p) + m.b;
+    const clamp = (x) => Math.max(0, Math.min(255, x)).toString(16).padStart(2, '0');
+    return `#${clamp(nr)}${clamp(ng)}${clamp(nb)}`;
+  }
 
   // 팀별 브랜딩 — 다크 테마 구조 유지 + 7-slot theme 로 각 위치 개별 색상
   // theme JSON: { topbar_bg, topbar_border, brand_bar, section_bar, active_tab, player_accent, button_bg }
@@ -8515,8 +8526,11 @@
     root.removeProperty('--bg-card');
     document.body.classList.remove('theme-light-card');
     // theme 에 page_bg/card_bg 있으면 적용
-    if (theme.page_bg) root.setProperty('--bg-page', theme.page_bg);
+    // page_bg 는 항상 topbar_bg 에서 자동 derive (어둡게 -55%) — 사용자 요청
+    // card_bg 는 theme 지정값 or topbar 에서 약간만 어둡게 (-25%)
+    root.setProperty('--bg-page', shadeColor(topbarBg, -55));
     if (theme.card_bg) root.setProperty('--bg-card', theme.card_bg);
+    else root.setProperty('--bg-card', shadeColor(topbarBg, -25));
     // 글자색
     root.removeProperty('--th-topbar-text');
     root.removeProperty('--th-body-text');
