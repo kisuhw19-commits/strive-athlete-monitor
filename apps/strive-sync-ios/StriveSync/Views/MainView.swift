@@ -297,7 +297,9 @@ struct MainView: View {
                 cont.resume(throwing: URLError(.badServerResponse))
             }
             session.presentationContextProvider = OAuthPresenter.shared
-            session.prefersEphemeralWebBrowserSession = true
+            // prefersEphemeralWebBrowserSession 를 true 로 두면 iOS17+ 에서 즉시 error 1 로 취소되는 케이스 있음.
+            // false (기본) 로 두면 Safari 쿠키 공유 — 사용자가 WHOOP 이미 로그인된 상태면 1-tap.
+            session.prefersEphemeralWebBrowserSession = false
             if !session.start() { cont.resume(throwing: URLError(.cannotFindHost)) }
         }
     }
