@@ -13730,7 +13730,8 @@
     document.getElementById('pendOvCheck').onclick = recheck;
     document.getElementById('pendOvLogout').onclick = async () => {
       if (window.StriveAuth?.supabase) await window.StriveAuth.supabase.auth.signOut();
-      location.reload();
+      // 로그아웃 후 로그인 가능한 admin 페이지로 이동 (reload 시 overlay 루프 방지)
+      location.href = './admin.html';
     };
     if (isPending) setInterval(recheck, 10000);
   }
@@ -13749,8 +13750,8 @@
     }
     const session = await window.StriveAuth.ensureSession();
     if (!session) {
-      // 로그인 세션 없음 — default 대시보드 노출 방지
-      showCoachPendingOverlay({ status: 'none' });
+      // 로그인 세션 없음 — admin 페이지로 redirect (로그인 유도)
+      location.href = './admin.html';
       return;
     }
     window.STRIVE_USER_JWT = session.access_token;
