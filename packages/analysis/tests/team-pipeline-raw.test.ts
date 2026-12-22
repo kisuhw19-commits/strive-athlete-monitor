@@ -51,14 +51,17 @@ describe("normalizeDailyInput — 웨어러블·GPS·세션", () => {
     expect(normalizeDailyInput(row({ whoop: { hrv_sdnn_ms: 70, day_strain: 12 } }), "whoop").whoop?.day_strain).toBe(12);
     expect(normalizeDailyInput(row({ apple_health: { sleep_hours: 7, active_energy: 500 } }), "apple_health").whoop).toBeNull();
   });
-  it("기기는 하나만: 설정 기기 우선, 데이터 없으면 최근 기기", () => {
-    const rows = [
-      { date: shiftDate(D, -1), payload: { apple_health: { hrv_sdnn_ms: 60 } } },
-      { date: D, payload: { whoop: { hrv_sdnn_ms: 80 } } },
-    ];
-    expect(pickWearableSource(rows, "apple_health")).toBe("apple_health");
-    expect(pickWearableSource(rows, "garmin")).toBe("whoop");
-    expect(pickWearableSource([row({})], null)).toBeNull();
+  it("두 기기 이상이면 WHOOP → Apple → Galaxy, 최근 7일 기준", () => {
+    const at = (n: number, ...s: string[]): RawDailyInputRow => ({
+      date: shiftDate(D, -n),
+      payload: Object.fromEntries(s.map((k) => [k, { resting_hr_bpm: 50 }])),
+    });
+    expect(pickWearableSource([at(0, "samsung_health", "apple_health", "whoop")], D)).toBe("whoop");
+    expect(pickWearableSource([at(0, "samsung_health", "apple_health")], D)).toBe("apple_health");
+    expect(pickWearableSource([at(3, "whoop"), at(0, "apple_health")], D)).toBe("whoop");
+    expect(pickWearableSource([at(10, "whoop"), at(0, "samsung_health")], D)).toBe("samsung_health");
+    expect(pickWearableSource([at(20, "whoop"), at(12, "apple_health")], D)).toBe("apple_health");
+    expect(pickWearableSource([row({})], D)).toBeNull();
   });
   it("오전·오후 GPS 합산, 세션별 RPE×시간 합 = sRPE", () => {
     const n = normalizeDailyInput(

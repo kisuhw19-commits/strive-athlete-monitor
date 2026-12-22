@@ -144,7 +144,7 @@ export class TeamPipelineRunner {
       this.store.getDaysAccumulated(playerId, date),
     ]);
 
-    const source = pickWearableSource(rows, config?.wearable_source);
+    const source = pickWearableSource(rows, date);
     const normalized = rows.map((r) => ({ date: r.date, input: normalizeDailyInput(r, source) }));
     const firstLoad = normalized
       .filter(({ input: i }) => i.internal_load != null || i.external_load != null || i.whoop?.day_strain != null)

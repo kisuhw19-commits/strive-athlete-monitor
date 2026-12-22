@@ -6,12 +6,13 @@
 //
 // 변환 규칙:
 //   웨어러블  payload.whoop / apple_health / samsung_health / garmin / oura / wearable → whoop(표준 필드)
-//             선수당 한 기기만 사용 (§4.5.6 — 기기가 섞이면 HRV baseline 이 깨짐)
+//             두 기기 이상이면 WHOOP → Apple → Galaxy 순. 분석에는 한 기기만 사용 (§4.5.6 — 기기가 섞이면 HRV baseline 이 깨짐)
 //   GPS       gps_sessions[] (없으면 레거시 gps) 합산 → external_load. 기존 external_load 는 폴백
 //   sRPE      rpe_sessions[] 의 세션별 RPE × 시간 합. 시간이 없으면 같은 period 의 GPS 시간 사용
 //   웰니스    시트(1~10, 높을수록 좋음) / 앱(*_1_10, 근육통·스트레스는 높을수록 나쁨) → 1~5 표준 (§5.5 W-01)
 
 import type { FullReportResult, WearableInput } from "../types.js";
+import { shiftDate } from "./date-util.js";
 import type { DailyInputPayload } from "./port.js";
 
 export type RawDailyInputRow = {
@@ -24,6 +25,7 @@ export type RawDailyInputRow = {
 
 export type StoredReportRow = { date: string; report: FullReportResult };
 
+// 배열 순서 = 우선순위
 export const WEARABLE_SOURCES = [
   "whoop",
   "apple_health",
@@ -95,21 +97,24 @@ export function readWearable(
   return hasData ? { ...out, source } : null;
 }
 
-// 선수 설정의 기기에 데이터가 있으면 그것, 없으면 가장 최근에 기록된 기기.
+// 최근 7일에 기록이 있는 기기 중 우선순위가 가장 높은 것 (§4.5.6).
+// 최근 기록이 없으면 마지막으로 쓴 기기 — 예전에 쓰던 WHOOP 때문에 지금 쓰는 기기가 무시되지 않게 한다.
 export function pickWearableSource(
   rows: ReadonlyArray<RawDailyInputRow>,
-  preferred?: string | null,
+  endDate: string,
 ): RawWearableSource | null {
-  const has = (r: RawDailyInputRow, s: RawWearableSource) =>
-    readWearable(obj(r.payload), s) != null;
-  const pref = WEARABLE_SOURCES.find((s) => s === preferred);
-  if (pref != null && rows.some((r) => has(r, pref))) return pref;
-  const recentFirst = [...rows].sort((a, b) => (a.date < b.date ? 1 : -1));
-  for (const r of recentFirst) {
-    const s = WEARABLE_SOURCES.find((x) => has(r, x));
-    if (s != null) return s;
-  }
-  return null;
+  const lastUsed = WEARABLE_SOURCES.map((source) => ({
+    source,
+    date: rows
+      .filter((r) => r.date <= endDate && readWearable(obj(r.payload), source) != null)
+      .map((r) => r.date)
+      .sort()
+      .pop(),
+  })).filter((x): x is { source: RawWearableSource; date: string } => x.date != null);
+  const since = shiftDate(endDate, -6);
+  const recent = lastUsed.find((x) => x.date >= since);
+  if (recent != null) return recent.source;
+  return [...lastUsed].sort((a, b) => (a.date < b.date ? 1 : -1))[0]?.source ?? null;
 }
 
 // ── 웰니스 → 1~5 표준 (방향: mood 높을수록 좋음, muscle_soreness·stress 높을수록 나쁨) ──

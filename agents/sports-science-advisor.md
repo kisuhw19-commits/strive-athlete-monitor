@@ -117,6 +117,7 @@ ACWR 입력 "부하" = 아래 순서로 처음 존재하는 것:
 **근거**: WHOOP · Garmin · Galaxy 는 HRV 로 RMSSD(ms) 를 노출하지만 **Apple Watch 는 SDNN(ms)** 를 기본 노출한다. 서로 다른 metric 을 한 선수의 시계열에서 섞으면 §5.5 D-03 baseline/SWC 가 왜곡되므로, **선수 단위에서 metric 을 고정** 한다.
 
 **규칙**:
+- **두 기기 이상을 쓰는 선수** (2026-12-22): 최근 7일에 기록이 있는 기기 중 **WHOOP → Apple Watch → Galaxy Watch** 순으로 하나를 골라 분석한다. 고른 기기의 값만 baseline 에 쓰고 섞지 않는다. 최근 7일 기록이 없으면 마지막으로 쓴 기기를 쓴다.
 - 공식 D-03 (ln RMSSD baseline) 은 "개인 기기 내 상대 변화" 만 보므로 metric 종류와 무관하게 유효 — 단 **같은 선수의 baseline/current 가 같은 metric** 이어야 함. 이걸 wearable_source 단일 고정으로 보장.
 - UI 는 source 에 따라 라벨 분기: WHOOP/Garmin/Galaxy → "HRV (RMSSD)", Apple → "HRV (SDNN)". proprietary strain/recovery 도 벤더명으로 표시: "Day Strain" / "Training Load" / "Body Battery" / "Energy Score" / "Active Energy".
 - Apple Watch 선수의 SDNN 값은 WHOOP/Garmin 선수의 RMSSD 값과 **직접 비교 불가** — 팀 레벨 비교에서는 "개인 baseline 대비 delta" 만 비교한다.
