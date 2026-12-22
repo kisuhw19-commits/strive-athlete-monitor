@@ -56,6 +56,13 @@ begin
     return jsonb_build_object('ok', false, 'error', 'mood_out_of_range');
   end if;
 
+  if p_sleep_hours is not null and (p_sleep_hours < 0 or p_sleep_hours > 24) then
+    return jsonb_build_object('ok', false, 'error', 'sleep_out_of_range');
+  end if;
+  if p_weight_kg is not null and (p_weight_kg < 25 or p_weight_kg > 200) then
+    return jsonb_build_object('ok', false, 'error', 'weight_out_of_range');
+  end if;
+
   -- 합계: 피로/근육통/스트레스 는 역산 (10 - 값 + 1), 수면/기분 은 정값
   -- 기존 Google Sheets 매퍼와 동일 포맷.
   v_total := null;

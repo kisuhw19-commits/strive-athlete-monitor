@@ -72,13 +72,13 @@ exception
 end;
 $$;
 
--- 권한: anon (PWA 가 사용) + authenticated (추후 로그인 선수) + service_role
+-- 권한: 서버(service_role) 전용. 화면·앱은 로그인 기반 submit_my_daily_input 을 쓴다.
 revoke all on function public.alpha_submit_daily_input(
   text, date, jsonb, boolean, numeric, boolean, numeric, numeric
-) from public;
+) from public, anon, authenticated;
 grant execute on function public.alpha_submit_daily_input(
   text, date, jsonb, boolean, numeric, boolean, numeric, numeric
-) to anon, authenticated, service_role;
+) to service_role;
 
 -- =========================================================================
 -- 검증 쿼리

@@ -58,11 +58,7 @@ alter table public.training_plan  enable row level security;
 drop policy if exists match_schedule_read on public.match_schedule;
 create policy match_schedule_read on public.match_schedule
   for select using (
-    exists (
-      select 1 from public.team_members tm
-       where tm.team_id = match_schedule.team_id
-         and tm.user_id = auth.uid()
-    )
+    public.is_approved_team_member(match_schedule.team_id)
     or (select auth.role()) = 'service_role'
   );
 
@@ -90,11 +86,7 @@ create policy match_schedule_write_coach on public.match_schedule
 drop policy if exists training_plan_read on public.training_plan;
 create policy training_plan_read on public.training_plan
   for select using (
-    exists (
-      select 1 from public.team_members tm
-       where tm.team_id = training_plan.team_id
-         and tm.user_id = auth.uid()
-    )
+    public.is_approved_team_member(training_plan.team_id)
     or (select auth.role()) = 'service_role'
   );
 
@@ -162,10 +154,7 @@ begin
   -- personal_all 특수 처리: 코치가 관리하는 모든 personal team 선수의 일정 통합
   -- 그 외: 지정된 team 멤버만 조회 가능 (관리자 kisuhw19@gmail.com 은 모든 팀 bypass)
   if p_team_id != 'personal_all' then
-    if not exists (
-      select 1 from public.team_members tm
-       where tm.team_id = p_team_id and tm.user_id = auth.uid()
-    ) and (select auth.role()) != 'service_role'
+    if not public.is_approved_team_member(p_team_id) and (select auth.role()) != 'service_role'
       and not exists (
         select 1 from auth.users u
          where u.id = auth.uid() and lower(u.email) = 'kisuhw19@gmail.com'

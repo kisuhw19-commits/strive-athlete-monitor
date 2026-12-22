@@ -17,10 +17,7 @@ begin
   -- team_members 에 등록된 사용자만 팀 로스터 조회 가능
   select
     coalesce(auth.role() = 'service_role', false)
-    or exists(
-      select 1 from public.team_members
-      where user_id = auth.uid() and team_id = p_team_id
-    )
+    or public.is_approved_team_member(p_team_id)
   into v_can_read;
 
   if not v_can_read then

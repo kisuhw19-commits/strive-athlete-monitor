@@ -21,6 +21,9 @@ alter table public.team_invite_codes add column if not exists expires_at timesta
 alter table public.team_invite_codes add column if not exists max_uses int;
 alter table public.team_invite_codes add column if not exists uses_count int not null default 0;
 alter table public.team_invite_codes add column if not exists is_active boolean not null default true;
+-- 옛 테이블(self-register.sql)의 필수 조건 해제: 기한·횟수 없는 코드와 코치 코드를 발급할 수 있게
+alter table public.team_invite_codes alter column expires_at drop not null;
+alter table public.team_invite_codes alter column max_uses   drop not null;
 
 create index if not exists team_invite_codes_team_idx on public.team_invite_codes(team_id);
 create index if not exists team_invite_codes_active_idx on public.team_invite_codes(is_active) where is_active = true;
@@ -28,12 +31,8 @@ create index if not exists team_invite_codes_active_idx on public.team_invite_co
 -- RLS: service_role bypass, 코치/선수 각자 역할로 접근
 alter table public.team_invite_codes enable row level security;
 
--- 선수가 가입 시 코드 조회 (anon 가능해야 함 — 가입 전이라 session 없음)
+-- 코드 목록은 공개하지 않는다. 가입 전 확인은 resolve_invite_code(선수) / resolve_coach_code(코치) 만 쓴다.
 drop policy if exists "invite_codes_public_lookup" on public.team_invite_codes;
-create policy "invite_codes_public_lookup"
-  on public.team_invite_codes
-  for select to anon, authenticated
-  using (is_active = true);
 
 -- 코치 본인이 발급한 코드만 수정/삭제
 drop policy if exists "invite_codes_coach_write" on public.team_invite_codes;
@@ -195,6 +194,7 @@ as $$
      set uses_count = uses_count + 1
    where code = upper(trim(p_code));
 $$;
+revoke all on function public.consume_invite_code(text) from public, anon;
 grant execute on function public.consume_invite_code(text) to authenticated, service_role;
 
 -- =========================================================================

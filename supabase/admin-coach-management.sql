@@ -51,6 +51,44 @@ create table if not exists public.coach_members_pending (
   approved_at  timestamptz,
   approved_by  uuid references auth.users(id)
 );
+-- 직접 조회 금지. 모든 접근은 아래 security definer 함수로만 한다.
+alter table public.coach_members_pending enable row level security;
+revoke all on table public.coach_members_pending from public, anon, authenticated;
+
+-- 코치 가입 화면의 코드 확인 (로그인 전). 코드를 아는 사람에게 구단 이름만 알려준다.
+create or replace function public.resolve_coach_code(p_code text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+stable
+as $$
+declare
+  v_row  record;
+  v_team record;
+begin
+  select code, team_id, role, expires_at, max_uses, uses_count into v_row
+    from public.team_invite_codes
+   where upper(code) = upper(trim(coalesce(p_code, ''))) and is_active = true;
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'invalid_code');
+  end if;
+  if v_row.role <> 'coach' then
+    return jsonb_build_object('ok', false, 'error', 'not_coach_code');
+  end if;
+  if v_row.expires_at is not null and v_row.expires_at < now() then
+    return jsonb_build_object('ok', false, 'error', 'expired_code');
+  end if;
+  if v_row.max_uses is not null and v_row.uses_count >= v_row.max_uses then
+    return jsonb_build_object('ok', false, 'error', 'code_exhausted');
+  end if;
+  select team_name, brand_name into v_team from public.teams where team_id = v_row.team_id;
+  return jsonb_build_object('ok', true, 'code', v_row.code, 'team_id', v_row.team_id,
+    'team_name', v_team.team_name, 'brand_name', v_team.brand_name);
+end;
+$$;
+revoke all on function public.resolve_coach_code(text) from public;
+grant execute on function public.resolve_coach_code(text) to anon, authenticated, service_role;
 
 -- =========================================================================
 -- 4) coach_self_register — 코치 자가가입 (가입 코드 검증 + pending 저장)
@@ -413,36 +451,72 @@ alter function public.my_coach_status() owner to postgres;
 -- 10) admin_delete_team — 구단 완전 삭제 (연쇄 정리)
 -- =========================================================================
 drop function if exists public.admin_delete_team(text);
-
 create function public.admin_delete_team(p_team_id text)
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, auth
 volatile
 as $$
 declare
-  v_team_id text := trim(p_team_id);
-  v_player_count int;
+  v_team_id   text;
+  v_players   text[];
+  v_users     uuid[];
+  v_uid       uuid;
+  v_n_players int;
+  v_accounts  int := 0;
+  v_kept      int := 0;
 begin
   if not public.is_admin() then
     return jsonb_build_object('ok', false, 'error', 'forbidden');
+  end if;
+
+  select team_id into v_team_id from public.teams where lower(team_id) = lower(trim(p_team_id));
+  if v_team_id is null then
+    return jsonb_build_object('ok', false, 'error', 'team_not_found', 'message', '해당 구단이 없습니다');
   end if;
   if v_team_id in ('mu16', 'personal') then
     return jsonb_build_object('ok', false, 'error', 'protected_team',
       'message', 'MU16/personal 은 삭제 불가');
   end if;
 
-  select count(*) into v_player_count from public.players where team_id = v_team_id;
+  select coalesce(array_agg(id), '{}') into v_players from public.players where team_id = v_team_id;
+  v_n_players := cardinality(v_players);
+  select coalesce(array_agg(distinct uid), '{}') into v_users from (
+    select user_id as uid from public.team_members          where team_id = v_team_id
+    union select user_id from public.coach_members_pending   where team_id = v_team_id
+  ) u;
 
-  -- 연쇄 삭제 (FK cascade 없는 테이블 포함)
-  delete from public.team_invite_codes      where team_id = v_team_id;
-  delete from public.team_members           where team_id = v_team_id;
-  delete from public.coach_members_pending  where team_id = v_team_id;
-  delete from public.players                where team_id = v_team_id;   -- cascade로 daily_inputs 등 삭제
-  delete from public.teams                  where team_id = v_team_id;
+  delete from public.device_tokens         where player_id = any(v_players);
+  delete from public.ai_query_log          where player_id = any(v_players);
+  delete from public.gps_raw_uploads       where team_id = v_team_id or matched_player_id = any(v_players);
+  delete from public.training_plan         where team_id = v_team_id or player_id = any(v_players);
+  delete from public.match_schedule        where team_id = v_team_id;
+  delete from public.team_invite_codes     where team_id = v_team_id;
+  delete from public.team_members          where team_id = v_team_id;
+  delete from public.coach_members_pending where team_id = v_team_id;
+  delete from public.players               where team_id = v_team_id;   -- daily_inputs, daily_reports 등은 cascade
+  delete from public.teams                 where team_id = v_team_id;
 
-  return jsonb_build_object('ok', true, 'team_id', v_team_id, 'deleted_players', v_player_count);
+  -- 이 구단에만 속했던 로그인 계정 삭제. 관리자와 다른 팀 소속 계정은 남긴다.
+  foreach v_uid in array v_users loop
+    if v_uid = auth.uid()
+       or exists(select 1 from auth.users where id = v_uid and lower(email) = 'kisuhw19@gmail.com')
+       or exists(select 1 from public.team_members where user_id = v_uid)
+       or exists(select 1 from public.coach_members_pending where user_id = v_uid) then
+      continue;
+    end if;
+    begin
+      delete from public.device_tokens where user_id = v_uid;
+      delete from auth.users where id = v_uid;
+      v_accounts := v_accounts + 1;
+    exception when others then
+      v_kept := v_kept + 1;   -- 다른 기록이 참조 중인 계정은 남기고 개수를 알린다
+    end;
+  end loop;
+
+  return jsonb_build_object('ok', true, 'team_id', v_team_id, 'deleted_players', v_n_players,
+    'deleted_accounts', v_accounts, 'kept_accounts', v_kept);
 end;
 $$;
 

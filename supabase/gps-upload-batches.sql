@@ -187,7 +187,7 @@ begin
     );
 
     update public.daily_inputs
-       set payload = v_payload || jsonb_build_object('gps_sessions', v_sessions)
+       set payload = (v_payload - 'gps') || jsonb_build_object('gps_sessions', v_sessions)  -- 옛 gps 블록이 남으면 삭제한 기록이 다시 보인다
      where player_id = v_rec.matched_player_id and date = v_rec.date;
 
     v_removed_sessions := v_removed_sessions + 1;

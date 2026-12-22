@@ -111,6 +111,18 @@ begin
           from jsonb_array_elements(v_sessions) s
          where (s->>'period') is distinct from v_period
       );
+    else
+      -- 시간대를 비운 업로드: 수치가 똑같은 세션이 이미 있으면 같은 파일을 다시 올린 것으로 보고 교체
+      v_sessions := (
+        select coalesce(jsonb_agg(s), '[]'::jsonb)
+          from jsonb_array_elements(v_sessions) s
+         where not (
+           nullif(s->>'period', '') is null
+           and s->'total_distance_m' is not distinct from p_gps->'total_distance_m'
+           and s->'duration_min'     is not distinct from p_gps->'duration_min'
+           and s->'hsr_distance_m'   is not distinct from p_gps->'hsr_distance_m'
+         )
+      );
     end if;
     v_sessions := v_sessions || jsonb_build_array(v_new_session);
 

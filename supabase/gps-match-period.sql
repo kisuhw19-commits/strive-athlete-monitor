@@ -210,7 +210,7 @@ begin
                'result', m.result
              )
                from matches m
-              order by abs(di.date - m.match_date) asc
+              order by case when (di.date - m.match_date) >= 3 then (di.date - m.match_date) + 1.5 when (di.date - m.match_date) > 0 then (di.date - m.match_date) + 0.1 else -((di.date - m.match_date)) end asc  -- MD+3 이후는 다가오는 경기(MD-4 이내) 우선
               limit 1
            ) as md_info
       from public.daily_inputs di

@@ -59,6 +59,21 @@ returns boolean language sql security definer stable as $$
     );
 $$;
 
+-- 승인된 팀 구성원인지 — 가입 신청만 한 선수(pending_approval)는 제외. 팀 공용 정보(명단·일정) 조회용
+create or replace function public.is_approved_team_member(_team_id text)
+returns boolean language plpgsql security definer stable set search_path = public as $$
+begin
+  return exists(
+    select 1 from public.team_members tm
+      left join public.players p on p.id = tm.player_id
+     where tm.user_id = auth.uid() and tm.team_id = _team_id
+       and (tm.role <> 'player' or coalesce(p.pending_approval, false) = false)
+  );
+end;
+$$;
+revoke all on function public.is_approved_team_member(text) from public, anon;
+grant execute on function public.is_approved_team_member(text) to authenticated, service_role;
+
 -- =========================================================================
 -- players
 -- =========================================================================

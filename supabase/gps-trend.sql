@@ -117,7 +117,7 @@ begin
            (
              select (s.raw_date - m.match_date)::int
                from matches m
-              order by abs(m.match_date - s.raw_date) asc
+              order by case when (s.raw_date - m.match_date) >= 3 then (s.raw_date - m.match_date) + 1.5 when (s.raw_date - m.match_date) > 0 then (s.raw_date - m.match_date) + 0.1 else -((s.raw_date - m.match_date)) end asc  -- MD+3 이후는 다가오는 경기(MD-4 이내) 우선
               limit 1
            ) as md_offset
       from series_rows s

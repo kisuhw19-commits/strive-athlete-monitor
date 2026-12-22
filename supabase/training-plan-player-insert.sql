@@ -18,6 +18,11 @@ create policy "training_plan_player_insert_own"
        where tm.user_id = auth.uid() and tm.role = 'player'
        limit 1
     )
+    -- 자기 팀 일정에만 넣을 수 있다
+    and team_id in (
+      select tm.team_id from public.team_members tm
+       where tm.user_id = auth.uid() and tm.role = 'player' and tm.player_id = training_plan.player_id
+    )
   );
 
 drop policy if exists "training_plan_player_update_own" on public.training_plan;
@@ -30,6 +35,13 @@ create policy "training_plan_player_update_own"
       select tm.player_id from public.team_members tm
        where tm.user_id = auth.uid() and tm.role = 'player'
        limit 1
+    )
+  )
+  with check (
+    player_id is not null
+    and team_id in (
+      select tm.team_id from public.team_members tm
+       where tm.user_id = auth.uid() and tm.role = 'player' and tm.player_id = training_plan.player_id
     )
   );
 
@@ -61,9 +73,6 @@ create policy "training_plan_player_select_own"
     -- 또는 자기가 속한 팀의 공용 세션 (player_id null)
     or (
       player_id is null
-      and team_id in (
-        select tm.team_id from public.team_members tm
-         where tm.user_id = auth.uid()
-      )
+      and public.is_approved_team_member(team_id)
     )
   );

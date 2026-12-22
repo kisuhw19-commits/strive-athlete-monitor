@@ -56,6 +56,10 @@ declare
   v_period       text;
   v_new_sess     jsonb;
   v_rpe_sessions jsonb;
+  v_old_injury   boolean;
+  v_injury       boolean;
+  v_rpe          numeric;
+  v_today        date := (now() at time zone public.app_timezone())::date;
   v_merged       jsonb;
 begin
   v_player_id := public.get_my_player_id();
@@ -65,6 +69,15 @@ begin
       'error', 'not_a_player',
       'message', '로그인한 계정에 연결된 선수 ID가 없습니다. (team_members 매핑 필요)'
     );
+  end if;
+
+  -- 오타 방지: RPE 0~10, 날짜는 내일까지 (해외 선수 시차 고려)
+  v_rpe := coalesce(nullif(p_payload->'internal_load'->>'rpe', ''), nullif(p_payload->'session'->>'rpe', ''))::numeric;
+  if v_rpe is not null and (v_rpe < 0 or v_rpe > 10) then
+    return jsonb_build_object('ok', false, 'error', 'rpe_out_of_range', 'message', 'RPE 는 0~10 사이여야 합니다.');
+  end if;
+  if p_date > v_today + 1 then
+    return jsonb_build_object('ok', false, 'error', 'future_date', 'message', '미래 날짜에는 입력할 수 없습니다.');
   end if;
 
   -- 세션 period (iOS 가 payload.session.session_period 로 보냄)
@@ -81,7 +94,7 @@ begin
   );
 
   -- 기존 payload
-  select payload into v_existing
+  select payload, injury_reported into v_existing, v_old_injury
     from public.daily_inputs
    where player_id = v_player_id and date = p_date;
 
@@ -93,6 +106,14 @@ begin
         from jsonb_array_elements(v_rpe_sessions) s
        where (s->>'period') is distinct from v_period
     );
+  else
+    -- 시간대가 없는 입력(웹): 같은 종류의 세션을 다시 저장하면 교체 (두 배로 계산되는 것 방지)
+    v_rpe_sessions := (
+      select coalesce(jsonb_agg(s), '[]'::jsonb)
+        from jsonb_array_elements(v_rpe_sessions) s
+       where not (nullif(s->>'period', '') is null
+                  and (s->>'session_type') is not distinct from (v_new_sess->>'session_type'))
+    );
   end if;
   v_rpe_sessions := v_rpe_sessions || jsonb_build_array(v_new_sess);
 
@@ -102,22 +123,29 @@ begin
            || p_payload
            || jsonb_build_object('rpe_sessions', v_rpe_sessions);
 
+  -- 부상 신고는 그날 다른 입력으로 꺼지지 않는다. 선수가 통증 "없음" 을 직접 보낸 경우(pain_areas = [])만 해제.
+  v_injury := case
+    when p_payload->'pain_areas' = '[]'::jsonb then false
+    else coalesce(p_injury_reported, false) or coalesce(v_old_injury, false)
+  end;
+
   insert into public.daily_inputs (
     player_id, date, payload,
     injury_reported, nordic_imbalance_pct, is_test_day,
     whoop_day_strain_load, wellness_score
   ) values (
     v_player_id, p_date, v_merged,
-    p_injury_reported, p_nordic_imbalance_pct, p_is_test_day,
+    v_injury, p_nordic_imbalance_pct, p_is_test_day,
     p_whoop_day_strain_load, p_wellness_score
   )
   on conflict (player_id, date) do update set
     payload              = v_merged,
-    injury_reported      = excluded.injury_reported,
-    nordic_imbalance_pct = excluded.nordic_imbalance_pct,
-    is_test_day          = excluded.is_test_day,
-    whoop_day_strain_load= excluded.whoop_day_strain_load,
-    wellness_score       = excluded.wellness_score,
+    injury_reported      = v_injury,
+    -- 이번에 보내지 않은 값은 기존 값을 유지한다 (아침 웰니스 점수가 RPE 입력으로 지워지지 않게)
+    nordic_imbalance_pct = coalesce(excluded.nordic_imbalance_pct, public.daily_inputs.nordic_imbalance_pct),
+    is_test_day          = excluded.is_test_day or public.daily_inputs.is_test_day,
+    whoop_day_strain_load= coalesce(excluded.whoop_day_strain_load, public.daily_inputs.whoop_day_strain_load),
+    wellness_score       = coalesce(excluded.wellness_score, public.daily_inputs.wellness_score),
     submitted_at         = now();
 
   return jsonb_build_object(

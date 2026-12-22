@@ -30,10 +30,7 @@ begin
   -- team-level 데이터이므로 자기 선수 접근 권한만 있어도 팀 스케줄은 볼 수 있어야 함.
   select
     coalesce(auth.role() = 'service_role', false)
-    or exists(
-      select 1 from public.team_members
-      where user_id = auth.uid() and team_id = p_team_id
-    )
+    or public.is_approved_team_member(p_team_id)
   into v_can_read;
 
   if not v_can_read then
