@@ -37,6 +37,10 @@ declare
     'hrv_sdnn_ms', 'hrv_rmssd_ms', 'resting_hr_bpm', 'sleep_hours'
   ];
   v_skipped          text[] := '{}';
+  -- 앱 빌드 37 부터: HRV = 밤잠 중 평균. 옛 방식(마지막 측정 1개)으로 저장된 값은 한 번 교체한다.
+  v_sleep_basis      boolean := p_source = 'apple_health' and coalesce(p_data->>'hrv_basis', '') = 'sleep';
+  v_has_value        boolean := coalesce(p_data->>'hrv_sdnn_ms', p_data->>'hrv_rmssd_ms',
+                                         p_data->>'resting_hr_bpm', p_data->>'sleep_hours') is not null;
 begin
   -- 1) auth.uid() → player_id
   v_player_id := public.get_my_player_id();
@@ -62,6 +66,12 @@ begin
   from public.daily_inputs
   where player_id = v_player_id and date = p_date;
 
+  -- 측정값이 없는 날은 정리할 옛 값이 있을 때만 저장한다 (빈 기록을 새로 만들지 않음)
+  if v_sleep_basis and not v_has_value and (v_existing_payload->p_source) is null then
+    return jsonb_build_object('ok', true, 'player_id', v_player_id, 'date', p_date, 'source', p_source,
+                              'fields_received', '[]'::jsonb, 'fields_preserved_from_morning', '[]'::jsonb);
+  end if;
+
   if v_existing_payload is null then
     -- 새 row 생성 — payload 안에 source 블록만
     insert into public.daily_inputs (player_id, date, payload, injury_reported, is_test_day)
@@ -74,6 +84,9 @@ begin
     -- "아침 첫 sync wins" — HRV/RHR/sleep 은 당일 첫 값 보존.
     -- 다른 필드 (active_energy, workouts, recorded_at 등) 은 매 sync overwrite.
     v_existing_source := coalesce(v_existing_payload->p_source, '{}'::jsonb);
+    if v_sleep_basis and coalesce(v_existing_source->>'hrv_basis', '') <> 'sleep' then
+      v_existing_source := v_existing_source - v_locked_fields;
+    end if;
 
     -- base merge: existing || new (new 가 승리)
     v_new_source := v_existing_source || p_data;
