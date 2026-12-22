@@ -286,6 +286,12 @@ begin
     topbar_color     = coalesce(excluded.topbar_color, teams.topbar_color),
     theme            = coalesce(excluded.theme, teams.theme);
 
+  -- 관리자(kisuhw19)를 자동으로 team coach 로 등록 — 모든 RPC team_members 체크 자동 통과
+  insert into public.team_members (user_id, team_id, role)
+  select u.id, lower(trim(p_team_id)), 'coach'
+    from auth.users u where lower(u.email) = 'kisuhw19@gmail.com'
+  on conflict do nothing;
+
   return jsonb_build_object('ok', true, 'team_id', lower(trim(p_team_id)));
 exception
   when others then
