@@ -7391,7 +7391,7 @@
           if (typeof loadPendingPlayers === 'function') loadPendingPlayers();
           if (typeof loadSessionStatus === 'function') loadSessionStatus();
           if (typeof loadWellnessStatus === 'function') loadWellnessStatus();
-        } else if (name === 'gps') {
+        } else if (sectionTarget === 'gps') { // PHYSICAL > GPS 서브탭 포함
           const matchHidden  = document.getElementById('gpsMatch')?.hidden !== false;
           const periodHidden = document.getElementById('gpsPeriod')?.hidden !== false;
           const uploadHidden = document.getElementById('gpsUpload')?.hidden !== false;
@@ -7401,7 +7401,7 @@
           else if (!uploadHidden && typeof initGpsUpload === 'function') initGpsUpload();
           else if (!manageHidden && typeof initGpsManage === 'function') initGpsManage();
           else if (typeof loadGpsTrend === 'function') loadGpsTrend();
-        } else if (name === 'personal') {
+        } else if (sectionTarget === 'personal') { // PHYSICAL > PERSONAL DATA 서브탭 포함
           const testActive  = document.getElementById('personalTest')?.hidden === false;
           const extraActive = document.getElementById('personalExtra')?.hidden === false;
           if (testActive) {
@@ -7670,7 +7670,7 @@
   // 초기 섹션: URL hash → 없으면 home (team-overview)
   (function initSection() {
     const hash = (location.hash || '').replace('#', '');
-    const valid = ['schedule', 'gps', 'personal', 'team-overview', 'home', 'players'];
+    const valid = ['schedule', 'medical', 'physical', 'gps', 'personal', 'team-overview', 'home', 'players'];
     const hashNorm = hash === 'home' ? 'team-overview' : hash;
     const start = valid.includes(hashNorm) ? hashNorm : 'team-overview';
     switchSection(start);
