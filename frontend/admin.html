@@ -679,7 +679,8 @@ qs('ctAiThemeBtn').addEventListener('click', async () => {
 // 구단 생성 — team_id 공백·특수문자 → 하이픈 정규화
 qs('ctBtn').addEventListener('click', async () => {
   const teamId = qs('ctTeamId').value.trim().toLowerCase()
-    .replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+    .replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '')
+    .replace(/-+/g, '-').replace(/^-|-$/g, '');   // 연속 - 및 앞뒤 - 제거
   const teamName = qs('ctTeamName').value.trim();
   const brand = qs('ctBrandName').value.trim();
   const color = qs('ctColor').value;
