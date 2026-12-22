@@ -37,6 +37,7 @@ final class SyncService {
         guard let token = await SupabaseAuth.shared.validAccessToken() else {
             throw SyncError.notLoggedIn
         }
+        await TimezoneReporter.report()
         let reading = try await HealthKitService.shared.latestReading()
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "Asia/Seoul") ?? .current
@@ -77,6 +78,7 @@ final class SyncService {
         guard let token = await SupabaseAuth.shared.validAccessToken() else {
             throw SyncError.notLoggedIn
         }
+        await TimezoneReporter.report()
         let readings = try await HealthKitService.shared.readingsForDaysBack(days)
         // 기간 전체에 수면이 하나도 없으면 권한이 꺼졌을 수 있다. 이때는 서버의 옛 값을 정리하지 않는다.
         let hasSleep = readings.contains { $0.sleepHours != nil }
@@ -222,6 +224,36 @@ final class SyncService {
         } catch {
             throw SyncError.networkError(error.localizedDescription)
         }
+    }
+}
+
+/// 휴대폰 시간대를 서버에 알린다 (report_my_timezone). 위치 권한은 쓰지 않는다.
+/// 앱을 열 때와 백그라운드 동기화 때 호출. 실패해도 다른 기능에 영향을 주지 않는다.
+enum TimezoneReporter {
+    private static let key = "lastReportedTimezone"
+
+    static func report() async {
+        let zone = TimeZone.autoupdatingCurrent.identifier
+        guard let token = await SupabaseAuth.shared.validAccessToken(),
+              let url = URL(string: "\(Config.supabaseURL)/rest/v1/rpc/report_my_timezone") else { return }
+        // 같은 계정·같은 시간대는 하루 1번만 보낸다
+        let day = DateFormatter.yyyyMMddSeoul.string(from: Date())
+        let account = await SupabaseAuth.shared.session?.email ?? ""
+        let mark = "\(account)|\(zone)|\(day)"
+        if UserDefaults.standard.string(forKey: key) == mark { return }
+
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 10
+        req.setValue(Config.anonKey, forHTTPHeaderField: "apikey")
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try? JSONSerialization.data(withJSONObject: ["p_timezone": zone])
+        guard let (data, resp) = try? await URLSession.shared.data(for: req),
+              (resp as? HTTPURLResponse)?.statusCode == 200,
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              json["ok"] as? Bool == true else { return }
+        UserDefaults.standard.set(mark, forKey: key)
     }
 }
 

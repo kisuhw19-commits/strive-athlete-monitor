@@ -139,7 +139,7 @@ struct PlayerScheduleCompactSection: View {
                 }
             } else {
                 ForEach(Array(day.sessions.enumerated()), id: \.offset) { _, s in
-                    sessionRow(s)
+                    sessionRow(s, date: day.date)
                 }
             }
 
@@ -172,14 +172,14 @@ struct PlayerScheduleCompactSection: View {
     }
 
     @ViewBuilder
-    private func sessionRow(_ s: SessionItem) -> some View {
+    private func sessionRow(_ s: SessionItem, date: String) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: s.kindIcon)
                 .foregroundStyle(s.kindColor)
                 .frame(width: 20)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    if let t = s.time, !t.isEmpty {
+                    if let t = s.timeLabel(on: date) {
                         Text(t).font(.caption).fontWeight(.bold)
                     }
                     if let title = s.title, !title.isEmpty {
@@ -437,7 +437,7 @@ struct PlayerScheduleView: View {
                 .padding(.vertical, 6)
             } else {
                 ForEach(Array(day.sessions.enumerated()), id: \.offset) { _, s in
-                    sessionRow(s)
+                    sessionRow(s, date: day.date)
                 }
             }
         }
@@ -447,14 +447,14 @@ struct PlayerScheduleView: View {
     }
 
     @ViewBuilder
-    private func sessionRow(_ s: SessionItem) -> some View {
+    private func sessionRow(_ s: SessionItem, date: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: s.kindIcon)
                 .foregroundStyle(s.kindColor)
                 .frame(width: 24)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    if let t = s.time, !t.isEmpty {
+                    if let t = s.timeLabel(on: date) {
                         Text(t).font(.subheadline).fontWeight(.bold)
                     }
                     if let title = s.title, !title.isEmpty {
@@ -651,6 +651,24 @@ struct SessionItem: Codable {
     let planned_rpe: Int?
     let description: String?
     let is_individual: Bool?
+    let timezone: String?        // 일정이 열리는 곳의 시간대. 없으면 표시하지 않음
+
+    /// 일정 장소와 휴대폰의 시간대가 다르면 두 시각을 함께 보여준다.
+    func timeLabel(on date: String, phone: TimeZone = .current) -> String? {
+        guard let time, !time.isEmpty else { return nil }
+        guard let timezone, let place = TimeZone(identifier: timezone) else { return time }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd HH:mm"
+        f.timeZone = place
+        guard let at = f.date(from: "\(date) \(time)"),
+              place.secondsFromGMT(for: at) != phone.secondsFromGMT(for: at) else { return time }
+        f.timeZone = phone
+        let local = f.string(from: at)              // 휴대폰 시간대의 날짜·시각
+        let sameDay = local.hasPrefix(date)
+        let shown = sameDay ? String(local.suffix(5)) : String(local.dropFirst(5)).replacingOccurrences(of: "-", with: "/")
+        return "\(time) 현지 (내 폰 \(shown))"
+    }
 
     var kindIcon: String {
         switch kind {
