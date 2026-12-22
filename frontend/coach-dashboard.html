@@ -7382,10 +7382,15 @@
     if (!tbody) return;
     tbody.innerHTML = '<tr><td colspan="9" class="gps-table-empty">불러오는 중…</td></tr>';
     try {
-      // 선수 관리 탭은 컨텍스트 무관 — 코치가 관리하는 모든 팀 선수 통합
-      const data = await liveRpc('get_team_players_full', { p_team_id: null });
+      // 현재 컨텍스트 팀의 선수만 노출 (team 선택 시) / personal_all 이면 전체 (null)
+      const ctx = window.STRIVE_CURRENT_CONTEXT;
+      const teamIdFilter = (ctx && ctx.kind === 'team' && ctx.teamId && ctx.teamId !== 'personal_all')
+        ? ctx.teamId
+        : null;
+      const data = await liveRpc('get_team_players_full', { p_team_id: teamIdFilter });
       PM_STATE.players = data.players || [];
-      sub.textContent = `전체 ${PM_STATE.players.length}명 · 대기 ${PM_STATE.players.filter((p) => p.pending).length} · 활성 ${PM_STATE.players.filter((p) => !p.pending && p.is_active !== false).length}`;
+      const scopeLabel = teamIdFilter ? `${teamIdFilter} 전용` : '전체 (개인 포함)';
+      sub.textContent = `${scopeLabel} · ${PM_STATE.players.length}명 · 대기 ${PM_STATE.players.filter((p) => p.pending).length} · 활성 ${PM_STATE.players.filter((p) => !p.pending && p.is_active !== false).length}`;
       renderPlayersManageTable();
     } catch (e) {
       tbody.innerHTML = `<tr><td colspan="9" class="gps-table-empty" style="color:var(--red-500);">${escapeHtml(e.message)}</td></tr>`;
