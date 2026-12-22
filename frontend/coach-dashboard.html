@@ -2474,6 +2474,8 @@
       background: rgba(148,163,184,0.14); color: #94A3B8; border-color: rgba(148,163,184,0.35);
     }
     .data-source-chip:empty { display: none; }
+    /* Live banner (파이프라인 상태 알림) 숨김 — 사용자 요청 */
+    #liveBanner { display: none !important; }
     .live-banner {
       background: rgba(251,191,36,0.1); color: var(--amber); border: 1px solid rgba(251,191,36,0.2); padding: 10px 14px; border-radius: 8px;
       margin: 14px 0; font-size: 13px; display: flex; align-items: center; gap: 8px;
@@ -8545,13 +8547,13 @@
     root.setProperty('--th-button-bg', buttonBg);
     root.setProperty('--th-button-on', colorMeta(buttonBg).onColor);
 
-    // page_bg 는 topbar_bg 에서 자동 derive (어둡게 -55%) — 사용자 요청
-    // 단, topbar_bg 가 기본값(#14161C) 이면 default 다크 유지
+    // page_bg 는 topbar_bg 에서 자동 derive (밝게/투명한 느낌 +35%) — 사용자 요청
+    // card_bg 는 page 와 topbar 사이 중간 톤 (+15%)
     const hasCustomTopbar = !!theme.topbar_bg && theme.topbar_bg.toLowerCase() !== '#14161c';
     if (hasCustomTopbar) {
-      root.setProperty('--bg-page', shadeColor(topbarBg, -55));
+      root.setProperty('--bg-page', shadeColor(topbarBg, 35));
       if (theme.card_bg) root.setProperty('--bg-card', theme.card_bg);
-      else root.setProperty('--bg-card', shadeColor(topbarBg, -25));
+      else root.setProperty('--bg-card', shadeColor(topbarBg, 15));
     } else {
       if (theme.page_bg) root.setProperty('--bg-page', theme.page_bg);
       if (theme.card_bg) root.setProperty('--bg-card', theme.card_bg);
