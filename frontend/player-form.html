@@ -557,8 +557,19 @@
 
   const PLAYERS = JSON.parse(document.getElementById('players-data').textContent);
   const QUEUE_KEY = 'strive_input_queue';
-  const TODAY = new Date().toISOString().slice(0, 10);
+  // 선수 휴대폰의 현지 날짜 (iPhone 앱과 같은 기준). UTC 로 자르면 한국 오전 9시 전 입력이 전날로 저장된다.
+  const localToday = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  let TODAY = localToday();
   document.getElementById('todayDate').textContent = TODAY;
+  // 앱을 켜 둔 채 날짜가 바뀐 뒤 다시 열면 새 날짜로 맞춘다
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || TODAY === localToday()) return;
+    TODAY = localToday();
+    document.getElementById('todayDate').textContent = TODAY;
+  });
 
   const SESSION_TYPES = [
     { value: 'field',      label: '⚽ 필드' },
