@@ -11,6 +11,11 @@ struct WellnessInput {
     var mood: Int?
     var weightKg: Double?
     var note: String?
+    var pain: Bool?            // nil = 답하지 않음
+    var painAreas: [String] = []
+    var painDetail: String?
+
+    static let painAreaOptions = ["허벅지 앞", "햄스트링", "사타구니", "엉덩이", "종아리", "무릎", "발목", "발", "허리", "어깨", "기타"]
 }
 
 final class WellnessService {
@@ -53,6 +58,13 @@ final class WellnessService {
         if let v = input.mood       { body["p_mood"] = v }
         if let v = input.weightKg   { body["p_weight_kg"] = v }
         if let n = input.note, !n.isEmpty { body["p_note"] = n }
+        if let pain = input.pain {
+            body["p_pain"] = pain
+            if pain {
+                body["p_pain_areas"] = input.painAreas
+                body["p_pain_detail"] = input.painDetail ?? ""
+            }
+        }
 
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (data, resp) = try await URLSession.shared.data(for: req)

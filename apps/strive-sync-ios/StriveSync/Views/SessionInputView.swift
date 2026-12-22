@@ -28,6 +28,9 @@ struct SessionInputView: View {
     @State private var wMood: Int = 0
     @State private var wWeight: String = ""
     @State private var wNote: String = ""
+    @State private var wPain: Bool? = nil      // nil = 미선택
+    @State private var wPainAreas: Set<String> = []
+    @State private var wPainDetail: String = ""
 
     @State private var isSubmitting = false
     @State private var submitResult: String?
@@ -87,6 +90,7 @@ struct SessionInputView: View {
                     if mode == .wellness {
                         wFatigue = 0; wSoreness = 0; wStress = 0; wMood = 0
                         wWeight = ""; wNote = ""
+                        wPain = nil; wPainAreas = []; wPainDetail = ""
                     } else {
                         rpe = 0; note = ""; period = nil
                     }
@@ -112,6 +116,7 @@ struct SessionInputView: View {
             }
             sectionCard(title: "피로도 (1 가벼움 → 10 매우 피곤)") { pills($wFatigue, color: .orange) }
             sectionCard(title: "근육통 (1 없음 → 10 심함)")         { pills($wSoreness, color: .red) }
+            painCard()
             sectionCard(title: "스트레스 (1 낮음 → 10 매우 높음)")   { pills($wStress, color: .purple) }
             sectionCard(title: "기분 (1 매우 나쁨 → 10 매우 좋음)")  { pills($wMood, color: .green) }
             sectionCard(title: "체중 (선택 · kg)") {
@@ -129,14 +134,78 @@ struct SessionInputView: View {
                     .background(RoundedRectangle(cornerRadius: 8).fill(Color(.systemGray6)))
             }
 
-            saveButton(label: "✓ 웰니스 저장", enabled: wFatigue > 0 || wSoreness > 0 || wStress > 0 || wMood > 0) {
+            saveButton(label: "✓ 웰니스 저장", enabled: painAnswered && (wFatigue > 0 || wSoreness > 0 || wStress > 0 || wMood > 0)) {
                 Task { await submitWellness() }
+            }
+            if !painAnswered {
+                Text(wPain == true ? "아픈 부위와 증상을 입력하면 저장할 수 있어요." : "통증 여부를 선택하면 저장할 수 있어요.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             if let r = submitResult, !showSuccess {
                 Text(r).font(.caption)
                     .foregroundStyle(r.hasPrefix("✓") ? .green : .red)
             }
         }
+    }
+
+    // 통증 — "있음"일 때만 부위와 증상 입력란이 열린다
+    private var painAnswered: Bool {
+        guard let pain = wPain else { return false }
+        return !pain || (!wPainAreas.isEmpty && !wPainDetail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    }
+
+    @ViewBuilder
+    private func painCard() -> some View {
+        sectionCard(title: "지금 통증이 있나요?") {
+            HStack(spacing: 10) {
+                painChoice("없음", value: false, color: .green)
+                painChoice("있음", value: true, color: .red)
+            }
+            if wPain == true {
+                Text("어느 부위가 아픈가요? (여러 개 선택 가능)")
+                    .font(.subheadline).fontWeight(.semibold)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 8)], spacing: 8) {
+                    ForEach(WellnessInput.painAreaOptions, id: \.self) { area in
+                        let on = wPainAreas.contains(area)
+                        Button {
+                            if on { wPainAreas.remove(area) } else { wPainAreas.insert(area) }
+                        } label: {
+                            Text(area)
+                                .font(.subheadline).fontWeight(.semibold)
+                                .foregroundStyle(on ? .white : .primary)
+                                .frame(maxWidth: .infinity, minHeight: 40)
+                                .background(RoundedRectangle(cornerRadius: 10).fill(on ? Color.red : Color(.systemGray5)))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(on ? .isSelected : [])
+                    }
+                }
+                Text("어떻게 아픈가요?")
+                    .font(.subheadline).fontWeight(.semibold)
+                TextField("", text: $wPainDetail,
+                    prompt: Text("예: 오른쪽, 빠르게 뛸 때 당겨요").foregroundStyle(.secondary.opacity(0.6)),
+                    axis: .vertical)
+                    .lineLimit(2...5)
+                    .padding(10)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(Color(.systemGray6)))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func painChoice(_ label: String, value: Bool, color: Color) -> some View {
+        let on = wPain == value
+        Button {
+            withAnimation { wPain = value }
+        } label: {
+            Text(label)
+                .font(.headline)
+                .foregroundStyle(on ? .white : .primary)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .background(RoundedRectangle(cornerRadius: 10).fill(on ? color : Color(.systemGray5)))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     @ViewBuilder
@@ -193,6 +262,11 @@ struct SessionInputView: View {
         if wMood > 0     { input.mood     = wMood }
         if let w = Double(wWeight), w > 20 { input.weightKg = w }
         if !wNote.isEmpty { input.note = wNote }
+        input.pain = wPain
+        if wPain == true {
+            input.painAreas = WellnessInput.painAreaOptions.filter { wPainAreas.contains($0) }
+            input.painDetail = wPainDetail.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
         do {
             let resp = try await WellnessService.shared.submit(input)
             if resp.ok {
