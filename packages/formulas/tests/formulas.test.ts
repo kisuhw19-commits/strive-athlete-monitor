@@ -747,6 +747,13 @@ describe("HRV ln-RMSSD baseline/SWC/readiness (§5.5 D-03)", () => {
     expect(r.triggered_day_window).toHaveLength(5);
   });
 
+  it("persistence_days 가 undefined 여도 기본 3일로 검사 — HRV 기록이 없으면 경고 없음", () => {
+    const r = computeHrvWithPersistence(new Array(28).fill(null), { persistence_days: undefined });
+    expect(r.persistence_days_checked).toBe(3);
+    expect(r.persistent_flag_triggered).toBe(false);
+    expect(r.flags.some((f) => f.type === "hrv_low")).toBe(false);
+  });
+
   it("persistent flag triggered — 최근 3일 모두 flag", () => {
     // length 40: indices 0..35 = [40,50] 교대 → 각 시점의 baseline 안정
     // indices 36..39 = 25 → 최근 4일 flag triggered (여유)

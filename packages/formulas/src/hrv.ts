@@ -125,6 +125,8 @@ export function computeHrvWithPersistence(
   options: HrvOptions = {},
 ): HrvWithPersistenceResult {
   const opts = { ...DEFAULT_OPTIONS, ...options };
+  // 호출 측이 persistence_days: undefined 를 넘기면 기본값이 덮여, 검사할 날이 0일 = "모두 충족" 으로 잘못 판정된다.
+  opts.persistence_days = Math.max(1, options.persistence_days ?? DEFAULT_OPTIONS.persistence_days);
   const today = computeHrvDaily(rmssd_history, options);
 
   // 지속일 체크: 지난 persistence_days 각 시점의 daily flag 를 재계산
