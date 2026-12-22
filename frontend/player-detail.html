@@ -98,6 +98,8 @@
   .well-row .bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,0.07); overflow: hidden; }
   .well-row .bar i { display: block; height: 100%; border-radius: 4px; background: var(--blue); }
   .well-row .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .gps-legend { display: flex; gap: 14px; font-size: 12px; color: var(--sub); margin-bottom: 10px; }
+  .gps-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; }
   .cond-note { font-size: 13px; color: var(--sub); margin-top: 10px; line-height: 1.6; overflow-wrap: anywhere; }
   .cond-table-wrap { overflow-x: auto; }
   .cond-table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
@@ -164,6 +166,19 @@
       <div id="condBody"><div class="placeholder">불러오는 중...</div></div>
     </div>
 
+    <!-- 개인 GPS -->
+    <div class="card" id="gpsCard">
+      <div class="cond-head">
+        <h2>📊 개인 GPS 데이터</h2>
+        <div class="cond-days" id="gpsDays" role="group" aria-label="GPS 조회 기간">
+          <button type="button" data-days="14" aria-pressed="false">14일</button>
+          <button type="button" data-days="30" aria-pressed="true">30일</button>
+          <button type="button" data-days="90" aria-pressed="false">90일</button>
+        </div>
+      </div>
+      <div id="gpsBody"><div class="placeholder">불러오는 중...</div></div>
+    </div>
+
     <!-- 일정 placeholder -->
     <div class="card">
       <h2>📅 개인 일정</h2>
@@ -171,16 +186,6 @@
         <div class="icon">📅</div>
         해당 선수의 훈련 계획 · 경기 · 개별 일정<br/>
         <span class="status">⏳ Phase 2 — SCHEDULE 로직 이식 예정</span>
-      </div>
-    </div>
-
-    <!-- GPS placeholder -->
-    <div class="card">
-      <h2>📊 개인 GPS 데이터</h2>
-      <div class="placeholder">
-        <div class="icon">📊</div>
-        이동거리 · 고강도 거리 · 스프린트 · 가감속 트렌드<br/>
-        <span class="status">⏳ Phase 2 — GPS DATA 로직 이식 예정</span>
       </div>
     </div>
 
@@ -240,6 +245,8 @@ const COND_METRICS = [
 
 const HRV_SOURCE_LABEL = { whoop: 'WHOOP', apple_health: 'Apple', samsung_health: 'Samsung' };
 
+const fmtNum = (v, dec) => Number(v).toLocaleString('ko-KR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+
 // 웰니스 저장 형식 3종을 "10점 만점, 높을수록 좋음" 으로 통일.
 //   구글 시트  : fatigue 등 1~10, 이미 높을수록 좋음, total /50
 //   선수 앱    : *_1_10, 피로·근육통·스트레스는 높을수록 나쁨 → 11-값. total 은 수면 입력 시 /50, 없으면 /40
@@ -276,6 +283,7 @@ async function loadCondition() {
     ]);
     const trendErr = trend.error?.message || (trend.data?.ok === false ? (trend.data.message || trend.data.error) : null);
     if (trendErr && daily.error) throw new Error(trendErr);
+    GPS.error = trendErr;
     COND.partial = trendErr ? 'HRV · 심박 · 수면 · RPE' : daily.error ? '웰니스 · 체중' : null;
     if (COND.partial) console.warn('[condition] partial', trendErr || daily.error);
 
@@ -285,6 +293,9 @@ async function loadCondition() {
       Object.assign(row(s.date), {
         hrv: toNum(s.hrv_ms), hrvSource: s.hrv_source || null, rhr: toNum(s.rhr_bpm), sleep: toNum(s.sleep_hours), rpe: toNum(s.rpe),
         recovery: toNum(s.recovery_score), injury: s.injury_reported === true,
+        td: toNum(s.td_m), hsr: toNum(s.hsr_m), sprint: toNum(s.sprint_m), maxv: toNum(s.max_v_kph),
+        acc: toNum(s.acc_count), dec: toNum(s.dec_count), sessions: Array.isArray(s.gps_sessions) ? s.gps_sessions : [],
+        isMatch: (Array.isArray(s.gps_sessions) ? s.gps_sessions : []).some((x) => x?.session_type === 'match'),
       });
     }
     for (const d of (daily.error ? [] : daily.data || [])) {
@@ -301,9 +312,12 @@ async function loadCondition() {
     COND.hrvSource = recentWhoop ? 'whoop' : hrvRows[hrvRows.length - 1]?.hrvSource ?? null;
     for (const r of hrvRows) if (r.hrvSource !== COND.hrvSource) r.hrv = null;
     renderCondition();
+    renderGps();
   } catch (e) {
     body.innerHTML = `<div class="error">❌ 컨디션 데이터를 불러오지 못했습니다 — ${esc(e.message)}<br/><br/><button type="button" class="back-btn" id="condRetry">다시 시도</button></div>`;
     document.getElementById('condRetry').addEventListener('click', loadCondition);
+    GPS.error = e.message;
+    renderGps();
   }
 }
 
@@ -325,18 +339,18 @@ function judge(m, pts) {
   return { text, cls: bad >= 1.5 ? 'st-bad' : bad >= 1 ? 'st-warn' : 'st-ok', tag: bad >= 1.5 ? '⚠ 나쁨' : bad >= 1 ? '▲ 주의' : '● 양호' };
 }
 
-function condChart(m, from) {
+function condChart(m, from, days = COND.days) {
   const W = 300, H = 104, L = 4, R = 34, T = 12, B = 18;
-  const pts = COND.rows.filter((r) => r[m.key] != null && r.date >= from).map((r) => ({ d: r.date, v: r[m.key], i: dayGap(from, r.date) }));
+  const pts = COND.rows.filter((r) => r[m.key] != null && r.date >= from).map((r) => ({ d: r.date, v: r[m.key], i: dayGap(from, r.date), match: r.isMatch }));
   if (!pts.length) return `<div class="placeholder" style="padding:34px 0;">이 기간 기록 없음</div>`;
   let lo = Math.min(...pts.map((p) => p.v)), hi = Math.max(...pts.map((p) => p.v));
-  if (m.bar) { lo = 0; hi = 10; } else if (hi - lo < 10 ** -m.dec * 2) { lo -= 1; hi += 1; }
-  const step = (W - L - R) / COND.days;
+  if (m.bar) { lo = 0; hi = m.key === 'rpe' ? 10 : Math.max(hi, 1); } else if (hi - lo < 10 ** -m.dec * 2) { lo -= 1; hi += 1; }
+  const step = (W - L - R) / days;
   const x = (i) => L + step * (i + 0.5), y = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
   const out = [hi, lo].map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,0.09)"/><text x="${W - R + 5}" y="${y(v) + 3.5}">${v.toFixed(m.bar ? 0 : m.dec)}</text>`);
   if (m.bar) {
     const w = Math.max(1.5, Math.min(12, step - 2));
-    for (const p of pts) { const h = Math.max(1, y(0) - y(p.v)); out.push(`<rect x="${x(p.i) - w / 2}" y="${y(0) - h}" width="${w}" height="${h}" rx="${Math.min(2, w / 2)}" fill="#6E95FF"/>`); }
+    for (const p of pts) { const h = Math.max(1, y(0) - y(p.v)); out.push(`<rect x="${x(p.i) - w / 2}" y="${y(0) - h}" width="${w}" height="${h}" rx="${Math.min(2, w / 2)}" fill="${m.gps && p.match ? '#C6F432' : '#6E95FF'}"/>`); }
   } else {
     // 3일 넘게 비면 선을 끊어 "기록 없음" 을 드러냄
     const path = pts.map((p, k) => `${k && p.i - pts[k - 1].i <= 3 ? 'L' : 'M'}${x(p.i).toFixed(1)},${y(p.v).toFixed(1)}`).join('');
@@ -344,12 +358,12 @@ function condChart(m, from) {
     pts.forEach((p, k) => {
       const last = k === pts.length - 1;
       const alone = (!k || p.i - pts[k - 1].i > 3) && (last || pts[k + 1].i - p.i > 3);
-      if (last || alone || COND.days <= 30) out.push(`<circle cx="${x(p.i)}" cy="${y(p.v)}" r="${last ? 4 : 2.2}" fill="#6E95FF"/>`);
+      if (last || alone || days <= 30) out.push(`<circle cx="${x(p.i)}" cy="${y(p.v)}" r="${last ? 4 : 2.2}" fill="${m.gps && p.match ? '#C6F432' : '#6E95FF'}"/>`);
     });
   }
   out.push(`<text x="${L}" y="${H - 4}">${md(from)}</text><text x="${W - R}" y="${H - 4}" text-anchor="end">오늘</text>`);
   out.push(`<line class="hair" y1="${T}" y2="${H - B}" stroke="rgba(255,255,255,0.45)" visibility="hidden"/>`);
-  return `<div class="cond-plot" data-key="${m.key}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${m.label} 최근 ${COND.days}일 추세">${out.join('')}</svg><div class="cond-tip" hidden></div></div>`;
+  return `<div class="cond-plot" data-key="${m.key}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${m.label} 최근 ${days}일 추세">${out.join('')}</svg><div class="cond-tip" hidden></div></div>`;
 }
 
 function renderCondition() {
@@ -395,19 +409,105 @@ function renderCondition() {
   body.querySelectorAll('.cond-plot').forEach((el) => bindTip(el, from));
 }
 
-function bindTip(el, from) {
-  const m = COND_METRICS.find((x) => x.key === el.dataset.key);
+// ───── 개인 GPS ─────
+const GPS = { days: 30, error: null };
+const GPS_METRICS = [
+  { key: 'td',     label: '총거리',    unit: 'm',    dec: 0, bar: true, gps: true, src: 'total_distance_m' },
+  { key: 'hsr',    label: '고속 주행', unit: 'm',    dec: 0, bar: true, gps: true, src: 'hsr_distance_m' },
+  { key: 'sprint', label: '스프린트',  unit: 'm',    dec: 0, bar: true, gps: true, src: 'sprint_distance_m' },
+  { key: 'maxv',   label: '최고 속도', unit: 'km/h', dec: 1, gps: true },
+  { key: 'acc',    label: '가속',      unit: '회',   dec: 0, bar: true, gps: true, src: 'accel_b3_efforts' },
+  { key: 'dec',    label: '감속',      unit: '회',   dec: 0, bar: true, gps: true, src: 'decel_b3_efforts' },
+];
+const GPS_TYPE = { training: '훈련', match: '경기', return_training: '복귀훈련', other: '기타' };
+const GPS_PERIOD = { morning: '오전', afternoon: '오후', evening: '저녁' };
+const MATCH_MIN = 60;
+
+// 경기 기준값 — 60분 이상 뛴 경기의 평균 (짧은 교체 출전이 기준을 낮추지 않게). 경기 세션 값만 쓰고 같은 날 훈련은 제외
+function matchReference() {
+  const matches = COND.rows.flatMap((r) => (r.sessions || []).filter((s) => s?.session_type === 'match' && (toNum(s.duration_min) ?? MATCH_MIN) >= MATCH_MIN));
+  const ref = {};
+  for (const m of GPS_METRICS) {
+    if (!m.src) continue;
+    const v = matches.map((s) => toNum(s[m.src])).filter((x) => x != null);
+    if (v.length) ref[m.key] = v.reduce((a, b) => a + b, 0) / v.length;
+  }
+  return { ref, count: matches.length };
+}
+
+function renderGps() {
+  const body = document.getElementById('gpsBody');
+  if (GPS.error) {
+    body.innerHTML = `<div class="error">❌ GPS 데이터를 불러오지 못했습니다 — ${esc(GPS.error)}</div>`;
+    return;
+  }
+  const rows = COND.rows.filter((r) => GPS_METRICS.some((m) => r[m.key] != null));
+  if (!rows.length) {
+    body.innerHTML = `<div class="placeholder"><div class="icon">📊</div>최근 90일 GPS 기록이 없습니다.<br/>코치가 대시보드에서 CSV를 올리거나, 선수가 앱에서 직접 올리면 표시됩니다.</div>`;
+    return;
+  }
+  const from = addDays(COND.today, -(GPS.days - 1));
+  const { ref, count } = matchReference();
+  const pct = (m, v) => (v != null && ref[m.key] > 0 ? Math.round((v / ref[m.key]) * 100) : null);
+  const ago = (d) => { const g = dayGap(d, COND.today); return g <= 0 ? '오늘' : g === 1 ? '어제' : `${g}일 전`; };
+  const used = GPS_METRICS.filter((m) => rows.some((r) => r[m.key] != null));
+
+  const tiles = used.map((m) => {
+    const pts = rows.filter((r) => r[m.key] != null), last = pts[pts.length - 1], v = last[m.key];
+    let cmp;
+    if (m.key === 'maxv') {
+      const best = Math.max(...pts.map((r) => r.maxv));
+      cmp = best > 0 ? `90일 최고(${best.toFixed(1)})의 <b>${Math.round((v / best) * 100)}%</b>` : '';
+    } else {
+      const p = pct(m, v);
+      cmp = p == null ? '경기 기록이 있으면 경기 대비 %를 표시' : `경기 평균(${fmtNum(ref[m.key], 0)})의 <b>${p}%</b>`;
+    }
+    return `<div class="cond-tile">
+      <div class="top"><span>${m.label}</span><span class="when">${md(last.date)}${last.isMatch ? ' 경기' : ''} · ${ago(last.date)}</span></div>
+      <div class="val">${fmtNum(v, m.dec)}<small>${m.unit}</small></div>
+      <div class="cmp">${cmp}</div>
+      ${condChart(m, from, GPS.days)}
+    </div>`;
+  }).join('');
+
+  const inRange = rows.filter((r) => r.date >= from).reverse();
+  const minutes = (r) => { const d = r.sessions.map((s) => toNum(s?.duration_min)).filter((x) => x != null); return d.length ? d.reduce((a, b) => a + b, 0) : null; };
+  const kinds = (r) => r.sessions.map((s) => [GPS_PERIOD[s?.period], GPS_TYPE[s?.session_type] || '세션'].filter(Boolean).join(' ')).join(', ') || '—';
+  const cell = (m, r) => {
+    if (r[m.key] == null) return '—';
+    const p = m.key === 'maxv' ? null : pct(m, r[m.key]);
+    return fmtNum(r[m.key], m.dec) + (p == null ? '' : ` <span style="color:var(--mute)">${p}%</span>`);
+  };
+  const table = `<details class="cond-det"><summary>날짜별 GPS 기록 보기 (${inRange.length}일)</summary><div class="cond-table-wrap"><table class="cond-table">
+    <thead><tr><th>날짜</th><th>구분</th><th>시간 (분)</th>${used.map((m) => `<th>${m.label} (${m.unit})</th>`).join('')}</tr></thead>
+    <tbody>${inRange.map((r) => { const t = minutes(r); return `<tr><td>${md(r.date)}</td><td>${esc(kinds(r))}</td><td>${t == null ? '—' : Math.round(t)}</td>${used.map((m) => `<td>${cell(m, r)}</td>`).join('')}</tr>`; }).join('')}</tbody></table></div></details>`;
+
+  body.innerHTML = `<div class="gps-legend"><span><i style="background:#6E95FF"></i>훈련</span><span><i style="background:#C6F432"></i>경기</span></div>
+    <div class="cond-grid">${tiles}</div>${table}
+    <p class="cond-foot">${count ? `경기 평균 = 최근 90일 중 ${MATCH_MIN}분 이상 뛴 경기 ${count}회의 평균입니다.${count < 3 ? ' 경기 수가 적어 참고만 해주세요.' : ''}` : `최근 90일에 ${MATCH_MIN}분 이상 뛴 경기 기록이 없어 경기 대비 %를 계산하지 않았습니다. GPS를 올릴 때 구분을 '경기'로 선택해야 집계됩니다.`} 하루에 여러 번 뛰면 합산합니다. 고속 주행·스프린트 속도 기준은 GPS 장비 설정을 따릅니다.</p>`;
+  body.querySelectorAll('.cond-plot').forEach((el) => bindTip(el, from, GPS.days));
+}
+
+document.getElementById('gpsDays').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  GPS.days = Number(b.dataset.days);
+  document.querySelectorAll('#gpsDays button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  if (COND.rows.length || GPS.error) renderGps();
+});
+
+function bindTip(el, from, days = COND.days) {
+  const m = [...COND_METRICS, ...GPS_METRICS].find((x) => x.key === el.dataset.key);
   const pts = COND.rows.filter((r) => r[m.key] != null && r.date >= from).map((r) => ({ d: r.date, v: r[m.key], i: dayGap(from, r.date) }));
   const tip = el.querySelector('.cond-tip'), hair = el.querySelector('.hair');
   const hide = () => { tip.hidden = true; hair.setAttribute('visibility', 'hidden'); };
   const show = (e) => {
     const box = el.getBoundingClientRect();
-    const step = (300 - 4 - 34) / COND.days;
+    const step = (300 - 4 - 34) / days;
     const i = ((e.clientX - box.left) / box.width * 300 - 4) / step - 0.5;
     const p = pts.reduce((a, b) => (Math.abs(b.i - i) < Math.abs(a.i - i) ? b : a));
     const px = 4 + step * (p.i + 0.5);
     hair.setAttribute('x1', px); hair.setAttribute('x2', px); hair.setAttribute('visibility', 'visible');
-    tip.textContent = `${md(p.d)}  ${p.v.toFixed(m.dec)}${m.unit}`;
+    tip.textContent = `${md(p.d)}  ${fmtNum(p.v, m.dec)}${m.unit}`;
     tip.hidden = false;
     tip.style.left = `${Math.max(45, Math.min(box.width - 45, px / 300 * box.width))}px`;
   };

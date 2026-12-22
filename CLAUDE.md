@@ -36,7 +36,7 @@
 - `admin.html`: 구단·코치 관리
 - `player-form.html`: 선수 입력 PWA
 - `join.html` / `coach-join.html` / `coach-approve.html`: 가입·승인
-- `player-detail.html`: 선수 상세 (`?team=&player=`). 프로필·컨디션 동작, 일정·GPS·AI는 자리만 있음
+- `player-detail.html`: 선수 상세 (`?team=&player=`). 프로필·컨디션·GPS 동작(GPS는 60분 이상 뛴 경기 평균 대비 %), 일정·AI는 자리만 있음
 - `ai-lab.html`: AI 실험 화면
 
 ### coach-dashboard.html 읽는 법
