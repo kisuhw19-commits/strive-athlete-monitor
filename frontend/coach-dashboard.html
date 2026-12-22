@@ -2476,6 +2476,11 @@
     .data-source-chip:empty { display: none; }
     /* Live banner (파이프라인 상태 알림) 숨김 — 사용자 요청 */
     #liveBanner { display: none !important; }
+    /* 전체 page 배경 — body + app wrapper + main 모두 --bg-page 로 통일 */
+    html, body, .app, main, .main, #main-content {
+      background: var(--bg-page) !important;
+      background-image: none !important;
+    }
     .live-banner {
       background: rgba(251,191,36,0.1); color: var(--amber); border: 1px solid rgba(251,191,36,0.2); padding: 10px 14px; border-radius: 8px;
       margin: 14px 0; font-size: 13px; display: flex; align-items: center; gap: 8px;
