@@ -7965,7 +7965,7 @@
       return sev === 'danger' || sev === 'caution' || (p.active_flag_count || 0) > 0 || p.medical_consult;
     });
     if (alertedPlayers.length === 0) {
-      el.innerHTML = `<div class="ha-empty">✅ 컨디션 이상 선수 없음 — 모든 선수 정상 훈련 가능</div>`;
+      el.innerHTML = `<div class="ha-empty">자동 분석에서 표시된 선수가 없습니다. 기록이 없는 선수는 여기에 나오지 않으니, 오늘 상태는 위의 “아침 컨디션 확인”을 봐 주세요.</div>`;
       return;
     }
     const FLAG_LABELS_HOME = window.FLAG_LABELS || {};
