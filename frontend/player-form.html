@@ -595,6 +595,7 @@
       session_type: null,
       duration_min: null,
       pain_areas: [],
+      pain_none: false,
       wellness: { sleep_hours: null, mood: null, muscle_soreness: null, stress: null },
     };
   }
@@ -605,7 +606,7 @@
     for (const p of PLAYERS) {
       const opt = document.createElement('option');
       opt.value = p.player_id;
-      opt.textContent = `${p.player_id} (${p.tier})`;
+      opt.textContent = p.is_me ? p.display_name : `${p.player_id} (${p.tier})`;
       sel.appendChild(opt);
     }
     sel.addEventListener('change', (e) => selectPlayer(e.target.value));
@@ -626,6 +627,7 @@
 
   function renderPlayerMeta() {
     const meta = document.getElementById('playerMeta');
+    if (selectedPlayer.is_me) { meta.innerHTML = ''; return; }
     const wearable = selectedPlayer.wearable_source
       ? `<span class="wearable-pill">⌚ ${wearableBrand(selectedPlayer.wearable_source)}</span>`
       : '';
@@ -656,7 +658,8 @@
     if (tier !== 'T4') form.appendChild(buildSessionSection());
 
     // 3) Duration (T4만, 다른 Tier 는 WHOOP/GPS 자동 추정)
-    if (tier === 'T4') form.appendChild(buildDurationSection());
+    //    로그인한 실제 선수는 GPS 유무를 화면이 알 수 없어 선택 입력으로 보여준다
+    if (tier === 'T4' || selectedPlayer.is_me) form.appendChild(buildDurationSection());
 
     // 4) Wellness 4문항 (T3만)
     if (tier === 'T3') form.appendChild(buildWellnessSection());
@@ -724,7 +727,7 @@
     const sec = document.createElement('div');
     sec.className = 'section';
     sec.innerHTML = `
-      <div class="sec-head"><h3>훈련 시간</h3></div>
+      <div class="sec-head"><h3>훈련 시간</h3>${selectedPlayer.is_me ? '<span class="optional">선택</span>' : ''}</div>
       <div class="duration-row">
         <input type="number" id="durationInput" placeholder="예: 60" min="0" max="300" inputmode="numeric" />
         <span class="unit">분</span>
@@ -742,7 +745,7 @@
     const sec = document.createElement('div');
     sec.className = 'section';
     sec.innerHTML = `
-      <div class="sec-head"><h3>오늘의 몸 상태 (4문항)</h3></div>
+      <div class="sec-head"><h3>오늘의 몸 상태 (4문항)</h3>${selectedPlayer.is_me ? '<span class="optional">선택</span>' : ''}</div>
       <div class="wellness-item">
         <div class="q">① 어젯밤 몇 시간 주무셨나요?</div>
         <div class="sleep-row">
@@ -807,9 +810,11 @@
       chip.addEventListener('click', () => {
         if (area === '없음') {
           state.pain_areas = [];
+          state.pain_none = true;
           row.querySelectorAll('.chip').forEach((c) =>
             c.classList.toggle('selected', c.dataset.v === '없음'));
         } else {
+          state.pain_none = false;
           if (state.pain_areas.includes(area)) {
             state.pain_areas = state.pain_areas.filter((a) => a !== area);
           } else {
@@ -834,7 +839,7 @@
     if (tier !== 'T4') {
       if (state.session_type == null) return false;
     }
-    if (tier === 'T3') {
+    if (tier === 'T3' && !selectedPlayer.is_me) {
       const w = state.wellness;
       const filled = [w.sleep_hours, w.mood, w.muscle_soreness, w.stress]
         .filter((v) => v != null).length;
@@ -1195,8 +1200,18 @@
               console.warn('[player-form] approval status check failed (관련 함수 아직 없을 수 있음)', e);
             }
             if (!isPending) {
+              // 샘플 목록 대신 로그인한 선수만 사용한다
+              let myName = myId;
+              try {
+                const nr = await fetch(`${SUPABASE_URL}/rest/v1/players?select=display_name&id=eq.${encodeURIComponent(myId)}`, {
+                  headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${session.access_token}` },
+                });
+                const rows = await nr.json();
+                if (Array.isArray(rows) && rows[0]?.display_name) myName = rows[0].display_name;
+              } catch { /* 이름을 못 읽으면 ID 표시 */ }
+              PLAYERS.length = 0;
+              PLAYERS.push({ player_id: myId, display_name: myName, tier: 'T3', wearable_source: null, is_me: true });
               initPlayers();
-              selectPlayer(myId);
               const pSel = document.getElementById('playerSelect');
               if (pSel) {
                 pSel.disabled = true;

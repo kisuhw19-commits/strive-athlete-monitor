@@ -7694,6 +7694,10 @@
   })();
 
   // ───── HOME 주간 미니 뷰 ─────
+  // MD 기준 경기 고르기: 가장 가까운 경기. 단 MD+3 이후는 다가오는 경기(MD-4 이내)를 우선한다.
+  // 토-토 주기의 화요일이 MD+3 이 아니라 MD-4 로 나오게 하기 위함. SQL(gps-trend 등)과 같은 규칙.
+  function mdRank(off) { return off >= 3 ? off + 1.5 : off > 0 ? off + 0.1 : -off; }
+
   async function loadHomeWeekly() {
     const url = window.STRIVE_SUPABASE_URL;
     const key = window.STRIVE_SUPABASE_ANON_KEY;
@@ -7745,7 +7749,7 @@
       for (const d of (data.days || [])) {
         if ((d.matches || []).length === 0) continue;
         const off = isoDiff(iso, d.date);
-        if (nearestOffset == null || Math.abs(off) < Math.abs(nearestOffset)) nearestOffset = off;
+        if (nearestOffset == null || mdRank(off) < mdRank(nearestOffset)) nearestOffset = off;
       }
       if (nearestOffset != null && Math.abs(nearestOffset) <= 7) {
         const cls = nearestOffset === 0 ? 'md-day' : nearestOffset < 0 ? 'md-pre' : 'md-post';
@@ -13240,7 +13244,7 @@
         if ((d.matches || []).length === 0) continue;
         const target = d.date;
         const off = isoDiff(iso, target);
-        if (nearestOffset == null || Math.abs(off) < Math.abs(nearestOffset)) {
+        if (nearestOffset == null || mdRank(off) < mdRank(nearestOffset)) {
           nearestOffset = off; nearestMatch = target;
         }
       }
@@ -14281,7 +14285,11 @@
     document.getElementById('gupStep2Next').disabled = true;
     GUP_STATE.file = file;
     try {
-      const text = await file.text();
+      // UTF-8 이 아니면 한글 엑셀 저장 형식(EUC-KR)으로 다시 읽는다
+      const buf = await file.arrayBuffer();
+      let text;
+      try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+      catch { text = new TextDecoder('euc-kr').decode(buf); }
       const result = gupParseCsv(text);
       GUP_STATE.parseResult = result;
       renderGupParseCard(result, file.name);
@@ -14338,6 +14346,11 @@
         if (idx === undefined || idx >= cells.length) return null;
         const v = cells[idx].trim().replace(/,/g, '');
         if (v === '') return null;
+        // 시간이 01:35:20 형식이면 분으로 환산. 그 밖의 "숫자:숫자" 는 뜻이 불확실해 비워 둔다
+        if (v.includes(':')) {
+          const t = v.match(/^(\d+):(\d{1,2}):(\d{1,2})(?:\.\d+)?$/);
+          return t && k === 'duration_min' ? Math.round((+t[1] * 60 + +t[2] + +t[3] / 60) * 10) / 10 : null;
+        }
         const n = parseFloat(v);
         return Number.isFinite(n) ? n : null;
       };
@@ -14655,14 +14668,41 @@
     }
   }
 
+  // 같은 선수의 행 합산: 거리·횟수·시간은 더하고, 최고 속도는 최댓값, 분당 거리는 다시 계산
+  function gupMergeRows(rows) {
+    const byPid = new Map();
+    for (const { s, pid } of rows) {
+      const cur = byPid.get(pid);
+      if (!cur) { byPid.set(pid, { s, pid, rows: [s] }); continue; }
+      cur.rows.push(s);
+      const m = { ...cur.s };
+      for (const k of ['duration_min','player_load','total_distance_m','hsr_distance_m','sprint_distance_m',
+        'hsr_plus_sprint_m','accel_b3_efforts','decel_b3_efforts','rhie_bouts']) {
+        if (s[k] != null) m[k] = (m[k] ?? 0) + s[k];
+      }
+      if (s.max_velocity_kmh != null) m.max_velocity_kmh = Math.max(m.max_velocity_kmh ?? 0, s.max_velocity_kmh);
+      m.distance_per_min_m = m.duration_min > 0 && m.total_distance_m != null
+        ? Math.round(m.total_distance_m / m.duration_min * 100) / 100 : null;
+      cur.s = m;
+    }
+    return [...byPid.values()];
+  }
+
   // Step 3 → upload → Step 4
   async function gupUploadAll() {
     const jwt = window.STRIVE_USER_JWT;
     if (!jwt) { alert('로그인 필요'); return; }
     const sessions = GUP_STATE.parseResult.sessions;
-    const items = sessions
+    const rows = sessions
       .map((s) => ({ s, pid: GUP_STATE.mapping[s.id] }))
       .filter((x) => x.pid);
+    // 같은 선수에 여러 행이 연결되면(전반·후반 분리 파일) 하나로 합산해 저장한다. 따로 보내면 마지막 행만 남는다.
+    const items = gupMergeRows(rows);
+    const merged = items.filter((x) => x.rows.length > 1);
+    if (merged.length > 0 && !confirm(
+      `한 선수에 여러 행이 연결됐습니다 (${merged.length}명).\n` +
+      merged.slice(0, 5).map((x) => `• ${x.rows.map((r) => r.rawName).join(' + ')}`).join('\n') +
+      `\n\n전반·후반처럼 나뉜 기록이면 합산해서 저장합니다. 계속할까요?\n(다른 선수라면 취소하고 연결을 고쳐 주세요)`)) return;
     const total = items.length;
 
     const progressEl = document.getElementById('gupUploadProgress');
@@ -14713,7 +14753,7 @@
 
     // Phase A: 매칭된 선수 → submit_gps_session + raw 저장
     for (let i = 0; i < items.length; i++) {
-      const { s, pid } = items[i];
+      const { s, pid, rows: srcRows } = items[i];
       textEl.textContent = `${i + 1} / ${total} — ${s.rawName}`;
       fillEl.style.width = `${Math.round((i / total) * 100)}%`;
       const gps = buildGps(s);
@@ -14738,7 +14778,7 @@
         const j = await resp.json();
         if (j?.ok) {
           GUP_STATE.uploadResults[s.id] = { status: 'success' };
-          cachePairs.push({ csvName: s.rawName, playerId: pid });
+          srcRows.forEach((r) => cachePairs.push({ csvName: r.rawName, playerId: pid }));
           success++;
           await saveRaw(s, pid);
         } else {
@@ -14752,7 +14792,7 @@
     }
 
     // Phase B: 미매칭 (skip) CSV row 도 raw 로 보관 (재매칭 대상)
-    const matchedIds = new Set(items.map((it) => it.s.id));
+    const matchedIds = new Set(rows.map((it) => it.s.id));
     const allSessions = GUP_STATE.parseResult?.sessions || [];
     for (const s of allSessions) {
       if (matchedIds.has(s.id)) continue;
@@ -14769,7 +14809,7 @@
 
   // Step 4: 결과
   function renderGupResult(success, fail, total) {
-    const skipped = GUP_STATE.parseResult.sessions.length - total;
+    const skipped = GUP_STATE.parseResult.sessions.filter((s) => !GUP_STATE.mapping[s.id]).length;
     const headOk = fail === 0;
     const sessions = GUP_STATE.parseResult.sessions.filter((s) =>
       GUP_STATE.uploadResults[s.id]?.status === 'success'

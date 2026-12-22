@@ -583,10 +583,11 @@ const dowOf = (iso) => new Date(iso + 'T00:00:00Z').getUTCDay();
 const weekStart = (iso) => addDays(iso, -dowOf(iso));
 const hm = (v) => (v ? String(v).slice(0, 5) : null);
 
-// 가장 가까운 경기 기준 MD (앞뒤 7일). 팀 대시보드와 같은 규칙
+// 가장 가까운 경기 기준 MD (앞뒤 7일). 단 MD+3 이후는 다가오는 경기(MD-4 이내) 우선. 팀 대시보드와 같은 규칙
+const mdRank = (o) => (o >= 3 ? o + 1.5 : o > 0 ? o + 0.1 : -o);
 function mdLabel(iso, matchDates) {
   let off = null;
-  for (const d of matchDates) { const o = dayGap(d, iso); if (off == null || Math.abs(o) < Math.abs(off)) off = o; }
+  for (const d of matchDates) { const o = dayGap(d, iso); if (off == null || mdRank(o) < mdRank(off)) off = o; }
   if (off == null || Math.abs(off) > 7) return null;
   return off === 0 ? 'MD' : off < 0 ? `MD${off}` : `MD+${off}`;
 }

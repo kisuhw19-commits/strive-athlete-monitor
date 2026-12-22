@@ -2,7 +2,7 @@
 // 캐싱 전략: static precache + cache-first fallback.
 // 업데이트 시 CACHE_NAME 버전 올리면 활성화 때 자동으로 구 캐시 purge.
 
-const CACHE_NAME = "strive-player-v2";
+const CACHE_NAME = "strive-player-v3";
 const PRECACHE = [
   "./player-form.html",
   "./manifest.webmanifest",

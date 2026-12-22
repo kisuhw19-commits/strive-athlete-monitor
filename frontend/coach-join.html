@@ -98,7 +98,21 @@ qs('verifyBtn').addEventListener('click', async () => {
   if (!code) { showMsg(msg, '코드를 입력하세요', 'err'); return; }
   qs('verifyBtn').disabled = true;
   try {
-    // 코치 코드는 anon public lookup policy 로 team_invite_codes 직접 조회 (FK join 없이)
+    // 서버 함수로 코드 확인. 함수가 아직 없는 DB 에서는 아래 이전 방식으로 확인한다.
+    const rc = await sb.rpc('resolve_coach_code', { p_code: code });
+    if (!rc.error) {
+      const r = rc.data || {};
+      if (!r.ok) {
+        const m = { invalid_code: '코드를 찾을 수 없습니다', not_coach_code: '코치 코드가 아닙니다 (선수 코드는 앱에서 사용)',
+          expired_code: '만료된 코드', code_exhausted: '사용 횟수 초과' };
+        showMsg(msg, '❌ ' + (m[r.error] || '코드를 확인할 수 없습니다'), 'err'); return;
+      }
+      resolvedCode = r.code; resolvedTeamId = r.team_id;
+      qs('teamBadge').textContent = `✓ ${r.brand_name || r.team_name || r.team_id} 코치로 가입`;
+      qs('codeStep').style.display = 'none';
+      qs('signupStep').style.display = 'block';
+      return;
+    }
     const { data, error } = await sb.from('team_invite_codes')
       .select('code, team_id, role, is_active, max_uses, uses_count, expires_at')
       .eq('code', code).maybeSingle();
