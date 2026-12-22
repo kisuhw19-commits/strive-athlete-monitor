@@ -36,7 +36,7 @@
 - `admin.html`: 구단·코치 관리
 - `player-form.html`: 선수 입력 PWA
 - `join.html` / `coach-join.html` / `coach-approve.html`: 가입·승인
-- `player-detail.html`: 선수 상세 (`?team=&player=`). 프로필·컨디션·GPS 동작(GPS는 60분 이상 뛴 경기 평균 대비 %), 주간 일정(팀+개별+보강 처방, 읽기 전용) 동작. 일정 시각은 선수 활동 지역의 현지 시각이며 시간대는 `player_configs.config.timezone`(없으면 한국), AI는 자리만 있음
+- `player-detail.html`: 선수 상세 (`?team=&player=`). 프로필·컨디션·GPS 동작(GPS는 60분 이상 뛴 경기 평균 대비 %), 주간 일정(팀+개별+보강 처방, 읽기 전용) 동작. 일정 시각은 선수 활동 지역의 현지 시각이며 시간대는 `player_configs.config.timezone`(없으면 한국). 코치 화면의 일정 폼은 한국 시각으로 받아 저장할 때 현지 시각으로 바꾼다, AI는 자리만 있음
 - `ai-lab.html`: AI 실험 화면
 
 ### coach-dashboard.html 읽는 법

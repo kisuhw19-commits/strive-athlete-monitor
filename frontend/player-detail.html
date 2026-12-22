@@ -671,7 +671,7 @@ function renderSchedule({ from, to, today, matches, next, plans, workouts, worko
     <div class="sc-range">${md(from)} ~ ${md(to)}</div>
     <div class="sc-week">${days}</div>
     ${workoutError ? '<p class="cond-foot st-warn">⚠ 보강 처방을 불러오지 못해 빼고 표시합니다.</p>' : ''}
-    <p class="cond-foot">${count ? '' : '이 주에 등록된 일정이 없습니다. '}팀 일정과 이 선수의 개별 일정을 함께 보여줍니다. MD는 가장 가까운 경기 기준입니다. ${PLAYER_TZ === SEOUL ? '' : `날짜와 시각은 ${esc(tzName(PLAYER_TZ))} 현지 기준이니, 등록할 때도 현지 시각으로 넣어 주세요. `}등록·수정은 <a href="${esc(link)}" style="color:var(--volt)">TRAINING 탭</a>에서 하고, 대상을 이 선수로 고르면 개별 일정이 됩니다.</p>`;
+    <p class="cond-foot">${count ? '' : '이 주에 등록된 일정이 없습니다. '}팀 일정과 이 선수의 개별 일정을 함께 보여줍니다. MD는 가장 가까운 경기 기준입니다. ${PLAYER_TZ === SEOUL ? '' : `날짜와 시각은 ${esc(tzName(PLAYER_TZ))} 현지 기준입니다. 등록할 때 한국 시각으로 넣으면 현지 시각으로 바뀌어 저장됩니다. `}등록·수정은 <a href="${esc(link)}" style="color:var(--volt)">TRAINING 탭</a>에서 하고, 대상을 이 선수로 고르면 개별 일정이 됩니다.</p>`;
 }
 
 document.getElementById('schedNav').addEventListener('click', (e) => {

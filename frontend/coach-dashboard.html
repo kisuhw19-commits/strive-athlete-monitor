@@ -860,6 +860,7 @@
       color: var(--slate-600);
     }
     .se-type-btn.active { background: var(--blue-500); color: white; border-color: var(--blue-500); }
+    .se-tz-preview { font-size: 12px; margin-top: 6px; line-height: 1.5; color: var(--emerald); }
     .se-form .form-row-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
     /* ───── GPS DATA ───── */
@@ -3244,6 +3245,11 @@
                   <input type="number" name="planned_rpe" min="1" max="10" />
                 </div>
               </div>
+              <div class="form-row se-tz" hidden>
+                <label>입력한 시각 기준</label>
+                <select name="time_basis"></select>
+                <div class="se-tz-preview" role="status"></div>
+              </div>
               <div class="form-row">
                 <label>설명 (선택)</label>
                 <input type="text" name="description" placeholder="예: Pre-Gym Session · Aerobic with Ball" />
@@ -3260,6 +3266,12 @@
                 <label>날짜 *</label>
                 <input type="date" name="match_date" required />
               </div>
+              <div class="form-row">
+                <label>대상</label>
+                <select name="player_id">
+                  <option value="">팀 전체</option>
+                </select>
+              </div>
               <div class="form-row form-row-grid">
                 <div>
                   <label>상대 *</label>
@@ -3269,6 +3281,11 @@
                   <label>킥오프</label>
                   <input type="time" name="kickoff_time" />
                 </div>
+              </div>
+              <div class="form-row se-tz" hidden>
+                <label>입력한 시각 기준</label>
+                <select name="time_basis"></select>
+                <div class="se-tz-preview" role="status"></div>
               </div>
               <div class="form-row form-row-grid">
                 <div>
@@ -10918,7 +10935,8 @@
     const value = card.querySelector('.psum-value');
     const sub = card.querySelector('.psum-sub');
     const teamId = player?.team_id;
-    const todayIso = todayIsoKr();
+    try { await loadPlayerTimezones(); } catch (e) { console.warn('[next-match] 시간대', e); }
+    const todayIso = new Intl.DateTimeFormat('en-CA', { timeZone: tzOfPlayer(player?.player_id) }).format(new Date());
     value.textContent = '…';
     sub.textContent = '';
     card.dataset.pid = player?.player_id || '';
@@ -10946,7 +10964,7 @@
       const place = { home: '홈', away: '원정', neutral: '중립' }[m.home_away];
       value.textContent = left === 0 ? '오늘 (MD)' : `${left}일 뒤 (MD-${left})`;
       sub.textContent = [
-        `${m.match_date.slice(5)}${m.kickoff_time ? ' ' + m.kickoff_time.slice(0, 5) : ''}`,
+        `${m.match_date.slice(5)}${m.kickoff_time ? ' ' + schedTimeText(m.match_date, m.kickoff_time, player.player_id) : ''}`,
         `vs ${m.opponent}`, place, m.competition,
       ].filter(Boolean).join(' · ');
     } catch (e) {
@@ -13072,6 +13090,7 @@
         grid.innerHTML = `<div class="sched-empty" style="grid-column: 1 / -1;">${(data && data.message) || '조회 실패'}</div>`;
         return;
       }
+      await enrichSchedule(data);
       SCHED_STATE.data = data;
       renderScheduleGrid(data);
       renderSchedWeek();
@@ -13243,9 +13262,10 @@
       // 경기 — 상대 · 시간 · 장소만
       for (const m of (day.matches || [])) {
         const ha = m.home_away === 'home' ? '홈' : m.home_away === 'away' ? '원정' : '중립';
-        const kick = m.kickoff_time ? m.kickoff_time.slice(0,5) : '';
+        const kick = schedTimeText(day.date, m.kickoff_time, m.owner_player_id);
+        const matchOwner = m.owner_player_id ? `<span class="wk-item-owner personal">${escapeHtml(m.owner_name)}</span>` : teamOwnerHtml;
         items.push(`<div class="wk-item match" data-edit-match="${m.id}">
-          <div class="wk-item-head">⚽ 경기${kick ? ` · ${kick}` : ''} ${teamOwnerHtml}</div>
+          <div class="wk-item-head">⚽ 경기${kick ? ` · ${kick}` : ''} ${matchOwner}</div>
           <div class="wk-item-title">${escapeHtml(m.opponent)}</div>
           <div class="wk-item-sub">${ha}${m.venue ? ` · ${escapeHtml(m.venue)}` : ''}</div>
         </div>`);
@@ -13269,6 +13289,7 @@
         const ownerHtml = `<span class="wk-item-owner personal">${escapeHtml(p.player_name || p.player_id)}</span>`;
         items.push(`<div class="wk-item ${t}" data-edit-training="${p.id}">
           <div class="wk-item-head">${kr2} ${ownerHtml}</div>
+          ${p.session_time ? `<div class="wk-item-sub">${schedTimeText(day.date, p.session_time, p.player_id)}</div>` : ''}
           ${p.title ? `<div class="wk-item-sub">${escapeHtml(p.title)}</div>` : ''}
         </div>`);
       }
@@ -13302,10 +13323,110 @@
     return Math.round((a - b) / 86400000);
   }
 
+  // ───── 선수 시간대 (일정은 선수 활동 지역의 현지 시각으로 저장) ─────
+  // player_configs.config.timezone, 없으면 한국. player-detail.html 과 같은 규칙
+  const SEOUL_TZ = 'Asia/Seoul';
+  const TZ_NAMES = { 'Asia/Tokyo': '일본', 'Asia/Shanghai': '중국', 'Asia/Kuala_Lumpur': '말레이시아', 'Asia/Singapore': '싱가포르', 'Asia/Bangkok': '태국', 'Asia/Ho_Chi_Minh': '베트남', 'Asia/Jakarta': '인도네시아', 'Asia/Tashkent': '우즈베키스탄', 'Asia/Dubai': '아랍에미리트', 'Asia/Riyadh': '사우디아라비아', 'Asia/Qatar': '카타르', 'Europe/London': '영국', 'Europe/Lisbon': '포르투갈', 'Europe/Berlin': '독일', 'Europe/Madrid': '스페인', 'Europe/Paris': '프랑스', 'America/New_York': '미국 동부', 'America/Los_Angeles': '미국 서부', 'Australia/Sydney': '호주' };
+  let PLAYER_TZ_MAP = new Map();
+  async function loadPlayerTimezones() {
+    const rows = await pgrstRequest('GET', 'player_configs', '?select=player_id,timezone:config->>timezone&config->>timezone=not.is.null');
+    const m = new Map();
+    for (const r of rows || []) {
+      try { new Intl.DateTimeFormat('en', { timeZone: r.timezone }); m.set(r.player_id, r.timezone); } catch { /* 잘못된 값은 한국으로 본다 */ }
+    }
+    PLAYER_TZ_MAP = m;
+  }
+  const tzOfPlayer = (pid) => PLAYER_TZ_MAP.get(pid) || SEOUL_TZ;
+  function tzOffsetMs(tz, utc) {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' })
+      .formatToParts(new Date(utc)).map((x) => [x.type, Number(x.value)]));
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - Math.floor(utc / 60000) * 60000;
+  }
+  function convertZone(date, time, from, to) {
+    const wall = Date.parse(`${date}T${String(time || '').slice(0, 5)}:00Z`);
+    if (Number.isNaN(wall) || from === to) return { date, time };
+    let utc = wall - tzOffsetMs(from, wall);
+    utc = wall - tzOffsetMs(from, utc); // 서머타임 경계 보정
+    const s = new Date(utc + tzOffsetMs(to, utc)).toISOString();
+    return { date: s.slice(0, 10), time: s.slice(11, 16) };
+  }
+  // 목록 표시용: "21:00 현지 (한국 22:00)". 한국 선수·팀 일정은 시각만
+  function schedTimeText(date, time, pid) {
+    if (!time) return '';
+    const hm = String(time).slice(0, 5), tz = tzOfPlayer(pid);
+    const kr = convertZone(date, hm, tz, SEOUL_TZ);
+    if (kr.date === date && kr.time === hm) return hm;
+    return `${hm} 현지 (한국 ${kr.date === date ? '' : kr.date.slice(5).replace('-', '/') + ' '}${kr.time})`;
+  }
+  // get_month_schedule 이 돌려주지 않는 값(경기 대상 선수, 훈련 시작 시각)을 채운다. 실패해도 일정은 보여준다
+  async function enrichSchedule(data) {
+    try {
+      const q = (col) => `team_id=eq.${encodeURIComponent(data.team_id === 'personal_all' ? 'personal' : data.team_id)}&${col}=gte.${data.from_date}&${col}=lte.${data.to_date}`;
+      const [ms, ps] = await Promise.all([
+        pgrstRequest('GET', 'match_schedule', `?select=id,owner_player_id&${q('match_date')}`),
+        pgrstRequest('GET', 'training_plan', `?select=id,session_time&${q('plan_date')}`),
+        loadPlayerTimezones(),
+      ]);
+      const owner = new Map(ms.map((x) => [x.id, x.owner_player_id])), time = new Map(ps.map((x) => [x.id, x.session_time]));
+      const names = new Map((window.STRIVE_COACH_CONTEXTS || []).flatMap((c) => c.players || []).map((p) => [p.player_id, p.display_name]));
+      for (const d of data.days || []) {
+        for (const m of d.matches || []) { m.owner_player_id = owner.get(m.id) || null; m.owner_name = names.get(m.owner_player_id) || m.owner_player_id; }
+        for (const p of d.plans || []) p.session_time = time.get(p.id) || null;
+      }
+    } catch (e) { console.warn('[schedule] 대상 선수·시각 조회 실패', e); }
+  }
+
+  // 입력 폼: 한국 시각(기본) 또는 현지 시각으로 받고, 저장할 때 현지 시각으로 바꾼다
+  const SE_TZ_FIELDS = { schedTrainingForm: ['plan_date', 'session_time'], schedMatchForm: ['match_date', 'kickoff_time'] };
+  const seBasis = (f) => (f.querySelector('.se-tz').hidden ? tzOfPlayer(sePlayer(f)) : f.time_basis.value);
+  const sePlayer = (f) => (f.player_id.value === '__all' ? null : f.player_id.value || null);
+  function seLocalTime(f) {
+    const [df, tf] = SE_TZ_FIELDS[f.id];
+    if (!f[tf].value) return { date: f[df].value, time: null };
+    return convertZone(f[df].value, f[tf].value, seBasis(f), tzOfPlayer(sePlayer(f)));
+  }
+  function seRefreshTz(f, resetBasis) {
+    const box = f.querySelector('.se-tz'), pid = sePlayer(f), tz = tzOfPlayer(pid);
+    box.hidden = tz === SEOUL_TZ;
+    if (box.hidden) return;
+    const name = TZ_NAMES[tz] || tz;
+    if (resetBasis || f.time_basis.dataset.tz !== tz) {
+      f.time_basis.innerHTML = `<option value="${SEOUL_TZ}">한국 시각</option><option value="${escapeHtml(tz)}">${escapeHtml(name)} 현지 시각</option>`;
+      f.time_basis.dataset.tz = tz; f.time_basis.dataset.prev = SEOUL_TZ;
+    }
+    const [, tf] = SE_TZ_FIELDS[f.id], loc = seLocalTime(f);
+    const who = f.player_id.selectedOptions[0]?.textContent || '선수';
+    f.querySelector('.se-tz-preview').textContent = f[tf].value && loc.date
+      ? `→ ${who} 선수 앱에는 ${loc.date.slice(5).replace('-', '/')} ${loc.time} (${name} 시각)으로 보입니다.`
+      : '시각을 넣으면 선수 앱에 보일 현지 시각을 알려드립니다.';
+  }
+  for (const id of Object.keys(SE_TZ_FIELDS)) {
+    const f = document.getElementById(id);
+    f.addEventListener('input', () => seRefreshTz(f));
+    f.time_basis.addEventListener('change', () => {
+      const [df, tf] = SE_TZ_FIELDS[id], c = convertZone(f[df].value, f[tf].value, f.time_basis.dataset.prev, f.time_basis.value);
+      if (f[tf].value) { f[df].value = c.date; f[tf].value = c.time; }
+      f.time_basis.dataset.prev = f.time_basis.value;
+      seRefreshTz(f);
+    });
+  }
+
   // ───── SCHEDULE 입력 모달 ─────
   const SE_STATE = { kind: 'training', editingId: null };
 
-  function openSchedEditModal({ date, kind = 'training', editingId = null, trainingItem = null, matchItem = null }) {
+  async function openSchedEditModal({ date, kind = 'training', editingId = null, trainingItem = null, matchItem = null }) {
+    // 목록 데이터에는 빠진 값이 있어, 수정할 때는 원본 행을 다시 읽는다 (안 그러면 저장할 때 지워진다)
+    try {
+      const table = kind === 'match' ? 'match_schedule' : 'training_plan';
+      const [rows] = await Promise.all([
+        editingId ? pgrstRequest('GET', table, `?select=*&id=eq.${editingId}`) : null,
+        loadPlayerTimezones(),
+      ]);
+      if (editingId) {
+        if (!rows?.[0]) throw new Error('일정을 찾을 수 없습니다');
+        if (kind === 'match') matchItem = rows[0]; else trainingItem = rows[0];
+      }
+    } catch (e) { alert('일정을 열지 못했습니다: ' + e.message); return; }
     SE_STATE.editingId = editingId;
     SE_STATE.kind = kind;
     const modal = document.getElementById('schedEditModal');
@@ -13325,7 +13446,7 @@
       f.plan_date.value = date || todayIsoKr();
       if (trainingItem) {
         f.title.value        = trainingItem.title || '';
-        f.session_time.value = trainingItem.session_time || '';
+        f.session_time.value = (trainingItem.session_time || '').slice(0, 5);
         f.description.value  = trainingItem.description || '';
       }
       document.getElementById('schedDeleteOtherBtn').hidden = !editingId;
@@ -13335,26 +13456,29 @@
       f.plan_date.value = date || todayIsoKr();
       if (trainingItem) {
         f.session_type.value = trainingItem.session_type || 'training';
-        f.player_id.value    = trainingItem.player_id || '';
+        f.player_id.value    = trainingItem.player_id || (sePersonal() ? '__all' : '');
         f.title.value        = trainingItem.title || '';
-        f.session_time.value = trainingItem.session_time || '';
+        f.session_time.value = (trainingItem.session_time || '').slice(0, 5);
         f.duration_min.value = trainingItem.duration_min || '';
         f.planned_rpe.value  = trainingItem.planned_rpe || '';
         f.description.value  = trainingItem.description || '';
       }
+      seFillTime(f);
       document.getElementById('schedDeleteBtn').hidden = !editingId;
     } else {
       const f = document.getElementById('schedMatchForm');
       f.reset();
       f.match_date.value = date || todayIsoKr();
       if (matchItem) {
+        f.player_id.value   = matchItem.owner_player_id || (sePersonal() ? '__all' : '');
         f.opponent.value    = matchItem.opponent || '';
-        f.kickoff_time.value = matchItem.kickoff_time || '';
+        f.kickoff_time.value = (matchItem.kickoff_time || '').slice(0, 5);
         f.home_away.value   = matchItem.home_away || 'home';
         f.competition.value = matchItem.competition || '';
         f.venue.value       = matchItem.venue || '';
         f.result.value      = matchItem.result || '';
       }
+      seFillTime(f);
       document.getElementById('schedDeleteMatchBtn').hidden = !editingId;
     }
     modal.hidden = false;
@@ -13365,14 +13489,35 @@
     SE_STATE.editingId = null;
   }
 
+  const sePersonal = () => {
+    const ctx = window.STRIVE_CURRENT_CONTEXT;
+    const cur = (window.STRIVE_COACH_CONTEXTS || []).find((c) => c.team_id === ctx?.teamId);
+    return !!cur?.is_personal || /^personal/.test(ctx?.teamId || '');
+  };
+  // 저장된 현지 시각을 한국 시각으로 바꿔 폼에 채운다
+  function seFillTime(f) {
+    const [df, tf] = SE_TZ_FIELDS[f.id];
+    if (f[tf].value) {
+      const c = convertZone(f[df].value, f[tf].value, tzOfPlayer(sePlayer(f)), SEOUL_TZ);
+      f[df].value = c.date; f[tf].value = c.time;
+    }
+    seRefreshTz(f, true);
+  }
+
   function populateSchedPlayerSelect() {
-    const sel = document.querySelector('#schedTrainingForm select[name="player_id"]');
     const contexts = window.STRIVE_COACH_CONTEXTS || [];
     const ctx = window.STRIVE_CURRENT_CONTEXT;
     const cur = contexts.find((c) => c.team_id === ctx?.teamId);
     const players = cur?.players || [];
-    sel.innerHTML = '<option value="">팀 전체</option>' + players.map((p) =>
-      `<option value="${escapeHtml(p.player_id)}">${escapeHtml(p.display_name)}</option>`).join('');
+    // 개인 선수는 소속이 하나로 묶여 있어 "전체"로 넣으면 서로의 일정이 섞인다 → 대상을 꼭 고르게 한다
+    const first = sePersonal()
+      ? '<option value="" disabled selected>선수를 선택하세요</option>' : '<option value="">팀 전체</option>';
+    const last = sePersonal() ? '<option value="__all">모든 개인 선수</option>' : '';
+    document.querySelectorAll('#schedTrainingForm select[name="player_id"], #schedMatchForm select[name="player_id"]').forEach((sel) => {
+      sel.required = sePersonal();
+      sel.innerHTML = first + players.map((p) =>
+        `<option value="${escapeHtml(p.player_id)}">${escapeHtml(p.display_name)}</option>`).join('') + last;
+    });
   }
 
   // 유형 토글
@@ -13427,13 +13572,14 @@
     e.preventDefault();
     const ctx = window.STRIVE_CURRENT_CONTEXT; if (!ctx) { alert('컨텍스트 없음'); return; }
     const f = e.target;
+    const loc = seLocalTime(f); // 선수 현지 시각
     const payload = {
       team_id: ctx.teamId,
-      plan_date: f.plan_date.value,
+      plan_date: loc.date,
       session_type: f.session_type.value,
-      player_id: f.player_id.value || null,
+      player_id: sePlayer(f),
       title: f.title.value.trim() || null,
-      session_time: f.session_time.value || null,
+      session_time: loc.time || null,
       duration_min: f.duration_min.value ? parseInt(f.duration_min.value, 10) : null,
       planned_rpe: f.planned_rpe.value ? parseInt(f.planned_rpe.value, 10) : null,
       description: f.description.value.trim() || null,
@@ -13465,11 +13611,13 @@
     e.preventDefault();
     const ctx = window.STRIVE_CURRENT_CONTEXT; if (!ctx) { alert('컨텍스트 없음'); return; }
     const f = e.target;
+    const loc = seLocalTime(f); // 선수 현지 시각
     const payload = {
       team_id: ctx.teamId,
-      match_date: f.match_date.value,
+      match_date: loc.date,
+      owner_player_id: sePlayer(f),
       opponent: f.opponent.value.trim(),
-      kickoff_time: f.kickoff_time.value || null,
+      kickoff_time: loc.time || null,
       home_away: f.home_away.value,
       competition: f.competition.value.trim() || null,
       venue: f.venue.value.trim() || null,
@@ -13634,7 +13782,7 @@
     const parts = [];
     if (day && day.matches && day.matches.length) {
       for (const m of day.matches) {
-        const kick = m.kickoff_time ? m.kickoff_time : '';
+        const kick = schedTimeText(dateIso, m.kickoff_time, m.owner_player_id);
         const ha = m.home_away === 'home' ? ' (홈)' : m.home_away === 'away' ? ' (원정)' : '';
         const comp = m.competition ? ` · ${m.competition}` : '';
         const venue = m.venue ? `장소 ${m.venue}` : '';
@@ -13642,7 +13790,7 @@
         const notes = m.notes ? `<div class="sub">${escapeHtml(m.notes)}</div>` : '';
         parts.push(`
           <div class="sched-item match" style="position:relative;">
-            <div class="title">⚽ ${escapeHtml(m.opponent)}${ha}${result}</div>
+            <div class="title">⚽ ${escapeHtml(m.opponent)}${ha}${m.owner_name ? ` · ${escapeHtml(m.owner_name)}` : ''}${result}</div>
             <div class="sub">${kick ? '킥오프 ' + kick : ''}${comp}</div>
             ${venue ? `<div class="sub">${venue}</div>` : ''}
             ${notes}
