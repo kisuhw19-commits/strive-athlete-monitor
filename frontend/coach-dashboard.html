@@ -273,6 +273,35 @@
       display: flex; justify-content: space-between; align-items: baseline;
       margin-bottom: 10px;
     }
+    /* HOME 아침 컨디션 확인 */
+    .mc-head { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--slate-500); }
+    .mc-head button { white-space: nowrap; } .mc-head button, .mc-sec h4 button { background: transparent; border: 1px solid rgba(128,128,128,0.35); color: inherit; border-radius: 7px; padding: 5px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+    .mc-sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+    .mc-sum .n { background: rgba(128,128,128,0.08); border-radius: 10px; padding: 10px 12px; font-size: 12px; color: var(--slate-500); }
+    .mc-sum b { display: block; font-size: 24px; line-height: 1.2; color: var(--slate-900); font-variant-numeric: tabular-nums; }
+    .mc-sum small { font-size: 14px; color: var(--slate-500); font-weight: 500; }
+    .mc-sum .pain.on b { color: #FF5C5C; } .mc-sum .check.on b, .mc-sum .miss.on b { color: #F5A524; }
+    .mc-sec { margin-top: 14px; }
+    .mc-sec h4, .mc-sec summary { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--slate-900); }
+    .mc-sec summary { cursor: pointer; padding: 6px 0; } .mc-sec summary::before { content: '▸'; } .mc-sec[open] summary::before { content: '▾'; }
+    .mc-sec h4 span, .mc-sec summary span { font-weight: 500; color: var(--slate-500); font-size: 12px; } .mc-sec h4 button { margin-left: auto; }
+    .mc-sec p { margin: 0 0 8px; font-size: 12.5px; color: var(--slate-500); }
+    .mc-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 9px 12px; margin-bottom: 5px; border-left: 3px solid rgba(128,128,128,0.4); background: rgba(128,128,128,0.06); border-radius: 0 8px 8px 0; text-decoration: none; color: inherit; font-size: 13px; }
+    .mc-row:hover { background: rgba(128,128,128,0.13); }
+    .mc-sec.pain .mc-row { border-color: #FF5C5C; } .mc-sec.check .mc-row { border-color: #F5A524; }
+    .mc-name { font-weight: 700; color: var(--slate-900); overflow-wrap: anywhere; }
+    .mc-why b { display: block; font-weight: 600; color: var(--slate-900); overflow-wrap: anywhere; } .mc-why b.pain { color: #FF7A7A; }
+    .mc-why i { display: block; font-style: normal; font-size: 12px; color: var(--slate-500); overflow-wrap: anywhere; } .mc-why i:empty { display: none; }
+    .mc-tags { display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
+    .mc-tag { font-size: 11px; padding: 2px 7px; border-radius: 6px; background: rgba(128,128,128,0.16); color: var(--slate-500); white-space: nowrap; } .mc-tag.miss { background: rgba(245,165,36,0.18); color: #F5A524; }
+    .mc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .mc-chip { padding: 6px 11px; border-radius: 8px; border: 1px solid rgba(245,165,36,0.45); font-size: 13px; font-weight: 600; color: var(--slate-900); text-decoration: none; } .mc-chip i { font-style: normal; font-weight: 400; font-size: 11px; color: var(--slate-500); margin-left: 5px; }
+    .mc-foot { font-size: 11.5px; color: var(--slate-500); line-height: 1.6; margin: 14px 0 0; } .mc-empty { padding: 18px; text-align: center; font-size: 13px; color: var(--slate-500); }
+    @media (max-width: 640px) {
+      #mcCard .home-section-head { flex-wrap: wrap; gap: 6px; } .mc-head { width: 100%; justify-content: space-between; }
+      .mc-row { grid-template-columns: 1fr; gap: 3px; } .mc-tags { flex-direction: row; justify-content: flex-start; flex-wrap: wrap; }
+      .mc-sum { gap: 6px; } .mc-sum .n { padding: 8px; font-size: 11px; } .mc-sum b { font-size: 20px; }
+    }
     /* HOME 1행 2열 (웰니스 | 세션) */
     .home-2col {
       display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 18px;
@@ -3093,6 +3122,7 @@
 <!-- Markdown 렌더링 (AI 응답 표시용) -->
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.11/dist/purify.min.js"></script>
+<script src="./morning-check.js?v=1"></script>
 
 <div class="app">
 
@@ -4291,6 +4321,15 @@
 
   <!-- HOME 주간 스케줄 미니 섹션 -->
   <div class="home-top">
+    <!-- 아침 컨디션 확인 (morning-check.js) -->
+    <div class="home-main-card" id="mcCard" hidden>
+      <div class="home-section-head">
+        <h3>☀ 아침 컨디션 확인</h3>
+        <div class="mc-head"><span id="mcMeta" role="status"></span><button type="button" id="mcRefresh">새로고침</button></div>
+      </div>
+      <div id="mcBody"></div>
+    </div>
+
     <div class="home-main-card">
     <div class="home-section-head">
       <h3>이번 주 일정</h3>
@@ -7412,6 +7451,7 @@
           }
           loadSchedule();
         } else if (name === 'team-overview') {
+          if (typeof loadMorningCheck === 'function') loadMorningCheck();
           if (typeof loadHomeWeekly === 'function') loadHomeWeekly();
           if (typeof loadPendingPlayers === 'function') loadPendingPlayers();
           if (typeof loadSessionStatus === 'function') loadSessionStatus();
@@ -8739,6 +8779,7 @@
     }
     // HOME 섹션이 활성이면 주간 미니 + 승인 대기 + 세션 상태 + 웰니스 로드 (초기 로드 포함)
     if (document.getElementById('section-team-overview')?.classList.contains('active')) {
+      if (typeof loadMorningCheck === 'function') loadMorningCheck();
       if (typeof loadHomeWeekly === 'function') loadHomeWeekly();
       if (typeof loadPendingPlayers === 'function') loadPendingPlayers();
       if (typeof loadSessionStatus === 'function') loadSessionStatus();

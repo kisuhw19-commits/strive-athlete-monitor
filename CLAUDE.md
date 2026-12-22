@@ -33,6 +33,7 @@
 ### 화면 파일
 
 - `coach-dashboard.html`: 코치 메인 (약 14,690줄)
+- `morning-check.js`: HOME 맨 위 "아침 컨디션 확인"(통증 → 확인 필요 → 미수신). `daily_inputs`를 직접 읽고 자동 분석을 기다리지 않는다. 기준은 명세 §6.2.1, 시험은 `bun test ./frontend/tests/morning-check.test.ts`
 - `admin.html`: 구단·코치 관리
 - `player-form.html`: 선수 입력 PWA
 - `join.html` / `coach-join.html` / `coach-approve.html`: 가입·승인
