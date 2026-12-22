@@ -3107,22 +3107,22 @@
     </div>
   </header>
 
-  <!-- Main nav: 4개 섹션 -->
+  <!-- Main nav: 5개 섹션 (HOME / TRAINING / MEDICAL / PHYSICAL / PLAYERS) -->
   <nav class="main-nav" role="tablist" aria-label="메인 섹션">
     <button type="button" class="tab active" data-section="team-overview" role="tab" aria-selected="true">
       <span class="ic">🏠</span>HOME
     </button>
     <button type="button" class="tab" data-section="schedule" role="tab" aria-selected="false">
-      <span class="ic">📅</span>SCHEDULE
+      <span class="ic">💪</span>TRAINING
     </button>
-    <button type="button" class="tab" data-section="gps" role="tab" aria-selected="false">
-      <span class="ic">📊</span>GPS DATA
+    <button type="button" class="tab" data-section="medical" role="tab" aria-selected="false">
+      <span class="ic">🩺</span>MEDICAL
     </button>
-    <button type="button" class="tab" data-section="personal" role="tab" aria-selected="false">
-      <span class="ic">❤</span>PERSONAL DATA
+    <button type="button" class="tab" data-section="physical" role="tab" aria-selected="false">
+      <span class="ic">📊</span>PHYSICAL
     </button>
     <button type="button" class="tab" data-section="players" role="tab" aria-selected="false">
-      <span class="ic">👥</span>선수 관리
+      <span class="ic">👥</span>PLAYERS
     </button>
   </nav>
 
@@ -4097,6 +4097,25 @@
 
       <div class="personal-other" id="personalOther" hidden>
         <div class="coming-soon-inline">—</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 🩺 MEDICAL 섹션 (placeholder — 부상·의료 노트 기능 예정) -->
+  <section id="section-medical" class="section" role="tabpanel">
+    <div class="home-main-card" style="text-align:center; padding:60px 24px;">
+      <div style="font-size:48px; margin-bottom:12px;">🩺</div>
+      <h2 style="margin:0 0 10px; font-size:20px; color: var(--th-body-text, var(--slate-900));">MEDICAL</h2>
+      <p style="color: var(--slate-500); font-size:13.5px; line-height:1.7; margin:0 0 20px;">
+        부상 관리 · 의료 노트 · 재활 진행 트래킹<br/>
+        <span style="color: var(--amber); font-weight:600;">⏳ 기능 준비 중</span>
+      </p>
+      <div style="font-size:12px; color: var(--slate-500); max-width:380px; margin:0 auto;">
+        향후 추가될 기능:<br/>
+        • 선수별 부상 이력 (부상 부위/시기/정도)<br/>
+        • 재활 단계 추적 (훈련 복귀까지)<br/>
+        • 의료진 노트 공유<br/>
+        • 컨디션 이상자 자동 alert
       </div>
     </div>
   </section>
@@ -7315,13 +7334,15 @@
 
   // ───── Main nav tabs (SCHEDULE / GPS / PERSONAL / TEAM OVERVIEW) ─────
   function switchSection(name) {
+    // PHYSICAL 탭은 당분간 GPS 섹션으로 라우팅 (추후 PHYSICAL 통합 섹션으로 교체)
+    const sectionTarget = (name === 'physical') ? 'gps' : name;
     document.querySelectorAll('.main-nav .tab').forEach((b) => {
       const on = b.dataset.section === name;
       b.classList.toggle('active', on);
       b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
     document.querySelectorAll('.section').forEach((s) => {
-      s.classList.toggle('active', s.id === `section-${name}`);
+      s.classList.toggle('active', s.id === `section-${sectionTarget}`);
     });
     try { history.replaceState(null, '', `#${name}`); } catch (_) {}
     // 섹션 전환 시 자동 로드 — JWT + 컨텍스트 있을 때만.
