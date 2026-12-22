@@ -28,15 +28,15 @@ declare
   v_from  date := v_today - greatest(p_days, 7) + 1;
   v_result jsonb;
 begin
-  -- 팀 멤버 체크 (관리자 kisuhw19@gmail.com 은 모든 팀 bypass)
-  if not exists (
-    select 1 from public.team_members tm
-     where tm.team_id = p_team_id and tm.user_id = auth.uid()
-  ) and (select auth.role()) != 'service_role'
-    and not exists (
-      select 1 from auth.users u
-       where u.id = auth.uid() and lower(u.email) = 'kisuhw19@gmail.com'
-    ) then
+  -- 팀 멤버 체크 (관리자 · service_role 은 current_user_is_coach_of 안에서 허용 — rls.sql)
+  -- 이 함수는 security invoker 라 auth.users 를 직접 읽으면 403 이 난다. 직접 조회 금지.
+  if not (
+    exists (
+      select 1 from public.team_members tm
+       where tm.team_id = p_team_id and tm.user_id = auth.uid()
+    )
+    or public.current_user_is_coach_of(p_team_id)
+  ) then
     return jsonb_build_object('ok', false, 'error', 'forbidden_team',
       'message', '팀 멤버만 조회 가능');
   end if;
