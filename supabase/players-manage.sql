@@ -20,20 +20,18 @@ declare
   v_is_coach  boolean;
   v_result    jsonb;
 begin
-  -- 권한: p_team_id 지정 시 해당 팀 coach / 미지정(null) 시 아무 팀이든 coach 면 전체 조회
+  -- 권한: p_team_id 지정 시 해당 팀 coach / 미지정(null) 시 본인이 coach 인 팀이 하나라도 있어야 함
+  -- (관리자 · service_role 은 current_user_is_coach_of 안에서 전체 팀 허용 — rls.sql)
   if p_team_id is null then
     select exists(
       select 1 from public.team_members
        where user_id = v_uid and role = 'coach'
-    ) into v_is_coach;
+    ) or public.current_user_is_coach_of(null) into v_is_coach;
   else
-    select exists(
-      select 1 from public.team_members
-       where user_id = v_uid and team_id = p_team_id and role = 'coach'
-    ) into v_is_coach;
+    v_is_coach := public.current_user_is_coach_of(p_team_id);
   end if;
 
-  if not v_is_coach and (select auth.role()) != 'service_role' then
+  if not coalesce(v_is_coach, false) then
     return jsonb_build_object('ok', false, 'error', 'not_coach');
   end if;
 
@@ -61,7 +59,9 @@ begin
   left join public.player_configs pc on pc.player_id = p.id
   left join public.team_members tm on tm.player_id = p.id and tm.role = 'player'
   left join auth.users u on u.id = tm.user_id
-  where (p_team_id is null or p.team_id = p_team_id);
+  where (p_team_id is null or p.team_id = p_team_id)
+    -- 미지정(null) 이어도 본인이 coach 인 팀의 선수만 반환 (타 구단 선수 노출 방지)
+    and public.current_user_is_coach_of(p.team_id);
 
   return v_result;
 end;
@@ -161,50 +161,49 @@ volatile
 as $$
 declare
   v_uid       uuid := auth.uid();
-  v_is_coach  boolean;
-  v_exists    boolean;
+  v_old_team  text;
+  v_new_team  text := lower(trim(p_new_team_id));
 begin
-  if v_uid is null then
+  if v_uid is null and coalesce(auth.role(), '') <> 'service_role' then
     return jsonb_build_object('ok', false, 'error', 'not_authenticated');
   end if;
-
-  -- 코치 체크 (아무 팀이든 coach 면 허용)
-  select exists(
-    select 1 from public.team_members
-    where user_id = v_uid and role = 'coach'
-  ) or coalesce(auth.role() = 'service_role', false)
-  into v_is_coach;
-
-  if not v_is_coach then
-    return jsonb_build_object('ok', false, 'error', 'not_coach');
+  if coalesce(v_new_team, '') = '' then
+    return jsonb_build_object('ok', false, 'error', 'bad_team_id');
   end if;
 
-  -- player 존재 확인
-  select exists(select 1 from public.players where id = p_player_id)
-    into v_exists;
-  if not v_exists then
+  select team_id into v_old_team from public.players where id = p_player_id;
+
+  -- 현재 팀과 옮길 팀 모두의 coach 여야 함 (타 구단 선수를 자기 팀으로 가져오는 것 방지)
+  -- 관리자 · service_role 은 전체 허용. 타 구단 선수의 존재 여부는 알려주지 않음.
+  if not public.current_user_is_coach_of(v_old_team)
+     or not public.current_user_is_coach_of(v_new_team) then
+    return jsonb_build_object('ok', false, 'error', 'not_coach_for_team',
+      'message', '현재 팀과 옮길 팀 모두의 코치만 변경할 수 있습니다');
+  end if;
+
+  if not exists(select 1 from public.players where id = p_player_id) then
     return jsonb_build_object('ok', false, 'error', 'player_not_found');
   end if;
 
   -- 신규 team 자동 생성 (존재하지 않을 경우)
   insert into public.teams (team_id, team_name)
-  values (p_new_team_id, upper(p_new_team_id))
+  values (v_new_team, upper(v_new_team))
   on conflict (team_id) do nothing;
 
   -- players.team_id 변경
   update public.players
-     set team_id = p_new_team_id, updated_at = now()
+     set team_id = v_new_team, updated_at = now()
    where id = p_player_id;
 
   -- team_members.team_id 변경 (player 역할만)
   update public.team_members
-     set team_id = p_new_team_id
+     set team_id = v_new_team
    where player_id = p_player_id and role = 'player';
 
   return jsonb_build_object(
     'ok',          true,
     'player_id',   p_player_id,
-    'new_team_id', p_new_team_id
+    'new_team_id', v_new_team
   );
 end;
 $$;
