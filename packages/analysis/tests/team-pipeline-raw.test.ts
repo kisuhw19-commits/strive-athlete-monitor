@@ -3,6 +3,7 @@ import {
   normalizeDailyInput,
   pickWearableSource,
   SupabasePlayerDataStore,
+  supabaseConfigFromEnv,
   shiftDate,
   TeamPipelineRunner,
 } from "../src/index.js";
@@ -109,6 +110,20 @@ const appleDays = (todayExtra: Partial<RawDailyInputRow> = {}) =>
       ...(date === D ? todayExtra : {}),
     };
   });
+
+describe("Supabase 주소", () => {
+  it("/rest/v1 이 붙어 있어도 base URL 로 복원", () => {
+    for (const u of ["https://x.test", "https://x.test/", "https://x.test/rest/v1", "https://x.test/rest/v1/"]) {
+      expect(supabaseConfigFromEnv({ SUPABASE_URL: u, SUPABASE_ANON_KEY: "a" } as NodeJS.ProcessEnv).url).toBe("https://x.test");
+    }
+  });
+  it("주소가 틀리면(404) 0명이 아니라 오류", async () => {
+    const store = new SupabasePlayerDataStore({
+      url: "https://x.test", anonKey: "a", fetchImpl: async () => new Response("", { status: 404 }),
+    });
+    await expect(new TeamPipelineRunner(store).runForDate(null, D)).rejects.toThrow("404");
+  });
+});
 
 describe("TeamPipelineRunner — 실제 저장 형식", () => {
   it("Apple+GPS 선수: T1, ACWR·HRV 계산, daily_reports 에만 저장", async () => {

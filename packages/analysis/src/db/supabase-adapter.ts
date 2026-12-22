@@ -57,7 +57,8 @@ export function supabaseConfigFromEnv(
     );
   }
   return {
-    url,
+    // Secrets 에 ".../rest/v1" 까지 들어 있어도 base URL 로 복원 (다른 workflow 와 같은 규칙)
+    url: url.trim().replace(/\/+$/, "").replace(/\/rest\/v1$/, "").replace(/\/+$/, ""),
     anonKey,
     serviceKey: env.SUPABASE_SERVICE_KEY ?? undefined,
   };
@@ -439,7 +440,9 @@ export class SupabasePlayerDataStore implements AsyncPlayerDataStore {
       `/rest/v1/players`,
       { query },
     );
-    return (rows ?? []).map((r) => r.id);
+    // 404 는 request() 가 null 로 돌려준다. "선수 0명" 으로 조용히 넘어가지 않게 오류로 알린다.
+    if (rows == null) throw new Error("supabase GET /rest/v1/players → 404: URL 확인 필요");
+    return rows.map((r) => r.id);
   }
 
   async getMetricRanking(
