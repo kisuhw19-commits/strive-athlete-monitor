@@ -40,15 +40,19 @@ struct MainView: View {
                 }
 
                 Section("Apple Health 최근 데이터") {
-                    LabeledContent("HRV (SDNN)") {
-                        Text(latestHRV.map { String(format: "%.1f ms", $0) } ?? "—")
+                    LabeledContent("HRV (지난밤 수면 중 평균)") {
+                        Text(latestHRV.map { String(format: "%.1f ms", $0) } ?? "측정 없음")
                     }
                     LabeledContent("안정시 심박") {
                         Text(latestRHR.map { String(format: "%.0f bpm", $0) } ?? "—")
                     }
-                    LabeledContent("수면 (24h)") {
+                    LabeledContent("수면 (지난밤)") {
                         Text(latestSleep.map { String(format: "%.1f h", $0) } ?? "—")
                     }
+
+                    Text("HRV는 워치를 차고 3시간 이상 자야 표시됩니다.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
 
                     Button {
                         Task { await requestHealthAuth() }
@@ -211,7 +215,7 @@ struct MainView: View {
     }
 
     private func refreshHealth() async {
-        let r = await HealthKitService.shared.latestReading()
+        guard let r = try? await HealthKitService.shared.latestReading() else { return }
         latestHRV = r.hrvMs
         latestRHR = r.rhrBpm
         latestSleep = r.sleepHours

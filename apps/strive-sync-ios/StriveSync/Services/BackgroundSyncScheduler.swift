@@ -30,7 +30,7 @@ enum BackgroundSyncScheduler {
 
         let op = Task {
             do {
-                _ = try await SyncService.shared.syncNow()
+                _ = try await SyncService.shared.syncNow(background: true)
                 task.setTaskCompleted(success: true)
             } catch {
                 print("[bg] sync failed: \(error)")

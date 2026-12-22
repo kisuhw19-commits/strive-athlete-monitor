@@ -17,7 +17,7 @@ final class SyncService {
             case .notLoggedIn: return "로그인이 필요합니다."
             case .networkError(let m): return "네트워크 오류: \(m)"
             case .apiError(let m): return "서버 오류: \(m)"
-            case .noData: return "HealthKit 에서 읽을 데이터가 없습니다."
+            case .noData: return "보낼 데이터가 없습니다. 워치를 차고 잤는지, 수면이 건강 앱에 올라왔는지 확인해주세요."
             }
         }
     }
@@ -33,15 +33,23 @@ final class SyncService {
     }
 
     @discardableResult
-    func syncNow() async throws -> SubmitResponse {
+    func syncNow(background: Bool = false) async throws -> SubmitResponse {
         guard let token = await SupabaseAuth.shared.validAccessToken() else {
             throw SyncError.notLoggedIn
         }
-        let reading = await HealthKitService.shared.latestReading()
-        if reading.hrvMs == nil && reading.rhrBpm == nil && reading.sleepHours == nil {
+        let reading = try await HealthKitService.shared.latestReading()
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Asia/Seoul") ?? .current
+        let nightReady = reading.sleepEnd.map {
+            SleepNight.isFinished(
+                end: $0, now: reading.recordedAt,
+                hour: cal.component(.hour, from: reading.recordedAt), background: background
+            )
+        } ?? false
+        if !nightReady && reading.rhrBpm == nil {
             throw SyncError.noData
         }
-        return try await submit(reading: reading, jwt: token)
+        return try await submit(reading: reading, nightReady: nightReady, jwt: token)
     }
 
     // MARK: - Backfill
@@ -69,7 +77,9 @@ final class SyncService {
         guard let token = await SupabaseAuth.shared.validAccessToken() else {
             throw SyncError.notLoggedIn
         }
-        let readings = await HealthKitService.shared.readingsForDaysBack(days)
+        let readings = try await HealthKitService.shared.readingsForDaysBack(days)
+        // 기간 전체에 수면이 하나도 없으면 권한이 꺼졌을 수 있다. 이때는 서버의 옛 값을 정리하지 않는다.
+        let hasSleep = readings.contains { $0.sleepHours != nil }
         if readings.isEmpty { throw SyncError.noData }
 
         var succeeded = 0
@@ -84,18 +94,19 @@ final class SyncService {
                 ))
             }
 
-            if r.hrvMs == nil && r.rhrBpm == nil && r.sleepHours == nil {
-                noData += 1
-                continue
-            }
+            let empty = r.hrvMs == nil && r.rhrBpm == nil && r.sleepHours == nil
+            if empty { noData += 1 }
+            // 빈 날도 보내야 옛 방식으로 저장된 값이 정리된다.
+            if empty && !hasSleep { continue }
             do {
                 let resp = try await submitDay(
                     dateIso: r.dateIso,
                     dayStart: r.dayStart,
-                    hrv: r.hrvMs, rhr: r.rhrBpm, sleep: r.sleepHours,
+                    hrv: r.hrvMs, hrvSamples: r.hrvSamples, rhr: r.rhrBpm, sleep: r.sleepHours,
+                    sleepBasis: hasSleep,
                     jwt: token
                 )
-                if resp.ok { succeeded += 1 } else {
+                if resp.ok { if !empty { succeeded += 1 } } else {
                     failed += 1
                     if let e = resp.error { errors.append("\(r.dateIso): \(e)") }
                 }
@@ -120,7 +131,8 @@ final class SyncService {
 
     private func submitDay(
         dateIso: String, dayStart: Date,
-        hrv: Double?, rhr: Double?, sleep: Double?,
+        hrv: Double?, hrvSamples: Int, rhr: Double?, sleep: Double?,
+        sleepBasis: Bool,
         jwt: String
     ) async throws -> SubmitResponse {
         guard let url = URL(string: "\(Config.supabaseURL)/rest/v1/rpc/submit_my_wearable_data") else {
@@ -137,7 +149,9 @@ final class SyncService {
             "recorded_at": iso.string(from: dayStart),
             "backfilled": true
         ]
-        if let v = hrv { dataDict["hrv_sdnn_ms"] = v }
+        // hrv_basis = "sleep": 수면 중 평균 기준. 서버가 옛 방식 값을 한 번 교체하는 신호 (wearable-submit.sql)
+        if sleepBasis { dataDict["hrv_basis"] = "sleep" }
+        if let v = hrv { dataDict["hrv_sdnn_ms"] = v; dataDict["hrv_samples"] = hrvSamples }
         if let v = rhr { dataDict["resting_hr_bpm"] = v }
         if let v = sleep { dataDict["sleep_hours"] = v }
 
@@ -161,6 +175,7 @@ final class SyncService {
 
     private func submit(
         reading: HealthKitService.Reading,
+        nightReady: Bool,
         jwt: String
     ) async throws -> SubmitResponse {
         guard let url = URL(string: "\(Config.supabaseURL)/rest/v1/rpc/submit_my_wearable_data") else {
@@ -178,9 +193,12 @@ final class SyncService {
         var dataDict: [String: Any] = [
             "recorded_at": iso.string(from: reading.recordedAt)
         ]
-        if let v = reading.hrvMs { dataDict["hrv_sdnn_ms"] = v }
+        if nightReady {
+            dataDict["hrv_basis"] = "sleep"
+            if let v = reading.hrvMs { dataDict["hrv_sdnn_ms"] = v; dataDict["hrv_samples"] = reading.hrvSamples }
+            if let v = reading.sleepHours { dataDict["sleep_hours"] = v }
+        }
         if let v = reading.rhrBpm { dataDict["resting_hr_bpm"] = v }
-        if let v = reading.sleepHours { dataDict["sleep_hours"] = v }
 
         let body: [String: Any] = [
             "p_date": today,
