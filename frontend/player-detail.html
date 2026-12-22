@@ -311,6 +311,9 @@ function judge(m, pts) {
   // 3일 넘게 지난 기록은 현재 상태로 오해하지 않도록 판정을 붙이지 않음
   if (m.dir === 'none' || dayGap(pts[pts.length - 1].d, COND.today) > 3) return { text };
   const bad = std < 1e-9 ? 0 : (m.dir === 'up' ? -diff : diff) / std;
+  // 좋은 쪽으로 지나치게 벗어났거나 수면이 비현실적이면 "양호" 대신 측정값 확인을 권함 (표시용 기준)
+  const now = v[v.length - 1];
+  if (bad <= -2.5 || (m.key === 'sleep' && (now > 12 || now < 2))) return { text, cls: 'st-warn', tag: '◆ 측정값 확인' };
   return { text, cls: bad >= 1.5 ? 'st-bad' : bad >= 1 ? 'st-warn' : 'st-ok', tag: bad >= 1.5 ? '⚠ 나쁨' : bad >= 1 ? '▲ 주의' : '● 양호' };
 }
 
@@ -380,7 +383,7 @@ function renderCondition() {
     <tbody>${inRange.map((r) => `<tr><td>${md(r.date)}</td>${used.map((m) => `<td>${r[m.key] == null ? '—' : r[m.key].toFixed(m.dec)}</td>`).join('')}<td>${r.injury ? '<b class="st-bad">⚠ 있음</b>' : '—'}</td></tr>`).join('')}</tbody></table></div></details>`;
 
   body.innerHTML = `${warn}<div class="cond-grid">${tiles}</div>${well}${table}
-    <p class="cond-foot">평소 = 최근 90일 평균. 평소보다 나쁜 쪽으로 크게 벗어나면 주의·나쁨으로 표시합니다. 3일 넘게 지난 기록은 판정하지 않습니다. 웰니스는 100점 만점으로 환산한 값입니다. 참고용이며 의학적 진단이 아닙니다.</p>`;
+    <p class="cond-foot">평소 = 최근 90일 평균. 평소보다 나쁜 쪽으로 크게 벗어나면 주의·나쁨으로 표시합니다. 평소와 너무 다른 값은 측정 오류일 수 있어 확인을 권합니다. 3일 넘게 지난 기록은 판정하지 않습니다. 웰니스는 100점 만점으로 환산한 값입니다. 참고용이며 의학적 진단이 아닙니다.</p>`;
   body.querySelectorAll('.cond-plot').forEach((el) => bindTip(el, from));
 }
 
