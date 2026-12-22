@@ -8525,25 +8525,8 @@
     root.removeProperty('--bg-page');
     root.removeProperty('--bg-card');
     document.body.classList.remove('theme-light-card');
-    // theme 에 page_bg/card_bg 있으면 적용
-    // page_bg 는 topbar_bg 에서 자동 derive (어둡게 -55%) — 사용자 요청
-    // 단, topbar_bg 가 기본값(#14161C) 이면 custom theme 없는 팀이므로 default 다크 유지
-    const hasCustomTopbar = !!theme.topbar_bg && theme.topbar_bg.toLowerCase() !== '#14161c';
-    if (hasCustomTopbar) {
-      root.setProperty('--bg-page', shadeColor(topbarBg, -55));
-      if (theme.card_bg) root.setProperty('--bg-card', theme.card_bg);
-      else root.setProperty('--bg-card', shadeColor(topbarBg, -25));
-    } else {
-      if (theme.page_bg) root.setProperty('--bg-page', theme.page_bg);
-      if (theme.card_bg) root.setProperty('--bg-card', theme.card_bg);
-    }
-    // 글자색
-    root.removeProperty('--th-topbar-text');
-    root.removeProperty('--th-body-text');
-    if (theme.topbar_text) root.setProperty('--th-topbar-text', theme.topbar_text);
-    if (theme.body_text)   root.setProperty('--th-body-text',   theme.body_text);
 
-    // 7-slot CSS 변수
+    // 7-slot CSS 변수 (page/card derive 전에 topbarBg 를 먼저 선언)
     const topbarBg     = theme.topbar_bg     || ctx?.topbar_color || '#14161C';
     const topbarBorder = slot('topbar_border');
     const brandBar     = slot('brand_bar');
@@ -8561,6 +8544,23 @@
     root.setProperty('--th-player-accent-soft', `rgba(${pa.r}, ${pa.g}, ${pa.b}, 0.14)`);
     root.setProperty('--th-button-bg', buttonBg);
     root.setProperty('--th-button-on', colorMeta(buttonBg).onColor);
+
+    // page_bg 는 topbar_bg 에서 자동 derive (어둡게 -55%) — 사용자 요청
+    // 단, topbar_bg 가 기본값(#14161C) 이면 default 다크 유지
+    const hasCustomTopbar = !!theme.topbar_bg && theme.topbar_bg.toLowerCase() !== '#14161c';
+    if (hasCustomTopbar) {
+      root.setProperty('--bg-page', shadeColor(topbarBg, -55));
+      if (theme.card_bg) root.setProperty('--bg-card', theme.card_bg);
+      else root.setProperty('--bg-card', shadeColor(topbarBg, -25));
+    } else {
+      if (theme.page_bg) root.setProperty('--bg-page', theme.page_bg);
+      if (theme.card_bg) root.setProperty('--bg-card', theme.card_bg);
+    }
+    // 글자색
+    root.removeProperty('--th-topbar-text');
+    root.removeProperty('--th-body-text');
+    if (theme.topbar_text) root.setProperty('--th-topbar-text', theme.topbar_text);
+    if (theme.body_text)   root.setProperty('--th-body-text',   theme.body_text);
 
     // legacy 호환 (기존 --team-primary 참조하는 CSS 를 위해)
     root.setProperty('--team-primary', fallback);
