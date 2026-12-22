@@ -238,6 +238,8 @@ const COND_METRICS = [
   { key: 'recovery', label: 'WHOOP 회복',  unit: '점',  dec: 0, dir: 'up' },
 ];
 
+const HRV_SOURCE_LABEL = { whoop: 'WHOOP', apple_health: 'Apple', samsung_health: 'Samsung' };
+
 // 웰니스 저장 형식 3종을 "10점 만점, 높을수록 좋음" 으로 통일.
 //   구글 시트  : fatigue 등 1~10, 이미 높을수록 좋음, total /50
 //   선수 앱    : *_1_10, 피로·근육통·스트레스는 높을수록 나쁨 → 11-값. total 은 수면 입력 시 /50, 없으면 /40
@@ -281,7 +283,7 @@ async function loadCondition() {
     const row = (d) => { if (!map.has(d)) map.set(d, { date: d }); return map.get(d); };
     for (const s of (trendErr ? [] : trend.data?.series || [])) {
       Object.assign(row(s.date), {
-        hrv: toNum(s.hrv_ms), rhr: toNum(s.rhr_bpm), sleep: toNum(s.sleep_hours), rpe: toNum(s.rpe),
+        hrv: toNum(s.hrv_ms), hrvSource: s.hrv_source || null, rhr: toNum(s.rhr_bpm), sleep: toNum(s.sleep_hours), rpe: toNum(s.rpe),
         recovery: toNum(s.recovery_score), injury: s.injury_reported === true,
       });
     }
@@ -293,6 +295,11 @@ async function loadCondition() {
       });
     }
     COND.rows = [...map.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
+    // HRV 는 기기마다 계산 방식이 달라(WHOOP=RMSSD, Apple=SDNN) 섞으면 평소 값이 틀어진다 → 한 기기 값만 사용
+    const hrvRows = COND.rows.filter((r) => r.hrv != null);
+    const recentWhoop = hrvRows.some((r) => r.hrvSource === 'whoop' && dayGap(r.date, COND.today) <= 7);
+    COND.hrvSource = recentWhoop ? 'whoop' : hrvRows[hrvRows.length - 1]?.hrvSource ?? null;
+    for (const r of hrvRows) if (r.hrvSource !== COND.hrvSource) r.hrv = null;
     renderCondition();
   } catch (e) {
     body.innerHTML = `<div class="error">❌ 컨디션 데이터를 불러오지 못했습니다 — ${esc(e.message)}<br/><br/><button type="button" class="back-btn" id="condRetry">다시 시도</button></div>`;
@@ -360,7 +367,7 @@ function renderCondition() {
   const tiles = used.map((m) => {
     const pts = series(m.key), last = pts[pts.length - 1], j = judge(m, pts);
     return `<div class="cond-tile">
-      <div class="top"><span>${m.label}</span><span class="when">${md(last.d)} · ${ago(last.d)}</span></div>
+      <div class="top"><span>${m.label}${m.key === 'hrv' && HRV_SOURCE_LABEL[COND.hrvSource] ? ` (${HRV_SOURCE_LABEL[COND.hrvSource]})` : ''}</span><span class="when">${md(last.d)} · ${ago(last.d)}</span></div>
       <div class="val">${last.v.toFixed(m.dec)}<small>${m.unit}</small></div>
       <div class="cmp">${j.tag ? `<b class="${j.cls}">${j.tag}</b> · ` : ''}${j.text}</div>
       ${condChart(m, from)}

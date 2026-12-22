@@ -66,6 +66,7 @@
 - 팀 ID는 소문자 연령(`mu16`), 개인 선수는 `personal`. `fc-strive`는 옛 이름이다.
 - 웰니스 저장 형식은 3종이고 방향이 다르다(시트: 높을수록 좋음 / 앱 `*_1_10`: 피로·근육통·스트레스는 높을수록 나쁨 / 웹 폼: 1~5). 표시할 때 `player-detail.html`의 `normalizeWellness()`처럼 통일한다.
 - 자동 분석(`pipeline-team-runner.ts`)은 `daily_inputs`에 쓰지 않는다. 저장 형식이 바뀌면 `raw-input-normalizer.ts`와 테스트를 함께 고친다. Actions 로그도 공개이므로 선수 ID를 출력하지 않는다.
+- WHOOP은 v2 API만 쓴다(v1 지원 종료). 날짜는 선수 현지의 기상일 기준이며 규칙은 `whoop-daily-pull/whoop-days.ts`, 시험은 `bun test supabase/functions/tests`. HRV는 기기마다 계산 방식이 달라 한 그래프에 섞지 않는다.
 - 날짜는 KST 기준. `supabase/app-timezone.sql` 참고.
 
 ## Supabase 규칙
