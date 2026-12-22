@@ -93,6 +93,7 @@ function mockStore(inputs: Record<string, RawDailyInputRow[]>, config: Record<st
     let body: unknown = [];
     if (u.pathname.includes("/rpc/has_recent")) body = false;
     else if (u.pathname.includes("/rpc/get_days")) body = 40;
+    else if (u.pathname.includes("/rpc/get_injury_status")) body = null; // 읽기 전용
     else if ((init as any).method === "POST") {
       writes.push({ path: u.pathname, body: JSON.parse((init as any).body) });
       return new Response(null, { status: 204 });
@@ -186,5 +187,59 @@ describe("TeamPipelineRunner — 실제 저장 형식", () => {
     const s = await new TeamPipelineRunner(store).runForDate(null, D);
     expect(s.results[0]).toMatchObject({ status: "ok", tier: "T4" });
     expect(writes[0]!.body.report.computed.session_wellness_score).toBeGreaterThan(80);
+  });
+});
+
+describe("TeamPipelineRunner — 부상 유지(D-06)와 HRV 3일 연속(§6.2)", () => {
+  type Status = { open: boolean; since: string | null; cleared_on: string | null };
+  // 하루씩 순서대로 분석하며 저장된 리포트를 다음 날이 참조한다 (실제 파이프라인과 같은 방식)
+  async function run(hrv: (i: number) => number, injuryDay: number | null, status: (date: string) => Status | null) {
+    const rows: RawDailyInputRow[] = Array.from({ length: 30 }, (_, k) => {
+      const i = 29 - k;
+      return {
+        date: shiftDate(D, -i),
+        payload: { whoop: { hrv_rmssd_ms: hrv(i), day_strain: i % 3 === 0 ? 3 : 14 }, internal_load: { rpe: i % 3 === 0 ? 1 : 7, duration_min: 60 } },
+        injury_reported: injuryDay === i,
+      };
+    });
+    const saved = new Map<string, any>();
+    const runner = new TeamPipelineRunner({
+      listPlayersInTeam: async () => ["P1"],
+      getPlayerConfig: async () => ({}),
+      listRawDailyInputs: async (_p, from, to) => rows.filter((r) => r.date >= from && r.date <= to),
+      listStoredReports: async (_p, from, to) =>
+        [...saved].filter(([d]) => d >= from && d <= to).map(([date, report]) => ({ date, report })),
+      hasRecentTestWithin30d: async () => false,
+      getDaysAccumulated: async () => 30,
+      getInjuryStatus: async (_p, date) => status(date),
+      upsertDailyReport: async (_p, date, report) => void saved.set(date, report),
+    });
+    for (let i = 9; i >= 0; i--) await runner.runForDate(null, shiftDate(D, -i));
+    return (i: number) => saved.get(shiftDate(D, -i)).prescription;
+  }
+  const steady = (i: number) => 60 + (i % 3) * 3;
+
+  it("신고 다음 날부터 복귀 확인 전까지 회복 유지", async () => {
+    const since = shiftDate(D, -5);
+    const at = await run(steady, 5, (d) => ({ open: d >= since, since: d >= since ? since : null, cleared_on: null }));
+    expect([6, 5, 4, 1, 0].map((i) => at(i).state)).toEqual(["regular", "recovery", "recovery", "recovery", "recovery"]);
+    expect(at(3).rationale).toContain(since);
+  });
+  it("복귀 확인 당일부터 정상 — 지난 부상일이 7일 합계에 남지 않는다", async () => {
+    const since = shiftDate(D, -5);
+    const cleared = shiftDate(D, -1);
+    const at = await run(steady, 5, (d) =>
+      d >= cleared ? { open: false, since: null, cleared_on: cleared } : { open: d >= since, since: d >= since ? since : null, cleared_on: null });
+    expect([2, 1, 0].map((i) => at(i).state)).toEqual(["recovery", "regular", "regular"]);
+    expect(at(0).medical_consult_recommended).toBe(false);
+  });
+  it("상태 함수가 없는 DB(null)에서는 신고 당일만 회복", async () => {
+    const at = await run(steady, 5, () => null);
+    expect([5, 4].map((i) => at(i).state)).toEqual(["recovery", "regular"]);
+  });
+  it("HRV 가 3일 이상 연속 낮으면 당일 처방에 반영된다", async () => {
+    const at = await run((i) => (i <= 5 ? 35 : steady(i)), null, () => null);
+    expect(at(0).state).toBe("recovery");
+    expect(at(8).state).toBe("regular");
   });
 });

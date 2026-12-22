@@ -1,4 +1,4 @@
-# sports-science-advisor — Agent Specification v1.0.1
+# sports-science-advisor — Agent Specification v1.0.2
 
 > **v1.0.1 패치 (2026-11-16)**: QA/Backend 교차 리뷰에서 나온 공식 공백 D-01~D-04, B-01/B-02/B-04/B-05 종결 + 자체 발견 결함 3건(ACWR Rolling 분모, 부하 시계열 단위 혼합, Wellness/HRV 단위) 수정. 상세는 **§5.5 계산 세부 규칙**.
 > ※ "v1.0.1"은 **명세 버전**, 본문의 "v1.1"은 **앱 릴리스 로드맵**(연기 기능)을 뜻함.
@@ -224,6 +224,11 @@ ACWR 입력 "부하" = 아래 순서로 처음 존재하는 것:
 - **비연속 합계**. 당일 포함 직전 7일(rolling) 중 **severity=danger 플래그가 1개 이상 발생한 날짜 수 ≥ 3**.
 - 같은 날 danger 플래그 여러 개 = 1일로 카운트.
 - 연속일 별도 분기 없음 → QA 테스트 1벌.
+
+#### D-06 — 부상 상태 유지와 복귀 확인 (v1.0.2)
+- 통증·부상 신고는 신고 당일로 끝나지 않고, **코치가 "복귀 확인" 을 할 때까지** 매일 `injury_reported = true` 로 처리한다. 선수의 다른 입력(통증 "없음" 포함)으로는 해제되지 않는다.
+- 복귀 확인일부터 부상 처리가 끝난다. 그 이전의 부상으로 생긴 `danger` 일은 D-02 의 7일 합계에서 제외한다.
+- 복귀 확인 뒤 다시 신고하면 새 부상으로 본다. 도입일(2026-12-23) 전 신고에는 적용하지 않는다.
 
 #### D-03 — HRV ln-RMSSD baseline / SWC
 - 계산 순서: **각 측정값에 ln 먼저** → `x_i = ln(RMSSD_i)` → baseline = mean(x), SWC = 0.5 × **모집단 SD(x)**
@@ -642,3 +647,4 @@ triggers:
 | v0.2 | 2026-11-16 | **Tier 모델 도입** (§4.5 신설): GPS 없는 선수 다수 현실 반영. T1-T4 + T0, 자동 판정 룰, 폴백 체인, confidence 태그, default_tier_cap. 공식 표에 Tier 컬럼. 처방 룰 Tier별 활성화. 데이터 계약을 optional-block 구조로 재설계, 테스트 이벤트 분리. 출력에 tier/confidence/load_metric_source 필수화. Q3 폐기, Q10-Q14 신설. 응답 첫 줄 규칙 추가. |
 | **v1.0** | 2026-11-16 | **공개 질문 Q1-Q14 전부 Close** (PRD §5 결정). §5.2 Sprint 임계에 %피크속도 토글 명시(Q4). §5.3 Composite 표에 WHOOP Day Strain → ACWR 매핑 공식 승격(Q13), test fitness index "월별 체력 base" 역할 명시(Q11). §6.2 플래그 지속일·불균형 임계를 설정 가능 임계값으로 명시(Q7, Q9), 의료진 상담 배너 트리거(Q8), Nordic 10% 임계(Q9). §7.1 `self_report_load.sprint_feel_0_10` "메모성 처방 비반영" 라벨(Q10), `estimated_sprint_count` v1.1 연기. §7.1.1 월별 "체력 base" 역할 정의(Q11). §9 모든 질문 Closed 표기. **백엔드·프론트·QA 트랙 병렬 가동 입력 재료로 사용 가능.** |
 | **v1.0.1** | 2026-11-16 | **§5.5 계산 세부 규칙 신설** — D-01(SD=0→null+warn), B-01(모집단 SD), B-02(d<14 null / 14-27 부분계산+confidence 하향 / EWMA 시드), D-02(비연속 합계), D-03(ln 먼저→SD, 유효 14/3개), D-04(Edwards 존·HRmax 우선순위), B-04(Workout 합산), B-05(L/R 재계산 원칙), W-01(Wellness 공식), D-05(시계열 단위 혼합 금지). **결함 수정**: ACWR Rolling 분모(28일 합→÷4), HRV 단위 ms→ln(ms), Banister MVP 미계산 명시, Dual ACWR 불일치 공식 명시, flags enum 2종 추가. |
+| **v1.0.2** | 2026-12-23 | **§5.5 D-06 신설** — 부상 신고는 코치의 복귀 확인 전까지 유지. 규칙 변경 없는 구현 수정: `hrv_low` 3일 연속 판정(§6.2)에 당일 값이 빠져 처방에 반영되지 않던 오류. |

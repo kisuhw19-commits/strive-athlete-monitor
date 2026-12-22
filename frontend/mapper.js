@@ -27,7 +27,7 @@
     if (hasPain) {
       payload.pain_areas = painList.filter(function (a) { return a !== "없음"; });
     }
-    // "없음" 을 직접 누른 경우만 빈 목록을 보낸다 (= 앞서 보낸 통증 해제)
+    // "없음" 을 직접 누른 경우만 빈 목록을 보낸다 (부상 상태 해제는 코치의 복귀 확인으로만 한다)
     if (!hasPain && state.pain_none === true) payload.pain_areas = [];
     // 한 문항도 답하지 않았으면 보내지 않는다 (앱에서 입력한 웰니스를 빈 값으로 덮지 않기 위해)
     const answered = state.wellness && Object.values(state.wellness).some(function (v) { return v != null; });

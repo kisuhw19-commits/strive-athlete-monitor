@@ -4404,6 +4404,13 @@
     </div>
 
 
+    <!-- 부상 신고 후 복귀 확인 전인 선수 — 있을 때만 표시 -->
+    <div class="home-main-card" id="injuryCard" hidden>
+      <div class="home-section-head"><h3>🩹 부상 · 복귀 확인 대기 <span class="pending-count" id="injuryCount"></span></h3></div>
+      <div id="injuryList"></div>
+      <div id="injuryMsg" style="font-size:12px; color:var(--slate-500); margin-top:8px;">복귀 확인 전까지 처방은 회복으로 유지됩니다. 확인하면 다음 자동 분석(매시간)부터 반영됩니다.</div>
+    </div>
+
     <!-- 승인 대기 선수 (자가 가입) — 조건부 (hidden) -->
     <div class="home-section-head" id="pendingHead" hidden>
       <h3>🙋 승인 대기 선수 <span class="pending-count" id="pendingCount"></span></h3>
@@ -7741,6 +7748,41 @@
     switchSection(start);
   })();
 
+  // ───── 부상 · 복귀 확인 (HOME) ─────
+  async function loadInjuries() {
+    const card = document.getElementById('injuryCard');
+    const ctx = window.STRIVE_CURRENT_CONTEXT;
+    if (!card || !ctx?.teamId || !window.STRIVE_USER_JWT) return;
+    let data;
+    try {
+      data = await liveRpc('get_open_injuries', { p_team_id: ctx.teamId === 'personal_all' ? 'personal' : ctx.teamId });
+    } catch (e) {
+      card.hidden = true;
+      console.warn('[injuries]', e.message);
+      return;
+    }
+    if (window.STRIVE_CURRENT_CONTEXT !== ctx) return; // 불러오는 사이 팀을 바꾼 경우
+    const players = data.players || [];
+    card.hidden = players.length === 0;
+    document.getElementById('injuryCount').textContent = `${players.length}명`;
+    const list = document.getElementById('injuryList');
+    list.innerHTML = players.map((p) => {
+      const days = isoDiff(data.today, p.since) + 1;
+      return `<div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:10px 0; border-top:1px solid var(--rule);">
+        <b style="min-width:90px;">${escapeHtml(p.display_name)}</b>
+        <span style="flex:1; font-size:13px; color:var(--slate-500);">${escapeHtml((p.areas || []).join(', ') || '부위 미입력')} · ${escapeHtml(p.since)} 신고 · ${days}일째</span>
+        <button type="button" class="gup-btn injury-clear" data-pid="${escapeHtml(p.player_id)}" data-name="${escapeHtml(p.display_name)}">복귀 확인</button>
+      </div>`;
+    }).join('');
+    list.querySelectorAll('.injury-clear').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm(`${b.dataset.name} 선수의 복귀를 확인할까요?\n\n의무팀 확인 후 눌러 주세요. 부상 표시가 해제되고 처방이 정상 규칙으로 돌아갑니다.`)) return;
+      b.disabled = true;
+      try { await liveRpc('coach_clear_injury', { p_player_id: b.dataset.pid }); }
+      catch (e) { alert('복귀 확인 실패: ' + e.message); }
+      loadInjuries();
+    }));
+  }
+
   // ───── HOME 주간 미니 뷰 ─────
   // MD 기준 경기 고르기: 가장 가까운 경기. 단 MD+3 이후는 다가오는 경기(MD-4 이내)를 우선한다.
   // 토-토 주기의 화요일이 MD+3 이 아니라 MD-4 로 나오게 하기 위함. SQL(gps-trend 등)과 같은 규칙.
@@ -7752,6 +7794,7 @@
     const jwt = window.STRIVE_USER_JWT;
     const ctx = window.STRIVE_CURRENT_CONTEXT;
     if (!ctx || !url || !key || !jwt) return;
+    loadInjuries();
     const todayIso = todayIsoKr();
     const anchor = mondayOf(todayIso);
     const ymNow = todayIso.slice(0,7);

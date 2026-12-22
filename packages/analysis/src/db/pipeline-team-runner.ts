@@ -43,6 +43,9 @@ export type TeamPipelineSummary = {
   results: PlayerRunResult[];
 };
 
+// 부상 신고는 코치의 복귀 확인 전까지 유지된다 (§5.5 D-06)
+export type InjuryStatus = { open: boolean; since: string | null; cleared_on: string | null };
+
 export interface TeamPipelineStore {
   listPlayersInTeam(teamId: string | null): Promise<string[]>;
   getPlayerConfig(playerId: string): Promise<PlayerConfig | null>;
@@ -50,7 +53,17 @@ export interface TeamPipelineStore {
   listStoredReports(playerId: string, from: string, to: string): Promise<StoredReportRow[]>;
   hasRecentTestWithin30d(playerId: string, endDate: string): Promise<boolean>;
   getDaysAccumulated(playerId: string, endDate: string): Promise<number>;
+  getInjuryStatus?(playerId: string, date: string): Promise<InjuryStatus | null>;
   upsertDailyReport(playerId: string, date: string, report: FullReportResult): Promise<void>;
+}
+
+// 복귀 확인 이전의 부상 때문에 "7일 중 danger 3일"(D-02) 이 계속 걸리지 않게 부상 플래그를 뺀다
+function withoutInjury(report: FullReportResult): FullReportResult {
+  const agg = report.aggregated_flags;
+  return {
+    ...report,
+    aggregated_flags: { ...agg, flag_details: agg.flag_details.filter((f) => f.type !== "injury_reported") },
+  };
 }
 
 // 메모리 저장소에는 최근 기간만 싣기 때문에, 전체 기간이 필요한 두 값은 DB 결과를 쓴다.
@@ -137,12 +150,14 @@ export class TeamPipelineRunner {
       throw new Error("no daily_input for date");
     }
 
-    const [config, reports, recentTest, accumulated] = await Promise.all([
+    const [config, reports, recentTest, accumulated, injury] = await Promise.all([
       this.store.getPlayerConfig(playerId),
       this.store.listStoredReports(playerId, from, shiftDate(date, -1)),
       this.store.hasRecentTestWithin30d(playerId, date),
       this.store.getDaysAccumulated(playerId, date),
+      this.store.getInjuryStatus?.(playerId, date) ?? null,
     ]);
+    const clearedOn = injury?.cleared_on ?? null;
 
     const source = pickWearableSource(rows, date);
     const normalized = rows.map((r) => ({ date: r.date, input: normalizeDailyInput(r, source) }));
@@ -153,15 +168,28 @@ export class TeamPipelineRunner {
     const loadStart = firstLoad != null && firstLoad < from ? null : (firstLoad ?? date);
     const mem = new WindowedStore(recentTest, accumulated, loadStart);
     mem.upsertPlayerConfig(playerId, config ?? {});
-    for (const r of normalized) mem.upsertDailyInput(playerId, r.date, r.input);
-    for (const r of reports) mem.upsertDailyReport(playerId, r.date, r.report);
+    for (const r of normalized) {
+      const cleared = clearedOn != null && r.date <= clearedOn;
+      mem.upsertDailyInput(playerId, r.date, cleared ? { ...r.input, injury_reported: false } : r.input);
+    }
+    for (const r of reports) {
+      const cleared = clearedOn != null && r.date <= clearedOn;
+      mem.upsertDailyReport(playerId, r.date, cleared ? withoutInjury(r.report) : r.report);
+    }
+
+    const todayInput = normalizeDailyInput(today, source);
+    // 유지 중이면 오늘 신고가 없어도 부상. 오늘 신고했더라도 이미 복귀 확인됐으면 부상 아님.
+    if (injury != null) {
+      todayInput.injury_reported = injury.open || (todayInput.injury_reported === true && clearedOn !== date);
+    }
+    const injurySince = injury?.open === true && injury.since != null && injury.since < date ? injury.since : null;
 
     const report = runDailyPipeline(
       mem,
       playerId,
       date,
-      normalizeDailyInput(today, source),
-      pipelineOptions,
+      todayInput,
+      { ...pipelineOptions, injury_since: injurySince },
     );
     if (report.tier === "T0") {
       return { player_id: playerId, status: "skipped", reason: "insufficient_data" };

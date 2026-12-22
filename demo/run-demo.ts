@@ -145,7 +145,7 @@ export function buildDemoStore(): InMemoryPlayerDataStore {
     store.upsertDailyInput("F-Minsoo", shiftDate(TODAY, -i), {
       internal_load: { rpe: 8, duration_min: 80 },
       external_load: { acd_load: 2800 },
-      whoop: { day_strain: 15, hrv_rmssd_ms: 42 + (i % 2), resting_hr_bpm: 56 },
+      whoop: { day_strain: 15, hrv_rmssd_ms: 44 + (i % 2), resting_hr_bpm: 56 }, // HRV 는 그대로 — ACWR 분기만 보여주는 예시
     });
   }
 
@@ -314,7 +314,7 @@ const TODAY_INPUTS: Record<string, DailyInputPayload> = {
   "F-Minsoo": {
     internal_load: { rpe: 7, duration_min: 75, session_type: "field" },
     external_load: { acd_load: 2400 },
-    whoop: { day_strain: 14, hrv_rmssd_ms: 42, resting_hr_bpm: 55 },
+    whoop: { day_strain: 14, hrv_rmssd_ms: 44, resting_hr_bpm: 55 },
   },
   // G — ACWR under_training → regular + 점진 증가 메모
   "G-Taewoong": {

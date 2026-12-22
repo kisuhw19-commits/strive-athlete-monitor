@@ -227,6 +227,7 @@ export type FlagAggregationResult = {
 export type FullReportFlagSignals = {
   // 당일 단발 신호
   injury_reported?: boolean;
+  injury_since?: string | null; // 이전 날짜에 신고돼 복귀 확인 전인 경우의 신고일 (§5.5 D-06)
   nordic_imbalance_pct?: number | null;
   strain_percentile?: number | null;
   resting_hr_today?: number | null;
@@ -293,6 +294,7 @@ export type PrescriptionInput = {
   acwr?: number | null;                     // 보통 acwr_rolling
   active_flags?: ReadonlyArray<string>;     // 호출 측에서 지속일 집계된 "활성" 플래그 이름들
   injury_reported?: boolean;
+  injury_since?: string | null;             // 설명 문구용 (§5.5 D-06)
   danger_days_in_last_7?: number;           // §D-02 비연속 합계
   periodization_model?: string;             // TP | FP | Concurrent | Microdosing | None
   is_test_day?: boolean;

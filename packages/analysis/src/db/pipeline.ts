@@ -28,6 +28,7 @@ export type RunDailyPipelineOptions = {
   rhr_baseline_window_days?: number;  // 기본 14
   trimp_input?: FullReportInput["trimp_input"];
   flag_thresholds?: FullReportInput["flag_thresholds"];
+  injury_since?: string | null; // 복귀 확인 전인 이전 부상의 신고일
 };
 
 export function runDailyPipeline(
@@ -89,6 +90,7 @@ export function runDailyPipeline(
     flag_signals: {
       ...flagSignalsBase,
       resting_hr_baseline: rhr_baseline,
+      injury_since: options.injury_since ?? null,
     },
     flag_thresholds: options.flag_thresholds,
   };

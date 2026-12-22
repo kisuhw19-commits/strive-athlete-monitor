@@ -50,6 +50,13 @@ export function computeFullDailyReport(
 
   // ── 2) 플래그 집계 ──
   const sig = input.flag_signals ?? {};
+  // 오늘 리포트는 아직 저장 전이라 저장소가 준 이력의 마지막 날(오늘)은 항상 false 다.
+  // 방금 계산한 오늘 값으로 채우지 않으면 "오늘까지 연속 3일" 조건이 절대 충족되지 않는다 (§6.2).
+  const hrvHistory = sig.hrv_daily_triggered_history?.slice();
+  const { hrv_vs_baseline_delta: hrvDelta, hrv_swc_ln: hrvSwc } = daily.computed;
+  if (hrvHistory != null && hrvHistory.length > 0 && hrvDelta != null && hrvSwc != null) {
+    hrvHistory[hrvHistory.length - 1] = hrvDelta < -hrvSwc;
+  }
   const flagResult: FlagAggregationResult = aggregateFlags({
     tier: daily.tier,
     today: {
@@ -62,7 +69,7 @@ export function computeFullDailyReport(
       whoop_recovery: sig.whoop_recovery_today ?? null,
     },
     history: {
-      hrv_daily_triggered: sig.hrv_daily_triggered_history,
+      hrv_daily_triggered: hrvHistory,
       sleep_performance: sig.sleep_performance_history,
       resting_hr: sig.resting_hr_history,
       whoop_recovery: sig.whoop_recovery_history,
@@ -83,6 +90,7 @@ export function computeFullDailyReport(
     acwr: daily.computed.acwr_rolling,
     active_flags: tierFiltered,
     injury_reported: flagResult.injury_reported,
+    injury_since: sig.injury_since,
     danger_days_in_last_7: flagResult.danger_days_in_last_7,
     periodization_model: input.player_config?.periodization_model,
     is_test_day: sig.is_test_day,

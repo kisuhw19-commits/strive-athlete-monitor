@@ -143,7 +143,9 @@ export function computePrescription(
   else if (medicalConsult) {
     state = "recovery";
     rationale = injury
-      ? "통증·부상 부위 입력 — 회복 세션 전환, 코치에게 의료진 상담 권고 (§D-02)."
+      ? input.injury_since != null
+        ? `${input.injury_since} 부상 신고, 복귀 확인 전 — 회복 세션 유지, 의료진 상담 권고 (§D-06).`
+        : "통증·부상 부위 입력 — 회복 세션 전환, 코치에게 의료진 상담 권고 (§D-02)."
       : `직전 7일 중 danger 플래그 ${dangerDays}일 (비연속 합계) — 의료진 상담 권고 (§D-02).`;
     path.push(injury ? "injury_reported" : "danger_days_ge_3");
 

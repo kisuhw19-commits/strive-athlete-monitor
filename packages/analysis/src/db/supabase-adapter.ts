@@ -35,6 +35,7 @@ import type {
   LatestTestSnapshot,
   TestEvent,
 } from "./port.js";
+import type { InjuryStatus } from "./pipeline-team-runner.js";
 import type { FetchLike } from "./bkend-adapter.js";
 import type { RawDailyInputRow, StoredReportRow } from "./raw-input-normalizer.js";
 
@@ -369,6 +370,14 @@ export class SupabasePlayerDataStore implements AsyncPlayerDataStore {
       },
     );
     return result ?? [];
+  }
+
+  // ── 부상 상태 (supabase/injury-status.sql). 함수가 없는 DB 에서는 404 → null = 이전 방식 ──
+  async getInjuryStatus(playerId: string, date: string): Promise<InjuryStatus | null> {
+    return this.request<InjuryStatus>(`/rest/v1/rpc/get_injury_status`, {
+      method: "POST",
+      body: { p_player_id: playerId, p_date: date },
+    });
   }
 
   // ── Days accumulated / RHR baseline (RPC) ──
