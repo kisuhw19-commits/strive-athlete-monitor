@@ -4237,11 +4237,10 @@
       </div>
     </div>
 
-    <!-- 오늘 웰니스 + 세션 입력 (1행 2열) -->
-    <div class="home-main-card">
+    <!-- 오늘 웰니스 + 세션 입력 (1행 2열, 각 열이 독립 카드) -->
     <div class="home-2col">
       <!-- 왼쪽: 오늘 모닝 웰니스 -->
-      <div class="home-col">
+      <div class="home-col home-main-card">
         <div class="home-section-head">
           <h3>🌅 오늘 모닝 웰니스 <span class="ss-count-badge" id="wsCountBadge"></span></h3>
           <span class="ss-date-label" id="wsDateLabel"></span>
@@ -4257,7 +4256,7 @@
       </div>
 
       <!-- 오른쪽: 오늘 세션 입력 현황 -->
-      <div class="home-col">
+      <div class="home-col home-main-card">
         <div class="home-section-head">
           <h3>📝 오늘 세션 입력 현황 <span class="ss-count-badge" id="ssCountBadge"></span></h3>
           <div style="display:flex;align-items:center;gap:12px;">
@@ -4277,7 +4276,6 @@
       </div>
     </div>
 
-    </div><!-- /.home-main-card 웰니스+세션 -->
 
     <!-- 승인 대기 선수 (자가 가입) — 조건부 (hidden) -->
     <div class="home-section-head" id="pendingHead" hidden>
