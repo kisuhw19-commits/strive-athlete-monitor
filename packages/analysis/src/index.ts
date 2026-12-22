@@ -19,6 +19,8 @@ export {
   SupabasePlayerDataStore,
   supabaseConfigFromEnv,
   TeamPipelineRunner,
+  normalizeDailyInput,
+  pickWearableSource,
 } from "./db/index.js";
 export {
   computeTeamOverview,
@@ -53,6 +55,7 @@ export type {
 } from "./ai/index.js";
 export type {
   PlayerDataStore,
+  RawDailyInputRow,
   DailyInputPayload,
   DailyRecord,
   TestEvent,

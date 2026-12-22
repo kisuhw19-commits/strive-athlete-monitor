@@ -1,27 +1,36 @@
-// Team batch pipeline runner — 팀 전원에 대해 runDailyPipelineAsync 돌려
-// daily_reports 테이블에 결과 저장.
+// TeamPipelineRunner — 팀(또는 전체) 선수의 하루 분석을 일괄 실행해 daily_reports 에 저장.
 //
-// 사용 예:
-//   const runner = new TeamPipelineRunner(store);
-//   const summary = await runner.runForDate('fc-strive', '2026-11-25');
-//   // → { team_id, date, total_players, succeeded, skipped, failed, results }
+// 원칙:
+//   - daily_inputs(선수 입력 원본)에는 절대 쓰지 않는다. 읽기만 하고 결과 리포트만 저장한다.
+//     (예전 구현은 원본을 다시 저장하면서 injury_reported 를 false 로 덮어썼다.)
+//   - 원본은 raw-input-normalizer 로 표준 입력으로 바꾼 뒤, 메모리에서 기존 공식을 그대로 돌린다.
+//   - 분석할 데이터가 부족한 날(T0)은 리포트를 저장하지 않는다. "휴식" 처방으로 오해되기 때문.
 //
-// CLI: packages/analysis/scripts/run-pipeline.ts
+// 사용:
+//   const runner = new TeamPipelineRunner(new SupabasePlayerDataStore({ ...serviceKey }));
+//   await runner.runForDate("mu16", "2026-12-22");           // 한 팀
+//   await runner.runForDate(null, "2026-12-22");             // 전체 선수
+//   await runner.runForDate(null, "2026-12-22", { dryRun: true }); // 계산만, 저장 안 함
 
-import { runDailyPipelineAsync } from "./pipeline-async.js";
-import type { AsyncPlayerDataStore } from "./async-port.js";
-import type { DailyInputPayload } from "./port.js";
-import type { RunDailyPipelineOptions } from "./pipeline.js";
-import type { FullReportResult } from "../types.js";
+import type { FullReportResult, PlayerConfig } from "../types.js";
+import { shiftDate } from "./date-util.js";
+import { InMemoryPlayerDataStore } from "./in-memory.js";
+import { runDailyPipeline, type RunDailyPipelineOptions } from "./pipeline.js";
+import {
+  normalizeDailyInput,
+  pickWearableSource,
+  type RawDailyInputRow,
+  type StoredReportRow,
+} from "./raw-input-normalizer.js";
 
 export type TeamPipelineRunOptions = RunDailyPipelineOptions & {
-  // daily_inputs 가 없는 선수는 skip 할지 (기본 true — 없는 선수는 조용히 넘김)
-  skipMissingInput?: boolean;
+  skipMissingInput?: boolean; // 기본 true — daily_input 없으면 skip
+  dryRun?: boolean; // true 면 리포트를 저장하지 않음
 };
 
 export type PlayerRunResult =
   | { player_id: string; status: "ok"; tier: string; prescription: string }
-  | { player_id: string; status: "skipped"; reason: "no_input" }
+  | { player_id: string; status: "skipped"; reason: "no_input" | "insufficient_data" }
   | { player_id: string; status: "failed"; error: string };
 
 export type TeamPipelineSummary = {
@@ -34,51 +43,45 @@ export type TeamPipelineSummary = {
   results: PlayerRunResult[];
 };
 
-export type TeamStoreCapable = AsyncPlayerDataStore & {
-  listPlayersInTeam?(teamId: string | null): Promise<string[]>;
-};
+export interface TeamPipelineStore {
+  listPlayersInTeam(teamId: string | null): Promise<string[]>;
+  getPlayerConfig(playerId: string): Promise<PlayerConfig | null>;
+  listRawDailyInputs(playerId: string, from: string, to: string): Promise<RawDailyInputRow[]>;
+  listStoredReports(playerId: string, from: string, to: string): Promise<StoredReportRow[]>;
+  hasRecentTestWithin30d(playerId: string, endDate: string): Promise<boolean>;
+  getDaysAccumulated(playerId: string, endDate: string): Promise<number>;
+  upsertDailyReport(playerId: string, date: string, report: FullReportResult): Promise<void>;
+}
+
+// 메모리 저장소에는 최근 28일만 싣기 때문에, 전체 기간이 필요한 두 값은 DB 결과를 쓴다.
+class WindowedStore extends InMemoryPlayerDataStore {
+  constructor(
+    private readonly recentTest: boolean,
+    private readonly accumulated: number,
+  ) {
+    super();
+  }
+  override hasRecentTestWithin30d(): boolean {
+    return this.recentTest;
+  }
+  override getDaysAccumulated(): number {
+    return this.accumulated;
+  }
+}
 
 export class TeamPipelineRunner {
-  constructor(private readonly store: TeamStoreCapable) {}
+  constructor(private readonly store: TeamPipelineStore) {}
 
   async runForDate(
     teamId: string | null,
     date: string,
     options: TeamPipelineRunOptions = {},
   ): Promise<TeamPipelineSummary> {
-    const playerIds = await this.listPlayers(teamId);
-    const skipMissing = options.skipMissingInput ?? true;
-
+    const playerIds = await this.store.listPlayersInTeam(teamId);
     const results: PlayerRunResult[] = [];
     for (const playerId of playerIds) {
       try {
-        const existing = await this.store.getDailyInput(playerId, date);
-        if (!existing) {
-          if (skipMissing) {
-            results.push({ player_id: playerId, status: "skipped", reason: "no_input" });
-            continue;
-          }
-          results.push({
-            player_id: playerId,
-            status: "failed",
-            error: "no daily_input for date",
-          });
-          continue;
-        }
-        const payload = extractPayload(existing);
-        const report: FullReportResult = await runDailyPipelineAsync(
-          this.store,
-          playerId,
-          date,
-          payload,
-          options,
-        );
-        results.push({
-          player_id: playerId,
-          status: "ok",
-          tier: report.tier,
-          prescription: report.prescription?.state ?? "unknown",
-        });
+        results.push(await this.runPlayer(playerId, date, options));
       } catch (err) {
         results.push({
           player_id: playerId,
@@ -87,7 +90,6 @@ export class TeamPipelineRunner {
         });
       }
     }
-
     return {
       team_id: teamId,
       date,
@@ -99,29 +101,51 @@ export class TeamPipelineRunner {
     };
   }
 
-  private async listPlayers(teamId: string | null): Promise<string[]> {
-    if (this.store.listPlayersInTeam) {
-      return this.store.listPlayersInTeam(teamId);
+  private async runPlayer(
+    playerId: string,
+    date: string,
+    options: TeamPipelineRunOptions,
+  ): Promise<PlayerRunResult> {
+    const { skipMissingInput = true, dryRun = false, ...pipelineOptions } = options;
+    const from = shiftDate(date, -((pipelineOptions.history_days ?? 28) - 1));
+    const rows = await this.store.listRawDailyInputs(playerId, from, date);
+    const today = rows.find((r) => r.date === date);
+    if (today == null) {
+      if (skipMissingInput) {
+        return { player_id: playerId, status: "skipped", reason: "no_input" };
+      }
+      throw new Error("no daily_input for date");
     }
-    throw new Error(
-      "store.listPlayersInTeam not implemented — SupabasePlayerDataStore 쓰세요",
-    );
-  }
-}
 
-/**
- * DailyRecord (저장된 row) 에서 pipeline 이 기대하는 DailyInputPayload 추출.
- * SupabasePlayerDataStore.getDailyInput 은 player_id/date + payload 를 스프레드해서 반환.
- */
-function extractPayload(record: Record<string, unknown>): DailyInputPayload {
-  // record 가 payload 를 스프레드했으므로 메타 필드 제거
-  const {
-    player_id: _p,
-    date: _d,
-    srpe_au: _s,
-    whoop_day_strain_load: _w,
-    wellness_score: _ws,
-    ...rest
-  } = record as Record<string, unknown>;
-  return rest as DailyInputPayload;
+    const [config, reports, recentTest, accumulated] = await Promise.all([
+      this.store.getPlayerConfig(playerId),
+      this.store.listStoredReports(playerId, from, shiftDate(date, -1)),
+      this.store.hasRecentTestWithin30d(playerId, date),
+      this.store.getDaysAccumulated(playerId, date),
+    ]);
+
+    const source = pickWearableSource(rows, config?.wearable_source);
+    const mem = new WindowedStore(recentTest, accumulated);
+    mem.upsertPlayerConfig(playerId, config ?? {});
+    for (const r of rows) mem.upsertDailyInput(playerId, r.date, normalizeDailyInput(r, source));
+    for (const r of reports) mem.upsertDailyReport(playerId, r.date, r.report);
+
+    const report = runDailyPipeline(
+      mem,
+      playerId,
+      date,
+      normalizeDailyInput(today, source),
+      pipelineOptions,
+    );
+    if (report.tier === "T0") {
+      return { player_id: playerId, status: "skipped", reason: "insufficient_data" };
+    }
+    if (!dryRun) await this.store.upsertDailyReport(playerId, date, report);
+    return {
+      player_id: playerId,
+      status: "ok",
+      tier: report.tier,
+      prescription: report.prescription.state,
+    };
+  }
 }

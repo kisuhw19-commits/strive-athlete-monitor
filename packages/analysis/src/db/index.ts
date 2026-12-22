@@ -17,8 +17,17 @@ export {
   supabaseConfigFromEnv,
 } from "./supabase-adapter.js";
 export { TeamPipelineRunner } from "./pipeline-team-runner.js";
+export {
+  normalizeDailyInput,
+  pickWearableSource,
+} from "./raw-input-normalizer.js";
+export type {
+  RawDailyInputRow,
+  StoredReportRow,
+} from "./raw-input-normalizer.js";
 export type {
   TeamPipelineRunOptions,
+  TeamPipelineStore,
   TeamPipelineSummary,
   PlayerRunResult,
 } from "./pipeline-team-runner.js";

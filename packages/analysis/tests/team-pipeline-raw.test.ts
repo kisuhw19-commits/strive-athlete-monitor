@@ -1,0 +1,149 @@
+import { describe, expect, it } from "vitest";
+import {
+  normalizeDailyInput,
+  pickWearableSource,
+  SupabasePlayerDataStore,
+  shiftDate,
+  TeamPipelineRunner,
+} from "../src/index.js";
+import type { FetchLike, RawDailyInputRow } from "../src/index.js";
+
+const D = "2026-12-22";
+const row = (payload: Record<string, unknown>, extra: Partial<RawDailyInputRow> = {}): RawDailyInputRow => ({
+  date: D,
+  payload,
+  ...extra,
+});
+
+describe("normalizeDailyInput — 웰니스 3형식", () => {
+  it("앱(높을수록 나쁨)과 시트(높을수록 좋음)의 같은 상태가 같은 값이 된다", () => {
+    const app = normalizeDailyInput(
+      row({ wellness_self_report: { mood_1_10: 8, soreness_1_10: 3, stress_1_10: 2, fatigue_1_10: 4, sleep_hours: 7.5 } }),
+      null,
+    ).wellness_self_report!;
+    const sheet = normalizeDailyInput(
+      row({ wellness_self_report: { source: "google_sheets_webapp", sleep: 9, mood: 8, muscle_soreness: 8, stress: 9 } }),
+      null,
+    ).wellness_self_report!;
+    expect(app.mood).toBeCloseTo(sheet.mood!);
+    expect(app.muscle_soreness).toBeCloseTo(sheet.muscle_soreness!);
+    expect(app.stress).toBeCloseTo(sheet.stress!);
+    expect(app.sleep_hours).toBe(7.5);
+    expect(sheet.sleep_hours).toBeNull(); // 질 점수를 시간으로 쓰지 않음
+  });
+  it("양 끝값 1·10 → 1·5, 웹 폼 1~5 는 그대로", () => {
+    const a = normalizeDailyInput(row({ wellness_self_report: { mood_1_10: 10, soreness_1_10: 1, stress_1_10: 10 } }), null).wellness_self_report!;
+    expect([a.mood, a.muscle_soreness, a.stress]).toEqual([5, 1, 5]);
+    const p = normalizeDailyInput(row({ wellness_self_report: { mood: 4, muscle_soreness: 2, stress: 3, sleep_hours: 7 } }), null).wellness_self_report!;
+    expect(p).toEqual({ sleep_hours: 7, mood: 4, muscle_soreness: 2, stress: 3 });
+  });
+});
+
+describe("normalizeDailyInput — 웨어러블·GPS·세션", () => {
+  it("Apple/WHOOP HRV 필드를 표준 필드로 읽고, 지표 없는 블록은 무시", () => {
+    expect(normalizeDailyInput(row({ apple_health: { hrv_sdnn_ms: 65, resting_hr_bpm: 49 } }), "apple_health").whoop?.hrv_value_ms).toBe(65);
+    expect(normalizeDailyInput(row({ whoop: { hrv_sdnn_ms: 70, day_strain: 12 } }), "whoop").whoop?.day_strain).toBe(12);
+    expect(normalizeDailyInput(row({ apple_health: { sleep_hours: 7, active_energy: 500 } }), "apple_health").whoop).toBeNull();
+  });
+  it("기기는 하나만: 설정 기기 우선, 데이터 없으면 최근 기기", () => {
+    const rows = [
+      { date: shiftDate(D, -1), payload: { apple_health: { hrv_sdnn_ms: 60 } } },
+      { date: D, payload: { whoop: { hrv_sdnn_ms: 80 } } },
+    ];
+    expect(pickWearableSource(rows, "apple_health")).toBe("apple_health");
+    expect(pickWearableSource(rows, "garmin")).toBe("whoop");
+    expect(pickWearableSource([row({})], null)).toBeNull();
+  });
+  it("오전·오후 GPS 합산, 세션별 RPE×시간 합 = sRPE", () => {
+    const n = normalizeDailyInput(
+      row({
+        gps_sessions: [
+          { period: "morning", duration_min: 60, total_distance_m: 5000, hsr_distance_m: 300, sprint_distance_m: 50, max_velocity_kmh: 28 },
+          { period: "afternoon", duration_min: 30, total_distance_m: 2000, hsr_distance_m: 100, sprint_distance_m: 0, max_velocity_kmh: 30 },
+        ],
+        rpe_sessions: [{ period: "morning", rpe: 7 }, { period: "afternoon", rpe: 4 }],
+        internal_load: { rpe: 4 },
+      }),
+      null,
+    );
+    expect(n.external_load).toMatchObject({ total_distance_m: 7000, hsr_distance_m: 400, sprint_distance_m: 50, peak_velocity_kmh: 30, acd_load: null });
+    expect(n.internal_load!.rpe! * n.internal_load!.duration_min!).toBeCloseTo(7 * 60 + 4 * 30);
+  });
+  it("RPE 만 있고 시간이 없으면 GPS 시간을 쓴다", () => {
+    const n = normalizeDailyInput(row({ internal_load: { rpe: 6 }, gps: { duration_min: 70, total_distance_m: 6000 } }), null);
+    expect(n.internal_load).toEqual({ rpe: 6, duration_min: 70 });
+  });
+});
+
+// PostgREST 흉내 — 모든 요청을 기록해 "원본에 쓰지 않음" 을 검증한다.
+function mockStore(inputs: Record<string, RawDailyInputRow[]>, config: Record<string, unknown> = {}) {
+  const writes: { path: string; body: any }[] = [];
+  const fetchImpl: FetchLike = async (url, init = {}) => {
+    const u = new URL(url as string);
+    const pid = u.searchParams.get("player_id")?.replace(/^eq\./, "") ?? "";
+    let body: unknown = [];
+    if (u.pathname.includes("/rpc/has_recent")) body = false;
+    else if (u.pathname.includes("/rpc/get_days")) body = 40;
+    else if ((init as any).method === "POST") {
+      writes.push({ path: u.pathname, body: JSON.parse((init as any).body) });
+      return new Response(null, { status: 204 });
+    } else if (u.pathname.endsWith("/players")) body = Object.keys(inputs).map((id) => ({ id }));
+    else if (u.pathname.endsWith("/daily_inputs")) body = inputs[pid] ?? [];
+    else if (u.pathname.endsWith("/player_configs")) body = [{ config }];
+    return new Response(JSON.stringify(body), { status: 200 });
+  };
+  return { writes, store: new SupabasePlayerDataStore({ url: "https://x.test", anonKey: "a", serviceKey: "s", fetchImpl }) };
+}
+
+const appleDays = (todayExtra: Partial<RawDailyInputRow> = {}) =>
+  Array.from({ length: 28 }, (_, i): RawDailyInputRow => {
+    const date = shiftDate(D, i - 27);
+    return {
+      date,
+      payload: {
+        apple_health: { hrv_sdnn_ms: 60 + (i % 5), resting_hr_bpm: 50 },
+        gps_sessions: [{ duration_min: 60, total_distance_m: 6000, hsr_distance_m: 300, sprint_distance_m: 50 }],
+        internal_load: { rpe: 5 },
+      },
+      injury_reported: false,
+      ...(date === D ? todayExtra : {}),
+    };
+  });
+
+describe("TeamPipelineRunner — 실제 저장 형식", () => {
+  it("Apple+GPS 선수: T1, ACWR·HRV 계산, daily_reports 에만 저장", async () => {
+    const { store, writes } = mockStore({ P1: appleDays() });
+    const s = await new TeamPipelineRunner(store).runForDate(null, D);
+    expect(s.results[0]).toMatchObject({ status: "ok", tier: "T1" });
+    expect(writes.map((w) => w.path)).toEqual(["/rest/v1/daily_reports"]);
+    const c = writes[0]!.body.report.computed;
+    expect(c.acwr_rolling).toBeCloseTo(1);
+    expect(c.hrv_baseline_ln).not.toBeNull();
+  });
+  it("통증 신고가 처방에 반영되고 원본은 그대로", async () => {
+    const { store, writes } = mockStore({ P1: appleDays({ injury_reported: true }) });
+    await new TeamPipelineRunner(store).runForDate(null, D);
+    expect(writes).toHaveLength(1);
+    expect(writes[0]!.body.report.prescription).toMatchObject({ state: "recovery", medical_consult_recommended: true });
+  });
+  it("dryRun 은 아무것도 쓰지 않고, 입력 없음·데이터 부족은 저장하지 않는다", async () => {
+    const dry = mockStore({ P1: appleDays() });
+    expect((await new TeamPipelineRunner(dry.store).runForDate(null, D, { dryRun: true })).succeeded).toBe(1);
+    expect(dry.writes).toHaveLength(0);
+    const m = mockStore({ NONE: [], WELL: [row({ wellness_self_report: { mood_1_10: 5, stress_1_10: 5, soreness_1_10: 5 } })] });
+    const s = await new TeamPipelineRunner(m.store).runForDate(null, D);
+    expect(s.results).toEqual([
+      { player_id: "NONE", status: "skipped", reason: "no_input" },
+      { player_id: "WELL", status: "skipped", reason: "insufficient_data" },
+    ]);
+    expect(m.writes).toHaveLength(0);
+  });
+  it("시트 1~10 값이 있어도 오류 없이 T4 웰니스 점수가 계산된다", async () => {
+    const { store, writes } = mockStore({
+      P1: [row({ internal_load: { rpe: 6, duration_min: 60 }, wellness_self_report: { source: "google_sheets_webapp", sleep: 9, fatigue: 8, muscle_soreness: 9, stress: 8, mood: 9, total: 43 } })],
+    });
+    const s = await new TeamPipelineRunner(store).runForDate(null, D);
+    expect(s.results[0]).toMatchObject({ status: "ok", tier: "T4" });
+    expect(writes[0]!.body.report.computed.session_wellness_score).toBeGreaterThan(80);
+  });
+});

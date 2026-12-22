@@ -36,6 +36,7 @@ import type {
   TestEvent,
 } from "./port.js";
 import type { FetchLike } from "./bkend-adapter.js";
+import type { RawDailyInputRow, StoredReportRow } from "./raw-input-normalizer.js";
 
 export type SupabaseConfig = {
   url: string;              // https://<ref>.supabase.co
@@ -247,6 +248,39 @@ export class SupabasePlayerDataStore implements AsyncPlayerDataStore {
       },
     );
     return row && row.length > 0 ? row[0]!.report : null;
+  }
+
+  // ── 팀 배치용 기간 조회 (읽기 전용) ──
+  async listRawDailyInputs(
+    playerId: string,
+    from: string,
+    to: string,
+  ): Promise<RawDailyInputRow[]> {
+    const rows = await this.request<RawDailyInputRow[]>(`/rest/v1/daily_inputs`, {
+      query: {
+        player_id: `eq.${playerId}`,
+        and: `(date.gte.${from},date.lte.${to})`,
+        select: "date,payload,injury_reported,nordic_imbalance_pct,is_test_day",
+        order: "date.asc",
+      },
+    });
+    return rows ?? [];
+  }
+
+  async listStoredReports(
+    playerId: string,
+    from: string,
+    to: string,
+  ): Promise<StoredReportRow[]> {
+    const rows = await this.request<StoredReportRow[]>(`/rest/v1/daily_reports`, {
+      query: {
+        player_id: `eq.${playerId}`,
+        and: `(date.gte.${from},date.lte.${to})`,
+        select: "date,report",
+        order: "date.asc",
+      },
+    });
+    return rows ?? [];
   }
 
   // ── Series (RPC) ──
