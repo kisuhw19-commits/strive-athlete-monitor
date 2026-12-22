@@ -13761,9 +13761,18 @@
       window.StriveAuth.bindLogoutHandler(chip);
     }
 
-    // 🚧 코치 승인 체크 — approved 가 아니면 전부 대기 overlay 후 return
-    const email = (session.user.email || '').toLowerCase();
-    if (email !== 'kisuhw19@gmail.com') {   // 관리자 bypass
+    // 🚧 관리자 bypass — 이메일 다중 체크 (ensureSession 반환이 빈 email 인 edge case 대비)
+    let email = (session?.user?.email || '').toLowerCase().trim();
+    if (!email && window.StriveAuth?.supabase) {
+      try {
+        const { data } = await window.StriveAuth.supabase.auth.getUser();
+        email = (data?.user?.email || '').toLowerCase().trim();
+      } catch { /* ignore */ }
+    }
+    const isAdminByEmail = email === 'kisuhw19@gmail.com';
+    console.log('[coach-dashboard] email =', email, 'isAdminByEmail =', isAdminByEmail);
+
+    if (!isAdminByEmail) {   // 관리자가 아니면 서버 승인 체크
       let statusJson = null;
       try {
         const statusResp = await fetch(`${window.STRIVE_SUPABASE_URL}/rest/v1/rpc/my_coach_status`, {
@@ -13777,8 +13786,9 @@
         });
         statusJson = await statusResp.json().catch(() => null);
       } catch (e) { console.warn('[coach-status] check failed', e); }
-      // approved 외 모든 경우 (pending / none / RPC 실패 / null) overlay
-      if (!statusJson || statusJson.status !== 'approved') {
+      // 서버가 is_admin:true 반환했으면 역시 통과 (RPC 재실행 시 자동 bypass)
+      const isAdminByServer = statusJson?.is_admin === true;
+      if (!isAdminByServer && (!statusJson || statusJson.status !== 'approved')) {
         showCoachPendingOverlay(statusJson || { status: 'none' });
         return;
       }
