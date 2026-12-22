@@ -159,21 +159,29 @@ begin
   v_last := (v_first + interval '1 month' - interval '1 day')::date;
 
   -- personal_all 특수 처리: 코치가 관리하는 모든 personal team 선수의 일정 통합
-  -- 그 외: 지정된 team 멤버만 조회 가능
+  -- 그 외: 지정된 team 멤버만 조회 가능 (관리자 kisuhw19@gmail.com 은 모든 팀 bypass)
   if p_team_id != 'personal_all' then
     if not exists (
       select 1 from public.team_members tm
        where tm.team_id = p_team_id and tm.user_id = auth.uid()
-    ) and (select auth.role()) != 'service_role' then
+    ) and (select auth.role()) != 'service_role'
+      and not exists (
+        select 1 from auth.users u
+         where u.id = auth.uid() and lower(u.email) = 'kisuhw19@gmail.com'
+      ) then
       return jsonb_build_object('ok', false, 'error', 'forbidden_team',
         'message', '팀 멤버만 조회 가능');
     end if;
   else
-    -- personal_all 은 코치만 접근 가능
+    -- personal_all 은 코치만 접근 가능 (관리자 bypass)
     if not exists (
       select 1 from public.team_members tm
        where tm.user_id = auth.uid() and tm.role = 'coach'
-    ) and (select auth.role()) != 'service_role' then
+    ) and (select auth.role()) != 'service_role'
+      and not exists (
+        select 1 from auth.users u
+         where u.id = auth.uid() and lower(u.email) = 'kisuhw19@gmail.com'
+      ) then
       return jsonb_build_object('ok', false, 'error', 'forbidden_team',
         'message', '코치만 조회 가능');
     end if;
