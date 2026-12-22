@@ -100,6 +100,23 @@
   .well-row .num { text-align: right; font-variant-numeric: tabular-nums; }
   .gps-legend { display: flex; gap: 14px; font-size: 12px; color: var(--sub); margin-bottom: 10px; }
   .gps-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; }
+  /* ───── 개인 일정 ───── */
+  .sc-next { font-size: 13px; color: var(--sub); margin-bottom: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+  .sc-next b { color: var(--volt); }
+  .sc-range { font-size: 13px; font-weight: 700; margin-bottom: 8px; }
+  .sc-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+  .sc-day { background: rgba(255,255,255,0.025); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 10px; min-width: 0; min-height: 110px; }
+  .sc-day.today { border-color: var(--volt); }
+  .sc-dh { display: flex; justify-content: space-between; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 700; margin-bottom: 8px; }
+  .sc-dh .md { font-size: 11px; font-weight: 600; color: var(--sub); }
+  .sc-dh .md.on { color: var(--volt); }
+  .sc-item { border-left: 3px solid var(--blue); background: rgba(255,255,255,0.03); border-radius: 0 7px 7px 0; padding: 6px 8px; margin-bottom: 6px; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+  .sc-item b { display: block; font-size: 12.5px; }
+  .sc-item span { color: var(--sub); display: block; white-space: pre-line; }
+  .sc-item.match { border-color: var(--volt); } .sc-item.rest { border-color: #6B7280; }
+  .sc-item.recovery { border-color: var(--green); } .sc-item.own { border-color: var(--amber); }
+  .sc-none { font-size: 12px; color: var(--mute); }
+  .sc-act { font-size: 11.5px; color: var(--sub); border-top: 1px dashed var(--border-subtle); padding-top: 6px; margin-top: 8px; }
   .cond-note { font-size: 13px; color: var(--sub); margin-top: 10px; line-height: 1.6; overflow-wrap: anywhere; }
   .cond-table-wrap { overflow-x: auto; }
   .cond-table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
@@ -110,6 +127,7 @@
   details.cond-det summary { cursor: pointer; font-size: 13px; font-weight: 700; margin-top: 18px; padding: 6px 0; }
   @media (max-width: 600px) {
     main { padding: 0 12px; } .card { padding: 16px 14px; }
+    .sc-week { grid-template-columns: 1fr; } .sc-day { min-height: 0; }
     .player-meta { display: block; margin-left: 0; } #authChip { display: none; }
   }
   .error {
@@ -179,14 +197,17 @@
       <div id="gpsBody"><div class="placeholder">불러오는 중...</div></div>
     </div>
 
-    <!-- 일정 placeholder -->
-    <div class="card">
-      <h2>📅 개인 일정</h2>
-      <div class="placeholder">
-        <div class="icon">📅</div>
-        해당 선수의 훈련 계획 · 경기 · 개별 일정<br/>
-        <span class="status">⏳ Phase 2 — SCHEDULE 로직 이식 예정</span>
+    <!-- 개인 일정 -->
+    <div class="card" id="schedCard">
+      <div class="cond-head">
+        <h2>📅 개인 일정</h2>
+        <div class="cond-days" id="schedNav" role="group" aria-label="일정 주 이동">
+          <button type="button" data-move="-1" aria-label="지난주">‹</button>
+          <button type="button" data-move="0">이번 주</button>
+          <button type="button" data-move="1" aria-label="다음 주">›</button>
+        </div>
       </div>
+      <div id="schedBody"><div class="placeholder">불러오는 중...</div></div>
     </div>
 
     <!-- AI 질의 placeholder -->
@@ -521,6 +542,112 @@ document.getElementById('condDays').addEventListener('click', (e) => {
   if (COND.rows.length) renderCondition();
 });
 
+// ───── 개인 일정 ─────
+// 팀 일정 + 이 선수에게 지정된 일정 + 선수가 앱에서 등록한 일정 + 보강 처방. 읽기 전용(등록은 TRAINING 탭).
+const SCHED = { week: null, team: null, seq: 0 };
+const SCHED_TYPE = { training: '훈련', technical: '기술', gym: '보강', recovery: '회복', rest: '휴식', off_day: '휴식', match: '경기', match_prep: '경기 준비', boost: '개별 보강', other: '기타' };
+const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+const dowOf = (iso) => new Date(iso + 'T00:00:00Z').getUTCDay();
+const weekStart = (iso) => addDays(iso, -dowOf(iso));
+const hm = (v) => (v ? String(v).slice(0, 5) : null);
+
+// 가장 가까운 경기 기준 MD (앞뒤 7일). 팀 대시보드와 같은 규칙
+function mdLabel(iso, matchDates) {
+  let off = null;
+  for (const d of matchDates) { const o = dayGap(d, iso); if (off == null || Math.abs(o) < Math.abs(off)) off = o; }
+  if (off == null || Math.abs(off) > 7) return null;
+  return off === 0 ? 'MD' : off < 0 ? `MD${off}` : `MD+${off}`;
+}
+
+// 선수 앱은 시작 시각을 설명 첫 줄 "⏰ 09:00" 으로 저장한다 → 시각과 설명으로 분리
+function planParts(p) {
+  const m = /^⏰ (\d{2}:\d{2})\n?/.exec(p.description || '');
+  return { time: hm(p.session_time) || (m ? m[1] : null), text: (m ? p.description.slice(m[0].length) : p.description || '').trim() };
+}
+
+async function loadSchedule() {
+  const body = document.getElementById('schedBody');
+  const seq = ++SCHED.seq;
+  const today = kstToday();
+  if (!SCHED.week) SCHED.week = weekStart(today);
+  const from = SCHED.week, to = addDays(from, 6);
+  const pid = `"${String(playerId).replace(/["\\]/g, '\\$&')}"`;
+  const mine = (col) => `${col}.is.null,${col}.eq.${pid}`;
+  try {
+    if (!SCHED.team) throw new Error('소속 팀이 없는 선수입니다');
+    const [mt, nx, pl, wk] = await Promise.all([
+      sb.from('match_schedule').select('*').eq('team_id', SCHED.team).or(mine('owner_player_id'))
+        .gte('match_date', addDays(from, -7)).lte('match_date', addDays(to, 7)).order('match_date').order('kickoff_time'),
+      sb.from('match_schedule').select('*').eq('team_id', SCHED.team).or(mine('owner_player_id'))
+        .gte('match_date', today).order('match_date').order('kickoff_time').limit(1),
+      sb.from('training_plan').select('*').eq('team_id', SCHED.team).or(mine('player_id'))
+        .gte('plan_date', from).lte('plan_date', to).order('plan_date'),
+      sb.from('workout_prescriptions').select('id,title,from_date,to_date,status').eq('player_id', playerId)
+        .neq('status', 'cancelled').lte('from_date', to).or(`to_date.is.null,to_date.gte.${from}`),
+    ]);
+    if (seq !== SCHED.seq) return; // 그 사이 다른 주로 이동함
+    const err = mt.error || nx.error || pl.error;
+    if (err) throw new Error(err.message);
+    renderSchedule({ from, to, today, matches: mt.data || [], next: (nx.data || [])[0], plans: pl.data || [], workouts: wk.data || [], workoutError: !!wk.error });
+  } catch (e) {
+    if (seq !== SCHED.seq) return;
+    body.innerHTML = `<div class="error">❌ 일정을 불러오지 못했습니다 — ${esc(e.message)}<br/><button type="button" class="back-btn" id="schedRetry" style="margin-top:10px">다시 시도</button></div>`;
+    document.getElementById('schedRetry').addEventListener('click', loadSchedule);
+  }
+}
+
+function renderSchedule({ from, to, today, matches, next, plans, workouts, workoutError }) {
+  const matchDates = matches.map((m) => m.match_date);
+  const lines = (...v) => v.filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join('');
+  const place = (m) => ({ home: '홈', away: '원정', neutral: '중립' }[m.home_away]);
+  let count = 0;
+
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(from, i);
+    const items = [];
+    for (const m of matches.filter((x) => x.match_date === d)) {
+      items.push({ time: hm(m.kickoff_time), html: `<div class="sc-item match"><b>⚽ ${esc([hm(m.kickoff_time), '경기'].filter(Boolean).join(' '))}</b>${lines(`vs ${m.opponent}`, [place(m), m.venue].filter(Boolean).join(' · '), m.competition, m.result && `결과 ${m.result}`, m.notes)}</div>` });
+    }
+    for (const p of plans.filter((x) => x.plan_date === d)) {
+      const { time, text } = planParts(p);
+      const label = SCHED_TYPE[p.session_type] || p.session_type || '훈련';
+      const cls = p.session_type === 'match' ? 'match' : ['rest', 'off_day'].includes(p.session_type) ? 'rest' : p.player_id ? 'own' : p.session_type === 'recovery' ? 'recovery' : '';
+      items.push({ time, html: `<div class="sc-item ${cls}"><b>${esc([time, label].filter(Boolean).join(' '))}${p.player_id && p.session_type !== 'boost' ? ' · 개별' : ''}</b>${lines(p.title !== label && p.title, [p.duration_min && `${p.duration_min}분`, p.planned_rpe != null && `계획 RPE ${p.planned_rpe}`].filter(Boolean).join(' · '), text)}</div>` });
+    }
+    items.sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+    for (const w of workouts.filter((x) => x.from_date <= d && (!x.to_date || x.to_date >= d))) {
+      items.push({ html: `<div class="sc-item own"><b>보강 처방</b>${lines(w.title)}</div>` });
+    }
+    count += items.length;
+    const rpe = COND.rows.find((x) => x.date === d)?.rpe;
+    const mdl = mdLabel(d, matchDates);
+    return `<div class="sc-day${d === today ? ' today' : ''}">
+      <div class="sc-dh"><span>${md(d)} (${DOW[i]})${d === today ? ' 오늘' : ''}</span>${mdl ? `<span class="md${mdl === 'MD' ? ' on' : ''}">${mdl}</span>` : ''}</div>
+      ${items.map((x) => x.html).join('') || '<div class="sc-none">일정 없음</div>'}
+      ${rpe != null && d <= today ? `<div class="sc-act">실제 RPE <b>${rpe.toFixed(1)}</b></div>` : ''}
+    </div>`;
+  }).join('');
+
+  let nextHtml = '예정된 경기가 없습니다.';
+  if (next) {
+    const left = dayGap(today, next.match_date);
+    nextHtml = `다음 경기 <b>${left === 0 ? '오늘 (MD)' : `${left}일 뒤 (MD-${left})`}</b> · ${esc([`${md(next.match_date)} (${DOW[dowOf(next.match_date)]})`, hm(next.kickoff_time)].filter(Boolean).join(' '))} · ${esc([`vs ${next.opponent}`, place(next), next.competition].filter(Boolean).join(' · '))}`;
+  }
+  const link = `./coach-dashboard.html?team=${encodeURIComponent(SCHED.team)}#schedule`;
+  document.getElementById('schedBody').innerHTML = `<div class="sc-next">${nextHtml}</div>
+    <div class="sc-range">${md(from)} ~ ${md(to)}</div>
+    <div class="sc-week">${days}</div>
+    ${workoutError ? '<p class="cond-foot st-warn">⚠ 보강 처방을 불러오지 못해 빼고 표시합니다.</p>' : ''}
+    <p class="cond-foot">${count ? '' : '이 주에 등록된 일정이 없습니다. '}팀 일정과 이 선수의 개별 일정을 함께 보여줍니다. MD는 가장 가까운 경기 기준입니다. 등록·수정은 <a href="${esc(link)}" style="color:var(--volt)">TRAINING 탭</a>에서 하고, 대상을 이 선수로 고르면 개별 일정이 됩니다.</p>`;
+}
+
+document.getElementById('schedNav').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b || !SCHED.week) return;
+  const n = Number(b.dataset.move);
+  SCHED.week = n === 0 ? weekStart(kstToday()) : addDays(SCHED.week, n * 7);
+  loadSchedule();
+});
+
 (async function init() {
   if (!playerId) { showError('player 파라미터 필요'); return; }
   const { data: { session } } = await sb.auth.getSession();
@@ -559,7 +686,9 @@ document.getElementById('condDays').addEventListener('click', (e) => {
 
     document.getElementById('loadingMsg').hidden = true;
     document.getElementById('content').hidden = false;
-    loadCondition();
+    SCHED.team = player.team_id;
+    await loadCondition(); // 일정의 '실제 RPE' 가 컨디션 데이터를 쓴다
+    loadSchedule();
   } catch (e) {
     showError(e.message);
   }
