@@ -66,6 +66,12 @@ describe("분류", () => {
     expect(run([{ date: T, wellness: w, whoop: { sleep_hours: 6.4 } }]).info).toContain("수면 6시간 24분");
     expect([M.hm(7), M.hm(6.999), M.hm(0.5)]).toEqual(["7시간", "7시간", "0시간 30분"]);
   });
+  it("코치가 대신 넣은 답은 답변으로 세고 따로 표시한다", () => {
+    const w = { fatigue_1_10: 4, soreness_1_10: 3, submitted_source: "coach_proxy", pain: false };
+    const r = run([{ date: T, wellness: w, pain: [] }]);
+    expect([r.answered, r.group, r.proxy.fatigue_1_10]).toEqual([true, "ok", 4]);
+    expect(run([{ date: T, wellness: app(3, 3) }]).proxy).toBeNull();
+  });
   it("두 기기면 WHOOP 값만 쓴다", () => {
     const r = run([{ date: T, wellness: app(3, 3), whoop: { hrv_rmssd_ms: 98 }, apple_health: { hrv_sdnn_ms: 40 } }]);
     expect(r.device.label).toBe("WHOOP"); expect(r.info.join()).toContain("HRV 98ms"); expect(r.info.join()).not.toContain("40");

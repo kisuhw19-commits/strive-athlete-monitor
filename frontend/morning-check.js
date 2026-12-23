@@ -1,6 +1,7 @@
 // 아침 컨디션 확인 (HOME) — 오늘 누구를 먼저 봐야 하는지 한 화면에 보여준다.
 //
-// 읽기 전용. DB 에 쓰지 않고 자동 분석(daily_reports)도 기다리지 않는다.
+// 자동 분석(daily_reports)을 기다리지 않고 daily_inputs 를 직접 읽는다.
+// 쓰기는 "대신 입력" 하나뿐 — 답하지 않은 선수에게 코치가 물어보고 넣는다 (coach_submit_wellness).
 // 기준은 agents/sports-science-advisor.md §6.2 와 §6.2.1. 기준을 바꿀 때는 그 문서를 먼저 고친다.
 // 부상을 예측하지 않는다. "확인 필요" 는 직접 물어보라는 뜻이다.
 (function (root) {
@@ -150,6 +151,7 @@
     return {
       id: player.id, name: player.name, team: player.team, today, answered: !!w, device, pain, check, info,
       note: w?.note && !painNote(w.note) ? w.note : null,
+      proxy: cur?.wellness?.submitted_source === 'coach_proxy' ? { ...cur.wellness, pain_areas: areasOf(cur), pain_detail: cur.pain_detail || '' } : null,
       baseline: w && baseN < BASE_MIN ? baseN : null,
       group: pain.length ? 'pain' : check.length ? 'check' : w ? 'ok' : 'missing',
     };
@@ -235,11 +237,11 @@
   const tags = (p) => (p.answered ? '' : '<span class="mc-tag miss">미수신</span>')
     + (p.device && !p.device.received ? `<span class="mc-tag">${esc(p.device.label)} 아직 없음</span>` : '')
     + (p.baseline != null ? `<span class="mc-tag">기준 만드는 중 ${p.baseline}/${BASE_MIN}일</span>` : '');
-  const row = (p) => `<a class="mc-row" href="./player-detail.html?team=${encodeURIComponent(p.team)}&player=${encodeURIComponent(p.id)}">
+  const row = (p) => `<div class="mc-item"><a class="mc-row" href="./player-detail.html?team=${encodeURIComponent(p.team)}&player=${encodeURIComponent(p.id)}">
       <span class="mc-name">${esc(p.name)}</span>
       <span class="mc-why">${p.pain.map((x) => `<b class="pain">${esc(x)}</b>`).join('')}${p.check.map((x) => `<b>${esc(x)}</b>`).join('')}
         <i>${esc(p.info.join(' · '))}</i>${p.note ? `<i>메모: ${esc(p.note)}</i>` : ''}</span>
-      <span class="mc-tags">${tags(p)}</span></a>`;
+      <span class="mc-tags">${tags(p)}</span></a>${p.proxy ? `<button type="button" class="mc-edit" data-proxy="${esc(p.id)}">코치 대신 입력 · 수정</button>` : ''}${!p.answered ? `<button type="button" class="mc-edit" data-proxy="${esc(p.id)}">대신 입력</button>` : ''}</div>`;
   const sec = (cls, title, items) => (items.length ? `<div class="mc-sec ${cls}"><h4>${title} <span>${items.length}명</span></h4>${items.map(row).join('')}</div>` : '');
 
   function render(now) {
@@ -247,7 +249,7 @@
     const hm = new Intl.DateTimeFormat('ko-KR', { timeZone: SEOUL, month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
     document.getElementById('mcMeta').textContent = `${hm} 기준`;
     if (!d.all.length) { body.innerHTML = '<div class="mc-empty">등록된 선수가 없습니다.</div>'; return; }
-    const miss = d.missing.map((p) => `<a class="mc-chip" href="./player-detail.html?team=${encodeURIComponent(p.team)}&player=${encodeURIComponent(p.id)}">${esc(p.name)}${p.device?.received ? `<i>${esc(p.device.label)} 있음</i>` : ''}</a>`).join('');
+    const miss = d.missing.map((p) => `<span class="mc-chip"><a href="./player-detail.html?team=${encodeURIComponent(p.team)}&player=${encodeURIComponent(p.id)}">${esc(p.name)}${p.device?.received ? `<i>${esc(p.device.label)} 있음</i>` : ''}</a><button type="button" data-proxy="${esc(p.id)}" aria-label="${esc(p.name)} 대신 입력">대신 입력</button></span>`).join('');
     body.innerHTML = `
       <div class="mc-sum">
         <div class="n pain${d.pain.length ? ' on' : ''}"><b>${d.pain.length}</b>통증</div>
@@ -257,15 +259,76 @@
       </div>
       ${sec('pain', '통증', d.pain)}
       ${sec('check', '확인 필요', d.check)}
-      ${d.missing.length ? `<div class="mc-sec miss"><h4>미수신 <span>${d.missing.length}명</span><button type="button" id="mcCopy">명단 복사</button></h4><p>오늘 웰니스 답이 없습니다. 정상이 아니라 <b>정보 없음</b>이니 훈련 전에 직접 확인해 주세요.</p><div class="mc-chips">${miss}</div></div>` : ''}
+      ${d.missing.length ? `<div class="mc-sec miss"><h4>미수신 <span>${d.missing.length}명</span><button type="button" id="mcCopy">명단 복사</button></h4><p>오늘 웰니스 답이 없습니다. 정상이 아니라 <b>정보 없음</b>이니 훈련 전에 직접 확인해 주세요. 물어본 답은 <b>대신 입력</b>으로 바로 넣을 수 있습니다.</p><div class="mc-chips">${miss}</div></div>` : ''}
       ${d.ok.length ? `<details class="mc-sec ok"${ST.okOpen ? ' open' : ''}><summary>확인할 사항 없음 <span>${d.ok.length}명</span></summary>${d.ok.map(row).join('')}</details>` : ''}
       <p class="mc-foot">피로·근육통은 10점 만점이며 높을수록 좋습니다. 본인의 최근 28일(기록 14일 이상)과 비교합니다. ${ST.injuryState ? '통증 신고는 코치가 복귀 확인을 할 때까지 보여줍니다.' : '통증 신고는 7일 동안, 선수가 "없음"이라고 답할 때까지 보여줍니다.'} 훈련 여부는 직접 확인한 뒤 결정해 주세요.</p>`;
     body.querySelector('details.ok')?.addEventListener('toggle', (e) => { ST.okOpen = e.target.open; });
+    body.querySelectorAll('[data-proxy]').forEach((b) => b.addEventListener('click', () => openProxy(d.all.find((p) => p.id === b.dataset.proxy))));
     body.querySelector('#mcCopy')?.addEventListener('click', async (e) => {
       const text = `[컨디션 미입력 ${d.missing.length}명]\n${d.missing.map((p) => p.name).join(', ')}`;
       try { await navigator.clipboard.writeText(text); e.target.textContent = '복사됨'; } catch { root.prompt('복사해 주세요', text); }
       setTimeout(() => { if (e.target.isConnected) e.target.textContent = '명단 복사'; }, 2000);
     });
+  }
+
+  // ───── 코치 대신 입력 ─────
+  const AREAS = ['허벅지 앞', '햄스트링', '사타구니', '엉덩이', '종아리', '무릎', '발목', '발', '허리', '어깨', '기타'];
+  function openProxy(p) {
+    if (!p) return;
+    const v = { fatigue: p.proxy?.fatigue_1_10 ?? null, soreness: p.proxy?.soreness_1_10 ?? null, pain: p.proxy?.pain ?? null, areas: [...(p.proxy?.pain_areas || [])] };
+    const dlg = document.createElement('dialog');
+    dlg.className = 'mc-dlg';
+    const scale = (k, label) => `<fieldset data-k="${k}"><legend>${label}</legend><div class="mc-ten">${Array.from({ length: 10 }, (_, i) => `<button type="button" data-v="${i + 1}">${i + 1}</button>`).join('')}</div></fieldset>`;
+    dlg.innerHTML = `<form method="dialog"><h3>${esc(p.name)} <small>${md(p.today)} 컨디션 대신 입력</small></h3>
+      ${scale('fatigue', '피로도 (1 가벼움 → 10 매우 피곤)')}
+      ${scale('soreness', '근육통 (1 없음 → 10 심함)')}
+      <fieldset data-k="pain"><legend>지금 통증이 있나요?</legend><div class="mc-yn"><button type="button" data-v="no">없음</button><button type="button" data-v="yes">있음</button></div></fieldset>
+      <div class="mc-more" hidden><fieldset data-k="areas"><legend>아픈 부위 (여러 개 선택 가능)</legend><div class="mc-areas">${AREAS.map((a) => `<button type="button" data-v="${a}">${a}</button>`).join('')}</div></fieldset>
+        <label>어떻게 아픈가요?<textarea name="detail" rows="2" maxlength="500" placeholder="예: 오른쪽, 빠르게 뛸 때 당겨요"></textarea></label></div>
+      <label>메모 (선택)<textarea name="note" rows="2" maxlength="500"></textarea></label>
+      <p class="mc-err" role="alert"></p>
+      <div class="mc-btns"><button type="button" class="cancel">취소</button><button type="submit" class="save">저장</button></div>
+      <p class="mc-hint">선수가 나중에 직접 답하면 선수 답으로 바뀝니다.</p></form>`;
+    const $ = (s) => dlg.querySelector(s), detail = $('[name=detail]'), note = $('[name=note]'), save = $('.save'), err = $('.mc-err');
+    detail.value = p.proxy?.pain_detail || ''; note.value = p.proxy?.note || '';
+    const paint = () => {
+      dlg.querySelectorAll('fieldset button').forEach((b) => {
+        const k = b.closest('fieldset').dataset.k, x = b.dataset.v;
+        const on = k === 'areas' ? v.areas.includes(x) : k === 'pain' ? v.pain === (x === 'yes') : v[k] === Number(x);
+        b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+      });
+      $('.mc-more').hidden = v.pain !== true;
+      save.disabled = v.fatigue == null || v.soreness == null || v.pain == null || (v.pain && (!v.areas.length || !detail.value.trim()));
+    };
+    dlg.addEventListener('click', (e) => {
+      const b = e.target.closest('fieldset button'); if (!b) return;
+      const k = b.closest('fieldset').dataset.k, x = b.dataset.v;
+      if (k === 'areas') v.areas = v.areas.includes(x) ? v.areas.filter((a) => a !== x) : [...v.areas, x];
+      else v[k] = k === 'pain' ? x === 'yes' : Number(x);
+      paint();
+    });
+    detail.addEventListener('input', paint);
+    $('.cancel').addEventListener('click', () => dlg.close());
+    dlg.addEventListener('close', () => dlg.remove());
+    $('form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (save.disabled) return;
+      save.disabled = true; save.textContent = '저장 중…'; err.textContent = '';
+      let msg = null, done = false;
+      try {
+        const res = await fetch(`${root.STRIVE_SUPABASE_URL}/rest/v1/rpc/coach_submit_wellness`, {
+          method: 'POST', headers: { apikey: root.STRIVE_SUPABASE_ANON_KEY, Authorization: `Bearer ${root.STRIVE_USER_JWT}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ p_player_id: p.id, p_date: p.today, p_fatigue: v.fatigue, p_soreness: v.soreness, p_pain: v.pain, p_pain_areas: v.pain ? v.areas : null, p_pain_detail: v.pain ? detail.value : null, p_note: note.value }),
+        });
+        const j = await res.json().catch(() => null);
+        if (res.ok && j?.ok) done = true;
+        else if (res.status === 401) msg = '로그인이 만료됐습니다. 화면을 새로고침한 뒤 다시 입력해 주세요.';
+        else msg = j?.ok === false && j.message ? j.message : `저장하지 못했습니다 (HTTP ${res.status}). 다시 눌러 주세요.`;
+      } catch { msg = '저장하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.'; }
+      if (done) { dlg.close(); load({ silent: true }); return; }
+      err.textContent = msg; save.textContent = '저장'; paint();
+    });
+    document.body.appendChild(dlg); paint(); dlg.showModal();
   }
 
   const visible = () => document.visibilityState === 'visible' && document.getElementById('section-team-overview')?.classList.contains('active');

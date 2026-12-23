@@ -295,7 +295,19 @@
     .mc-tags { display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
     .mc-tag { font-size: 11px; padding: 2px 7px; border-radius: 6px; background: rgba(128,128,128,0.16); color: var(--slate-500); white-space: nowrap; } .mc-tag.miss { background: rgba(245,165,36,0.18); color: #F5A524; }
     .mc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-    .mc-chip { padding: 6px 11px; border-radius: 8px; border: 1px solid rgba(245,165,36,0.45); font-size: 13px; font-weight: 600; color: var(--slate-900); text-decoration: none; } .mc-chip i { font-style: normal; font-weight: 400; font-size: 11px; color: var(--slate-500); margin-left: 5px; }
+    .mc-chip { padding: 6px 11px; border-radius: 8px; border: 1px solid rgba(245,165,36,0.45); font-size: 13px; font-weight: 600; color: var(--slate-900); text-decoration: none; display: inline-flex; align-items: center; gap: 8px; } .mc-chip a { color: inherit; text-decoration: none; } .mc-chip i { font-style: normal; font-weight: 400; font-size: 11px; color: var(--slate-500); margin-left: 5px; }
+    .mc-chip button, .mc-edit { font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; border: 1px solid rgba(198,244,50,0.5); background: transparent; color: var(--slate-900); border-radius: 6px; padding: 4px 8px; }
+    .mc-item { position: relative; margin-bottom: 5px; } .mc-item .mc-row { margin-bottom: 0; } .mc-edit { margin: 4px 0 4px 15px; }
+    .mc-dlg { width: min(460px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; border: 1px solid rgba(128,128,128,0.35); border-radius: 14px; padding: 18px; background: #14161C; color: #F2F4F7; font-size: 13.5px; }
+    .mc-dlg::backdrop { background: rgba(0,0,0,0.6); }
+    .mc-dlg h3 { margin: 0 0 14px; font-size: 17px; } .mc-dlg h3 small { font-size: 12.5px; font-weight: 500; color: #A3A9B6; margin-left: 6px; }
+    .mc-dlg fieldset { border: 0; padding: 0; margin: 0 0 14px; min-width: 0; } .mc-dlg legend, .mc-dlg label { font-size: 12.5px; color: #A3A9B6; padding: 0; margin-bottom: 6px; } .mc-dlg label { display: block; margin-bottom: 12px; }
+    .mc-dlg button { font: inherit; font-weight: 700; min-height: 42px; border-radius: 9px; border: 1px solid #333845; background: #1C1F27; color: #F2F4F7; cursor: pointer; }
+    .mc-dlg button.on { background: #C6F432; border-color: #C6F432; color: #0A0B0F; } .mc-dlg [data-k=pain] [data-v=yes].on, .mc-dlg [data-k=areas] .on { background: #FF5C5C; border-color: #FF5C5C; }
+    .mc-ten { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; } .mc-yn { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .mc-areas { display: flex; flex-wrap: wrap; gap: 6px; } .mc-areas button { padding: 0 12px; font-weight: 600; }
+    .mc-dlg textarea { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 9px; border-radius: 9px; border: 1px solid #333845; background: #1C1F27; color: #F2F4F7; font: inherit; font-size: 16px; resize: vertical; }
+    .mc-err { color: #FF7A7A; margin: 0 0 8px; } .mc-err:empty { display: none; } .mc-hint { color: #A3A9B6; font-size: 12px; margin: 10px 0 0; }
+    .mc-btns { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; } .mc-dlg .save { background: #C6F432; border-color: #C6F432; color: #0A0B0F; } .mc-dlg .save:disabled { opacity: 0.4; cursor: default; }
     .mc-foot { font-size: 11.5px; color: var(--slate-500); line-height: 1.6; margin: 14px 0 0; } .mc-empty { padding: 18px; text-align: center; font-size: 13px; color: var(--slate-500); }
     @media (max-width: 640px) {
       #mcCard .home-section-head { flex-wrap: wrap; gap: 6px; } .mc-head { width: 100%; justify-content: space-between; }
@@ -3128,7 +3140,7 @@
 <!-- Markdown 렌더링 (AI 응답 표시용) -->
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.11/dist/purify.min.js"></script>
-<script src="./morning-check.js?v=3"></script>
+<script src="./morning-check.js?v=4"></script>
 
 <div class="app">
 
@@ -14104,6 +14116,25 @@
   }
 
   // ───── Init ─────
+  // 로그인 파일이나 승인 상태를 못 받은 경우 — 권한 문제로 오해하지 않게 따로 안내하고, 두 번까지 자동으로 다시 연다
+  function showLoadErrorOverlay() {
+    const KEY = 'strive.load_retry';
+    let n = 0;
+    try { n = Number(sessionStorage.getItem(KEY)) || 0; } catch { n = 2; }
+    const auto = n < 2;
+    const el = document.createElement('div');
+    el.id = 'loadErrorOverlay';
+    el.setAttribute('role', 'alert');
+    el.style.cssText = 'position:fixed; inset:0; background:#0A0B0F; z-index:99999; display:flex; align-items:center; justify-content:center; padding:20px;';
+    el.innerHTML = `<div style="max-width:400px; background:#14161C; border:1px solid #272B35; border-radius:14px; padding:32px; text-align:center;">
+        <h2 style="margin:0 0 10px; color:#F2F4F7; font-size:18px;">화면을 불러오지 못했습니다</h2>
+        <p style="color:#A3A9B6; font-size:13.5px; line-height:1.7; margin:0 0 20px;">인터넷 연결이나 서버가 잠시 끊겼습니다. 계정 권한 문제가 아닙니다.${auto ? '<br/>3초 뒤 자동으로 다시 엽니다.' : '<br/>연결을 확인하고 다시 시도해 주세요.'}</p>
+        <button type="button" style="width:100%; padding:14px; background:#C6F432; color:#0A0B0F; border:0; border-radius:10px; font-size:14px; font-weight:700; cursor:pointer;">다시 시도</button></div>`;
+    el.querySelector('button').onclick = () => { try { sessionStorage.removeItem(KEY); } catch { /* 무시 */ } location.reload(); };
+    document.body.appendChild(el);
+    if (auto) setTimeout(() => { try { sessionStorage.setItem(KEY, String(n + 1)); } catch { /* 무시 */ } location.reload(); }, 3000);
+  }
+
   // 코치 승인 대기 overlay (전체 대시보드 가림)
   function showCoachPendingOverlay(statusJson) {
     const isPending = statusJson?.status === 'pending';
@@ -14172,15 +14203,14 @@
   }
 
   (async function initWithAuth() {
-    // auth-client 로드 대기
+    // auth-client 로드 대기 (느린 연결까지 10초)
     let tries = 0;
-    while (!window.StriveAuth && tries < 40) {
+    while (!window.StriveAuth && tries < 200) {
       await new Promise((r) => setTimeout(r, 50));
       tries++;
     }
     if (!window.StriveAuth) {
-      // StriveAuth 로드 실패 — 세션 복구 불가, 빈 overlay
-      showCoachPendingOverlay({ status: 'none' });
+      showLoadErrorOverlay();
       return;
     }
     const session = await window.StriveAuth.ensureSession();
@@ -14219,8 +14249,9 @@
           },
           body: '{}',
         });
-        statusJson = await statusResp.json().catch(() => null);
+        statusJson = statusResp.ok ? await statusResp.json().catch(() => null) : null;
       } catch (e) { console.warn('[coach-status] check failed', e); }
+      if (!statusJson) { showLoadErrorOverlay(); return; }
       // 서버가 is_admin:true 반환했으면 역시 통과 (RPC 재실행 시 자동 bypass)
       const isAdminByServer = statusJson?.is_admin === true;
       if (!isAdminByServer && (!statusJson || statusJson.status !== 'approved')) {
@@ -14228,6 +14259,7 @@
         return;
       }
     }
+    try { sessionStorage.removeItem('strive.load_retry'); } catch { /* 무시 */ }
     renderTop();
     renderDistributions();
     renderPlayerList();
