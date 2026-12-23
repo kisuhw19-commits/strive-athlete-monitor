@@ -6,7 +6,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -21,26 +20,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sitng13.strivesync.StriveSyncApp
-import com.sitng13.strivesync.stats.DayPoint
 import com.sitng13.strivesync.stats.InjuryEntry
 import com.sitng13.strivesync.stats.PlayerInfo
 import com.sitng13.strivesync.stats.PlayerStats
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.roundToInt
 
 /**
  * 선수 본인 '내 상태' — get_my_stats() RPC 결과 시각화.
- * iOS MyStatsView 패리티 (3-섹션 아코디언 + Canvas 추이 차트).
+ * iOS MyStatsView 패리티 (3-섹션 아코디언 + 추이 차트는 TrendCharts.kt).
  * §6.2 Q8: 처방 노출 X (Tier/raw/추세만).
  */
 @Composable
@@ -90,6 +81,7 @@ fun MyStatsScreen(app: StriveSyncApp) {
             stats != null && stats!!.ok -> {
                 val s = stats!!
                 val days = s.last_7d ?: emptyList()
+                val today = s.today_iso ?: java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul")).toString()
 
                 ProfileHeader(s.player)
                 WeekScheduleSection(app, reloadTick)
@@ -102,7 +94,7 @@ fun MyStatsScreen(app: StriveSyncApp) {
                         openedSection = if (openedSection == SectionKey.WORKOUT) null else SectionKey.WORKOUT
                     }
                 ) {
-                    if (days.isEmpty()) EmptyHint("최근 데이터 없음") else WorkoutTrendCharts(days)
+                    if (days.isEmpty()) EmptyHint("최근 데이터 없음") else TrendSection(days, today, TrendMetric.WORKOUT)
                 }
 
                 AccordionSection(
@@ -113,7 +105,7 @@ fun MyStatsScreen(app: StriveSyncApp) {
                         openedSection = if (openedSection == SectionKey.WELLNESS) null else SectionKey.WELLNESS
                     }
                 ) {
-                    if (days.isEmpty()) EmptyHint("최근 데이터 없음") else WellnessTrendCharts(days)
+                    if (days.isEmpty()) EmptyHint("최근 데이터 없음") else TrendSection(days, today, TrendMetric.WELLNESS)
                 }
 
                 AccordionSection(
@@ -124,7 +116,7 @@ fun MyStatsScreen(app: StriveSyncApp) {
                         openedSection = if (openedSection == SectionKey.WEARABLE) null else SectionKey.WEARABLE
                     }
                 ) {
-                    if (days.isEmpty()) EmptyHint("최근 데이터 없음") else WearableTrendCharts(days)
+                    if (days.isEmpty()) EmptyHint("최근 데이터 없음") else TrendSection(days, today, TrendMetric.WEARABLE)
                 }
 
                 InjuriesCard(s.injuries_30d ?: emptyList())
@@ -194,210 +186,6 @@ private fun AccordionSection(
             }
         }
     }
-}
-
-// ─── Trend Charts ──────────────────────────────────────────
-
-@Composable
-private fun WorkoutTrendCharts(days: List<DayPoint>) {
-    val recent = days.takeLast(7)
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        MetricTrendChart("Total Distance", "m", colorBlue, recent.map { it.date to it.total_distance_m }, 0)
-        MetricTrendChart("HSR (High-Speed)", "m", colorOrange, recent.map { it.date to it.hsr_distance_m }, 0)
-        MetricTrendChart("Sprint Distance", "m", colorRed, recent.map { it.date to it.sprint_distance_m }, 0)
-        MetricTrendChart("Max Velocity", "km/h", colorPurple, recent.map { it.date to it.max_velocity_kmh }, 1)
-        MetricTrendChart("RPE", "", colorGreen, recent.map { it.date to it.rpe }, 1)
-        MetricTrendChart("Training Load (sRPE)", "AU", colorMint, recent.map { it.date to it.srpe_au }, 0)
-    }
-}
-
-@Composable
-private fun WellnessTrendCharts(days: List<DayPoint>) {
-    val recent = days.takeLast(7)
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        MetricTrendChart("총점", "", colorYellow, recent.map { it.date to it.wellness_total }, 1)
-        MetricTrendChart("체중", "kg", colorBrown, recent.map { it.date to it.weight_kg }, 1)
-        MetricTrendChart("수면", "/10", colorIndigo, recent.map { it.date to it.wellness_sleep }, 0)
-        MetricTrendChart("피로도", "/10", colorOrange, recent.map { it.date to it.wellness_fatigue }, 0)
-        MetricTrendChart("근육 통증", "/10", colorRed, recent.map { it.date to it.wellness_soreness }, 0)
-        MetricTrendChart("스트레스", "/10", colorPink, recent.map { it.date to it.wellness_stress }, 0)
-        MetricTrendChart("기분", "/10", colorGreen, recent.map { it.date to it.wellness_mood }, 0)
-    }
-}
-
-@Composable
-private fun WearableTrendCharts(days: List<DayPoint>) {
-    val recent = days.takeLast(7)
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        MetricTrendChart("HRV", "ms", colorPink, recent.map { it.date to it.hrv }, 0)
-        MetricTrendChart("RHR", "bpm", colorRed, recent.map { it.date to it.rhr }, 0)
-        MetricTrendChart("수면", "h", colorIndigo, recent.map { it.date to it.sleep }, 1)
-    }
-}
-
-@Composable
-private fun MetricTrendChart(
-    title: String,
-    unit: String,
-    color: Color,
-    data: List<Pair<String, Double?>>,
-    decimals: Int,
-) {
-    val points = data.mapNotNull { (d, v) -> if (v != null) d to v else null }
-    val lastValue = points.lastOrNull()?.second
-
-    fun fmt(v: Double): String = if (decimals == 0) "${v.roundToInt()}" else "%.${decimals}f".format(v)
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.weight(1f))
-            if (lastValue != null) {
-                Text(
-                    "${fmt(lastValue)} $unit".trim(),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = color
-                )
-            }
-        }
-        if (points.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxWidth().height(100.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("데이터 없음", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        } else {
-            LineChartCanvas(points = points, color = color, decimals = decimals)
-        }
-    }
-}
-
-@Composable
-private fun LineChartCanvas(
-    points: List<Pair<String, Double>>,
-    color: Color,
-    decimals: Int,
-) {
-    val values = points.map { it.second }
-    val labels = points.map { it.first }
-    val yMin = values.min()
-    val yMax = values.max()
-    val yPad = (yMax - yMin).let { if (it <= 0) max(1.0, yMax * 0.1) else it * 0.15 }
-    val yLo = yMin - yPad
-    val yHi = yMax + yPad
-    val yRange = max(yHi - yLo, 0.0001)
-    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
-    val gridColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f)
-
-    Canvas(modifier = Modifier.fillMaxWidth().height(130.dp)) {
-        val w = size.width
-        val h = size.height
-        val padLeft = 0f
-        val padRight = 0f
-        val padTop = 20f    // 값 라벨 공간
-        val padBottom = 22f // x축 날짜 라벨 공간
-        val innerW = w - padLeft - padRight
-        val innerH = h - padTop - padBottom
-
-        // y축 그리드 (3줄)
-        for (i in 0..2) {
-            val yy = padTop + innerH * i / 2f
-            drawLine(
-                color = gridColor,
-                start = Offset(padLeft, yy),
-                end = Offset(padLeft + innerW, yy),
-                strokeWidth = 1f
-            )
-        }
-
-        if (values.size == 1) {
-            // 단일 포인트
-            val x = padLeft + innerW / 2f
-            val y = padTop + innerH * (1f - ((values[0] - yLo) / yRange).toFloat())
-            drawCircle(color = color, radius = 4f, center = Offset(x, y))
-            drawContext.canvas.nativeCanvas.drawText(
-                if (decimals == 0) "${values[0].toInt()}" else "%.${decimals}f".format(values[0]),
-                x, y - 8f,
-                android.graphics.Paint().apply {
-                    setColor(labelColor)
-                    textSize = 22f
-                    textAlign = android.graphics.Paint.Align.CENTER
-                    isFakeBoldText = true
-                }
-            )
-        } else {
-            val stepX = innerW / (values.size - 1).toFloat()
-            val pathLine = Path()
-            val pathArea = Path().apply {
-                moveTo(padLeft, padTop + innerH)
-            }
-            values.forEachIndexed { i, v ->
-                val x = padLeft + stepX * i
-                val y = padTop + innerH * (1f - ((v - yLo) / yRange).toFloat())
-                if (i == 0) pathLine.moveTo(x, y) else pathLine.lineTo(x, y)
-                pathArea.lineTo(x, y)
-            }
-            pathArea.lineTo(padLeft + innerW, padTop + innerH)
-            pathArea.close()
-
-            // area fill
-            drawPath(path = pathArea, color = color.copy(alpha = 0.12f))
-            // line
-            drawPath(path = pathLine, color = color, style = Stroke(width = 4f))
-
-            // 포인트 + 값 라벨
-            val paintValue = android.graphics.Paint().apply {
-                setColor(labelColor)
-                textSize = 22f
-                textAlign = android.graphics.Paint.Align.CENTER
-                isFakeBoldText = true
-            }
-            values.forEachIndexed { i, v ->
-                val x = padLeft + stepX * i
-                val y = padTop + innerH * (1f - ((v - yLo) / yRange).toFloat())
-                drawCircle(color = color, radius = 4f, center = Offset(x, y))
-                drawContext.canvas.nativeCanvas.drawText(
-                    if (decimals == 0) "${v.toInt()}" else "%.${decimals}f".format(v),
-                    x, y - 8f,
-                    paintValue
-                )
-            }
-
-            // x축 틱 (2~4개)
-            val paintLabel = android.graphics.Paint().apply {
-                setColor(labelColor)
-                textSize = 22f
-                textAlign = android.graphics.Paint.Align.CENTER
-            }
-            val tickCount = min(4, values.size)
-            for (t in 0 until tickCount) {
-                val idx = if (tickCount == 1) 0 else (t * (values.size - 1)) / (tickCount - 1)
-                val label = labels[idx].let { if (it.length >= 10) it.substring(5) else it }
-                val x = padLeft + stepX * idx
-                drawContext.canvas.nativeCanvas.drawText(
-                    label, x, h - 4f, paintLabel
-                )
-            }
-        }
-    }
-}
-
-// Color → ARGB int helper
-private fun Color.toArgb(): Int {
-    val a = (alpha * 255).toInt() and 0xff
-    val r = (red * 255).toInt() and 0xff
-    val g = (green * 255).toInt() and 0xff
-    val b = (blue * 255).toInt() and 0xff
-    return (a shl 24) or (r shl 16) or (g shl 8) or b
 }
 
 @Composable

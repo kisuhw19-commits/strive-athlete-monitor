@@ -74,6 +74,7 @@
 - 부상은 코치의 복귀 확인 전까지 유지된다(명세 D-06, `supabase/injury-status.sql`). 통증을 저장하는 함수(`submit_my_wellness`, `submit_my_daily_input`, `coach_submit_wellness`)는 `injury_reported_at`과 `injury_areas`를 함께 남긴다.
 - WHOOP은 v2 API만 쓴다(v1 지원 종료). 날짜는 선수 현지의 기상일 기준이며 규칙은 `whoop-daily-pull/whoop-days.ts`, 시험은 `bun test supabase/functions/tests`. 두 기기 이상이면 WHOOP → Apple → Galaxy 순으로 쓴다(명세 §4.5.6). HRV는 기기마다 계산 방식이 달라 한 그래프에 섞지 않는다.
 - 날짜는 KST 기준. `supabase/app-timezone.sql` 참고.
+- 앱 HOME 지표 차트는 iPhone `Views/TrendCharts.swift`와 안드로이드 `ui/TrendCharts.kt`가 같은 규칙을 쓴다. 가로축은 달력 날짜(빠진 날도 칸 유지), 막대·점·날짜는 같은 칸 가운데. 한쪽을 고치면 다른 쪽도 고친다.
 - 비밀번호 변경·선수 초기화는 `account-password` 함수가 한다. 초기화 권한 확인과 기록은 `begin_player_password_reset`(`supabase/password-reset.sql`), 임시 비밀번호는 응답으로 한 번만 돌려주고 저장하지 않는다. 임시 비밀번호로 로그인한 계정은 `app_metadata.must_change_password` 가 true 이고, 세 화면(웹 `auth-client.js`, iPhone, 안드로이드) 모두 새 비밀번호를 정하기 전에는 못 쓴다.
 - 일정 시간대(`supabase/player-timezone.sql`): `match_schedule`·`training_plan`의 날짜·시각은 `timezone`(일정 장소)의 현지 시각이다. null이면 개인 일정은 선수 활동 지역, 팀 일정은 한국. 활동 지역은 `player_configs.config.timezone`이며 선수 앱이 휴대폰 시간대로 갱신하고, `timezone_source`가 `manual`이면 코치가 고정한 값을 유지한다. 코치 화면 폼은 한국 시각으로 받아 장소 시각으로 바꿔 저장한다.
 

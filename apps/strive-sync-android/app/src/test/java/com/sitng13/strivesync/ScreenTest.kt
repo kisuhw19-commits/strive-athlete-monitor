@@ -4,13 +4,16 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.sitng13.strivesync.coach.GpsCsvParser
 import com.sitng13.strivesync.coach.TeamRosterService
 import com.sitng13.strivesync.net.SupabaseRpc
 import com.sitng13.strivesync.schedule.ScheduleService
+import com.sitng13.strivesync.stats.DayPoint
 import com.sitng13.strivesync.ui.*
 import com.sitng13.strivesync.whoop.WhoopService
 import kotlinx.serialization.json.JsonObject
@@ -143,5 +146,38 @@ class ScreenTest {
     @Test fun `세션 입력과 홈`() {
         ui.setContent { SessionInputScreen(app) }
         ui.onNodeWithText("🏃 세션 입력").performClick(); ui.onNodeWithText("세션 시간대").assertExists()
+    }
+
+    @Test fun `지표 차트`() {
+        val days = listOf(
+            DayPoint("2026-12-05", hrv = 70.0, total_distance_m = 9100.0, sleep = 7.0), DayPoint("2026-12-08", hrv = 64.0, total_distance_m = 5200.0),
+            DayPoint("2026-12-17", hrv = 72.0, total_distance_m = 6120.0, sleep = 7.5, wellness_fatigue = 7.0, max_velocity_kmh = 28.4),
+            DayPoint("2026-12-18", hrv = 68.0, total_distance_m = 4300.0, sleep = 6.75, wellness_fatigue = 5.0, max_velocity_kmh = 26.1),
+            DayPoint("2026-12-20", hrv = 75.0, total_distance_m = 10234.0, sleep = 8.25, wellness_fatigue = 4.0, max_velocity_kmh = 31.9),
+            DayPoint("2026-12-23", hrv = 77.0, sleep = 7.9, wellness_fatigue = 8.0)
+        )
+        ui.setContent {
+            androidx.compose.material3.MaterialTheme {
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+                    TrendSection(days, "2026-12-23", listOf(TrendMetric.WORKOUT[0], TrendMetric.WORKOUT[3], TrendMetric.WELLNESS[0], TrendMetric.WEARABLE[2], TrendMetric.WELLNESS[5]))
+                }
+            }
+        }
+        ui.onNodeWithText("10,234").assertExists()                       // 마지막 기록
+        ui.onNodeWithText("최근 7일 기록 없음: 체중").assertExists()
+        save("week")
+        ui.onNode(hasContentDescription("총 거리 차트", substring = true)).performTouchInput { click(androidx.compose.ui.geometry.Offset(width / 14f, height / 2f)) }
+        ui.onNodeWithText("6,120").assertExists(); ui.onNodeWithText("12/17 (목)").assertExists()   // 첫 칸 = 6일 전
+        ui.onNodeWithText("28일").performClick()
+        save("month")
+    }
+
+    /** GitHub 에서 화면 모양을 확인할 수 있게 그림으로 남긴다 */
+    private fun save(name: String) {
+        val dir = java.io.File("build/screens").apply { mkdirs() }
+        val view = ui.activity.window.decorView
+        val bmp = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
+        ui.runOnIdle { view.draw(android.graphics.Canvas(bmp)) }
+        java.io.File(dir, "$name.png").outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
 }

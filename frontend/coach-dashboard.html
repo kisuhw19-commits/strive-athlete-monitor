@@ -11289,8 +11289,8 @@
 
     // SVG 폭을 실제 컨테이너 폭에 맞춤 (왜곡 없이 좌우 꽉 채움)
     const containerW = svg.parentElement.getBoundingClientRect().width || 900;
-    const W = Math.max(containerW, 600);
-    const H = 340, padL = 48, padR = 20, padT = 24, padB = 44;
+    const W = Math.max(containerW, 280), narrow = W < 520;
+    const H = 340, padL = narrow ? 40 : 48, padR = narrow ? 16 : 20, padT = 24, padB = 44;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     const innerW = W - padL - padR, innerH = H - padT - padB;
     const n = Math.max(dates.length - 1, 1);
@@ -11313,8 +11313,11 @@
     for (let i = 0; i < dates.length; i++) {
       const x = xOf(i);
       const dow = ['일','월','화','수','목','금','토'][isoDayOfWeek(dates[i])];
-      parts.push(`<text class="tick-text" x="${x}" y="${H - 20}" text-anchor="middle">${dates[i].slice(5)}</text>`);
-      parts.push(`<text class="tick-text" x="${x}" y="${H - 7}" text-anchor="middle" style="opacity:0.7;">(${dow})</text>`);
+      // 휴대폰 폭에서는 글자가 겹치지 않게 오늘부터 하루 걸러 표시
+      if (!narrow || (dates.length - 1 - i) % 2 === 0) {
+        parts.push(`<text class="tick-text" x="${x}" y="${H - 20}" text-anchor="middle">${dates[i].slice(5)}</text>`);
+        parts.push(`<text class="tick-text" x="${x}" y="${H - 7}" text-anchor="middle" style="opacity:0.7;">(${dow})</text>`);
+      }
       // 경기 세로 점선
       if (matchDates.has(dates[i])) {
         parts.push(`<line class="match-vline" x1="${x}" x2="${x}" y1="${padT}" y2="${padT + innerH}" />`);

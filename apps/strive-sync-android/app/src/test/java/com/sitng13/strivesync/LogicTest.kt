@@ -6,6 +6,7 @@ import com.sitng13.strivesync.coach.matchPlayer
 import com.sitng13.strivesync.health.SleepNight
 import com.sitng13.strivesync.health.Span
 import com.sitng13.strivesync.schedule.SessionItem
+import com.sitng13.strivesync.ui.TrendMath
 import com.sitng13.strivesync.ui.formatSleep
 import org.junit.Assert.*
 import org.junit.Test
@@ -65,5 +66,20 @@ class LogicTest {
         assertNull(matchPlayer(s, listOf(RosterPlayer("p1"), RosterPlayer("p3", "라마바"))))
         assertThrows(GpsCsvParser.ParseException::class.java) { GpsCsvParser.parse("a,b\n1,2") }
         assertEquals("가나다", GpsCsvParser.parse("$head\n가나다,1,1,1,1,1,1".toByteArray(charset("MS949"))).sessions[0].noSpaceName)
+    }
+
+    @Test fun `차트 가로축은 빠진 날 없이 달력 날짜`() {
+        val d = TrendMath.dates("2027-01-02", 7).map { it.toString() }
+        assertEquals(listOf("2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"), d)
+        assertEquals("토", TrendMath.weekday(TrendMath.dates("2027-01-02", 7).last()))
+    }
+
+    @Test fun `차트 눈금은 값을 모두 담고 떨어지는 숫자`() {
+        assertEquals(listOf(0.0, 4000.0, 8000.0, 12000.0), TrendMath.ticks(listOf(10234.0, 4100.0), true, null))
+        assertEquals(listOf(0.0, 5.0, 10.0), TrendMath.ticks(listOf(3.0), true, 10.0))
+        for (v in listOf(listOf(70.2), listOf(52.0, 78.0), listOf(28.4, 31.9), listOf(50.0, 50.0), listOf(0.0))) for (zero in listOf(true, false)) {
+            val t = TrendMath.ticks(v, zero, null)
+            assertTrue("$v $t", t.first() <= v.min() && t.last() >= v.max() && t.last() > t.first() && t.size in 2..5)
+        }
     }
 }
