@@ -27,6 +27,7 @@ data class RoleInfo(
 ) {
     val isPlayer: Boolean get() = role == "player"
     val isCoach: Boolean get() = role == "coach"
+    val isUnsupported: Boolean get() = role == "parent" || role == "medical"
     val isPlayerPending: Boolean get() = isPlayer && (pending_approval == true)
 }
 

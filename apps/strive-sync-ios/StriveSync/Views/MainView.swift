@@ -47,7 +47,7 @@ struct MainView: View {
                         Text(latestRHR.map { String(format: "%.0f bpm", $0) } ?? "—")
                     }
                     LabeledContent("수면 (지난밤)") {
-                        Text(latestSleep.map { String(format: "%.1f h", $0) } ?? "—")
+                        Text(latestSleep.map(SleepText.format) ?? "—")
                     }
 
                     Text("HRV는 워치를 차고 3시간 이상 자야 표시됩니다.")
@@ -184,6 +184,7 @@ struct MainView: View {
                 }
 
                 Section {
+                    NavigationLink("비밀번호 변경") { PasswordChangeView() }
                     Button("로그아웃", role: .destructive) {
                         auth.signOut()
                     }

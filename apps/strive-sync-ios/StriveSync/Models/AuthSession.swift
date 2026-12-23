@@ -8,6 +8,7 @@ struct AuthSession: Codable {
     let expiresAt: Date
     let userId: String
     let email: String
+    var mustChangePassword: Bool? = nil   // 코치가 준 임시 비밀번호로 로그인한 상태
 }
 
 // MARK: - Supabase /auth/v1/token · /auth/v1/signup 응답 디코딩용.
@@ -22,4 +23,9 @@ struct TokenResponse: Codable {
 struct AuthUser: Codable {
     let id: String
     let email: String?
+    let app_metadata: AppMetadata?
+
+    struct AppMetadata: Codable {
+        let must_change_password: Bool?
+    }
 }

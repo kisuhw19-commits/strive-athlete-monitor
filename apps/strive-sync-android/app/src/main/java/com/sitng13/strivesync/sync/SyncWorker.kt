@@ -7,7 +7,7 @@ import androidx.work.WorkerParameters
 import com.sitng13.strivesync.StriveSyncApp
 
 /**
- * 8시간 간격 자동 동기화 Worker. iOS BGTaskScheduler 대응.
+ * 3시간 간격 자동 동기화 Worker. iOS BGTaskScheduler 대응.
  * - 로그인 세션 없거나 Health Connect 데이터 없으면 success (조용히 skip, 재시도 X)
  * - API 에러 (네트워크/서버) 는 retry → WorkManager 가 백오프로 재시도
  */
@@ -27,10 +27,12 @@ class SyncWorker(
             Log.i(TAG, "no session → skip")
             return Result.success()
         }
+        if (!app.autoSync.isEnabled) return Result.success()   // 선수가 자동 동기화를 껐다
 
         return try {
-            val resp = app.sync.syncNow()
-            Log.i(TAG, "synced ok=${resp.ok} player=${resp.player_id} date=${resp.date}")
+            val resp = app.sync.syncNow(background = true)
+            if (resp.ok) app.autoSync.markSynced()
+            Log.i(TAG, "synced ok=${resp.ok} date=${resp.date}")
             Result.success()
         } catch (e: SyncService.SyncError.NotLoggedIn) {
             Log.i(TAG, "not logged in → skip")

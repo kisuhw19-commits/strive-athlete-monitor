@@ -49,6 +49,10 @@ struct LoginView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 10))
             }
 
+            Text("비밀번호를 잊었다면 담당 코치에게 초기화를 요청해 주세요.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
             if let error = auth.errorMessage {
                 Text(error)
                     .font(.caption)
@@ -90,5 +94,64 @@ struct LoginView: View {
             SignupView()
                 .environmentObject(auth)
         }
+    }
+}
+
+// MARK: - 비밀번호 변경
+
+struct PasswordChangeView: View {
+    /// 임시 비밀번호로 로그인한 경우. 새 비밀번호를 정하기 전에는 앱을 쓸 수 없다.
+    var forced = false
+
+    @EnvironmentObject var auth: SupabaseAuth
+    @Environment(\.dismiss) private var dismiss
+    @State private var current = ""
+    @State private var new = ""
+    @State private var confirm = ""
+    @State private var error: String?
+    @State private var saving = false
+    @State private var done = false
+
+    var body: some View {
+        Form {
+            Section {
+                if !forced {
+                    SecureField("현재 비밀번호", text: $current).textContentType(.password)
+                }
+                SecureField("새 비밀번호 (8자 이상)", text: $new).textContentType(.newPassword)
+                SecureField("새 비밀번호 확인", text: $confirm).textContentType(.newPassword)
+            } footer: {
+                Text(forced ? "임시 비밀번호로 로그인했습니다. 앞으로 쓸 비밀번호를 정해 주세요."
+                            : "바꾸면 다른 기기에서는 로그아웃됩니다. 현재 비밀번호를 잊었다면 담당 코치에게 초기화를 요청해 주세요.")
+            }
+            if let error {
+                Text(error).font(.footnote).foregroundStyle(.red)
+            }
+            Section {
+                Button {
+                    Task { await save() }
+                } label: {
+                    if saving { ProgressView().frame(maxWidth: .infinity) }
+                    else { Text("변경").fontWeight(.semibold).frame(maxWidth: .infinity) }
+                }
+                .disabled(saving || new.isEmpty || confirm.isEmpty || (!forced && current.isEmpty))
+                if forced {
+                    Button("로그아웃", role: .destructive) { auth.signOut() }.disabled(saving)
+                }
+            }
+        }
+        .navigationTitle(forced ? "새 비밀번호 정하기" : "비밀번호 변경")
+        .navigationBarTitleDisplayMode(.inline)
+        .alert("비밀번호를 바꿨습니다", isPresented: $done) { Button("확인") { dismiss() } }
+    }
+
+    private func save() async {
+        guard new.count >= 8 else { error = "새 비밀번호는 8자 이상이어야 합니다."; return }
+        guard new == confirm else { error = "새 비밀번호 두 개가 서로 다릅니다."; return }
+        Keyboard.dismiss()
+        saving = true
+        error = await auth.changePassword(current: forced ? nil : current, new: new)
+        saving = false
+        if error == nil && !forced { done = true }   // 임시 비밀번호였다면 화면이 저절로 앱으로 넘어간다
     }
 }

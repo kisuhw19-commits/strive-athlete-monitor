@@ -19,6 +19,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun PendingApprovalScreen(app: StriveSyncApp) {
     val scope = rememberCoroutineScope()
+    val session by app.auth.session.collectAsState()
+    val role by app.role.info.collectAsState()
     var isReloading by remember { mutableStateOf(false) }
 
     Column(
@@ -52,11 +54,10 @@ fun PendingApprovalScreen(app: StriveSyncApp) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            val email = app.auth.session.value?.email ?: "—"
-            val role = app.role.info.value
+            val email = session?.email ?: "—"
             Text("이메일: $email", fontSize = 13.sp)
             Text("역할: ${role?.role ?: "(아직 매핑 확인 중)"}", fontSize = 13.sp)
-            if (role?.player_id != null) Text("선수 ID: ${role.player_id}", fontSize = 13.sp)
+            role?.player_id?.let { Text("선수 ID: $it", fontSize = 13.sp) }
         }
 
         Spacer(Modifier.height(24.dp))

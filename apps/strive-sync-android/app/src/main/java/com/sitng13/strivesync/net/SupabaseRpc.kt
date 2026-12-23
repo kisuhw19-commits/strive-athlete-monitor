@@ -1,0 +1,51 @@
+package com.sitng13.strivesync.net
+
+import com.sitng13.strivesync.auth.SupabaseAuth
+import com.sitng13.strivesync.config.Config
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+
+/** 로그인한 사용자로 Supabase 함수를 부르는 공용 창구. 실패하면 화면에 보여줄 문구를 담은 RpcException. */
+open class SupabaseRpc(private val auth: SupabaseAuth) {
+
+    class RpcException(message: String) : Exception(message)
+
+    val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    private val client = HttpClient(OkHttp)
+
+    /** DB 함수 호출 */
+    open suspend fun rpc(name: String, body: JsonObject = JsonObject(emptyMap())): String {
+        val (status, text) = post("rest/v1/rpc/$name", body)
+        if (status != 200) throw RpcException("서버 오류 ($status): ${text.take(160)}")
+        return text
+    }
+
+    /** Edge Function 호출. 거절 사유가 본문에 오므로 상태 코드와 함께 돌려준다 */
+    open suspend fun function(name: String, body: JsonObject): Pair<Int, String> = post("functions/v1/$name", body)
+
+    private suspend fun post(path: String, body: JsonObject): Pair<Int, String> {
+        val token = auth.validAccessToken() ?: throw RpcException("로그인이 필요합니다.")
+        try {
+            val resp = client.post("${Config.SUPABASE_URL}/$path") {
+                header("apikey", Config.SUPABASE_ANON_KEY)
+                header("Authorization", "Bearer $token")
+                contentType(ContentType.Application.Json)
+                setBody(body.toString())
+            }
+            return resp.status.value to resp.bodyAsText()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw RpcException("인터넷 연결을 확인하고 다시 시도해 주세요.")
+        }
+    }
+}

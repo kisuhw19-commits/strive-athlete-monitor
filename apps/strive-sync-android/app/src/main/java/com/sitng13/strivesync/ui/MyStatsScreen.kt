@@ -36,6 +36,7 @@ import com.sitng13.strivesync.stats.PlayerInfo
 import com.sitng13.strivesync.stats.PlayerStats
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * 선수 본인 '내 상태' — get_my_stats() RPC 결과 시각화.
@@ -91,6 +92,7 @@ fun MyStatsScreen(app: StriveSyncApp) {
                 val days = s.last_7d ?: emptyList()
 
                 ProfileHeader(s.player)
+                WeekScheduleSection(app, reloadTick)
 
                 AccordionSection(
                     title = "운동 지표 (GPS · RPE)",
@@ -198,13 +200,12 @@ private fun AccordionSection(
 
 @Composable
 private fun WorkoutTrendCharts(days: List<DayPoint>) {
-    val recent = days.takeLast(14)
+    val recent = days.takeLast(7)
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         MetricTrendChart("Total Distance", "m", colorBlue, recent.map { it.date to it.total_distance_m }, 0)
         MetricTrendChart("HSR (High-Speed)", "m", colorOrange, recent.map { it.date to it.hsr_distance_m }, 0)
         MetricTrendChart("Sprint Distance", "m", colorRed, recent.map { it.date to it.sprint_distance_m }, 0)
         MetricTrendChart("Max Velocity", "km/h", colorPurple, recent.map { it.date to it.max_velocity_kmh }, 1)
-        MetricTrendChart("Player Load", "", colorIndigo, recent.map { it.date to it.player_load }, 0)
         MetricTrendChart("RPE", "", colorGreen, recent.map { it.date to it.rpe }, 1)
         MetricTrendChart("Training Load (sRPE)", "AU", colorMint, recent.map { it.date to it.srpe_au }, 0)
     }
@@ -212,21 +213,21 @@ private fun WorkoutTrendCharts(days: List<DayPoint>) {
 
 @Composable
 private fun WellnessTrendCharts(days: List<DayPoint>) {
-    val recent = days.takeLast(14)
+    val recent = days.takeLast(7)
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         MetricTrendChart("총점", "", colorYellow, recent.map { it.date to it.wellness_total }, 1)
         MetricTrendChart("체중", "kg", colorBrown, recent.map { it.date to it.weight_kg }, 1)
-        MetricTrendChart("수면", "/5", colorIndigo, recent.map { it.date to it.wellness_sleep }, 0)
-        MetricTrendChart("피로도", "/5", colorOrange, recent.map { it.date to it.wellness_fatigue }, 0)
-        MetricTrendChart("근육 통증", "/5", colorRed, recent.map { it.date to it.wellness_soreness }, 0)
-        MetricTrendChart("스트레스", "/5", colorPink, recent.map { it.date to it.wellness_stress }, 0)
-        MetricTrendChart("기분", "/5", colorGreen, recent.map { it.date to it.wellness_mood }, 0)
+        MetricTrendChart("수면", "/10", colorIndigo, recent.map { it.date to it.wellness_sleep }, 0)
+        MetricTrendChart("피로도", "/10", colorOrange, recent.map { it.date to it.wellness_fatigue }, 0)
+        MetricTrendChart("근육 통증", "/10", colorRed, recent.map { it.date to it.wellness_soreness }, 0)
+        MetricTrendChart("스트레스", "/10", colorPink, recent.map { it.date to it.wellness_stress }, 0)
+        MetricTrendChart("기분", "/10", colorGreen, recent.map { it.date to it.wellness_mood }, 0)
     }
 }
 
 @Composable
 private fun WearableTrendCharts(days: List<DayPoint>) {
-    val recent = days.takeLast(14)
+    val recent = days.takeLast(7)
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         MetricTrendChart("HRV", "ms", colorPink, recent.map { it.date to it.hrv }, 0)
         MetricTrendChart("RHR", "bpm", colorRed, recent.map { it.date to it.rhr }, 0)
@@ -245,7 +246,7 @@ private fun MetricTrendChart(
     val points = data.mapNotNull { (d, v) -> if (v != null) d to v else null }
     val lastValue = points.lastOrNull()?.second
 
-    fun fmt(v: Double): String = if (decimals == 0) "${v.toInt()}" else "%.${decimals}f".format(v)
+    fun fmt(v: Double): String = if (decimals == 0) "${v.roundToInt()}" else "%.${decimals}f".format(v)
 
     Column(
         modifier = Modifier

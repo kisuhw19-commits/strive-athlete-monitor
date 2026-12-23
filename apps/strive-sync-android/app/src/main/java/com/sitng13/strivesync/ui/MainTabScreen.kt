@@ -13,9 +13,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.sitng13.strivesync.StriveSyncApp
+import kotlinx.coroutines.launch
 
 @Composable
 fun MainTabScreen(app: StriveSyncApp) {
+    val scope = rememberCoroutineScope()
+    // 앱을 열거나 다시 돌아올 때 오늘 워치 데이터를 자동으로 보낸다 (5분 간격 제한)
+    OnResume { scope.launch { app.autoSync.run() } }
+
     var selectedTab by remember { mutableStateOf(0) }
 
     Scaffold(

@@ -36,7 +36,6 @@ import coil.compose.AsyncImage
 import com.sitng13.strivesync.StriveSyncApp
 import com.sitng13.strivesync.session.PlayerGpsService
 import com.sitng13.strivesync.session.SessionPeriod
-import com.sitng13.strivesync.session.WellnessInput
 import kotlinx.coroutines.launch
 
 /**
@@ -57,14 +56,8 @@ fun SessionInputScreen(app: StriveSyncApp) {
     var rpe by remember { mutableStateOf(0) }
     var note by remember { mutableStateOf("") }
 
-    // 웰니스
-    var wSleep by remember { mutableStateOf(7.5f) }
-    var wFatigue by remember { mutableStateOf(0) }
-    var wSoreness by remember { mutableStateOf(0) }
-    var wStress by remember { mutableStateOf(0) }
-    var wMood by remember { mutableStateOf(0) }
-    var wWeight by remember { mutableStateOf("") }
-    var wNote by remember { mutableStateOf("") }
+    // 웰니스 — 화면은 WellnessForm.kt
+    val wellness = remember { WellnessFormState() }
 
     var isSubmitting by remember { mutableStateOf(false) }
     var submitResult by remember { mutableStateOf<String?>(null) }
@@ -114,47 +107,7 @@ fun SessionInputScreen(app: StriveSyncApp) {
         }
 
         if (mode == ConditionMode.WELLNESS) {
-            WellnessForm(
-                sleep = wSleep, onSleepChange = { wSleep = it },
-                fatigue = wFatigue, onFatigueChange = { wFatigue = it },
-                soreness = wSoreness, onSorenessChange = { wSoreness = it },
-                stress = wStress, onStressChange = { wStress = it },
-                mood = wMood, onMoodChange = { wMood = it },
-                weight = wWeight, onWeightChange = { wWeight = it },
-                note = wNote, onNoteChange = { wNote = it },
-                canSubmit = (wFatigue > 0 || wSoreness > 0 || wStress > 0 || wMood > 0) && !isSubmitting,
-                isSubmitting = isSubmitting,
-                onSubmit = {
-                    scope.launch {
-                        isSubmitting = true; submitResult = null
-                        try {
-                            val input = WellnessInput(
-                                sleepHours = wSleep.toDouble(),
-                                fatigue    = wFatigue.takeIf { it > 0 },
-                                soreness   = wSoreness.takeIf { it > 0 },
-                                stress     = wStress.takeIf { it > 0 },
-                                mood       = wMood.takeIf { it > 0 },
-                                weightKg   = wWeight.toDoubleOrNull()?.takeIf { it > 20 },
-                                note       = wNote.ifBlank { null },
-                            )
-                            val resp = app.wellness.submit(input)
-                            if (resp.ok) {
-                                submitResult = "✓ 저장됨"; showSuccess = true
-                            } else {
-                                submitResult = "❌ ${resp.error ?: "실패"}: ${resp.message ?: ""}"
-                            }
-                        } catch (e: Exception) {
-                            submitResult = "❌ ${e.localizedMessage}"
-                        } finally { isSubmitting = false }
-                    }
-                },
-            )
-            submitResult?.let {
-                if (!showSuccess) Text(
-                    it, fontSize = 11.sp,
-                    color = if (it.startsWith("✓")) Color(0xFF22C55E) else MaterialTheme.colorScheme.error
-                )
-            }
+            WellnessForm(app, wellness)
             return@Column   // 세션 UI 는 안 그림
         }
 
@@ -332,16 +285,11 @@ fun SessionInputScreen(app: StriveSyncApp) {
         AlertDialog(
             onDismissRequest = { showSuccess = false },
             title = { Text("저장 완료") },
-            text = { Text(if (mode == ConditionMode.WELLNESS) "오늘 웰니스가 저장됐어요." else "오늘 세션이 저장됐어요.") },
+            text = { Text("오늘 세션이 저장됐어요.") },
             confirmButton = {
                 TextButton(onClick = {
                     showSuccess = false
-                    if (mode == ConditionMode.WELLNESS) {
-                        wFatigue = 0; wSoreness = 0; wStress = 0; wMood = 0
-                        wWeight = ""; wNote = ""
-                    } else {
-                        rpe = 0; note = ""; period = null
-                    }
+                    rpe = 0; note = ""; period = null
                 }) { Text("확인") }
             }
         )
@@ -349,7 +297,7 @@ fun SessionInputScreen(app: StriveSyncApp) {
 }
 
 @Composable
-private fun SectionCard(title: String, content: @Composable () -> Unit) {
+internal fun SectionCard(title: String, content: @Composable () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -558,99 +506,6 @@ private fun GpsSection(
                 }
             }
         }
-    }
-}
-
-// ───────────────── 웰니스 폼 ─────────────────
-
-@Composable
-private fun WellnessForm(
-    sleep: Float, onSleepChange: (Float) -> Unit,
-    fatigue: Int, onFatigueChange: (Int) -> Unit,
-    soreness: Int, onSorenessChange: (Int) -> Unit,
-    stress: Int, onStressChange: (Int) -> Unit,
-    mood: Int, onMoodChange: (Int) -> Unit,
-    weight: String, onWeightChange: (String) -> Unit,
-    note: String, onNoteChange: (String) -> Unit,
-    canSubmit: Boolean,
-    isSubmitting: Boolean,
-    onSubmit: () -> Unit,
-) {
-    SectionCard(title = "수면 시간 (어제 밤)") {
-        Column {
-            Text("%.1f h".format(sleep), fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Slider(value = sleep, onValueChange = onSleepChange, valueRange = 3f..12f, steps = 17)
-        }
-    }
-    WellnessPills("피로도 (1 가벼움 → 10 매우 피곤)", fatigue, onFatigueChange, Color(0xFFF97316))
-    WellnessPills("근육통 (1 없음 → 10 심함)",        soreness, onSorenessChange, Color(0xFFEF4444))
-    WellnessPills("스트레스 (1 낮음 → 10 매우 높음)",  stress, onStressChange, Color(0xFFA855F7))
-    WellnessPills("기분 (1 매우 나쁨 → 10 매우 좋음)", mood, onMoodChange, Color(0xFF22C55E))
-
-    SectionCard(title = "체중 (선택 · kg)") {
-        OutlinedTextField(
-            value = weight, onValueChange = onWeightChange,
-            placeholder = { Text("예: 68.5") },
-            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            singleLine = true, modifier = Modifier.fillMaxWidth()
-        )
-    }
-    SectionCard(title = "특이사항 (선택)") {
-        OutlinedTextField(
-            value = note, onValueChange = onNoteChange,
-            placeholder = { Text("몸 상태에 대한 메모") },
-            minLines = 2, maxLines = 5,
-            modifier = Modifier.fillMaxWidth()
-        )
-    }
-    Button(
-        onClick = onSubmit,
-        enabled = canSubmit,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        if (isSubmitting) {
-            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-            Spacer(Modifier.width(8.dp))
-            Text("저장 중…")
-        } else {
-            Icon(Icons.Filled.Check, contentDescription = null)
-            Spacer(Modifier.width(6.dp))
-            Text("✓ 웰니스 저장", fontWeight = FontWeight.Bold)
-        }
-    }
-}
-
-@Composable
-private fun WellnessPills(title: String, value: Int, onChange: (Int) -> Unit, color: Color) {
-    SectionCard(title = title) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                (1..5).forEach { n ->
-                    WellnessPill(n, selected = value == n, color = color, onClick = { onChange(n) }, modifier = Modifier.weight(1f))
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                (6..10).forEach { n ->
-                    WellnessPill(n, selected = value == n, color = color, onClick = { onChange(n) }, modifier = Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun WellnessPill(n: Int, selected: Boolean, color: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val bg = if (selected) color else color.copy(alpha = 0.15f)
-    val fg = if (selected) Color.White else color
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(bg)
-            .clickable { onClick() }
-            .padding(vertical = 12.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text("$n", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = fg)
     }
 }
 

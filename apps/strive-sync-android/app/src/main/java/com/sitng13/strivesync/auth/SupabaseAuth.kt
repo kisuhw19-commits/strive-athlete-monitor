@@ -82,7 +82,8 @@ class SupabaseAuth(private val appContext: Context) {
                 refreshToken = token.refreshToken,
                 expiresAt = System.currentTimeMillis() + token.expiresIn * 1000,
                 userId = token.user?.id ?: "",
-                email = token.user?.email ?: email
+                email = token.user?.email ?: email,
+                mustChangePassword = token.user?.appMetadata?.mustChangePassword == true
             )
             saveSession(s)
             _session.value = s
@@ -125,7 +126,8 @@ class SupabaseAuth(private val appContext: Context) {
                 refreshToken = token.refreshToken,
                 expiresAt = System.currentTimeMillis() + token.expiresIn * 1000,
                 userId = token.user?.id ?: "",
-                email = token.user?.email ?: email
+                email = token.user?.email ?: email,
+                mustChangePassword = token.user?.appMetadata?.mustChangePassword == true
             )
             saveSession(s)
             _session.value = s
@@ -136,6 +138,13 @@ class SupabaseAuth(private val appContext: Context) {
         } finally {
             _isAuthenticating.value = false
         }
+    }
+
+    /** 새 비밀번호를 정했다. 임시 비밀번호 상태를 푼다 */
+    suspend fun passwordChanged() {
+        val s = _session.value?.copy(mustChangePassword = false) ?: return
+        saveSession(s)
+        _session.value = s
     }
 
     suspend fun signOut() {
@@ -173,7 +182,8 @@ class SupabaseAuth(private val appContext: Context) {
                 refreshToken = token.refreshToken,
                 expiresAt = System.currentTimeMillis() + token.expiresIn * 1000,
                 userId = s.userId,
-                email = s.email
+                email = s.email,
+                mustChangePassword = token.user?.appMetadata?.mustChangePassword == true
             )
             saveSession(fresh)
             _session.value = fresh

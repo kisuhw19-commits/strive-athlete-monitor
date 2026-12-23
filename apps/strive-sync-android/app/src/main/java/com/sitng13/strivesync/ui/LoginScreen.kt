@@ -6,14 +6,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sitng13.strivesync.StriveSyncApp
-import com.sitng13.strivesync.sync.SyncScheduler
 import kotlinx.coroutines.launch
 
 @Composable
@@ -23,7 +21,6 @@ fun LoginScreen(app: StriveSyncApp, onSignupClick: () -> Unit = {}) {
     val isAuthing by app.auth.isAuthenticating.collectAsState()
     val error by app.auth.error.collectAsState()
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
 
     Column(
         modifier = Modifier
@@ -70,12 +67,17 @@ fun LoginScreen(app: StriveSyncApp, onSignupClick: () -> Unit = {}) {
             )
         }
 
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "비밀번호를 잊었다면 담당 코치에게 초기화를 요청해 주세요.",
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Spacer(Modifier.height(24.dp))
         Button(
             onClick = {
                 scope.launch {
-                    val ok = app.auth.signIn(email.trim(), password)
-                    if (ok) SyncScheduler.enqueuePeriodic(context)
+                    app.auth.signIn(email.trim(), password)
                 }
             },
             enabled = !isAuthing && email.isNotBlank() && password.isNotBlank(),

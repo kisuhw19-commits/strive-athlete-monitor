@@ -51,6 +51,7 @@ struct CoachSettingsView: View {
                 }
 
                 Section {
+                    NavigationLink("비밀번호 변경") { PasswordChangeView() }
                     Button("로그아웃", role: .destructive) {
                         auth.signOut()
                     }

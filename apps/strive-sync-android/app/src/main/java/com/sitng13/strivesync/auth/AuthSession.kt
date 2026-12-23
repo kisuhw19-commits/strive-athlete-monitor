@@ -12,7 +12,8 @@ data class AuthSession(
     val refreshToken: String,
     val expiresAt: Long,  // epoch millis
     val userId: String,
-    val email: String
+    val email: String,
+    val mustChangePassword: Boolean = false   // 코치가 준 임시 비밀번호로 로그인한 상태
 )
 
 @Serializable
@@ -27,7 +28,13 @@ data class TokenResponse(
 @Serializable
 data class SupabaseUser(
     val id: String,
-    val email: String? = null
+    val email: String? = null,
+    @SerialName("app_metadata") val appMetadata: AppMetadata? = null
+)
+
+@Serializable
+data class AppMetadata(
+    @SerialName("must_change_password") val mustChangePassword: Boolean? = null
 )
 
 @Serializable

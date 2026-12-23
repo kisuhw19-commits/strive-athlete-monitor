@@ -1,182 +1,141 @@
 package com.sitng13.strivesync.health
 
 import android.content.Context
+import android.os.Build
 import android.util.Log
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
+import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.RestingHeartRateRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
+import kotlinx.coroutines.CancellationException
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
+import kotlin.reflect.KClass
 
 private const val TAG = "StriveHealth"
 
 /**
  * Health Connect 로 Galaxy Watch / Garmin / Fitbit 등의 HRV · RHR · 수면 데이터 읽기.
- * iOS HealthKitService 의 Android 대응. HRV 는 RMSSD 로 저장됨 (Samsung Health 표준).
+ * iOS HealthKitService 와 같은 기준 (오늘·과거 공통):
+ *   수면    : 그날 끝난 가장 긴 수면 1개(3시간 이상). 깨어 있던 구간은 뺀다. 낮잠은 제외.
+ *   HRV     : 그 수면 중에 잰 RMSSD 의 평균. 없으면 null — 다른 시간대 값으로 채우지 않는다.
+ *   안정심박: 그날 기록의 평균.
  *
- * 주의:
- *  - HealthConnect 지원 기기: Android 8.0+ (API 26)
- *  - Health Connect 앱이 Play Store 에서 설치되어 있어야 함
- *  - 사용자가 각 Record 타입마다 권한 허용해야 함
+ * Health Connect 지원 기기: Android 8.0+ (API 26). 사용자가 권한을 허용해야 한다.
  */
 class HealthConnectService(private val context: Context) {
 
     val client: HealthConnectClient by lazy { HealthConnectClient.getOrCreate(context) }
 
     companion object {
-        /** 요청하는 Health Connect 권한 */
+        private val ZONE: ZoneId = ZoneId.of("Asia/Seoul")
+
+        /** 꼭 필요한 권한 */
         val PERMISSIONS = setOf(
             HealthPermission.getReadPermission(HeartRateVariabilityRmssdRecord::class),
             HealthPermission.getReadPermission(RestingHeartRateRecord::class),
             HealthPermission.getReadPermission(SleepSessionRecord::class),
         )
 
-        /**
-         * 0 = NotSupported, 1 = NotInstalled, 2 = Available
-         */
-        fun availabilityStatus(context: Context): Int {
-            return HealthConnectClient.getSdkStatus(context)
-        }
+        /** 앱을 열지 않아도 읽게 해 주는 권한 (Android 14+). 거절해도 앱을 열면 전송된다 */
+        val PERMISSIONS_TO_REQUEST: Set<String> =
+            if (Build.VERSION.SDK_INT >= 34) PERMISSIONS + "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
+            else PERMISSIONS
 
-        fun isAvailable(context: Context): Boolean {
-            return availabilityStatus(context) == HealthConnectClient.SDK_AVAILABLE
-        }
+        fun availabilityStatus(context: Context): Int = HealthConnectClient.getSdkStatus(context)
+
+        fun isAvailable(context: Context): Boolean =
+            availabilityStatus(context) == HealthConnectClient.SDK_AVAILABLE
     }
 
-    suspend fun grantedPermissions(): Set<String> {
-        return client.permissionController.getGrantedPermissions()
+    /** 확인할 수 없으면 (Health Connect 가 없거나 응답하지 않는 기기) 권한이 없는 것으로 본다 */
+    suspend fun hasAllPermissions(): Boolean = try {
+        client.permissionController.getGrantedPermissions().containsAll(PERMISSIONS)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w(TAG, "permission check failed: ${e.javaClass.simpleName}")
+        false
     }
-
-    suspend fun hasAllPermissions(): Boolean {
-        val granted = grantedPermissions()
-        return PERMISSIONS.all { it in granted }
-    }
-
-    // MARK: - Reading
-
-    data class Reading(
-        val hrvMs: Double?,
-        val rhrBpm: Double?,
-        val sleepHours: Double?,
-        val recordedAt: Instant
-    )
 
     data class DayReading(
         val dateIso: String,       // YYYY-MM-DD (Asia/Seoul)
-        val dayStart: Instant,     // Seoul 기준 00:00 UTC Instant
+        val dayStart: Instant,
         val hrvMs: Double?,
+        val hrvSamples: Int,
         val rhrBpm: Double?,
-        val sleepHours: Double?
+        val sleepHours: Double?,
+        val sleepEnd: Instant?
     )
 
-    /** 지난 24시간 평균 HRV/RHR/Sleep */
-    suspend fun latestReading(): Reading {
-        val now = Instant.now()
-        val since = now.minus(Duration.ofHours(24))
-        Log.i(TAG, "latestReading window: $since → $now (24h)")
+    /** 오늘 (어젯밤 수면) */
+    suspend fun latestReading(): DayReading = dayReading(LocalDate.now(ZONE))
 
-        val granted = runCatching { grantedPermissions() }.getOrNull() ?: emptySet()
-        Log.i(TAG, "granted permissions (${granted.size}): ${granted.joinToString()}")
-
-        val hrv = avgHrv(since, now)
-        val rhr = avgRhr(since, now)
-        val sleep = sleepHoursBetween(since, now)
-        Log.i(TAG, "latestReading result → HRV=$hrv RHR=$rhr sleep=$sleep")
-        return Reading(hrv, rhr, sleep, now)
-    }
-
-    /**
-     * 지난 `days` 일 (오늘 제외) 날짜별 평균 HRV/RHR + 그 밤 수면.
-     * iOS readingsForDaysBack 와 대응.
-     */
+    /** 지난 `days` 일 (오늘 제외), 오래된 날부터 */
     suspend fun readingsForDaysBack(days: Int): List<DayReading> {
-        if (days <= 0) return emptyList()
-        val zone = ZoneId.of("Asia/Seoul")
-        val today = LocalDate.now(zone)
-        val formatter = DateTimeFormatter.ISO_LOCAL_DATE
+        val today = LocalDate.now(ZONE)
+        return (days downTo 1).map { dayReading(today.minusDays(it.toLong())) }
+    }
 
-        val results = mutableListOf<DayReading>()
-        for (offset in 1..days) {
-            val day = today.minusDays(offset.toLong())
-            val dayStartInstant = day.atStartOfDay(zone).toInstant()
-            val dayEndInstant = day.plusDays(1).atStartOfDay(zone).toInstant()
+    private suspend fun dayReading(day: LocalDate): DayReading {
+        val dayStart = day.atStartOfDay(ZONE).toInstant()
+        val nextDay = day.plusDays(1).atStartOfDay(ZONE).toInstant()
+        // 자정을 넘기는 수면이 잘려 보이지 않도록 앞뒤로 넉넉히 읽고, 끝난 날짜로 고른다.
+        val sleep = read(
+            SleepSessionRecord::class, dayStart.minus(Duration.ofHours(18)), nextDay.plus(Duration.ofHours(12))
+        ).flatMap(::asleepSpans)
+        val night = SleepNight.main(sleep, dayStart, nextDay)
 
-            val hrv = avgHrv(dayStartInstant, dayEndInstant)
-            val rhr = avgRhr(dayStartInstant, dayEndInstant)
-            // 수면: 전날 저녁 ~ 당일 정오 (12h window around dayStart)
-            val sleepWindowStart = dayStartInstant.minus(Duration.ofHours(12))
-            val sleepWindowEnd = dayStartInstant.plus(Duration.ofHours(12))
-            val sleep = sleepHoursBetween(sleepWindowStart, sleepWindowEnd)
+        val hrv = if (night == null) emptyList() else
+            read(HeartRateVariabilityRmssdRecord::class, night.start, night.end)
+                .filter { it.time in night }.map { it.heartRateVariabilityMillis }
+        val rhr = read(RestingHeartRateRecord::class, dayStart, nextDay).map { it.beatsPerMinute.toDouble() }
 
-            results.add(
-                DayReading(
-                    dateIso = day.format(formatter),
-                    dayStart = dayStartInstant,
-                    hrvMs = hrv,
-                    rhrBpm = rhr,
-                    sleepHours = sleep
+        return DayReading(
+            dateIso = day.toString(), dayStart = dayStart,
+            hrvMs = mean(hrv), hrvSamples = hrv.size, rhrBpm = mean(rhr),
+            sleepHours = night?.hours, sleepEnd = night?.end
+        )
+    }
+
+    /** 단계 기록이 있으면 실제로 잔 구간만, 없으면 전체 구간 */
+    private fun asleepSpans(r: SleepSessionRecord): List<Span> {
+        if (r.stages.isEmpty()) return listOf(Span(r.startTime, r.endTime))
+        val awake = setOf(
+            SleepSessionRecord.STAGE_TYPE_AWAKE,
+            SleepSessionRecord.STAGE_TYPE_OUT_OF_BED,
+            SleepSessionRecord.STAGE_TYPE_AWAKE_IN_BED
+        )
+        return r.stages.filter { it.stage !in awake }.map { Span(it.startTime, it.endTime) }
+    }
+
+    private fun mean(v: List<Double>): Double? = if (v.isEmpty()) null else v.average()
+
+    // 권한이 없는 항목은 "측정 없음"으로 보고, 그 밖의 조회 오류는 그대로 던진다.
+    private suspend fun <T : Record> read(type: KClass<T>, start: Instant, end: Instant): List<T> {
+        val out = mutableListOf<T>()
+        var page: String? = null
+        try {
+            do {
+                val resp = client.readRecords(
+                    ReadRecordsRequest(
+                        recordType = type,
+                        timeRangeFilter = TimeRangeFilter.between(start, end),
+                        pageToken = page
+                    )
                 )
-            )
+                out += resp.records
+                page = resp.pageToken?.takeIf { it.isNotEmpty() }
+            } while (page != null)
+        } catch (e: SecurityException) {
+            Log.w(TAG, "${type.simpleName}: no permission")
         }
-        return results.sortedBy { it.dayStart }
-    }
-
-    private suspend fun avgHrv(start: Instant, end: Instant): Double? {
-        val request = ReadRecordsRequest(
-            recordType = HeartRateVariabilityRmssdRecord::class,
-            timeRangeFilter = TimeRangeFilter.between(start, end)
-        )
-        return try {
-            val resp = client.readRecords(request)
-            Log.i(TAG, "HRV records found: ${resp.records.size}")
-            if (resp.records.isEmpty()) null
-            else resp.records.map { it.heartRateVariabilityMillis }.average()
-        } catch (e: Exception) {
-            Log.w(TAG, "HRV read failed: ${e.javaClass.simpleName}: ${e.message}")
-            null
-        }
-    }
-
-    private suspend fun avgRhr(start: Instant, end: Instant): Double? {
-        val request = ReadRecordsRequest(
-            recordType = RestingHeartRateRecord::class,
-            timeRangeFilter = TimeRangeFilter.between(start, end)
-        )
-        return try {
-            val resp = client.readRecords(request)
-            Log.i(TAG, "RHR records found: ${resp.records.size}")
-            if (resp.records.isEmpty()) null
-            else resp.records.map { it.beatsPerMinute.toDouble() }.average()
-        } catch (e: Exception) {
-            Log.w(TAG, "RHR read failed: ${e.javaClass.simpleName}: ${e.message}")
-            null
-        }
-    }
-
-    private suspend fun sleepHoursBetween(start: Instant, end: Instant): Double? {
-        val request = ReadRecordsRequest(
-            recordType = SleepSessionRecord::class,
-            timeRangeFilter = TimeRangeFilter.between(start, end)
-        )
-        return try {
-            val resp = client.readRecords(request)
-            Log.i(TAG, "Sleep records found: ${resp.records.size}")
-            if (resp.records.isEmpty()) return null
-            val totalMillis = resp.records.sumOf {
-                Duration.between(it.startTime, it.endTime).toMillis()
-            }
-            val hours = totalMillis / 1000.0 / 3600.0
-            if (hours > 0) hours else null
-        } catch (e: Exception) {
-            Log.w(TAG, "Sleep read failed: ${e.javaClass.simpleName}: ${e.message}")
-            null
-        }
+        return out
     }
 }

@@ -62,7 +62,8 @@ final class SupabaseAuth: ObservableObject {
                 refreshToken: refresh,
                 expiresAt: Date().addingTimeInterval(TimeInterval(tr.expires_in ?? 3600)),
                 userId: tr.user?.id ?? "",
-                email: tr.user?.email ?? email
+                email: tr.user?.email ?? email,
+                mustChangePassword: tr.user?.app_metadata?.must_change_password
             )
             self.session = session
             saveSessionToKeychain(session)
@@ -129,6 +130,36 @@ final class SupabaseAuth: ObservableObject {
         }
     }
 
+    // MARK: - 비밀번호 변경
+
+    var mustChangePassword: Bool { session?.mustChangePassword == true }
+
+    /// 성공하면 nil, 실패하면 화면에 보여줄 문구. 임시 비밀번호로 로그인한 상태에서는 current 가 필요 없다.
+    func changePassword(current: String?, new: String) async -> String? {
+        guard let token = await validAccessToken() else { return "로그인이 만료됐습니다. 다시 로그인해 주세요." }
+        guard let url = URL(string: "\(Config.supabaseURL)/functions/v1/account-password") else { return "잘못된 URL 설정" }
+        var body: [String: Any] = ["action": "change", "new_password": new]
+        if let current { body["current_password"] = current }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue(Config.anonKey, forHTTPHeaderField: "apikey")
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        guard let (data, _) = try? await URLSession.shared.data(for: req) else {
+            return "인터넷 연결을 확인하고 다시 시도해 주세요."
+        }
+        let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        guard let ok = json?["ok"] as? Bool else { return "처리하지 못했습니다. 다시 시도해 주세요." }
+        guard ok else { return json?["message"] as? String ?? "비밀번호를 바꾸지 못했습니다." }
+        if var s = session {
+            s.mustChangePassword = false
+            session = s
+            saveSessionToKeychain(s)
+        }
+        return nil
+    }
+
     // MARK: - Sign out
 
     func signOut() {
@@ -174,7 +205,8 @@ final class SupabaseAuth: ObservableObject {
                 refreshToken: refresh,
                 expiresAt: Date().addingTimeInterval(TimeInterval(tr.expires_in ?? 3600)),
                 userId: s.userId,
-                email: s.email
+                email: s.email,
+                mustChangePassword: tr.user?.app_metadata?.must_change_password
             )
             self.session = newSession
             saveSessionToKeychain(newSession)

@@ -11,7 +11,9 @@ struct RootView: View {
     @StateObject private var roleService = RoleService.shared
 
     var body: some View {
-        if auth.isLoggedIn {
+        if auth.isLoggedIn && auth.mustChangePassword {
+            NavigationStack { PasswordChangeView(forced: true) }
+        } else if auth.isLoggedIn {
             Group {
                 if roleService.isPlayerPending {
                     PendingApprovalView(

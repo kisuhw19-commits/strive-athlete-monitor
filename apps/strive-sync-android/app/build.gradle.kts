@@ -14,7 +14,7 @@ android {
         applicationId = "com.sitng13.strivesync"
         minSdk = 26  // Android 8.0 — Health Connect 는 API 28+ 권장이지만 설치 가능
         targetSdk = 35
-        versionCode = 1
+        versionCode = 43   // iPhone 앱 빌드 번호와 맞춘다
         versionName = "1.0"
     }
 
@@ -33,6 +33,10 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all { it.maxHeapSize = "3g" }
     }
     packaging {
         resources {
@@ -85,4 +89,11 @@ dependencies {
     // Firebase Cloud Messaging (아침 silent push 수신 → SyncService.backfill)
     implementation(platform("com.google.firebase:firebase-bom:33.5.1"))
     implementation("com.google.firebase:firebase-messaging-ktx")
+
+    // 화면 시험 (기기 없이 GitHub 에서 실행)
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

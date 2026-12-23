@@ -26,3 +26,7 @@ verify_jwt = false
 # 바뀐 선수의 분석 다시 계산 — DB 예약이 x-cron-secret 으로 호출 (_shared/cron-auth.ts)
 [functions.run-daily-analysis]
 verify_jwt = false
+
+# 비밀번호 변경·선수 초기화 — 로그인 토큰을 함수 안에서 검증 (브라우저 preflight 통과를 위해 끈다)
+[functions.account-password]
+verify_jwt = false

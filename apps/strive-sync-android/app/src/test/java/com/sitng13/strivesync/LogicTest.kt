@@ -1,0 +1,69 @@
+package com.sitng13.strivesync
+
+import com.sitng13.strivesync.coach.GpsCsvParser
+import com.sitng13.strivesync.coach.RosterPlayer
+import com.sitng13.strivesync.coach.matchPlayer
+import com.sitng13.strivesync.health.SleepNight
+import com.sitng13.strivesync.health.Span
+import com.sitng13.strivesync.schedule.SessionItem
+import com.sitng13.strivesync.ui.formatSleep
+import org.junit.Assert.*
+import org.junit.Test
+import java.time.Instant
+import java.time.ZoneId
+
+/** 화면·기기 없이 확인할 수 있는 계산 (iOS 와 같은 결과여야 한다) */
+class LogicTest {
+    private val day = Instant.parse("2026-12-22T15:00:00Z")          // 12/23 00:00 KST
+    private val next = Instant.parse("2026-12-23T15:00:00Z")
+    private fun h(hours: Double) = day.plusSeconds((hours * 3600).toLong())
+    private fun night(vararg s: Pair<Double, Double>) = SleepNight.main(s.map { Span(h(it.first), h(it.second)) }, day, next)
+
+    @Test fun `밤잠은 그날 끝난 가장 긴 수면 하나`() {
+        assertEquals(8.0, night(-1.0 to 7.0, 14.0 to 15.5)!!.hours, 0.001)              // 낮잠 제외
+        assertEquals(7.0, night(-1.0 to 3.0, 4.0 to 7.0)!!.hours, 0.001)                // 1시간 깬 것은 같은 밤, 깬 시간은 뺀다
+        assertEquals(8.0, night(-1.0 to 7.0, -1.0 to 6.0)!!.hours, 0.001)               // 겹친 기록은 한 번만
+        assertNull(night(1.0 to 3.5))                                                    // 3시간 미만
+        assertNull(night(-10.0 to -2.0))                                                 // 전날 끝난 잠
+        assertEquals(5.0, night(-1.0 to 2.0, 5.0 to 10.0)!!.hours, 0.001)               // 3시간 깨어 있으면 다른 수면
+        assertNull(night())
+    }
+
+    @Test fun `수면 중 시각만 포함`() {
+        val n = night(-1.0 to 3.0, 4.0 to 7.0)!!
+        assertTrue(h(0.0) in n); assertFalse(h(3.5) in n); assertFalse(h(7.0) in n)
+    }
+
+    @Test fun `자는 도중에는 보내지 않는다`() {
+        assertFalse(SleepNight.isFinished(h(3.0), h(3.1), 3, background = false))
+        assertTrue(SleepNight.isFinished(h(6.0), h(6.1), 6, background = false))
+        assertFalse(SleepNight.isFinished(h(6.0), h(6.5), 6, background = true))
+        assertTrue(SleepNight.isFinished(h(6.0), h(7.0), 7, background = true))
+    }
+
+    @Test fun `현지 시각과 휴대폰 시각`() {
+        val s = SessionItem(time = "23:30", timezone = "Asia/Kuala_Lumpur")
+        assertEquals("23:30 현지 (내 폰 12/24 00:30)", s.timeLabel("2026-12-23", ZoneId.of("Asia/Seoul")))
+        assertEquals("23:30", s.timeLabel("2026-12-23", ZoneId.of("Asia/Singapore")))
+        assertEquals("18:00", SessionItem(time = "18:00").timeLabel("2026-12-23"))
+        assertNull(SessionItem(timezone = "Asia/Seoul").timeLabel("2026-12-23"))
+    }
+
+    @Test fun `수면 표기`() {
+        assertEquals("7시간 30분", formatSleep(7.5)); assertEquals("7시간", formatSleep(7.0)); assertEquals("45분", formatSleep(0.75))
+    }
+
+    private val head = "\"Name\",\"Total Duration\",\"Total Player Load\",\"Total Distance (m)\",\"Velocity Band 5 Total Distance (m)\",\"Velocity Band 6 Total Distance (m)\",\"RHIE Total Bouts\""
+
+    @Test fun `Catapult CSV`() {
+        val r = GpsCsvParser.parse("\uFEFF$head\r\n\"(수원)가 나다\",\"90\",\"512.5\",\"10,234.5\",\"600\",\"\",\"4\"\r\n\"Average\",1,1,1,1,1,1\r\n")
+        assertEquals(1, r.sessions.size); assertEquals(1, r.skippedRows); assertEquals(6, r.metricCount)
+        val s = r.sessions[0]
+        assertEquals("가나다", s.noSpaceName); assertEquals(10234.5, s.totalDistanceM!!, 0.001); assertNull(s.values["sprint_distance_m"])
+        assertEquals("4", s.payload("match")["rhie_bouts"].toString())
+        assertEquals("p2", matchPlayer(s, listOf(RosterPlayer("p1"), RosterPlayer("p2", "가 나다"))))
+        assertNull(matchPlayer(s, listOf(RosterPlayer("p1"), RosterPlayer("p3", "라마바"))))
+        assertThrows(GpsCsvParser.ParseException::class.java) { GpsCsvParser.parse("a,b\n1,2") }
+        assertEquals("가나다", GpsCsvParser.parse("$head\n가나다,1,1,1,1,1,1".toByteArray(charset("MS949"))).sessions[0].noSpaceName)
+    }
+}

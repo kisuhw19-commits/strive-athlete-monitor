@@ -3,6 +3,7 @@ package com.sitng13.strivesync.sync
 import com.sitng13.strivesync.auth.SupabaseAuth
 import com.sitng13.strivesync.config.Config
 import com.sitng13.strivesync.health.HealthConnectService
+import com.sitng13.strivesync.health.SleepNight
 import io.ktor.client.*
 import io.ktor.client.call.*
 import io.ktor.client.engine.okhttp.*
@@ -10,6 +11,7 @@ import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.request.*
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -17,9 +19,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 /**
  * HealthConnect 데이터를 Supabase `submit_my_wearable_data` RPC 로 전송.
@@ -27,7 +27,8 @@ import java.time.format.DateTimeFormatter
  */
 class SyncService(
     private val auth: SupabaseAuth,
-    private val health: HealthConnectService
+    private val health: HealthConnectService,
+    private val timezone: TimezoneReporter
 ) {
 
     private val client = HttpClient(OkHttp) {
@@ -63,29 +64,25 @@ class SyncService(
 
     sealed class SyncError(message: String) : Exception(message) {
         class NotLoggedIn : SyncError("로그인이 필요합니다.")
-        class NoData : SyncError("Health Connect 에서 읽을 데이터가 없습니다.")
+        class NoData : SyncError("보낼 데이터가 없습니다. 워치를 차고 잤는지, 수면이 Health Connect 에 올라왔는지 확인해주세요.")
         class NotAvailable : SyncError("이 기기는 Health Connect 를 지원하지 않습니다.")
         class ApiError(msg: String) : SyncError(msg)
         class NetworkError(msg: String) : SyncError(msg)
     }
 
-    suspend fun syncNow(): SubmitResponse {
+    suspend fun syncNow(background: Boolean = false): SubmitResponse {
         val token = auth.validAccessToken() ?: throw SyncError.NotLoggedIn()
+        timezone.report()
         // Health Connect 설치/권한 체크는 UI 쪽에서 선행 (여기서는 reading 시도만)
         val reading = health.latestReading()
-        if (reading.hrvMs == null && reading.rhrBpm == null && reading.sleepHours == null) {
-            throw SyncError.NoData()
-        }
+        val now = Instant.now()
+        val nightReady = reading.sleepEnd?.let {
+            SleepNight.isFinished(it, now, now.atZone(ZoneId.of("Asia/Seoul")).hour, background)
+        } ?: false
+        if (!nightReady && reading.rhrBpm == null) throw SyncError.NoData()
 
-        val today = seoulToday()
-        val data = buildDataPayload(
-            recordedAt = reading.recordedAt,
-            hrv = reading.hrvMs,
-            rhr = reading.rhrBpm,
-            sleep = reading.sleepHours,
-            backfilled = false
-        )
-        return postSubmit(dateIso = today, data = data, jwt = token)
+        val data = buildDataPayload(reading, recordedAt = now, sleepBasis = nightReady, withNight = nightReady, backfilled = false)
+        return postSubmit(dateIso = reading.dateIso, data = data, jwt = token)
     }
 
     suspend fun backfill(
@@ -93,8 +90,11 @@ class SyncService(
         progress: ((BackfillProgress) -> Unit)? = null
     ): BackfillResult {
         val token = auth.validAccessToken() ?: throw SyncError.NotLoggedIn()
+        timezone.report()
         val readings = health.readingsForDaysBack(days)
         if (readings.isEmpty()) throw SyncError.NoData()
+        // 기간 전체에 수면이 하나도 없으면 권한이 꺼졌을 수 있다. 이때는 서버의 옛 값을 정리하지 않는다.
+        val hasSleep = readings.any { it.sleepHours != null }
 
         var succeeded = 0
         var noData = 0
@@ -104,21 +104,19 @@ class SyncService(
         readings.forEachIndexed { idx, r ->
             progress?.invoke(BackfillProgress(idx, readings.size, r.dateIso))
 
-            if (r.hrvMs == null && r.rhrBpm == null && r.sleepHours == null) {
-                noData += 1
-                return@forEachIndexed
-            }
+            val empty = r.hrvMs == null && r.rhrBpm == null && r.sleepHours == null
+            if (empty) noData += 1
+            // 빈 날도 보내야 옛 방식으로 저장된 값이 정리된다.
+            if (empty && !hasSleep) return@forEachIndexed
             try {
-                val data = buildDataPayload(
-                    recordedAt = r.dayStart,
-                    hrv = r.hrvMs, rhr = r.rhrBpm, sleep = r.sleepHours,
-                    backfilled = true
-                )
+                val data = buildDataPayload(r, recordedAt = r.dayStart, sleepBasis = hasSleep, withNight = true, backfilled = true)
                 val resp = postSubmit(dateIso = r.dateIso, data = data, jwt = token)
-                if (resp.ok) succeeded += 1 else {
+                if (resp.ok) { if (!empty) succeeded += 1 } else {
                     failed += 1
                     resp.error?.let { errors.add("${r.dateIso}: $it") }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 failed += 1
                 errors.add("${r.dateIso}: ${e.message ?: "error"}")
@@ -131,15 +129,21 @@ class SyncService(
     // --- helpers ---
 
     private fun buildDataPayload(
+        r: HealthConnectService.DayReading,
         recordedAt: Instant,
-        hrv: Double?, rhr: Double?, sleep: Double?,
+        sleepBasis: Boolean,
+        withNight: Boolean,
         backfilled: Boolean
     ): JsonObject = buildJsonObject {
         put("recorded_at", recordedAt.toString())  // ISO-8601
         put("backfilled", backfilled)
-        if (hrv != null) put("hrv_rmssd_ms", hrv)
-        if (rhr != null) put("resting_hr_bpm", rhr)
-        if (sleep != null) put("sleep_hours", sleep)
+        // hrv_basis = "sleep": 수면 중 평균 기준. 서버가 옛 방식 값을 한 번 교체하는 신호 (wearable-submit.sql)
+        if (sleepBasis) put("hrv_basis", "sleep")
+        if (withNight) {
+            r.hrvMs?.let { put("hrv_rmssd_ms", it); put("hrv_samples", r.hrvSamples) }
+            r.sleepHours?.let { put("sleep_hours", it) }
+        }
+        r.rhrBpm?.let { put("resting_hr_bpm", it) }
     }
 
     private suspend fun postSubmit(
@@ -165,13 +169,10 @@ class SyncService(
             resp.body()
         } catch (e: SyncError) {
             throw e
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             throw SyncError.NetworkError(e.localizedMessage ?: "network error")
         }
-    }
-
-    private fun seoulToday(): String {
-        val zone = ZoneId.of("Asia/Seoul")
-        return LocalDate.now(zone).format(DateTimeFormatter.ISO_LOCAL_DATE)
     }
 }

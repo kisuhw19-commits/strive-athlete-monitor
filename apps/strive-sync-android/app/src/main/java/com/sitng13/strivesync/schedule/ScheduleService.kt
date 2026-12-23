@@ -1,0 +1,107 @@
+package com.sitng13.strivesync.schedule
+
+import com.sitng13.strivesync.net.SupabaseRpc
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+enum class ScheduleKind(val key: String, val label: String) {
+    TRAINING("training", "훈련"), MATCH("match", "경기"), REST("rest", "휴식"), OTHER("other", "기타")
+}
+
+@Serializable
+data class WeekData(
+    val ok: Boolean = false,
+    val error: String? = null,
+    val week_start: String? = null,
+    val week_end: String? = null,
+    val today: String? = null,
+    val days: List<DayData> = emptyList()
+)
+
+@Serializable
+data class DayData(
+    val date: String,
+    val dow: String = "",
+    val type: String = "rest",
+    val sessions: List<SessionItem> = emptyList()
+) {
+    val dowLabel: String
+        get() = mapOf("sun" to "일", "mon" to "월", "tue" to "화", "wed" to "수", "thu" to "목", "fri" to "금", "sat" to "토")[dow] ?: dow
+    val typeLabel: String
+        get() = when (type) { "match" -> "경기"; "training" -> "훈련"; "recovery" -> "회복"; "other" -> "기타"; else -> "휴식" }
+}
+
+@Serializable
+data class SessionItem(
+    val kind: String? = null,
+    val time: String? = null,            // "HH:MM"
+    val opponent: String? = null,
+    val venue: String? = null,
+    val title: String? = null,
+    val duration_min: Double? = null,
+    val planned_rpe: Double? = null,
+    val description: String? = null,
+    val is_individual: Boolean? = null,
+    val timezone: String? = null         // 일정이 열리는 곳의 시간대
+) {
+    /** 일정 장소와 휴대폰의 시간대가 다르면 두 시각을 함께 보여준다. */
+    fun timeLabel(date: String, phone: ZoneId = ZoneId.systemDefault()): String? {
+        if (time.isNullOrEmpty()) return null
+        val place = timezone?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: return time
+        val at = runCatching { LocalDateTime.of(LocalDate.parse(date), LocalTime.parse(time)).atZone(place) }.getOrNull() ?: return time
+        val local = at.withZoneSameInstant(phone)
+        if (local.offset == at.offset) return time
+        val shown = if (local.toLocalDate() == at.toLocalDate()) "HH:mm" else "MM/dd HH:mm"
+        return "$time 현지 (내 폰 ${local.format(DateTimeFormatter.ofPattern(shown))})"
+    }
+}
+
+data class ScheduleInput(
+    val date: LocalDate,
+    val kind: ScheduleKind,
+    val title: String?,
+    val startTime: LocalTime?,
+    val durationMin: Int?,
+    val location: String?,
+    val opponent: String?,
+    val note: String?
+)
+
+/** 선수 주간 일정 조회와 본인 일정 추가 — iOS ScheduleService / PlayerScheduleView 와 동일 RPC. */
+class ScheduleService(private val rpc: SupabaseRpc) {
+
+    @Serializable
+    private data class Result(val ok: Boolean = true, val error: String? = null, val message: String? = null)
+
+    /** weekOffset 0 = 이번 주. 한 주는 일요일부터 */
+    suspend fun week(weekOffset: Int): WeekData {
+        val body = buildJsonObject {
+            if (weekOffset != 0) {
+                val day = LocalDate.now().plusWeeks(weekOffset.toLong())
+                put("p_week_start", day.minusDays((day.dayOfWeek.value % 7).toLong()).toString())
+            }
+        }
+        return rpc.json.decodeFromString(rpc.rpc("get_my_week_schedule", body))
+    }
+
+    suspend fun submit(i: ScheduleInput) {
+        val body = buildJsonObject {
+            put("p_date", i.date.toString())
+            put("p_kind", i.kind.key)
+            i.title?.let { put("p_title", it) }
+            i.startTime?.let { put("p_start_time", it.format(DateTimeFormatter.ofPattern("HH:mm"))) }
+            i.durationMin?.takeIf { it > 0 }?.let { put("p_duration_min", it) }
+            i.location?.let { put("p_location", it) }
+            i.opponent?.let { put("p_opponent", it) }
+            i.note?.let { put("p_note", it) }
+        }
+        val r = rpc.json.decodeFromString<Result>(rpc.rpc("submit_my_schedule", body))
+        if (!r.ok) throw SupabaseRpc.RpcException(r.message ?: r.error ?: "저장하지 못했습니다.")
+    }
+}

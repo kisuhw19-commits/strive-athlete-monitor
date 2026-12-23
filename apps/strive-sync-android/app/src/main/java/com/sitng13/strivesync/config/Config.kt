@@ -8,5 +8,8 @@ object Config {
     const val SUPABASE_URL = "https://zxmminqdsmyoafpudtqr.supabase.co"
     const val SUPABASE_ANON_KEY = "sb_publishable__KqWDcJ_3-PIhwHIm6OzHg_9R2Fb6O5"
 
+    // WHOOP OAuth client ID (비밀값은 서버에만 있다). iOS Config.swift 와 동일
+    const val WHOOP_CLIENT_ID = "640f523e-ebbe-4686-9f4e-f878f6a342c5"
+
     const val SEOUL_TZ = "Asia/Seoul"
 }

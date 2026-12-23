@@ -10,7 +10,8 @@
 3. 아래는 진행 전에 승인받는다: 데이터 삭제, 로그인·권한 변경, DB 수정, 요청 범위 밖의 파일 변경. DB SQL은 소유자가 Supabase SQL Editor에서 실행하고, 보안 관련 SQL은 실행이 끝난 뒤 푸시한다.
 4. `git add .` / `git add -A` 금지. 파일을 하나씩 지정한다. **이 저장소는 공개다.**
 5. 비밀번호, service_role 키, API 키, 선수 실명·건강 데이터를 코드·문서·명령어 인자에 넣지 않는다. 비밀값은 `.env.local`이나 Supabase/GitHub Secrets에만 둔다.
-6. 소유자는 피지컬 코치이고 개발 초보다. 한국어 존댓말로, 무엇이 달라지는지 결과부터 설명한다.
+6. **iPhone 앱을 고치면 안드로이드 앱에도 같은 내용을 함께 넣는다.** 소유자는 안드로이드를 직접 확인하지 않으므로 `ScreenTest.kt`·`LogicTest.kt` 에 시험을 더하고 빌드까지 확인한다. 빌드 번호(`versionCode`)도 iPhone과 맞춘다. 한쪽만 할 수 있는 기능이면 이유를 알린다.
+7. 소유자는 피지컬 코치이고 개발 초보다. 한국어 존댓말로, 무엇이 달라지는지 결과부터 설명한다.
 
 ## 구조
 
@@ -26,7 +27,7 @@
 | `agents/sports-science-advisor.md` | 공식·임계값의 단일 기준 문서 |
 | `qa/fixtures/*.yaml` | 공식·처방 회귀 테스트 기준값 |
 | `apps-script/` | 구글 시트 웰니스 → Supabase 동기화 |
-| `.github/workflows/` | 파이프라인 매시간(전체 선수, 어제+오늘), WHOOP 수동 재수집. GitHub 예약은 수 시간 늦게 돌 수 있음 |
+| `.github/workflows/` | 파이프라인 매시간(전체 선수, 어제+오늘), WHOOP 수동 재수집. GitHub 예약은 수 시간 늦게 돌 수 있음. `app-check.yml`: 두 앱 빌드 확인 |
 
 데이터 흐름: 앱·폼·시트·GPS CSV → Supabase RPC → `daily_inputs` → 파이프라인 → `daily_reports` → 코치 대시보드.
 
@@ -73,6 +74,7 @@
 - 부상은 코치의 복귀 확인 전까지 유지된다(명세 D-06, `supabase/injury-status.sql`). 통증을 저장하는 함수(`submit_my_wellness`, `submit_my_daily_input`, `coach_submit_wellness`)는 `injury_reported_at`과 `injury_areas`를 함께 남긴다.
 - WHOOP은 v2 API만 쓴다(v1 지원 종료). 날짜는 선수 현지의 기상일 기준이며 규칙은 `whoop-daily-pull/whoop-days.ts`, 시험은 `bun test supabase/functions/tests`. 두 기기 이상이면 WHOOP → Apple → Galaxy 순으로 쓴다(명세 §4.5.6). HRV는 기기마다 계산 방식이 달라 한 그래프에 섞지 않는다.
 - 날짜는 KST 기준. `supabase/app-timezone.sql` 참고.
+- 비밀번호 변경·선수 초기화는 `account-password` 함수가 한다. 초기화 권한 확인과 기록은 `begin_player_password_reset`(`supabase/password-reset.sql`), 임시 비밀번호는 응답으로 한 번만 돌려주고 저장하지 않는다. 임시 비밀번호로 로그인한 계정은 `app_metadata.must_change_password` 가 true 이고, 세 화면(웹 `auth-client.js`, iPhone, 안드로이드) 모두 새 비밀번호를 정하기 전에는 못 쓴다.
 - 일정 시간대(`supabase/player-timezone.sql`): `match_schedule`·`training_plan`의 날짜·시각은 `timezone`(일정 장소)의 현지 시각이다. null이면 개인 일정은 선수 활동 지역, 팀 일정은 한국. 활동 지역은 `player_configs.config.timezone`이며 선수 앱이 휴대폰 시간대로 갱신하고, `timezone_source`가 `manual`이면 코치가 고정한 값을 유지한다. 코치 화면 폼은 한국 시각으로 받아 장소 시각으로 바꿔 저장한다.
 
 ## Supabase 규칙
@@ -105,6 +107,9 @@ npx -y pnpm@9.12.0 --filter @strive/analysis test
 
 # Android 빌드
 cd apps/strive-sync-android && ./gradlew :app:assembleDebug
+
+# 두 앱 빌드·안드로이드 시험 (GitHub 에서 실행, 배포 아님)
+git push -f origin HEAD:claude/app-check   # 결과는 gh run list -b claude/app-check
 
 # iOS 프로젝트 재생성
 cd apps/strive-sync-ios && xcodegen generate

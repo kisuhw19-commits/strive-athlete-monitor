@@ -1,0 +1,250 @@
+package com.sitng13.strivesync.ui
+
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.sitng13.strivesync.StriveSyncApp
+import com.sitng13.strivesync.schedule.DayData
+import com.sitng13.strivesync.schedule.ScheduleInput
+import com.sitng13.strivesync.schedule.ScheduleKind
+import com.sitng13.strivesync.schedule.SessionItem
+import com.sitng13.strivesync.schedule.WeekData
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.LocalTime
+
+private fun typeColor(type: String?): Color = when (type) {
+    "match" -> colorRed; "training" -> colorMint; "recovery" -> colorBlue; "other" -> colorOrange; else -> Color.Gray
+}
+
+/** HOME 의 주간 일정 (일~토). 요일을 누르면 상세와 일정 추가가 열린다 — iOS PlayerScheduleCompactSection 과 동일. */
+@Composable
+fun WeekScheduleSection(app: StriveSyncApp, refreshToken: Int) {
+    var offset by remember { mutableStateOf(0) }
+    var tick by remember { mutableStateOf(0) }
+    var week by remember { mutableStateOf<WeekData?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var selected by remember { mutableStateOf<String?>(null) }
+    var addOn by remember { mutableStateOf<LocalDate?>(null) }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+
+    LaunchedEffect(offset, refreshToken, tick) {
+        error = null
+        try {
+            val w = app.schedule.week(offset)
+            if (w.ok) {
+                if (w.week_start != week?.week_start) selected = w.days.firstOrNull { it.date == w.today }?.date
+                week = w
+            } else { week = null; error = w.error ?: "일정을 불러오지 못했습니다." }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            week = null; error = e.message ?: "일정을 불러오지 못했습니다."
+        }
+    }
+
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { offset-- }) { Icon(Icons.Filled.ChevronLeft, contentDescription = "이전 주") }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    when {
+                        offset == 0 -> "이번 주 일정"
+                        offset == -1 -> "지난 주"
+                        offset == 1 -> "다음 주"
+                        offset < 0 -> "${-offset}주 전"
+                        else -> "${offset}주 후"
+                    }, fontSize = 15.sp, fontWeight = FontWeight.Bold
+                )
+                week?.let { Text("${short(it.week_start)} ~ ${short(it.week_end)}", fontSize = 11.sp, color = muted) }
+            }
+            IconButton(onClick = { offset++ }) { Icon(Icons.Filled.ChevronRight, contentDescription = "다음 주") }
+        }
+
+        val w = week
+        when {
+            error != null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(error!!, fontSize = 12.sp, color = muted, modifier = Modifier.weight(1f))
+                TextButton(onClick = { tick++ }) { Text("다시 시도") }
+            }
+            w == null -> Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            else -> {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    w.days.forEach { d ->
+                        DayCard(d, d.date == w.today, d.date == selected, Modifier.weight(1f)) {
+                            selected = if (selected == d.date) null else d.date
+                            addOn = null
+                        }
+                    }
+                }
+                w.days.firstOrNull { it.date == selected }?.let { d ->
+                    DayDetail(d, adding = addOn != null) { addOn = runCatching { LocalDate.parse(d.date) }.getOrDefault(LocalDate.now()) }
+                    addOn?.let { day ->
+                        key(day) { AddScheduleForm(app, day, onClose = { addOn = null }, onSaved = { addOn = null; tick++ }) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun short(iso: String?): String = if (iso != null && iso.length >= 10) iso.substring(5, 10).replace('-', '.') else ""
+
+@Composable
+private fun DayCard(d: DayData, today: Boolean, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val color = typeColor(d.type)
+    Column(
+        modifier.clip(RoundedCornerShape(8.dp))
+            .background(if (selected) color.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface)
+            .border(1.5.dp, if (selected) color else Color.Transparent, RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick).padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(d.dowLabel, fontSize = 11.sp, color = when (d.dow) {
+            "sun" -> colorRed; "sat" -> colorBlue; else -> MaterialTheme.colorScheme.onSurfaceVariant
+        })
+        Box(
+            Modifier.size(26.dp).clip(CircleShape).background(if (today) MaterialTheme.colorScheme.primary else Color.Transparent),
+            contentAlignment = Alignment.Center
+        ) { Text(d.date.takeLast(2), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (today) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface) }
+        Text(d.typeLabel, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = color)
+    }
+}
+
+@Composable
+private fun DayDetail(d: DayData, adding: Boolean, onAdd: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surface).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text("${d.date.replace('-', '.')} (${d.dowLabel})", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        if (d.sessions.isEmpty()) Text("예정된 세션 없음 — 휴식일", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        d.sessions.forEach { SessionRow(it, d.date) }
+        if (!adding) OutlinedButton(onClick = onAdd, modifier = Modifier.fillMaxWidth()) { Text("+ 일정 추가") }
+    }
+}
+
+@Composable
+private fun SessionRow(s: SessionItem, date: String) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.padding(top = 5.dp).size(8.dp).clip(CircleShape).background(typeColor(s.kind)))
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            val name = s.title?.takeIf { it.isNotEmpty() } ?: s.opponent?.let { "vs $it" }
+            Text(
+                listOfNotNull(s.timeLabel(date), name, if (s.is_individual == true) "[개별]" else null).joinToString("  "),
+                fontSize = 13.sp, fontWeight = FontWeight.SemiBold
+            )
+            s.venue?.takeIf { it.isNotEmpty() }?.let { Text("장소: $it", fontSize = 12.sp, color = muted) }
+            s.duration_min?.takeIf { it > 0 }?.let { min ->
+                Text("${min.toInt()}분" + (s.planned_rpe?.let { " · 계획 RPE ${it.toInt()}" } ?: ""), fontSize = 12.sp, color = muted)
+            }
+            s.description?.takeIf { it.isNotEmpty() }?.let { Text(it, fontSize = 12.sp, color = muted) }
+        }
+    }
+}
+
+@Composable
+private fun AddScheduleForm(app: StriveSyncApp, day: LocalDate, onClose: () -> Unit, onSaved: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var kind by remember { mutableStateOf(ScheduleKind.TRAINING) }
+    var date by remember { mutableStateOf(day) }
+    var time by remember { mutableStateOf<LocalTime?>(null) }
+    var name by remember { mutableStateOf("") }        // 경기면 상대팀, 아니면 제목
+    var location by remember { mutableStateOf("") }
+    var duration by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
+    var saving by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surface).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text("일정 추가", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ScheduleKind.entries.forEach { k ->
+                FilterChip(selected = kind == k, onClick = { kind = k }, label = { Text(k.label, fontSize = 12.sp) })
+            }
+        }
+        OutlinedButton(onClick = {
+            DatePickerDialog(context, { _, y, m, d -> date = LocalDate.of(y, m + 1, d) }, date.year, date.monthValue - 1, date.dayOfMonth).show()
+        }, modifier = Modifier.fillMaxWidth()) { Text("날짜: $date") }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = {
+                val t = time ?: LocalTime.now().withMinute(0)
+                TimePickerDialog(context, { _, h, m -> time = LocalTime.of(h, m) }, t.hour, t.minute, true).show()
+            }, modifier = Modifier.weight(1f)) { Text("시작: ${time?.let { "%02d:%02d".format(it.hour, it.minute) } ?: "정하지 않음"}") }
+            if (time != null) TextButton(onClick = { time = null }) { Text("지우기") }
+        }
+        if (kind != ScheduleKind.REST) OutlinedTextField(
+            value = duration, onValueChange = { duration = it.filter(Char::isDigit).take(3) }, label = { Text("소요 시간 (분)") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done), singleLine = true, modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = name, onValueChange = { name = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            label = { Text(if (kind == ScheduleKind.MATCH) "상대팀" else "제목 (예: 웨이트, 러닝)") }
+        )
+        OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text("장소 (선택)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("메모 (선택)") }, maxLines = 4, modifier = Modifier.fillMaxWidth())
+        error?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onClose, enabled = !saving) { Text("취소") }
+            Button(
+                modifier = Modifier.weight(1f),
+                enabled = !saving && (kind == ScheduleKind.REST || name.isNotBlank()),
+                onClick = {
+                    scope.launch {
+                        saving = true; error = null
+                        val isMatch = kind == ScheduleKind.MATCH
+                        try {
+                            app.schedule.submit(
+                                ScheduleInput(
+                                    date, kind,
+                                    title = name.trim().ifEmpty { null }.takeIf { !isMatch },
+                                    startTime = time,
+                                    durationMin = duration.toIntOrNull(),
+                                    location = location.trim().ifEmpty { null },
+                                    opponent = name.trim().ifEmpty { null }.takeIf { isMatch },
+                                    note = note.trim().ifEmpty { null }
+                                )
+                            )
+                            onSaved()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            error = e.message ?: "저장하지 못했습니다."
+                        } finally { saving = false }
+                    }
+                }
+            ) { Text(if (saving) "저장 중…" else "저장") }
+        }
+    }
+}

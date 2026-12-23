@@ -11,7 +11,8 @@ import io.ktor.client.statement.*
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.text.SimpleDateFormat
@@ -27,7 +28,14 @@ data class WellnessInput(
     val mood: Int? = null,
     val weightKg: Double? = null,
     val note: String? = null,
-)
+    val pain: Boolean? = null,            // null = 답하지 않음
+    val painAreas: List<String> = emptyList(),
+    val painDetail: String? = null,
+) {
+    companion object {
+        val PAIN_AREAS = listOf("허벅지 앞", "햄스트링", "사타구니", "엉덩이", "종아리", "무릎", "발목", "발", "허리", "어깨", "기타")
+    }
+}
 
 /**
  * 선수 본인 웰니스 입력 — iOS WellnessService 패리티.
@@ -55,6 +63,13 @@ class WellnessService(private val auth: SupabaseAuth) {
             input.mood?.let       { put("p_mood", it) }
             input.weightKg?.let   { put("p_weight_kg", it) }
             input.note?.takeIf { it.isNotBlank() }?.let { put("p_note", it) }
+            input.pain?.let { pain ->
+                put("p_pain", pain)
+                if (pain) {
+                    put("p_pain_areas", JsonArray(input.painAreas.map { JsonPrimitive(it) }))
+                    put("p_pain_detail", input.painDetail.orEmpty())
+                }
+            }
         }
 
         val resp = client.post("${Config.SUPABASE_URL}/rest/v1/rpc/submit_my_wellness") {

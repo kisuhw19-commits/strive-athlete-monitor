@@ -7561,6 +7561,8 @@
            <span style="color:var(--slate-500);">·</span>
            <button type="button" class="link pm-toggle-btn" data-pid="${escapeHtml(p.player_id)}" data-active="${p.is_active === false ? 'false' : 'true'}" style="font-size:11px; color:${p.is_active === false ? '#34D399' : 'var(--orange-500)'};">${p.is_active === false ? '활성화' : '비활성'}</button>
            <span style="color:var(--slate-500);">·</span>
+           ${p.user_email ? `<button type="button" class="link pm-pw-btn" data-pid="${escapeHtml(p.player_id)}" style="font-size:11px; color:var(--blue-500);">비밀번호 초기화</button>
+           <span style="color:var(--slate-500);">·</span>` : ''}
            <button type="button" class="link pm-del-btn" data-pid="${escapeHtml(p.player_id)}" style="font-size:11px; color:var(--red-500);">🗑</button>`;
 
       const teamLabel = p.team_id === 'personal' ? '개인' : (p.team_id || '—').toUpperCase();
@@ -7582,6 +7584,7 @@
     tbody.querySelectorAll('.pm-reject-btn').forEach((b) => b.addEventListener('click', () => pmApprove(b.dataset.pid, false)));
     tbody.querySelectorAll('.pm-edit-btn').forEach((b) => b.addEventListener('click', () => pmOpenEdit(b.dataset.pid)));
     tbody.querySelectorAll('.pm-toggle-btn').forEach((b) => b.addEventListener('click', () => pmToggleActive(b.dataset.pid, b.dataset.active !== 'true')));
+    tbody.querySelectorAll('.pm-pw-btn').forEach((b) => b.addEventListener('click', () => pmResetPassword(b.dataset.pid, b)));
     tbody.querySelectorAll('.pm-del-btn').forEach((b) => b.addEventListener('click', () => pmDelete(b.dataset.pid)));
   }
   async function pmApprove(pid, approve) {
@@ -7596,6 +7599,31 @@
       await liveRpc('coach_set_player_active', { p_player_id: pid, p_is_active: newActive });
       await loadPlayersManage();
     } catch (e) { alert('실패: ' + e.message); }
+  }
+  // 임시 비밀번호는 이 창에 한 번만 보여주고 저장하지 않는다
+  async function pmResetPassword(pid, btn) {
+    const p = PM_STATE.players.find((x) => x.player_id === pid);
+    if (!p || !confirm(`${p.display_name} 선수의 비밀번호를 초기화할까요?\n\n지금 비밀번호는 더 이상 쓸 수 없고, 로그인된 기기에서 모두 로그아웃됩니다.`)) return;
+    btn.disabled = true;
+    let r;
+    try { r = await window.StriveAuth.accountPassword({ action: 'reset_player', player_id: pid }); }
+    catch (e) { alert(e.message); return; }
+    finally { btn.disabled = false; }
+    const dlg = document.createElement('dialog');
+    dlg.className = 'mc-dlg';
+    dlg.innerHTML = `<h3>${escapeHtml(p.display_name)} <small>임시 비밀번호</small></h3>
+      <p style="font:700 24px/1.4 ui-monospace, Menlo, monospace; letter-spacing:1px; text-align:center; margin:0 0 6px; user-select:all;">${escapeHtml(r.temporary_password)}</p>
+      <p class="mc-hint" style="text-align:center; margin:0 0 14px;">로그인 이메일: ${escapeHtml(r.email)}</p>
+      <p class="mc-hint" style="margin:0 0 14px;">선수 본인에게만 전달해 주세요. 이 창을 닫으면 다시 볼 수 없습니다. 선수는 로그인한 뒤 새 비밀번호를 정해야 합니다.</p>
+      <div class="mc-btns"><button type="button" class="cancel">닫기</button><button type="button" class="save">선수에게 보낼 문구 복사</button></div>`;
+    const text = `[Strive] 임시 비밀번호: ${r.temporary_password}\n이메일: ${r.email}\n로그인하면 새 비밀번호를 정하는 화면이 나옵니다.`;
+    dlg.querySelector('.cancel').onclick = () => dlg.close();
+    dlg.querySelector('.save').onclick = async (e) => {
+      try { await navigator.clipboard.writeText(text); e.target.textContent = '복사됨'; } catch { window.prompt('복사해 주세요', text); }
+    };
+    dlg.addEventListener('close', () => dlg.remove());
+    document.body.appendChild(dlg);
+    dlg.showModal();
   }
   async function pmDelete(pid) {
     if (!confirm(`${pid} 를 완전 삭제할까요? (daily_inputs · player_configs · team_members 모두 제거)`)) return;

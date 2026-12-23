@@ -1,0 +1,147 @@
+package com.sitng13.strivesync
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.sitng13.strivesync.coach.GpsCsvParser
+import com.sitng13.strivesync.coach.TeamRosterService
+import com.sitng13.strivesync.net.SupabaseRpc
+import com.sitng13.strivesync.schedule.ScheduleService
+import com.sitng13.strivesync.ui.*
+import com.sitng13.strivesync.whoop.WhoopService
+import kotlinx.serialization.json.JsonObject
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
+
+/** 화면을 실제로 그리고 눌러 본다. 서버 대신 정해 둔 답을 쓴다. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class ScreenTest {
+    @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
+    private lateinit var app: StriveSyncApp
+    private val sent = mutableListOf<Pair<String, JsonObject>>()
+    private var passwordReply = 200 to """{"ok":true}"""
+
+    @Before fun setup() {
+        app = StriveSyncApp.instance
+        val fake = object : SupabaseRpc(app.auth) {
+            override suspend fun rpc(name: String, body: JsonObject): String {
+                sent += name to body
+                return when (name) {
+                    "get_my_week_schedule" -> """{"ok":true,"week_start":"2026-12-20","week_end":"2026-12-26","today":"2026-12-23","days":[
+                        {"date":"2026-12-20","dow":"sun","type":"rest","sessions":[]},
+                        {"date":"2026-12-23","dow":"wed","type":"training","sessions":[{"kind":"training","time":"10:00","title":"기술 훈련","venue":"구장","duration_min":90,"planned_rpe":6,"timezone":null,"extra":1}]}]}"""
+                    "is_my_whoop_connected" -> """{"ok":true,"connected":true,"last_pull_at":"2026-12-23T08:00:00Z"}"""
+                    "get_team_roster" -> """{"ok":true,"players":[{"id":"p1","display_name":"가나다"},{"id":"p2","display_name":"라마바"}]}"""
+                    else -> """{"ok":true}"""
+                }
+            }
+            override suspend fun function(name: String, body: JsonObject): Pair<Int, String> { sent += name to body; return passwordReply }
+        }
+        app.rpc = fake
+        app.schedule = ScheduleService(fake)
+        app.whoop = WhoopService(app.auth, fake)
+        app.roster = TeamRosterService(app, fake)
+    }
+
+    private fun waitFor(text: String) = ui.waitUntil(10_000) { ui.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+
+    @Test fun `로그인 화면이 뜬다`() {
+        ui.setContent { RootScreen(app) }
+        waitFor("담당 코치에게 초기화")
+    }
+
+    @Test fun `웰니스는 세 문항을 모두 답해야 저장된다`() {
+        val s = WellnessFormState()
+        ui.setContent { Column(Modifier.verticalScroll(rememberScrollState())) { WellnessForm(app, s) } }
+        fun save() = ui.onNodeWithText("✓ 웰니스 저장").performScrollTo()
+        save().assertIsNotEnabled()
+        ui.onAllNodesWithText("3")[0].performScrollTo().performClick()
+        ui.onAllNodesWithText("4")[1].performScrollTo().performClick()
+        assertEquals(3, s.fatigue); assertEquals(4, s.soreness)
+        ui.onNodeWithText("있음").performScrollTo().performClick()
+        save().assertIsNotEnabled()
+        ui.onNodeWithText("햄스트링").performScrollTo().performClick()
+        save().assertIsNotEnabled()
+        ui.onNode(hasSetTextAction()).performScrollTo().performTextInput("뛸 때 당김")
+        save().assertIsEnabled()
+        ui.onNodeWithText("없음").performScrollTo().performClick()
+        ui.onNodeWithText("햄스트링").assertDoesNotExist()
+        save().assertIsEnabled()
+        ui.onNodeWithText("수면 시간 선택").performScrollTo().performClick()
+        ui.onNodeWithText("실제로 잔 시간").assertExists()
+        ui.onNodeWithText("확인").performClick()
+        ui.onNodeWithText("7시간").assertExists()
+        ui.onNodeWithText("더 입력하기 (체중, 특이사항)").performScrollTo().performClick()
+        ui.onNodeWithText("체중 (kg)").assertExists()
+    }
+
+    @Test fun `주간 일정과 일정 추가`() {
+        ui.setContent { Column(Modifier.verticalScroll(rememberScrollState())) { WeekScheduleSection(app, 0) } }
+        waitFor("10:00  기술 훈련"); ui.onNodeWithText("90분 · 계획 RPE 6").assertExists()
+        ui.onNodeWithText("+ 일정 추가").performClick()
+        ui.onNodeWithText("저장").assertIsNotEnabled()
+        ui.onNodeWithText("제목 (예: 웨이트, 러닝)").performTextInput("웨이트")
+        ui.onNodeWithText("저장").performScrollTo().performClick()
+        ui.waitUntil(5_000) { sent.any { it.first == "submit_my_schedule" } }
+        val body = sent.last { it.first == "submit_my_schedule" }.second.toString()
+        assertTrue(body, body.contains("\"p_date\":\"2026-12-23\"") && body.contains("웨이트") && body.contains("training"))
+    }
+
+    @Test fun `비밀번호 변경`() {
+        var closed = false
+        ui.setContent { PasswordChangeScreen(app, forced = false, onClose = { closed = true }) }
+        fun type(label: String, v: String) = ui.onNodeWithText(label).performTextReplacement(v)
+        type("현재 비밀번호", "before-pass"); type("새 비밀번호 (8자 이상)", "after-pass"); type("새 비밀번호 확인", "different")
+        ui.onNodeWithText("변경").performClick()
+        waitFor("서로 다릅니다"); assertTrue(sent.isEmpty())
+        ui.onAllNodes(hasSetTextAction())[2].performTextReplacement("after-pass")
+        passwordReply = 400 to """{"ok":false,"message":"현재 비밀번호가 맞지 않습니다."}"""
+        ui.onNodeWithText("변경").performClick(); waitFor("현재 비밀번호가 맞지 않습니다.")
+        passwordReply = 200 to """{"ok":true}"""
+        ui.onNodeWithText("변경").performClick(); waitFor("비밀번호를 바꿨습니다")
+        ui.onNodeWithText("확인").performClick(); assertTrue(closed)
+    }
+
+    @Test fun `동기화 탭과 WHOOP`() {
+        ui.setContent { SyncScreen(app) }
+        waitFor("WHOOP 연결됨")
+        ui.onNodeWithText("비밀번호 변경").performScrollTo().performClick()
+        waitFor("다른 기기에서는 로그아웃")
+    }
+
+    @Test fun `코치 화면과 GPS 선수 매칭`() {
+        val head = "Name,Total Duration,Total Player Load,Total Distance (m),Velocity Band 5 Total Distance (m),Velocity Band 6 Total Distance (m)"
+        val csv = GpsCsvParser.parse("$head\n(팀)가 나다,90,500,10000,600,100\n모르는이름,80,400,9000,500,90")
+        var complete = false
+        ui.setContent { GpsMatchingScreen(app, csv.sessions, "t", LocalDate.of(2026, 12, 23), "match", null, {}, { complete = true }) }
+        waitFor("매칭 1/2명")
+        ui.onNodeWithText("건너뛰기").performClick(); ui.onNodeWithText("라마바 (p2)").performClick()
+        ui.onNodeWithText("업로드").performClick(); waitFor("성공 2명")
+        assertEquals(2, sent.count { it.first == "submit_gps_session" })
+        ui.onNodeWithText("완료").performClick(); assertTrue(complete)
+    }
+
+    @Test fun `코치 탭`() {
+        ui.setContent { CoachTabScreen(app) }
+        ui.onNodeWithText("CSV 파일 선택").assertExists()
+        ui.onNodeWithText("설정").performClick(); ui.onNodeWithText("비밀번호 변경").assertExists()
+    }
+
+    @Test fun `세션 입력과 홈`() {
+        ui.setContent { SessionInputScreen(app) }
+        ui.onNodeWithText("🏃 세션 입력").performClick(); ui.onNodeWithText("세션 시간대").assertExists()
+    }
+}

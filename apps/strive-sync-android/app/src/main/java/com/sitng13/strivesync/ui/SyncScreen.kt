@@ -31,6 +31,12 @@ fun SyncScreen(app: StriveSyncApp) {
     val scope = rememberCoroutineScope()
 
     val session by app.auth.session.collectAsState()
+    var showPassword by remember { mutableStateOf(false) }
+    if (showPassword) {
+        PasswordChangeScreen(app, forced = false, onClose = { showPassword = false })
+        return
+    }
+    var autoSyncOn by remember { mutableStateOf(app.autoSync.isEnabled) }
     var isSyncing by remember { mutableStateOf(false) }
     var lastResult by remember { mutableStateOf<String?>(null) }
     var latestHrv by remember { mutableStateOf<Double?>(null) }
@@ -52,6 +58,8 @@ fun SyncScreen(app: StriveSyncApp) {
     }
     val permissionLauncher = rememberLauncherForActivityResult(permContract) { granted ->
         hasPerms = granted.containsAll(HealthConnectService.PERMISSIONS)
+        app.autoSync.markPermissionAsked()
+        if (hasPerms) scope.launch { app.autoSync.run(force = true) }
     }
 
     LaunchedEffect(session) {
@@ -104,7 +112,7 @@ fun SyncScreen(app: StriveSyncApp) {
                             Text("권한 필요 — HRV · 안정심박 · 수면 접근 허용", fontSize = 12.sp)
                             Spacer(Modifier.height(6.dp))
                             Button(onClick = {
-                                permissionLauncher.launch(HealthConnectService.PERMISSIONS)
+                                permissionLauncher.launch(HealthConnectService.PERMISSIONS_TO_REQUEST)
                             }) { Text("권한 허용") }
                         }
                     }
@@ -115,12 +123,12 @@ fun SyncScreen(app: StriveSyncApp) {
         // 최근 지표
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp)) {
-                Text("최근 지표 (24시간)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("최근 지표 (오늘)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Spacer(Modifier.height(8.dp))
-                MetricRow("HRV (RMSSD)", latestHrv?.let { "%.1f ms".format(it) } ?: "—")
+                MetricRow("HRV (지난밤 수면 중 평균)", latestHrv?.let { "%.1f ms".format(it) } ?: "측정 없음")
                 MetricRow("안정 심박", latestRhr?.let { "%.0f bpm".format(it) } ?: "—")
-                MetricRow("수면 (24h)", latestSleep?.let { "%.1f h".format(it) } ?: "—")
-                Spacer(Modifier.height(10.dp))
+                MetricRow("수면 (지난밤)", latestSleep?.let(::formatSleep) ?: "—")
+                Text("HRV는 워치를 차고 3시간 이상 자야 표시됩니다.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick = {
                     scope.launch {
                         refreshLatest(app) { h, r, s -> latestHrv = h; latestRhr = r; latestSleep = s }
@@ -132,7 +140,10 @@ fun SyncScreen(app: StriveSyncApp) {
         // 동기화
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp)) {
-                Text("동기화", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("매일 자동 동기화", fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    Switch(checked = autoSyncOn, onCheckedChange = { autoSyncOn = it; app.autoSync.isEnabled = it })
+                }
                 Spacer(Modifier.height(10.dp))
                 Button(
                     onClick = {
@@ -140,6 +151,7 @@ fun SyncScreen(app: StriveSyncApp) {
                             isSyncing = true
                             try {
                                 val resp = app.sync.syncNow()
+                                if (resp.ok) app.autoSync.markSynced()
                                 lastResult = if (resp.ok)
                                     "✓ 전송됨 (${resp.player_id ?: "?"} · ${resp.date ?: "오늘"})"
                                 else "❌ ${resp.error ?: "실패"}"
@@ -168,7 +180,7 @@ fun SyncScreen(app: StriveSyncApp) {
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "💡 로그인 상태에서는 8시간마다 자동으로 전송됩니다 (Wi-Fi/배터리 정상 조건).",
+                    "앱을 열 때와 하루 여러 번 자동으로 전송됩니다.",
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -220,6 +232,10 @@ fun SyncScreen(app: StriveSyncApp) {
                 }
             }
         }
+
+        WhoopCard(app)
+
+        OutlinedButton(onClick = { showPassword = true }, modifier = Modifier.fillMaxWidth()) { Text("비밀번호 변경") }
 
         // 로그아웃
         Button(
