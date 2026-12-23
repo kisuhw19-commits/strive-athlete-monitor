@@ -1,14 +1,14 @@
 // Strive Monitor — whoop-daily-pull Edge Function
 //
-// 매일 06:30 KST cron 에서 호출. whoop_connections 의 모든 선수에 대해:
+// DB 예약(morning-schedule.sql)이 선수 현지 아침에 호출. whoop_connections 의 선수에 대해:
 //   1. 토큰 만료면 refresh_token 으로 갱신
 //   2. Recovery / Sleep / Cycle (Day Strain) v2 API 조회
 //   3. daily_inputs.payload.whoop 에 날짜별로 병합 (날짜 규칙은 whoop-days.ts)
 //
 // 호출:
 //   POST /functions/v1/whoop-daily-pull
-//   Authorization: Bearer <service_role_key>
-//   body: { "days": 3 }   — 생략 시 3, 최대 60 (과거 데이터 다시 채우기용)
+//   x-cron-secret: <DB 예약 비밀값>  또는  Authorization: Bearer <service_role_key>
+//   body: { "days": 3, "player_ids": [...] } — days 생략 시 3, 최대 60. player_ids 생략 시 전체
 //
 // 응답은 공개 GitHub Actions 로그에 남으므로 선수 ID·WHOOP 응답 본문을 넣지 않는다.
 //
@@ -17,6 +17,7 @@
 //   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.46.1";
+import { isServerCaller, requestedPlayers } from "../_shared/cron-auth.ts";
 import { buildWhoopDays } from "./whoop-days.ts";
 
 const WHOOP_TOKEN_URL = "https://api.prod.whoop.com/oauth/oauth2/token";
@@ -123,19 +124,10 @@ async function processOne(
     ]);
 
     for (const [date, whoop] of buildWhoopDays({ recoveries, sleeps, cycles })) {
-      const { data: existing, error: readErr } = await supa
-        .from("daily_inputs")
-        .select("payload")
-        .eq("player_id", conn.player_id)
-        .eq("date", date)
-        .maybeSingle();
-      // 읽기에 실패했는데 저장하면 선수 입력이 지워지므로 멈춘다
-      if (readErr) throw new Error("daily_inputs_read_failed");
-      const prev = (existing?.payload ?? {}) as Record<string, any>;
-      const payload = { ...prev, whoop: { ...(prev.whoop ?? {}), ...whoop } };
-      const { error: upErr } = await supa
-        .from("daily_inputs")
-        .upsert({ player_id: conn.player_id, date, payload }, { onConflict: "player_id,date" });
+      // 읽고 다시 쓰면 그 사이 선수가 저장한 웰니스가 지워질 수 있어 DB 안에서 whoop 만 합친다
+      const { error: upErr } = await supa.rpc("merge_whoop_day", {
+        p_player_id: conn.player_id, p_date: date, p_whoop: whoop,
+      });
       if (upErr) throw new Error("daily_inputs_save_failed");
       saved++;
     }
@@ -160,12 +152,17 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   const supa = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
 
+  if (!await isServerCaller(req, supa, serviceKey)) return json({ ok: false, error: "forbidden" }, 403);
+
   const body = await req.json().catch(() => ({}));
+  const only = requestedPlayers(body);
   const days = Math.min(60, Math.max(1, Math.floor(Number(body?.days) || 3)));
 
-  const { data: conns, error: connErr } = await supa
+  let query = supa
     .from("whoop_connections")
     .select("player_id, access_token, refresh_token, token_expires_at");
+  if (only) query = query.in("player_id", only);
+  const { data: conns, error: connErr } = await query;
   if (connErr) return json({ ok: false, error: "query_failed" }, 500);
 
   if (!conns || conns.length === 0) {

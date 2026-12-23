@@ -32,6 +32,7 @@ jobs:
             -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
             -H "Content-Type: application/json" \
             -d '{}')
-          echo "Response: $RESP"
+          # 공개 로그 — 합계와 실패 이유만 (선수 ID 금지)
+          echo "$RESP" | jq -c '{ok, target_count, sent, failed, errors, error}' || { echo "응답 해석 실패"; exit 1; }
           # fail if ok=false
           echo "$RESP" | grep -q '"ok":true' || exit 1

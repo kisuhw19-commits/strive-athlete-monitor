@@ -1,10 +1,10 @@
 // Strive Monitor — morning-sync-push Edge Function
-// 매일 아침 (07:30 KST) 크론에서 호출: 모든 활성 iOS 선수에게 silent push → 앱이 백그라운드에서 깨어나 HealthKit 백필.
+// DB 예약(morning-schedule.sql)이 선수 현지 아침에 호출: 해당 선수에게 silent push → 앱이 백그라운드에서 깨어나 HealthKit 백필.
 //
 // 호출 방식:
 //   POST /functions/v1/morning-sync-push
-//   Authorization: Bearer <SERVICE_ROLE_KEY>   ← GitHub Actions 등 서버에서만 호출
-//   body: {}  (team_id 생략 시 모든 활성 선수, 지정 시 해당 팀만)
+//   x-cron-secret: <DB 예약 비밀값>  또는  Authorization: Bearer <SERVICE_ROLE_KEY>
+//   body: { player_ids?, team_id? }  (둘 다 생략 시 모든 활성 선수)
 //
 // 환경변수 (send-push 와 동일):
 //   APNS_TEAM_ID / APNS_KEY_ID / APNS_P8_KEY / APNS_BUNDLE_ID / APNS_HOST
@@ -17,6 +17,7 @@
 //   data: { kind: "morning_sync" }  ← AppDelegate 가 확인
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.46.1";
+import { isServerCaller, requestedPlayers } from "../_shared/cron-auth.ts";
 
 // ──────────────────── APNs JWT (send-push 동일 로직) ────────────────────
 
@@ -225,22 +226,26 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const apnsHost = Deno.env.get("APNS_HOST") ?? "api.push.apple.com";
 
   if (!supabaseUrl || !serviceKey) return json({ ok: false, error: "missing_supabase_env" }, 500);
-  if (!apnsTeamId || !apnsKeyId || !apnsP8) return json({ ok: false, error: "missing_apns_env" }, 500);
-
-  let body: { team_id?: string } = {};
-  try { body = await req.json(); } catch { /* 빈 바디 허용 */ }
 
   const supa = createClient(supabaseUrl, serviceKey, {
     auth: { persistSession: false },
   });
+  if (!await isServerCaller(req, supa, serviceKey)) return json({ ok: false, error: "forbidden" }, 403);
+  if (!apnsTeamId || !apnsKeyId || !apnsP8) return json({ ok: false, error: "missing_apns_env" }, 500);
+
+  let body: { team_id?: string; player_ids?: string[] } = {};
+  try { body = await req.json(); } catch { /* 빈 바디 허용 */ }
+  const only = requestedPlayers(body);
 
   // 활성 iOS device_tokens — 2단계 쿼리 (FK 없이도 작동)
   // 1) device_tokens 조회
-  const { data: tokRows, error: tokErr } = await supa
+  let tQuery = supa
     .from("device_tokens")
     .select("token, device_type, bundle_id, player_id")
     .in("device_type", ["ios", "android"])
     .not("token", "is", null);
+  if (only) tQuery = tQuery.in("player_id", only);
+  const { data: tokRows, error: tokErr } = await tQuery;
   if (tokErr) return json({ ok: false, error: "query_failed", message: tokErr.message }, 500);
 
   if (!tokRows || tokRows.length === 0) {
@@ -328,6 +333,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     target_count: targets.length,
     sent,
     failed: targets.length - sent,
-    results: results.filter((r) => !r.ok), // 성공은 간략화
+    // 공개 로그에 남을 수 있어 선수 ID 없이 실패 이유만
+    errors: [...new Set(results.filter((r) => !r.ok).map((r) => `${r.platform} ${r.reason}`))],
   }, 200);
 });

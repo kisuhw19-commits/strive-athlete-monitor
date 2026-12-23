@@ -15,3 +15,10 @@ verify_jwt = false
 # AI 테마 추출 — CLI 배포 (slug 정확히 fetch-team-theme)
 [functions.fetch-team-theme]
 verify_jwt = false
+
+# 아침 자동 수집 — DB 예약이 x-cron-secret 으로 호출하고 함수 안에서 검증 (_shared/cron-auth.ts)
+[functions.whoop-daily-pull]
+verify_jwt = false
+
+[functions.morning-sync-push]
+verify_jwt = false
