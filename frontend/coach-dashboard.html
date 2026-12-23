@@ -1806,6 +1806,7 @@
     .combo-svg .axis { stroke: var(--slate-200); stroke-width: 1; }
     .combo-svg .tick-text { font-size: 10.5px; fill: var(--slate-500); }
     .combo-svg .match-vline { stroke: #DC2626; stroke-width: 1.5; stroke-dasharray: 3,2; opacity: 0.5; }
+    .combo-svg .device-vline { stroke: #94A3B8; stroke-width: 1; stroke-dasharray: 4,3; opacity: 0.6; }
     .combo-svg .today-line  { stroke: #3B82F6; stroke-width: 1; stroke-dasharray: 2,2; opacity: 0.4; }
     .combo-svg .series-line { fill: none; stroke-width: 2; transition: opacity 0.1s, stroke-width 0.1s; }
     .combo-svg .series-line.hover { stroke-width: 3; }
@@ -3935,6 +3936,7 @@
               <div class="combo-tooltip" id="personalComboTip" hidden></div>
             </div>
             <div class="combo-legend" id="personalComboLegend"></div>
+            <div class="combo-mode-hint" id="personalHrvNote" hidden></div>
           </div>
         </div>
 
@@ -10992,6 +10994,41 @@
     info.innerHTML = `선수: <b>${escapeHtml(player.display_name)}</b>${player.position ? ` · ${escapeHtml(player.position)}` : ''}`;
   }
 
+  // HRV 는 기기마다 계산 방식이 달라(WHOOP=RMSSD, Apple=SDNN) 한 선으로 이으면 갑자기 뛴 것처럼 보인다
+  // → 지금 쓰는 기기 값만 남긴다. 규칙은 player-detail.html 의 loadCondition() 과 같다
+  const HRV_DEVICE = { whoop: 'WHOOP', apple_health: 'Apple Watch', samsung_health: 'Galaxy Watch', wearable: '다른 기기' };
+  function keepOneHrvDevice(data) {
+    const rows = (data.series || []).filter((r) => r.hrv_ms != null);
+    const weekAgo = isoAddDays(data.to_date, -7);
+    const use = rows.some((r) => r.hrv_source === 'whoop' && r.date >= weekAgo) ? 'whoop' : rows[rows.length - 1]?.hrv_source;
+    const others = rows.filter((r) => r.hrv_source !== use);
+    data.hrvMixed = others.length ? {
+      use: HRV_DEVICE[use] || use,
+      since: rows.find((r) => r.hrv_source === use).date,
+      others: [...new Set(others.map((r) => HRV_DEVICE[r.hrv_source] || r.hrv_source))].join('·'),
+    } : null;
+    for (const r of others) { r.hrv_hidden = HRV_DEVICE[r.hrv_source] || r.hrv_source; r.hrv_ms = null; }
+    const note = document.getElementById('personalHrvNote');
+    const m = data.hrvMixed;
+    note.hidden = !m;
+    note.textContent = m ? `HRV는 ${m.use} 값만 표시합니다 (${m.since.slice(5)}부터). ${m.others} 값은 계산 방식이 달라 뺐습니다.` : '';
+  }
+
+  // 세션 다음날 HRV 변화 — 서버는 여러 기기를 섞어 평균내므로, 기기가 섞인 선수는 남긴 기기 값으로 다시 계산
+  function fixMixedHrvPatterns(data) {
+    const trend = PERSONAL_STATE.data;
+    if (!trend?.hrvMixed || trend.player?.player_id !== data.player) return;
+    const inWin = trend.series.filter((r) => r.date >= data.from_date && r.date <= data.to_date);
+    const hrv = new Map(inWin.filter((r) => r.hrv_ms != null).map((r) => [r.date, Number(r.hrv_ms)]));
+    const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+    const base = hrv.size >= 3 ? avg([...hrv.values()]) : null; // 3일 미만이면 평소 값으로 보지 않음
+    for (const p of data.patterns || []) {
+      const next = inWin.filter((r) => r.session_type === p.session_type).map((r) => hrv.get(isoAddDays(r.date, 1))).filter((v) => v != null);
+      p.hrv_delta_ms = base != null && next.length ? Math.round((avg(next) - base) * 100) / 100 : null;
+    }
+    for (const r of data.recent_sessions || []) r.next_hrv_ms = hrv.get(isoAddDays(r.session_date, 1)) ?? null;
+  }
+
   async function loadPersonalTrend() {
     const url = window.STRIVE_SUPABASE_URL;
     const key = window.STRIVE_SUPABASE_ANON_KEY;
@@ -11014,6 +11051,7 @@
         clearPersonal((data && data.message) || '조회 실패');
         return;
       }
+      keepOneHrvDevice(data);
       PERSONAL_STATE.data = data;
       if (!PERSONAL_STATE.metricsOn) {
         PERSONAL_STATE.metricsOn = new Set(PERSONAL_METRICS.map((m) => m.key));
@@ -11325,6 +11363,12 @@
         parts.push(`<line class="match-vline" x1="${x}" x2="${x}" y1="${padT}" y2="${padT + innerH}" />`);
         parts.push(`<text class="match-label" x="${x}" y="${padT - 4}" text-anchor="middle">MD</text>`);
       }
+      // HRV 기기가 바뀐 날
+      if (data.hrvMixed?.since === dates[i]) {
+        const anchor = i === 0 ? 'start' : i === dates.length - 1 ? 'end' : 'middle';
+        parts.push(`<line class="device-vline" x1="${x}" x2="${x}" y1="${padT}" y2="${padT + innerH}" />`);
+        parts.push(`<text class="tick-text" x="${x}" y="${padT - 14}" text-anchor="${anchor}">HRV ${escapeHtml(data.hrvMixed.use)}부터</text>`);
+      }
       // 오늘 세로 점선
       if (dates[i] === todayIso) {
         parts.push(`<line class="today-line" x1="${x}" x2="${x}" y1="${padT}" y2="${padT + innerH}" />`);
@@ -11612,7 +11656,7 @@
         const row = byDate.get(d);
         const v = row ? row[m.key] : null;
         const cls = d === todayIso ? 'n today-col' : 'n';
-        if (v == null) return `<td class="${cls} n-null">—</td>`;
+        if (v == null) return `<td class="${cls} n-null"${m.key === 'hrv_ms' && row?.hrv_hidden ? ` title="${escapeHtml(row.hrv_hidden)} 값은 계산 방식이 달라 표시하지 않음"` : ''}>—</td>`;
         return `<td class="${cls}">${fmtCellVal(v, m)}${m.unit ? `<span style="color:var(--slate-400); font-size:10.5px; margin-left:1px;">${m.unit}</span>` : ''}</td>`;
       }).join('');
       return `<tr>
@@ -11781,6 +11825,7 @@
   }
 
   function renderPersonalSessionPatterns(data) {
+    fixMixedHrvPatterns(data);
     // 기존 renderSessionPatterns/Recent/Hint 재사용 — target id 만 다름
     const sessionTypeKr = {
       match: '경기', training: '훈련', gym: '보강·짐', technical: '기술훈련',
