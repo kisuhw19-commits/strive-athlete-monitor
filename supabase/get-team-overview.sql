@@ -51,7 +51,28 @@ begin
       dr.report->'prescription'->>'acwr_label' as acwr_label,
       dr.report->'computed'->>'acwr_metric' as acwr_metric,
       dr.report->'computed'->'acwr_by_metric' as acwr_by_metric,
+      dr.report->'computed'->>'acwr_as_of' as acwr_as_of,
       dr.report->'prescription'->>'load_check' as load_check,
+      -- "훈련 부하" 표: 오늘 분석이 아직 없는 선수도 최근 3일 안의 마지막 분석으로 보여준다 (기준 날짜를 함께 표시)
+      (
+        select jsonb_build_object(
+          'report_date',         lr.date,
+          'acwr',                lr.report->'computed'->'acwr',
+          'acwr_label',          lr.report->'prescription'->'acwr_label',
+          'acwr_metric',         lr.report->'computed'->'acwr_metric',
+          'acwr_by_metric',      lr.report->'computed'->'acwr_by_metric',
+          'acwr_as_of',          lr.report->'computed'->'acwr_as_of',
+          'acwr_as_of_by_metric', lr.report->'computed'->'acwr_as_of_by_metric',
+          'load_days',           lr.report->'computed'->'load_days',
+          'load_check',          lr.report->'prescription'->'load_check'
+        )
+        from public.daily_reports lr
+        where lr.player_id = p.id
+          and lr.date between v_date - 3 and v_date
+          and lr.report->'computed' ? 'load_days'
+        order by lr.date desc
+        limit 1
+      ) as load_latest,
       coalesce(dr.prescription_state, 'off_day') as prescription_state,
       coalesce((dr.report->'prescription'->>'volume_adjustment_pct')::numeric, 0) as volume_adjustment_pct,
       coalesce(dr.report->'prescription'->>'intensity_cap', 'low') as intensity_cap,

@@ -35,6 +35,7 @@ import type {
   LatestTestSnapshot,
   TestEvent,
 } from "./port.js";
+import type { ScheduleEntry } from "../acwr-series.js";
 import type { InjuryStatus } from "./pipeline-team-runner.js";
 import type { FetchLike } from "./bkend-adapter.js";
 import type { RawDailyInputRow, StoredReportRow } from "./raw-input-normalizer.js";
@@ -283,6 +284,38 @@ export class SupabasePlayerDataStore implements AsyncPlayerDataStore {
       },
     });
     return rows ?? [];
+  }
+
+  // 팀 전체 일정 + 이 선수의 개인 일정. 다른 선수의 개인 일정은 빼고 읽는다
+  async listSchedule(playerId: string, from: string, to: string): Promise<ScheduleEntry[]> {
+    const teams = await this.request<Array<{ team_id: string | null }>>(`/rest/v1/players`, {
+      query: { id: `eq.${playerId}`, select: "team_id", limit: 1 },
+    });
+    const teamId = teams?.[0]?.team_id;
+    if (!teamId) return [];
+    const quoted = `"${playerId.replace(/["\\]/g, "\\$&")}"`;
+    const [plans, matches] = await Promise.all([
+      this.request<Array<{ plan_date: string; session_type: string; player_id: string | null }>>(`/rest/v1/training_plan`, {
+        query: {
+          team_id: `eq.${teamId}`,
+          or: `(player_id.is.null,player_id.eq.${quoted})`,
+          and: `(plan_date.gte.${from},plan_date.lte.${to})`,
+          select: "plan_date,session_type,player_id",
+        },
+      }),
+      this.request<Array<{ match_date: string; owner_player_id: string | null }>>(`/rest/v1/match_schedule`, {
+        query: {
+          team_id: `eq.${teamId}`,
+          or: `(owner_player_id.is.null,owner_player_id.eq.${quoted})`,
+          and: `(match_date.gte.${from},match_date.lte.${to})`,
+          select: "match_date,owner_player_id",
+        },
+      }),
+    ]);
+    return [
+      ...(plans ?? []).map((p) => ({ date: p.plan_date, type: p.session_type, individual: p.player_id != null })),
+      ...(matches ?? []).map((m) => ({ date: m.match_date, type: "match", individual: m.owner_player_id != null })),
+    ];
   }
 
   // ── Series (RPC) ──

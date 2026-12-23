@@ -103,6 +103,15 @@ export type HistorySeries = {
   gps_total_distance?: ReadonlyArray<number | null>;   // 지표별 ACWR 용 (§5.5 D-07)
   whoop_day_strain_load?: ReadonlyArray<number | null>;
   rmssd_history?: ReadonlyArray<number | null>;  // T1-T2 HRV 공급
+  // ACWR 전용 긴 이력 (§5.5 D-08). 분석 창보다 앞까지 담아 지표별 기록 시작일을 찾는다. 없으면 위의 28일을 쓴다
+  acwr_history?: {
+    srpe_au: ReadonlyArray<number | null>;
+    gps_total_distance: ReadonlyArray<number | null>;
+    gps_hsr_sprint: ReadonlyArray<number | null>;
+    gps_acd_load: ReadonlyArray<number | null>;
+    whoop_day_strain_load: ReadonlyArray<number | null>;
+    rest_days: ReadonlyArray<boolean>;
+  };
 };
 
 export type DailyAnalysisInput = {
@@ -347,6 +356,9 @@ export type DailyAnalysisResult = {
       total_distance: number | null;
       hsr_total: number | null;                // 고속 합계(HSR+Sprint). 표시 전용
     };
+    acwr_as_of?: string | null;                // 대표 값이 어느 날까지의 부하인지 (§5.5 D-08)
+    acwr_as_of_by_metric?: { srpe: string | null; total_distance: string | null; hsr_total: string | null };
+    load_days?: number;                        // 부하 기록 시작 후 일수, 최대 28 (B-02 의 d)
     cross_check_acwr_rolling: number | null;   // Dual ACWR 교차검증용
     cross_check_acwr_ewma: number | null;
     monotony_7d: number | null;

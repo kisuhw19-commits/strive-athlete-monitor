@@ -241,6 +241,44 @@
     .section { display: none; }
     .section.active { display: block; }
 
+    /* 훈련 부하 (PHYSICAL > 훈련 부하) */
+    .load-wrap { max-width: 1100px; margin: 0 auto; padding: 16px 24px 32px; }
+    .load-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+    .load-head h2 { margin: 0; font-size: 16px; color: var(--slate-900); }
+    .load-head small { font-size: 12px; font-weight: 500; color: var(--slate-500); margin-left: 6px; }
+    #loadReload { background: none; border: 1px solid var(--slate-200); border-radius: 8px; padding: 6px 12px; color: var(--slate-600); font: inherit; font-size: 12.5px; cursor: pointer; }
+    .load-table { width: 100%; border-collapse: collapse; background: var(--bg-card); border: 1px solid var(--slate-200); border-radius: 10px; font-size: 13.5px; }
+    .load-table th { padding: 10px 14px; text-align: left; font-size: 12px; font-weight: 600; color: var(--slate-500); border-bottom: 1px solid var(--slate-200); }
+    .load-table th small { font-weight: 500; opacity: 0.8; }
+    .load-table td { padding: 11px 14px; border-top: 1px solid var(--slate-100); vertical-align: middle; }
+    .load-table .n { text-align: right; font-variant-numeric: tabular-nums; }
+    .load-table tbody tr { cursor: pointer; }
+    .load-table tbody tr:hover { background: rgba(255,255,255,0.03); }
+    .load-name { color: var(--slate-900); font-weight: 700; text-decoration: none; }
+    .load-status { font-weight: 700; }
+    .load-status.spike { color: #FB923C; }
+    .load-status.increase { color: #FBBF24; }
+    .load-status.ok { color: var(--slate-900); }
+    .load-status.none { color: var(--slate-500); font-weight: 600; }
+    .load-asof { display: block; margin-top: 2px; font-size: 11.5px; color: var(--slate-500); }
+    .load-v { color: var(--slate-600); }
+    .load-v.load-key { color: var(--slate-900); font-weight: 800; }
+    .load-v.ref { color: var(--slate-500); opacity: 0.75; }
+    .load-v small { display: block; font-size: 11px; font-weight: 500; color: var(--slate-500); }
+    .load-note { margin: 12px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--slate-500); }
+    .load-note + .load-note { margin-top: 2px; }
+    @media (max-width: 720px) {
+      .load-wrap { padding: 14px 14px 28px; }
+      .load-table, .load-table tbody { display: block; background: none; border: 0; }
+      .load-table thead { display: none; }
+      .load-table tr { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 8px; padding: 14px; margin-bottom: 10px; background: var(--bg-card); border: 1px solid var(--slate-200); border-radius: 10px; }
+      .load-table td { padding: 0; border: 0; }
+      .load-table td:nth-child(1) { grid-column: 1 / 3; }
+      .load-table td:nth-child(2) { grid-column: 3 / 5; text-align: right; }
+      .load-table .n { text-align: left; }
+      .load-table .n::before { content: attr(data-label); display: block; font-size: 11px; color: var(--slate-500); margin-bottom: 2px; }
+    }
+
     .section-placeholder {
       max-width: 1400px; margin: 40px auto; padding: 40px 24px;
       background: var(--bg-card); border-radius: 12px; border: 1px solid var(--slate-200);
@@ -3195,6 +3233,7 @@
   <nav id="physicalSubnav" class="physical-subnav" hidden>
     <button type="button" class="psub active" data-sub="gps">📊 GPS</button>
     <button type="button" class="psub" data-sub="personal">❤ PERSONAL DATA</button>
+    <button type="button" class="psub" data-sub="load">📈 훈련 부하</button>
   </nav>
 
   <!-- SCHEDULE 섹션 -->
@@ -3866,6 +3905,19 @@
     </div>
   </section>
 
+  <!-- 훈련 부하 섹션 (PHYSICAL > 훈련 부하) -->
+  <section id="section-load" class="section" role="tabpanel">
+    <div class="load-wrap">
+      <div class="load-head">
+        <h2>훈련 부하 <small id="loadSub"></small></h2>
+        <button type="button" class="link" id="loadReload">↻ 새로고침</button>
+      </div>
+      <div id="loadBody"></div>
+      <p class="load-note">최근 부하가 평소보다 얼마나 늘었는지 보는 값이며 부상을 예측하지 않습니다. 1.3을 넘으면 "부하 증가", 1.5를 넘으면 "부하 급증"으로 표시하고 훈련량은 자동으로 줄이지 않습니다.</p>
+      <p class="load-note">굵은 값으로 상태를 정합니다. 고속 합계는 평소처럼 훈련해도 경기일마다 크게 올라 참고용입니다.</p>
+    </div>
+  </section>
+
   <!-- PERSONAL DATA 섹션 -->
   <section id="section-personal" class="section" role="tabpanel">
     <div class="personal-wrap">
@@ -4227,8 +4279,6 @@
         <div style="padding: 10px 14px 14px 14px;">
           <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap; align-items:center;">
             <select id="icTeamId" style="padding:6px 10px; font-size:12.5px; border-radius:6px; background:var(--bg-card); color:var(--slate-900); border:1px solid var(--rule);">
-              <option value="mu16">mu16 (U16)</option>
-              <option value="personal">personal (개인)</option>
             </select>
             <input type="text" id="icCode" placeholder="코드 (예: MU16-2027 · 비우면 자동)" style="padding:6px 10px; font-size:12.5px; border-radius:6px; background:var(--bg-card); color:var(--slate-900); border:1px solid var(--rule); width:220px;" />
             <input type="text" id="icLabel" placeholder="메모 (예: 2027 봄소집)" style="padding:6px 10px; font-size:12.5px; border-radius:6px; background:var(--bg-card); color:var(--slate-900); border:1px solid var(--rule); width:180px;" />
@@ -4319,12 +4369,6 @@
           <input type="text" id="pmEditOrigin" style="padding:8px 10px; font-size:13.5px; border-radius:8px; background:var(--bg-card); color:var(--slate-900); border:1px solid var(--rule);" />
           <label style="font-size:11px; color:var(--slate-500);">소집팀 (team_id)</label>
           <select id="pmEditTeam" style="padding:8px 10px; font-size:13.5px; border-radius:8px; background:var(--bg-card); color:var(--slate-900); border:1px solid var(--rule);">
-            <option value="mu15">MU15</option>
-            <option value="mu16">MU16</option>
-            <option value="mu17">MU17</option>
-            <option value="mu18">MU18</option>
-            <option value="mu19">MU19</option>
-            <option value="personal">개인 (personal)</option>
           </select>
           <div id="pmEditError" style="font-size:12px; color:var(--red-500); display:none;"></div>
           <div style="display:flex; gap:8px; margin-top:8px;">
@@ -7478,11 +7522,17 @@
   document.getElementById('pipelineRun').addEventListener('click', runPipeline);
 
   // ───── Main nav tabs (SCHEDULE / GPS / PERSONAL / TEAM OVERVIEW) ─────
-  // PHYSICAL 서브탭 상태 (gps / personal)
+  // PHYSICAL 서브탭 상태 (gps / personal / load)
   let PHYSICAL_SUB = 'gps';
   function switchSection(name) {
-    // PHYSICAL 탭 → 현재 서브탭(gps/personal) 섹션으로 라우팅 + 서브 네비 노출
-    const sectionTarget = (name === 'physical') ? ('gps' === PHYSICAL_SUB ? 'gps' : 'personal') : name;
+    // #load 로 바로 열면 PHYSICAL 의 훈련 부하 탭
+    if (name === 'load') {
+      PHYSICAL_SUB = 'load';
+      document.querySelectorAll('#physicalSubnav .psub').forEach((b) => b.classList.toggle('active', b.dataset.sub === 'load'));
+      name = 'physical';
+    }
+    // PHYSICAL 탭 → 현재 서브탭(gps/personal/load) 섹션으로 라우팅 + 서브 네비 노출
+    const sectionTarget = (name === 'physical') ? PHYSICAL_SUB : name;
     document.querySelectorAll('.main-nav .tab').forEach((b) => {
       const on = b.dataset.section === name;
       b.classList.toggle('active', on);
@@ -7494,7 +7544,7 @@
     // PHYSICAL 서브 네비 토글
     const sub = document.getElementById('physicalSubnav');
     if (sub) sub.hidden = (name !== 'physical');
-    try { history.replaceState(null, '', `#${name}`); } catch (_) {}
+    try { history.replaceState(null, '', `#${sectionTarget === 'load' ? 'load' : name}`); } catch (_) {}
     // 섹션 전환 시 자동 로드 — JWT + 컨텍스트 있을 때만.
     // setTimeout 으로 defer: switchSection 이 initSection IIFE 안에서 호출될 때
     //   스크립트 하단의 const 선언 (SCHED_STATE 등) 이 아직 TDZ 상태 → 즉시 참조 시 ReferenceError.
@@ -7526,6 +7576,8 @@
           else if (!uploadHidden && typeof initGpsUpload === 'function') initGpsUpload();
           else if (!manageHidden && typeof initGpsManage === 'function') initGpsManage();
           else if (typeof loadGpsTrend === 'function') loadGpsTrend();
+        } else if (sectionTarget === 'load') { // PHYSICAL > 훈련 부하
+          loadTeamLoad();
         } else if (sectionTarget === 'personal') { // PHYSICAL > PERSONAL DATA 서브탭 포함
           const testActive  = document.getElementById('personalTest')?.hidden === false;
           const extraActive = document.getElementById('personalExtra')?.hidden === false;
@@ -7545,6 +7597,83 @@
       } catch (e) { console.warn('[switchSection auto-load]', e); }
     }, 0);
   }
+
+  // ───── 훈련 부하 (PHYSICAL > 훈련 부하) ─────
+  // 상태·값은 서버가 저장한 분석 결과만 쓴다. 여기서 다시 계산하지 않는다 (명세 §6.1, §5.5 D-07·D-08)
+  const LOAD_MIN_DAYS = 14;
+  function loadRow(p) {
+    const l = p.load_latest;
+    const row = { p, l, rank: 5, cls: 'none', status: '기록 없음', why: '' };
+    if (!l || !l.load_days) return { ...row, why: l ? 'RPE·GPS 기록이 없습니다' : '최근 3일 분석 없음' };
+    if (l.acwr == null) {
+      return l.load_days < LOAD_MIN_DAYS
+        ? { ...row, rank: 3, status: '기준 만드는 중' }
+        : { ...row, rank: 4, status: '최근 기록 부족', why: '최근 7일 중 3일 이상 빠짐' };
+    }
+    const status = ACWR_LABEL_KR[l.acwr_label] || '—';
+    if (l.load_check === 'spike') return { ...row, rank: 0, cls: 'spike', status };
+    if (l.load_check === 'increase') return { ...row, rank: 1, cls: 'increase', status };
+    return { ...row, rank: 2, cls: 'ok', status };
+  }
+  function loadAsOf(iso, today) {
+    if (!iso) return '';
+    return iso === today ? '오늘 기준' : iso === isoAddDays(today, -1) ? '어제 기준' : `${iso.slice(5)} 기준`;
+  }
+  function renderTeamLoad(players, today) {
+    const body = document.getElementById('loadBody');
+    if (!players.length) { body.innerHTML = '<p class="load-note">이 팀에 등록된 선수가 없습니다.</p>'; return; }
+    const rows = players.map(loadRow).sort((a, b) => a.rank - b.rank
+      || (b.l?.acwr ?? -1) - (a.l?.acwr ?? -1)
+      || String(a.p.display_name || a.p.player_id).localeCompare(String(b.p.display_name || b.p.player_id), 'ko'));
+    const cell = (r, key, label, cls = '') => {
+      const v = r.l?.acwr_by_metric?.[key];
+      const asOf = r.l?.acwr_as_of_by_metric?.[key];
+      const main = r.l?.acwr_metric === key && r.l?.acwr != null;
+      // 상태를 정한 값과 기준 날짜가 다를 때만 따로 적는다
+      const note = v != null && asOf && asOf !== r.l.acwr_as_of ? `<small>${loadAsOf(asOf, today)}</small>` : '';
+      return `<td class="n" data-label="${label}"><span class="load-v ${main ? 'load-key' : cls}">${v == null ? '—' : Number(v).toFixed(2)}${note}</span></td>`;
+    };
+    body.innerHTML = `<table class="load-table"><thead><tr>
+        <th>선수</th><th>상태</th><th class="n">sRPE</th><th class="n">총거리</th><th class="n">고속 합계 <small>참고용</small></th><th class="n">부하 기록</th>
+      </tr></thead><tbody>${rows.map((r) => {
+        const url = `./player-detail.html?team=${encodeURIComponent(r.p.team_id || '')}&player=${encodeURIComponent(r.p.player_id)}`;
+        const d = r.l?.load_days || 0;
+        // 표에 칸이 없는 지표(WHOOP 등)로 판정했으면 값을 상태 아래에 적는다
+        const other = r.l?.acwr != null && !['srpe', 'total_distance'].includes(r.l.acwr_metric)
+          ? `${ACWR_METRIC_KR[r.l.acwr_metric] || ''} ${Number(r.l.acwr).toFixed(2)} · ` : '';
+        const sub = r.why || (r.l?.acwr != null ? other + loadAsOf(r.l.acwr_as_of, today) : '');
+        return `<tr data-href="${escapeHtml(url)}">
+          <td><a class="load-name" href="${escapeHtml(url)}">${escapeHtml(r.p.display_name || r.p.player_id)}</a></td>
+          <td><span class="load-status ${r.cls}">${escapeHtml(r.status)}</span>${sub ? `<span class="load-asof">${escapeHtml(sub)}</span>` : ''}</td>
+          ${cell(r, 'srpe', 'sRPE')}${cell(r, 'total_distance', '총거리')}${cell(r, 'hsr_total', '고속(참고)', 'ref')}
+          <td class="n" data-label="부하 기록"><span class="load-v">${d === 0 ? '—' : d < LOAD_MIN_DAYS ? `${d}/${LOAD_MIN_DAYS}일` : `${d}일`}</span></td>
+        </tr>`;
+      }).join('')}</tbody></table>`;
+    body.querySelectorAll('tr[data-href]').forEach((tr) => tr.addEventListener('click', (e) => {
+      if (!e.target.closest('a')) location.href = tr.dataset.href;
+    }));
+  }
+  async function loadTeamLoad() {
+    const ctx = window.STRIVE_CURRENT_CONTEXT;
+    const body = document.getElementById('loadBody');
+    const sub = document.getElementById('loadSub');
+    if (!ctx?.teamId) return;
+    body.innerHTML = '<p class="load-note">불러오는 중…</p>';
+    sub.textContent = '';
+    const today = todayIsoKr();
+    try {
+      const data = await liveRpc('get_team_overview', { p_team_id: ctx.teamId === 'personal_all' ? 'personal' : ctx.teamId, p_date: today });
+      if (window.STRIVE_CURRENT_CONTEXT !== ctx) return; // 불러오는 사이 팀을 바꾼 경우
+      const players = data.players || [];
+      const check = players.filter((p) => p.load_latest?.load_check).length;
+      sub.textContent = players.length ? `${players.length}명${check ? ` · 확인 필요 ${check}명` : ''}` : '';
+      renderTeamLoad(players, today);
+    } catch (e) {
+      if (window.STRIVE_CURRENT_CONTEXT !== ctx) return;
+      body.innerHTML = `<p class="load-note" style="color:var(--red-500);">훈련 부하를 불러오지 못했습니다 — ${escapeHtml(e.message)}</p>`;
+    }
+  }
+  document.getElementById('loadReload').addEventListener('click', loadTeamLoad);
 
   // ───── 👥 선수 관리 ─────
   const PM_STATE = { players: [], filter: '' };
@@ -7681,7 +7810,7 @@
     document.getElementById('pmEditPosition').value = p.position || 'CF';
     document.getElementById('pmEditOrigin').value = p.origin_team || '';
     const teamSel = document.getElementById('pmEditTeam');
-    teamSel.value = p.team_id || 'mu16';
+    fillTeamSelect(teamSel, p.team_id || '');
     teamSel.dataset.original = p.team_id || '';
     document.getElementById('pmEditError').style.display = 'none';
     document.getElementById('pmEditSave').dataset.pid = pid;
@@ -7720,15 +7849,30 @@
   document.getElementById('pmReload').addEventListener('click', loadPlayersManage);
 
   // ───── 🎟 팀 초대 코드 관리 ─────
+  // 팀 선택 목록은 담당 팀으로 채운다
+  function fillTeamSelect(sel, value) {
+    const teams = window.STRIVE_COACH_CONTEXTS || [];
+    const list = [...new Map(teams.map((c) => [c.team_id, c.is_personal ? '개인' : c.team_name || c.team_id])).entries()];
+    if (value && !list.some(([id]) => id === value)) list.push([value, value]); // 담당이 아닌 팀이라도 지금 값은 유지
+    sel.innerHTML = list.map(([id, name]) => `<option value="${escapeHtml(id)}">${escapeHtml(name)}</option>`).join('');
+    if (value) sel.value = value;
+  }
   async function loadInviteCodes() {
+    const ctx = window.STRIVE_CURRENT_CONTEXT;
+    if (!ctx?.teamId) return; // 팀이 정해지면 applyContextSelection 이 부른다
+    const teamId = ctx.teamId === 'personal_all' ? 'personal' : ctx.teamId;
+    if (document.getElementById('icTeamId').dataset.team !== teamId) {
+      fillTeamSelect(document.getElementById('icTeamId'), teamId);
+      document.getElementById('icTeamId').dataset.team = teamId;
+    }
     const tbody = document.getElementById('icBody');
     const badge = document.getElementById('inviteCodesCount');
     if (!tbody) return;
     try {
       const data = await liveRpc('coach_list_invite_codes', {});
-      const codes = (data?.codes || []).filter((c) => c.is_active);
-      if (badge) badge.textContent = String(codes.length);
-      const all = data?.codes || [];
+      if (window.STRIVE_CURRENT_CONTEXT !== ctx) return; // 불러오는 사이 팀을 바꾼 경우
+      const all = (data?.codes || []).filter((c) => c.team_id === teamId); // 상단에서 선택한 팀의 코드만
+      if (badge) badge.textContent = String(all.filter((c) => c.is_active).length);
       if (all.length === 0) {
         tbody.innerHTML = '<tr><td colspan="7" class="gps-table-empty">등록된 코드 없음 — 위 폼으로 발급하세요</td></tr>';
         return;
@@ -7828,7 +7972,7 @@
   // 초기 섹션: URL hash → 없으면 home (team-overview)
   (function initSection() {
     const hash = (location.hash || '').replace('#', '');
-    const valid = ['schedule', 'medical', 'physical', 'gps', 'personal', 'team-overview', 'home', 'players'];
+    const valid = ['schedule', 'medical', 'physical', 'gps', 'personal', 'load', 'team-overview', 'home', 'players'];
     const hashNorm = hash === 'home' ? 'team-overview' : hash;
     const start = valid.includes(hashNorm) ? hashNorm : 'team-overview';
     switchSection(start);
@@ -8896,7 +9040,8 @@
       if (document.getElementById('section-team-overview')?.classList.contains('active')) {
         if (typeof loadHomeWeekly === 'function') loadHomeWeekly();
       }
-      if (document.getElementById('section-players')?.classList.contains('active')) loadPlayersManage();
+      if (document.getElementById('section-players')?.classList.contains('active')) { loadPlayersManage(); loadInviteCodes(); }
+      if (document.getElementById('section-load')?.classList.contains('active')) loadTeamLoad();
       return;
     }
     const [kind, teamId, playerId] = val.split(':');
@@ -8961,7 +9106,9 @@
     // 선수 관리 활성이면 로드
     if (document.getElementById('section-players')?.classList.contains('active')) {
       if (typeof loadPlayersManage === 'function') loadPlayersManage();
+      if (typeof loadInviteCodes === 'function') loadInviteCodes();
     }
+    if (document.getElementById('section-load')?.classList.contains('active')) loadTeamLoad();
   }
 
   function onContextChange(e) {

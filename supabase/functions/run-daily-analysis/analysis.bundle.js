@@ -32,6 +32,40 @@ function windowDates(endDate, days) {
   }
   return list;
 }
+var WINDOW_DAYS = 28;
+function prepareAcwrSeries(series, date, restDays, trimStart = false) {
+  const first = series.findIndex((v) => v != null && v > 0);
+  const start = trimStart ? first === -1 ? series.length : first : 0;
+  const filled = series.map((v, i) => v ?? (restDays?.[i] ? 0 : null)).slice(start);
+  const shifted = filled.length > 0 && filled[filled.length - 1] == null;
+  const values = (shifted ? filled.slice(0, -1) : filled).slice(-WINDOW_DAYS);
+  return {
+    values,
+    as_of: shifted ? shiftDate(date, -1) : date,
+    days: first === -1 ? 0 : values.length
+  };
+}
+var mondayOf = (d) => {
+  const dow = new Date(`${d}T00:00:00Z`).getUTCDay();
+  return shiftDate(d, -((dow + 6) % 7));
+};
+function restDaysFromSchedule(entries, dates) {
+  const byDate = new Map;
+  const plannedWeeks = new Set;
+  for (const e of entries) {
+    byDate.set(e.date, [...byDate.get(e.date) ?? [], e]);
+    if (e.type !== "rest" && e.type !== "match")
+      plannedWeeks.add(mondayOf(e.date));
+  }
+  return dates.map((d) => {
+    const all = byDate.get(d);
+    if (all == null)
+      return plannedWeeks.has(mondayOf(d));
+    const own = all.filter((e) => e.individual);
+    return (own.length > 0 ? own : all).every((e) => e.type === "rest");
+  });
+}
+
 function computeSrpe(rpe, duration_min) {
   if (rpe == null || duration_min == null)
     return null;
@@ -1232,6 +1266,9 @@ function computeDailyAnalysis(input) {
         acwr: null,
         acwr_metric: null,
         acwr_by_metric: { srpe: null, total_distance: null, hsr_total: null },
+        acwr_as_of: null,
+        acwr_as_of_by_metric: { srpe: null, total_distance: null, hsr_total: null },
+        load_days: 0,
         cross_check_acwr_rolling: null,
         cross_check_acwr_ewma: null,
         monotony_7d: null,
@@ -1273,20 +1310,36 @@ function computeDailyAnalysis(input) {
       }
     });
   }
-  const acwrPrimary = computeAcwr(loadResolved.primary_series);
+  const long = input.history.acwr_history;
+  const prep = (key) => prepareAcwrSeries(long?.[key] ?? input.history[key] ?? [], input.date, long?.rest_days, long != null);
+  const loads = {
+    srpe: prep("srpe_au"),
+    total_distance: prep("gps_total_distance"),
+    gps_hsr: prep("gps_hsr_sprint"),
+    gps_acd_load: prep("gps_acd_load"),
+    whoop_day_strain: prep("whoop_day_strain_load")
+  };
+  const primaryLoad = loads[loadResolved.primary];
+  const acwrPrimary = computeAcwr(primaryLoad.values);
   acwrPrimary.flags.forEach((f) => flags.push({
     type: f.type,
     severity: f.severity,
     evidence: f.evidence ?? undefined
   }));
-  const ewmaOf = (series) => series == null ? null : computeAcwr(series).acwr_ewma;
+  const ewmaOf = (s) => computeAcwr(s.values).acwr_ewma;
   const acwr_by_metric = {
-    srpe: ewmaOf(input.history.srpe_au),
-    total_distance: ewmaOf(input.history.gps_total_distance),
-    hsr_total: ewmaOf(input.history.gps_hsr_sprint)
+    srpe: ewmaOf(loads.srpe),
+    total_distance: ewmaOf(loads.total_distance),
+    hsr_total: ewmaOf(loads.gps_hsr)
+  };
+  const acwr_as_of_by_metric = {
+    srpe: acwr_by_metric.srpe == null ? null : loads.srpe.as_of,
+    total_distance: acwr_by_metric.total_distance == null ? null : loads.total_distance.as_of,
+    hsr_total: acwr_by_metric.hsr_total == null ? null : loads.gps_hsr.as_of
   };
   let acwr = null;
   let acwr_metric = null;
+  let acwr_as_of = null;
   const primary = loadResolved.primary;
   if (acwr_by_metric.srpe != null) {
     acwr = acwr_by_metric.srpe;
@@ -1298,14 +1351,18 @@ function computeDailyAnalysis(input) {
     acwr = acwrPrimary.acwr_ewma;
     acwr_metric = primary;
   }
+  if (acwr_metric != null)
+    acwr_as_of = loads[acwr_metric].as_of;
+  const load_days = acwr_metric != null ? loads[acwr_metric].days : Math.max(...Object.values(loads).map((s) => s.days));
   let cross_check_acwr_rolling = null;
   let cross_check_acwr_ewma = null;
   let dual_acwr_discrepancy_pct = null;
   if (loadResolved.cross_check_series != null) {
-    const crossAcwr = computeAcwr(loadResolved.cross_check_series);
+    const crossLoad = loads[loadResolved.cross_check];
+    const crossAcwr = computeAcwr(crossLoad.values);
     cross_check_acwr_rolling = crossAcwr.acwr_rolling;
     cross_check_acwr_ewma = crossAcwr.acwr_ewma;
-    if (acwrPrimary.acwr_ewma != null && crossAcwr.acwr_ewma != null) {
+    if (acwrPrimary.acwr_ewma != null && crossAcwr.acwr_ewma != null && primaryLoad.as_of === crossLoad.as_of) {
       const dualRes = computeDualAcwrDiscrepancy(acwrPrimary.acwr_ewma, crossAcwr.acwr_ewma, input.options?.dual_acwr_threshold_pct);
       dual_acwr_discrepancy_pct = dualRes.discrepancy_pct;
       if (dualRes.flag_triggered) {
@@ -1394,6 +1451,9 @@ function computeDailyAnalysis(input) {
       acwr,
       acwr_metric,
       acwr_by_metric,
+      acwr_as_of,
+      acwr_as_of_by_metric,
+      load_days,
       cross_check_acwr_rolling,
       cross_check_acwr_ewma,
       monotony_7d,
@@ -1881,14 +1941,16 @@ class WindowedStore extends InMemoryPlayerDataStore {
   recentTest;
   accumulated;
   loadStart;
-  constructor(recentTest, accumulated, loadStart) {
+  schedule;
+  constructor(recentTest, accumulated, loadStart, schedule) {
     super();
     this.recentTest = recentTest;
     this.accumulated = accumulated;
     this.loadStart = loadStart;
+    this.schedule = schedule;
   }
   getHistorySeries(playerId, endDate, days) {
-    const h = super.getHistorySeries(playerId, endDate, days);
+    const h = { ...super.getHistorySeries(playerId, endDate, days), acwr_history: this.acwrHistory(playerId, endDate, days * 2) };
     if (this.loadStart == null)
       return h;
     const n = Math.min(days, Math.max(0, diffDays(endDate, this.loadStart) + 1));
@@ -1901,6 +1963,22 @@ class WindowedStore extends InMemoryPlayerDataStore {
       gps_hsr_sprint: tail(h.gps_hsr_sprint ?? []),
       gps_total_distance: tail(h.gps_total_distance ?? []),
       whoop_day_strain_load: tail(h.whoop_day_strain_load ?? [])
+    };
+  }
+  acwrHistory(playerId, endDate, days) {
+    const h = super.getHistorySeries(playerId, endDate, days);
+    const dates = windowDates(endDate, days);
+    const rest = restDaysFromSchedule(this.schedule, dates).map((r, i) => {
+      const d = this.getDailyInput(playerId, dates[i]);
+      return r && d?.internal_load == null && d?.external_load == null;
+    });
+    return {
+      srpe_au: h.srpe_au,
+      gps_total_distance: h.gps_total_distance ?? [],
+      gps_hsr_sprint: h.gps_hsr_sprint ?? [],
+      gps_acd_load: h.gps_acd_load ?? [],
+      whoop_day_strain_load: h.whoop_day_strain_load ?? [],
+      rest_days: rest
     };
   }
   hasRecentTestWithin30d() {
@@ -1953,19 +2031,20 @@ class TeamPipelineRunner {
       }
       throw new Error("no daily_input for date");
     }
-    const [config, reports, recentTest, accumulated, injury] = await Promise.all([
+    const [config, reports, recentTest, accumulated, injury, schedule] = await Promise.all([
       this.store.getPlayerConfig(playerId),
       this.store.listStoredReports(playerId, from, shiftDate(date, -1)),
       this.store.hasRecentTestWithin30d(playerId, date),
       this.store.getDaysAccumulated(playerId, date),
-      this.store.getInjuryStatus?.(playerId, date) ?? null
+      this.store.getInjuryStatus?.(playerId, date) ?? null,
+      this.store.listSchedule?.(playerId, shiftDate(lookback, -6), shiftDate(date, 6)) ?? []
     ]);
     const clearedOn = injury?.cleared_on ?? null;
     const source = pickWearableSource(rows, date);
     const normalized = rows.map((r) => ({ date: r.date, input: normalizeDailyInput(r, source) }));
     const firstLoad = normalized.filter(({ input: i }) => i.internal_load != null || i.external_load != null || i.whoop?.day_strain != null).map((r) => r.date).sort()[0];
     const loadStart = firstLoad != null && firstLoad < from ? null : firstLoad ?? date;
-    const mem = new WindowedStore(recentTest, accumulated, loadStart);
+    const mem = new WindowedStore(recentTest, accumulated, loadStart, schedule);
     mem.upsertPlayerConfig(playerId, config ?? {});
     for (const r of normalized) {
       const cleared = clearedOn != null && r.date <= clearedOn;
@@ -2150,6 +2229,37 @@ class SupabasePlayerDataStore {
       }
     });
     return rows ?? [];
+  }
+  async listSchedule(playerId, from, to) {
+    const teams = await this.request(`/rest/v1/players`, {
+      query: { id: `eq.${playerId}`, select: "team_id", limit: 1 }
+    });
+    const teamId = teams?.[0]?.team_id;
+    if (!teamId)
+      return [];
+    const quoted = `"${playerId.replace(/["\\]/g, "\\$&")}"`;
+    const [plans, matches] = await Promise.all([
+      this.request(`/rest/v1/training_plan`, {
+        query: {
+          team_id: `eq.${teamId}`,
+          or: `(player_id.is.null,player_id.eq.${quoted})`,
+          and: `(plan_date.gte.${from},plan_date.lte.${to})`,
+          select: "plan_date,session_type,player_id"
+        }
+      }),
+      this.request(`/rest/v1/match_schedule`, {
+        query: {
+          team_id: `eq.${teamId}`,
+          or: `(owner_player_id.is.null,owner_player_id.eq.${quoted})`,
+          and: `(match_date.gte.${from},match_date.lte.${to})`,
+          select: "match_date,owner_player_id"
+        }
+      })
+    ]);
+    return [
+      ...(plans ?? []).map((p) => ({ date: p.plan_date, type: p.session_type, individual: p.player_id != null })),
+      ...(matches ?? []).map((m) => ({ date: m.match_date, type: "match", individual: m.owner_player_id != null }))
+    ];
   }
   async getHistorySeries(playerId, endDate, days) {
     const result = await this.request(`/rest/v1/rpc/get_history_series`, {

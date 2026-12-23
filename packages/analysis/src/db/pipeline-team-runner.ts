@@ -13,7 +13,8 @@
 //   await runner.runForDate(null, "2026-12-22", { dryRun: true }); // 계산만, 저장 안 함
 
 import type { FullReportResult, HistorySeries, PlayerConfig } from "../types.js";
-import { diffDays, shiftDate } from "./date-util.js";
+import { restDaysFromSchedule, type ScheduleEntry } from "../acwr-series.js";
+import { diffDays, shiftDate, windowDates } from "./date-util.js";
 import { InMemoryPlayerDataStore } from "./in-memory.js";
 import { runDailyPipeline, type RunDailyPipelineOptions } from "./pipeline.js";
 import {
@@ -53,6 +54,7 @@ export interface TeamPipelineStore {
   listStoredReports(playerId: string, from: string, to: string): Promise<StoredReportRow[]>;
   hasRecentTestWithin30d(playerId: string, endDate: string): Promise<boolean>;
   getDaysAccumulated(playerId: string, endDate: string): Promise<number>;
+  listSchedule?(playerId: string, from: string, to: string): Promise<ScheduleEntry[]>;
   getInjuryStatus?(playerId: string, date: string): Promise<InjuryStatus | null>;
   upsertDailyReport(playerId: string, date: string, report: FullReportResult): Promise<void>;
 }
@@ -72,13 +74,14 @@ class WindowedStore extends InMemoryPlayerDataStore {
     private readonly recentTest: boolean,
     private readonly accumulated: number,
     private readonly loadStart: string | null, // 부하 기록이 시작된 날 (null = 자르지 않음)
+    private readonly schedule: ReadonlyArray<ScheduleEntry>,
   ) {
     super();
   }
   // B-02 의 d(축적 일수) 를 지키기 위해, 기록 시작 전 날짜는 "부하 0" 이 아니라 아예 제외한다.
   // 제외하지 않으면 기록 1~2주차 선수의 ACWR 이 부풀어 "danger → 회복" 으로 잘못 나온다.
   override getHistorySeries(playerId: string, endDate: string, days: number): HistorySeries {
-    const h = super.getHistorySeries(playerId, endDate, days);
+    const h = { ...super.getHistorySeries(playerId, endDate, days), acwr_history: this.acwrHistory(playerId, endDate, days * 2) };
     if (this.loadStart == null) return h;
     const n = Math.min(days, Math.max(0, diffDays(endDate, this.loadStart) + 1));
     const tail = <T>(a: ReadonlyArray<T>): T[] => a.slice(a.length - n);
@@ -90,6 +93,24 @@ class WindowedStore extends InMemoryPlayerDataStore {
       gps_hsr_sprint: tail(h.gps_hsr_sprint ?? []),
       gps_total_distance: tail(h.gps_total_distance ?? []),
       whoop_day_strain_load: tail(h.whoop_day_strain_load ?? []),
+    };
+  }
+  // ACWR 은 지표별 기록 시작일을 찾아야 해서 분석 창의 두 배를 넘긴다 (§5.5 D-08)
+  private acwrHistory(playerId: string, endDate: string, days: number): NonNullable<HistorySeries["acwr_history"]> {
+    const h = super.getHistorySeries(playerId, endDate, days);
+    const dates = windowDates(endDate, days);
+    // 일정이 비어 있어도 RPE·GPS 가 있으면 훈련한 날이다
+    const rest = restDaysFromSchedule(this.schedule, dates).map((r, i) => {
+      const d = this.getDailyInput(playerId, dates[i]!);
+      return r && d?.internal_load == null && d?.external_load == null;
+    });
+    return {
+      srpe_au: h.srpe_au,
+      gps_total_distance: h.gps_total_distance ?? [],
+      gps_hsr_sprint: h.gps_hsr_sprint ?? [],
+      gps_acd_load: h.gps_acd_load ?? [],
+      whoop_day_strain_load: h.whoop_day_strain_load ?? [],
+      rest_days: rest,
     };
   }
   override hasRecentTestWithin30d(): boolean {
@@ -151,12 +172,14 @@ export class TeamPipelineRunner {
       throw new Error("no daily_input for date");
     }
 
-    const [config, reports, recentTest, accumulated, injury] = await Promise.all([
+    const [config, reports, recentTest, accumulated, injury, schedule] = await Promise.all([
       this.store.getPlayerConfig(playerId),
       this.store.listStoredReports(playerId, from, shiftDate(date, -1)),
       this.store.hasRecentTestWithin30d(playerId, date),
       this.store.getDaysAccumulated(playerId, date),
       this.store.getInjuryStatus?.(playerId, date) ?? null,
+      // 주(월~일) 단위로 판단하므로 앞뒤로 한 주씩 더 읽는다
+      this.store.listSchedule?.(playerId, shiftDate(lookback, -6), shiftDate(date, 6)) ?? [],
     ]);
     const clearedOn = injury?.cleared_on ?? null;
 
@@ -167,7 +190,7 @@ export class TeamPipelineRunner {
       .map((r) => r.date)
       .sort()[0];
     const loadStart = firstLoad != null && firstLoad < from ? null : (firstLoad ?? date);
-    const mem = new WindowedStore(recentTest, accumulated, loadStart);
+    const mem = new WindowedStore(recentTest, accumulated, loadStart, schedule);
     mem.upsertPlayerConfig(playerId, config ?? {});
     for (const r of normalized) {
       const cleared = clearedOn != null && r.date <= clearedOn;

@@ -16,6 +16,7 @@ import {
   resolveLoadMetricSource,
 } from "@strive/formulas";
 
+import { prepareAcwrSeries, type AcwrSeries } from "./acwr-series.js";
 import type {
   AcwrMetric,
   AnalysisFlag,
@@ -71,6 +72,9 @@ export function computeDailyAnalysis(
         acwr: null,
         acwr_metric: null,
         acwr_by_metric: { srpe: null, total_distance: null, hsr_total: null },
+        acwr_as_of: null,
+        acwr_as_of_by_metric: { srpe: null, total_distance: null, hsr_total: null },
+        load_days: 0,
         cross_check_acwr_rolling: null,
         cross_check_acwr_ewma: null,
         monotony_7d: null,
@@ -126,7 +130,19 @@ export function computeDailyAnalysis(
     });
   }
 
-  const acwrPrimary = computeAcwr(loadResolved.primary_series);
+  // ACWR 입력: 휴식일은 0, 지표별 기록 시작일부터, 오늘 기록이 없으면 어제까지 (§5.5 D-08)
+  const long = input.history.acwr_history;
+  const prep = (key: "srpe_au" | "gps_total_distance" | "gps_hsr_sprint" | "gps_acd_load" | "whoop_day_strain_load") =>
+    prepareAcwrSeries(long?.[key] ?? input.history[key] ?? [], input.date, long?.rest_days, long != null);
+  const loads = {
+    srpe: prep("srpe_au"),
+    total_distance: prep("gps_total_distance"),
+    gps_hsr: prep("gps_hsr_sprint"),
+    gps_acd_load: prep("gps_acd_load"),
+    whoop_day_strain: prep("whoop_day_strain_load"),
+  };
+  const primaryLoad = loads[loadResolved.primary];
+  const acwrPrimary = computeAcwr(primaryLoad.values);
   acwrPrimary.flags.forEach((f) =>
     flags.push({
       type: f.type,
@@ -136,16 +152,21 @@ export function computeDailyAnalysis(
   );
 
   // 지표별 ACWR (§5.5 D-07) — 단위가 달라 합치지 않고 각각 계산한다
-  const ewmaOf = (series?: ReadonlyArray<number | null>): number | null =>
-    series == null ? null : computeAcwr(series).acwr_ewma;
+  const ewmaOf = (s: AcwrSeries): number | null => computeAcwr(s.values).acwr_ewma;
   const acwr_by_metric = {
-    srpe: ewmaOf(input.history.srpe_au),
-    total_distance: ewmaOf(input.history.gps_total_distance),
-    hsr_total: ewmaOf(input.history.gps_hsr_sprint),
+    srpe: ewmaOf(loads.srpe),
+    total_distance: ewmaOf(loads.total_distance),
+    hsr_total: ewmaOf(loads.gps_hsr),
+  };
+  const acwr_as_of_by_metric = {
+    srpe: acwr_by_metric.srpe == null ? null : loads.srpe.as_of,
+    total_distance: acwr_by_metric.total_distance == null ? null : loads.total_distance.as_of,
+    hsr_total: acwr_by_metric.hsr_total == null ? null : loads.gps_hsr.as_of,
   };
   // 대표 값: sRPE → 총거리 → WHOOP·ACD Load. 고속 합계는 경기일마다 크게 올라 대표로 쓰지 않는다
   let acwr: number | null = null;
   let acwr_metric: AcwrMetric | null = null;
+  let acwr_as_of: string | null = null;
   const primary = loadResolved.primary;
   if (acwr_by_metric.srpe != null) {
     acwr = acwr_by_metric.srpe;
@@ -160,16 +181,24 @@ export function computeDailyAnalysis(
     acwr = acwrPrimary.acwr_ewma;
     acwr_metric = primary;
   }
+  if (acwr_metric != null) acwr_as_of = loads[acwr_metric].as_of;
+  // 값이 없을 때는 가장 많이 쌓인 지표의 일수 — "8/14일" 과 "최근 기록 부족" 을 구분하는 데 쓴다
+  const load_days =
+    acwr_metric != null
+      ? loads[acwr_metric].days
+      : Math.max(...Object.values(loads).map((s) => s.days));
 
   // Cross-check ACWR + Dual discrepancy (T1-T2 cross_check=srpe 또는 whoop)
   let cross_check_acwr_rolling: number | null = null;
   let cross_check_acwr_ewma: number | null = null;
   let dual_acwr_discrepancy_pct: number | null = null;
   if (loadResolved.cross_check_series != null) {
-    const crossAcwr = computeAcwr(loadResolved.cross_check_series);
+    const crossLoad = loads[loadResolved.cross_check!];
+    const crossAcwr = computeAcwr(crossLoad.values);
     cross_check_acwr_rolling = crossAcwr.acwr_rolling;
     cross_check_acwr_ewma = crossAcwr.acwr_ewma;
-    if (acwrPrimary.acwr_ewma != null && crossAcwr.acwr_ewma != null) {
+    // 한쪽만 오늘 기록이 들어온 동안에는 날짜가 달라 비교하지 않는다
+    if (acwrPrimary.acwr_ewma != null && crossAcwr.acwr_ewma != null && primaryLoad.as_of === crossLoad.as_of) {
       const dualRes = computeDualAcwrDiscrepancy(
         acwrPrimary.acwr_ewma,
         crossAcwr.acwr_ewma,
@@ -302,6 +331,9 @@ export function computeDailyAnalysis(
       acwr,
       acwr_metric,
       acwr_by_metric,
+      acwr_as_of,
+      acwr_as_of_by_metric,
+      load_days,
       cross_check_acwr_rolling,
       cross_check_acwr_ewma,
       monotony_7d,
