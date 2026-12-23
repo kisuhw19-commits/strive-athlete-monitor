@@ -1,4 +1,4 @@
-# sports-science-advisor — Agent Specification v1.0.2
+# sports-science-advisor — Agent Specification v1.0.3
 
 > **v1.0.1 패치 (2026-11-16)**: QA/Backend 교차 리뷰에서 나온 공식 공백 D-01~D-04, B-01/B-02/B-04/B-05 종결 + 자체 발견 결함 3건(ACWR Rolling 분모, 부하 시계열 단위 혼합, Wellness/HRV 단위) 수정. 상세는 **§5.5 계산 세부 규칙**.
 > ※ "v1.0.1"은 **명세 버전**, 본문의 "v1.1"은 **앱 릴리스 로드맵**(연기 기능)을 뜻함.
@@ -167,8 +167,8 @@ ACWR 입력 "부하" = 아래 순서로 처음 존재하는 것:
 | 지표 | 정의 | 창(window) | Tier | 해석 |
 |---|---|---|---|---|
 | **ACWR (Rolling)** | Acute(7일 합) / **(Chronic 28일 합 ÷ 4)** | 7:28 coupled | T1-T4 | ⚠ v1.0 분모 오류 수정. 입력 부하는 4.5.3 + 시계열 일관성 규칙. 데이터 부족 처리 §5.5 B-02 |
-| **ACWR (EWMA)** | EWMA_A / EWMA_C, `EWMA_t = λ·load_t + (1−λ)·EWMA_(t−1)` | λ_A=2/8, λ_C=2/29 | T1-T4 | Williams 2017. 시드·null 규칙 §5.5 B-02 |
-| **Cross-check ACWR (dual)** | `|A−B| / max(A,B) × 100` (A=GPS/Strain ACWR, B=sRPE ACWR) | 7:28 | T1-T2 | >30%면 `dual_acwr_mismatch` (warn) |
+| **ACWR (EWMA)** | EWMA_A / EWMA_C, `EWMA_t = λ·load_t + (1−λ)·EWMA_(t−1)` | λ_A=2/8, λ_C=2/29 | T1-T4 | **화면·처방의 대표 값**(§5.5 D-07). Williams 2017. 시드·null 규칙 §5.5 B-02 |
+| **Cross-check ACWR (dual)** | `|A−B| / max(A,B) × 100` (A=GPS/Strain ACWR, B=sRPE ACWR, 둘 다 EWMA) | 7:28 | T1-T2 | >30%면 `dual_acwr_mismatch` (warn) |
 | **Monotony** | 7일 평균 일일부하 / 7일 **모집단 SD(N=7)** | 7일 | T1-T4 | Foster. >2.0 경고. 휴식일=0 포함. SD=0·결측 처리 §5.5 D-01/B-01 |
 | **Strain** | 7일 총 부하 × Monotony | 7일 | T1-T4 | 과훈련 리스크. Monotony=null이면 Strain=null |
 | **Chronic load trend** | 4주 chronic 기울기 | 28일 | T1-T4 | "체력 저금통" 추세 |
@@ -218,7 +218,15 @@ ACWR 입력 "부하" = 아래 순서로 처음 존재하는 것:
 | chronic 값 = 0 | **null** | 0 나누기 방지 |
 
 - **EWMA 시드**: 첫 7일 부하 평균으로 EWMA_A, EWMA_C 둘 다 초기화 → d=8부터 점화식 적용. d<14 출력 null 규칙은 동일.
-- 처방 룰 입력(Q1)은 EWMA. EWMA = null이면 §6.1 분류 생략, state는 §6.2 플래그만으로 결정, 플래그 없으면 `regular` + confidence_disclaimer.
+- 처방 룰 입력(Q1)은 EWMA이며 어느 지표를 쓰는지는 D-07. EWMA = null이면 §6.1 분류 생략, state는 §6.2 플래그만으로 결정, 플래그 없으면 `regular` + confidence_disclaimer.
+
+#### D-07 — 지표별 ACWR과 대표 값 (v1.0.3)
+- EWMA ACWR을 **sRPE · 총거리 · 고속 합계(HSR+Sprint)** 로 각각 계산한다. 단위와 의미가 달라 하나로 합치지 않는다(D-05).
+- **대표 값**(화면의 ACWR, §6.1 분류 입력): sRPE → 총거리 → WHOOP Day Strain 또는 ACD Load 순으로 처음 계산되는 것. 어떤 지표를 썼는지 함께 표시한다.
+- **고속 합계는 대표 값으로 쓰지 않고 표시만 한다.** 하루 차이가 커서, 매주 똑같이 훈련해도 경기일에 1.3을 넘는다(고속 0·25·60·20·15·100·0% 주간 예시에서 1.32).
+- 고속 거리가 0 m 인 GPS 기록은 결측이 아니라 **0**이다. HSR·Sprint 값이 둘 다 없을 때만 결측.
+- EWMA는 같은 훈련을 반복해도 요일에 따라 움직인다(sRPE 예시에서 0.80~1.16). 하루 값보다 같은 MD의 평소 값과 비교해 읽는다.
+- Monotony·Strain과 `load_metric_source`(§4.5.3)는 바뀌지 않는다.
 
 #### D-02 — 의료진 상담 트리거 "7일 중 danger 3회"
 - **비연속 합계**. 당일 포함 직전 7일(rolling) 중 **severity=danger 플래그가 1개 이상 발생한 날짜 수 ≥ 3**.
@@ -293,12 +301,18 @@ ACWR 입력 "부하" = 아래 순서로 처음 존재하는 것:
 
 ### 6.1 ACWR 기반 1차 분류
 
-| ACWR | 라벨 | 권고 |
-|---|---|---|
-| < 0.8 | Under-training | 점진 증가(주당 +10% 상한) |
-| 0.8 ≤ x ≤ 1.3 | Sweet spot | 유지, 세션 다양성 확보 |
-| 1.3 < x ≤ 1.5 | Caution | 강도 유지·볼륨 10~20% 감소 |
-| > 1.5 | Danger | 회복 세션 or 저부하 기술 훈련으로 전환 |
+| ACWR (대표 값, D-07) | 라벨 | 화면 표시 | 처방 |
+|---|---|---|---|
+| < 0.8 | `under_training` | 저부하 | 점진 증가(주당 +10% 상한) |
+| 0.8 ≤ x ≤ 1.3 | `sweet` | 평소 수준 | 유지, 세션 다양성 확보 |
+| 1.3 < x ≤ 1.5 | `caution` | **부하 증가, 확인** | 자동으로 줄이지 않음 (`load_check: increase`) |
+| > 1.5 | `danger` | **부하 급증, 확인** | 자동으로 줄이지 않음 (`load_check: spike`) |
+
+**v1.0.3 (2026-12-24, 소유자 결정)**: ACWR 만으로 회복 세션이나 볼륨 감소를 자동 처방하지 않는다. "확인" 으로 표시하고, 코치가 컨디션·통증을 보고 결정한다.
+- 이유: ACWR 을 조절하면 부상이 줄어든다는 근거가 없다(Impellizzeri 2020, 10.1123/ijspp.2019-0864). 1.3·1.5 는 부상 위험 기준이 아니라 **확인을 시작하는 기준**이다.
+- 화면에 "부상 위험" 으로 쓰지 않는다. 라벨 값(`caution`·`danger`)은 저장된 기록과의 호환을 위해 이름만 유지한다.
+- 1.5 초과만 확인으로 바꾸고 1.3~1.5 를 자동 -15% 로 두면 더 높은 쪽이 덜 조정되는 모순이 생겨 두 구간을 함께 바꾼다.
+- 통증(§5.5 D-06), HRV 3일 저하, 플래그 2개 이상의 자동 처방은 그대로다.
 
 ### 6.2 다변량 플래그 (어느 하나라도 TRUE면 처방 다운그레이드)
 
@@ -343,8 +357,8 @@ HOME "아침 컨디션 확인"(`frontend/morning-check.js`)이 쓰는 기준. �
 | 상태 조합 | 권고 세션 |
 |---|---|
 | ACWR sweet + HRV OK + Recovery green | 정규 훈련 (주기화 모델이 지정한 요일 세션) |
-| ACWR caution + HRV OK | 기술/전술 중심, 메트릭 볼륨 -15% |
-| ACWR danger OR HRV deviation | 회복 세션 (저강도 유산소 30min + 가동성) |
+| HRV deviation (3일 연속) | 회복 세션 (저강도 유산소 30min + 가동성) |
+| ACWR > 1.3, 다른 처방 조건 없음 | 정규 훈련 유지 + "부하 증가/급증, 확인" — 코치 결정 |
 | 2개 이상 플래그 | Off day + 능동적 회복 |
 | 테스트 당일 | 전일·당일 모두 저부하 |
 
@@ -393,13 +407,13 @@ HOME "아침 컨디션 확인"(`frontend/morning-check.js`)이 쓰는 기준. �
                no
                │
    ┌───────────▼───────────────────────────────┐
-   │ acwr_label == danger OR flags.hrv_low ?   │─ yes ──▶ recovery (-30%)
-   └───────────┬───────────────────────────────┘           └─ path: [acwr_danger_or_hrv]
+   │ flags.hrv_low ?                           │─ yes ──▶ recovery (-30%)
+   └───────────┬───────────────────────────────┘           └─ path: [hrv_low]
                no
                │
    ┌───────────▼─────────────────┐
-   │ acwr_label == caution ?     │─ yes ──▶ technical (-15%)
-   └───────────┬─────────────────┘           └─ path: [acwr_caution]
+   │ acwr_label danger/caution ? │─ yes ──▶ regular (0%) + load_check, 코치 결정
+   └───────────┬─────────────────┘           └─ path: [load_spike_check | load_increase_check]
                no
                │
    ┌───────────▼─────────────────────┐
@@ -411,6 +425,8 @@ HOME "아침 컨디션 확인"(`frontend/morning-check.js`)이 쓰는 기준. �
           regular (ACWR sweet + 플래그 없음, 기본)
           path: [default_regular]
 ```
+
+`load_check` 는 위에서 다른 분기로 결정된 날에도 ACWR 이 1.3 을 넘으면 함께 채운다(경로 끝에 `load_spike_check` 또는 `load_increase_check` 추가). `technical` 상태는 ACWR 로는 더 나오지 않는다. v1.0.2 까지의 기록에는 `acwr_danger_or_hrv`·`acwr_caution` 경로가 남아 있다.
 
 **critical 플래그 (isMildInjury 저지)**:
 `hrv_low` · `sleep_low` · `self_sleep_low` · `recovery_red` · `wellness_low` · `resting_hr_high` · `strain_high`
@@ -516,7 +532,10 @@ load_metric_source:                 # 어떤 부하 지표가 ACWR 입력으로 
 computed:            # Tier에 따라 일부 null 가능
   srpe_au: number
   acwr_rolling: number | null
-  acwr_ewma: number | null
+  acwr_ewma: number | null                     # load_metric_source.primary 기준
+  acwr: number | null                          # 대표 값 (D-07)
+  acwr_metric: srpe | total_distance | whoop_day_strain | gps_acd_load | null
+  acwr_by_metric: { srpe, total_distance, hsr_total }   # 각각 EWMA, number | null
   monotony_7d: number | null
   strain_7d: number | null
   hrv_vs_baseline_delta: number | null         # T1-T2만
@@ -539,6 +558,7 @@ prescription:
   rationale: string
   periodization_overlay: string           # 선택 모델의 요일 특성
   confidence_disclaimer: string | null    # confidence ≤ low일 때 표시 문구
+  load_check: increase | spike | null     # §6.1 ACWR 1.3 / 1.5 초과. 자동 조정 없음, 코치 확인
 
 weekly_context:
   chronic_load_trend: "rising" | "stable" | "falling"
@@ -648,3 +668,4 @@ triggers:
 | **v1.0** | 2026-11-16 | **공개 질문 Q1-Q14 전부 Close** (PRD §5 결정). §5.2 Sprint 임계에 %피크속도 토글 명시(Q4). §5.3 Composite 표에 WHOOP Day Strain → ACWR 매핑 공식 승격(Q13), test fitness index "월별 체력 base" 역할 명시(Q11). §6.2 플래그 지속일·불균형 임계를 설정 가능 임계값으로 명시(Q7, Q9), 의료진 상담 배너 트리거(Q8), Nordic 10% 임계(Q9). §7.1 `self_report_load.sprint_feel_0_10` "메모성 처방 비반영" 라벨(Q10), `estimated_sprint_count` v1.1 연기. §7.1.1 월별 "체력 base" 역할 정의(Q11). §9 모든 질문 Closed 표기. **백엔드·프론트·QA 트랙 병렬 가동 입력 재료로 사용 가능.** |
 | **v1.0.1** | 2026-11-16 | **§5.5 계산 세부 규칙 신설** — D-01(SD=0→null+warn), B-01(모집단 SD), B-02(d<14 null / 14-27 부분계산+confidence 하향 / EWMA 시드), D-02(비연속 합계), D-03(ln 먼저→SD, 유효 14/3개), D-04(Edwards 존·HRmax 우선순위), B-04(Workout 합산), B-05(L/R 재계산 원칙), W-01(Wellness 공식), D-05(시계열 단위 혼합 금지). **결함 수정**: ACWR Rolling 분모(28일 합→÷4), HRV 단위 ms→ln(ms), Banister MVP 미계산 명시, Dual ACWR 불일치 공식 명시, flags enum 2종 추가. |
 | **v1.0.2** | 2026-12-23 | **§5.5 D-06 신설** — 부상 신고는 코치의 복귀 확인 전까지 유지. 규칙 변경 없는 구현 수정: `hrv_low` 3일 연속 판정(§6.2)에 당일 값이 빠져 처방에 반영되지 않던 오류. |
+| **v1.0.3** | 2026-12-24 | **ACWR 단독 자동 처방 폐지**(§6.1·§6.3) — 1.3·1.5 초과는 "확인" 표시만 하고 코치가 결정. **§5.5 D-07 신설** — 화면·처방의 ACWR을 EWMA로 통일하고(Q1 결정과 달리 구현이 rolling을 쓰던 문제 수정) sRPE·총거리·고속 합계를 따로 계산. 고속 0 m 를 결측으로 보던 오류 수정. |

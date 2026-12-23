@@ -144,6 +144,22 @@ describe("TeamPipelineRunner — 실제 저장 형식", () => {
     expect(c.acwr_rolling).toBeCloseTo(1);
     expect(c.hrv_baseline_ln).not.toBeNull();
   });
+  it("업로드한 GPS 로 총거리·고속 합계 ACWR 이 따로 계산되고, 고속 0 m 인 날은 결측이 아니다 (D-07)", async () => {
+    // 최근 7일 중 3일을 고속 0 m 로 — 예전에는 결측 3일로 보아 계산되지 않았다
+    const days = appleDays().map((r, i) =>
+      i >= 22 && i <= 24
+        ? { ...r, payload: { ...r.payload, gps_sessions: [{ duration_min: 60, total_distance_m: 6000, hsr_distance_m: 0, sprint_distance_m: 0 }] } }
+        : r,
+    );
+    const { store, writes } = mockStore({ P1: days });
+    await new TeamPipelineRunner(store).runForDate(null, D);
+    const c = writes[0]!.body.report.computed;
+    expect(c.acwr_metric).toBe("srpe");
+    expect(c.acwr_by_metric.srpe).toBeCloseTo(1);
+    expect(c.acwr_by_metric.total_distance).toBeCloseTo(1);
+    expect(c.acwr_by_metric.hsr_total).toBeLessThan(1);
+    expect(c.acwr_by_metric.hsr_total).toBeGreaterThan(0.4);
+  });
   it("기록이 14일 미만이면 ACWR 을 계산하지 않아 거짓 회복 처방이 없다 (B-02)", async () => {
     const run = async (n: number) => {
       const { store, writes } = mockStore({ P1: appleDays().slice(-n) });
@@ -152,6 +168,8 @@ describe("TeamPipelineRunner — 실제 저장 형식", () => {
     };
     const short = await run(8);
     expect(short.computed.acwr_rolling).toBeNull();
+    expect(short.computed.acwr_by_metric).toEqual({ srpe: null, total_distance: null, hsr_total: null });
+    expect(short.prescription.load_check).toBeNull();
     expect(short.prescription.state).toBe("regular");
     expect((await run(20)).computed.acwr_rolling).toBeCloseTo(1); // 부분 계산도 실제 일수로 나눔
     expect((await run(3)).tier).toBe("T1"); // 아주 짧아도 오류 없음

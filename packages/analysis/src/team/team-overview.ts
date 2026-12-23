@@ -7,8 +7,10 @@
 import type { Confidence, TierBase } from "@strive/formulas";
 import type {
   AcwrLabel,
+  AcwrMetric,
   AggregatedFlagType,
   FullReportResult,
+  LoadCheck,
   PrescriptionState,
 } from "../types.js";
 
@@ -21,6 +23,9 @@ export type TeamOverviewPlayerRow = {
   confidence: Confidence | null;
   acwr: number | null;
   acwr_label: AcwrLabel | null;
+  acwr_metric: AcwrMetric | null;             // acwr 를 계산한 지표 (§5.5 D-07)
+  acwr_by_metric: FullReportResult["computed"]["acwr_by_metric"] | null;
+  load_check: LoadCheck | null;               // 부하 증가/급증 — 코치 확인
   prescription_state: PrescriptionState;
   volume_adjustment_pct: number;
   intensity_cap: "low" | "moderate" | "high";
@@ -69,7 +74,7 @@ export function deriveStatusColor(r: FullReportResult): StatusColor {
   ) {
     return "orange";
   }
-  if (r.prescription.state === "technical") return "yellow";
+  if (r.prescription.state === "technical" || r.prescription.load_check != null) return "yellow";
   return "green";
 }
 
@@ -87,8 +92,11 @@ function playerRow(r: FullReportResult): TeamOverviewPlayerRow {
     tier: r.tier,
     tier_variant: r.tier_variant,
     confidence: r.confidence,
-    acwr: r.computed.acwr_rolling,
+    acwr: r.computed.acwr ?? r.computed.acwr_ewma,
     acwr_label: r.prescription.acwr_label,
+    acwr_metric: r.computed.acwr_metric ?? null,
+    acwr_by_metric: r.computed.acwr_by_metric ?? null,
+    load_check: r.prescription.load_check ?? null,
     prescription_state: r.prescription.state,
     volume_adjustment_pct: r.prescription.volume_adjustment_pct,
     intensity_cap: r.prescription.intensity_cap,

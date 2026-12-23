@@ -21,21 +21,50 @@ describe("computePrescription — ACWR 1차 분류 (§6.1)", () => {
     expect(r.rationale).toContain("+10% 상한");
   });
 
-  it("ACWR 1.4 (caution) → technical, 볼륨 -15%", () => {
+  // v1.0.3 — ACWR 만으로 자동 조정하지 않고 코치 확인으로만 표시
+  it("ACWR 1.4 (caution) → 훈련 유지 + 부하 증가 확인", () => {
     const r = computePrescription({ ...base, acwr: 1.4 });
-    expect(r.state).toBe("technical");
+    expect(r.state).toBe("regular");
     expect(r.acwr_label).toBe("caution");
-    expect(r.volume_adjustment_pct).toBe(-15);
-    expect(r.intensity_cap).toBe("moderate");
-    expect(r.avoid).toContain("high_hsr");
+    expect(r.load_check).toBe("increase");
+    expect(r.volume_adjustment_pct).toBe(0);
+    expect(r.avoid).toEqual([]);
+    expect(r.decision_path).toEqual(["load_increase_check"]);
   });
 
-  it("ACWR 1.7 (danger) → recovery", () => {
+  it("ACWR 1.7 (danger) → 자동 회복 없음 + 부하 급증 확인", () => {
     const r = computePrescription({ ...base, acwr: 1.7 });
-    expect(r.state).toBe("recovery");
+    expect(r.state).toBe("regular");
     expect(r.acwr_label).toBe("danger");
-    expect(r.volume_adjustment_pct).toBe(-30);
-    expect(r.intensity_cap).toBe("low");
+    expect(r.load_check).toBe("spike");
+    expect(r.volume_adjustment_pct).toBe(0);
+    expect(r.rationale).toContain("부하 급증 (ACWR 1.70)");
+    expect(r.rationale).toContain("결정해 주세요");
+    expect(r.rationale).not.toContain("부상 위험");
+    expect(r.decision_path).toEqual(["load_spike_check"]);
+  });
+
+  it("ACWR 1.7 + 플래그 1개 → 자동 조정 없음, 사유에 함께 나타난 신호", () => {
+    const r = computePrescription({ ...base, acwr: 1.7, active_flags: ["sleep_low"] });
+    expect(r.state).toBe("regular");
+    expect(r.rationale).toContain("함께 나타난 신호: 수면 부족");
+  });
+
+  it("ACWR 1.7 이어도 통증·HRV·플래그 2개의 자동 처방은 그대로, 부하 급증도 함께 표시", () => {
+    const injury = computePrescription({ ...base, acwr: 1.7, injury_reported: true });
+    expect(injury.state).toBe("recovery");
+    const hrv = computePrescription({ ...base, acwr: 1.7, active_flags: ["hrv_low"] });
+    expect(hrv.state).toBe("recovery");
+    expect(hrv.decision_path).toEqual(["hrv_low", "load_spike_check"]);
+    const two = computePrescription({ ...base, acwr: 1.7, active_flags: ["sleep_low", "recovery_red"] });
+    expect(two.state).toBe("off_day");
+    for (const r of [injury, hrv, two]) expect(r.load_check).toBe("spike");
+  });
+
+  it("ACWR 1.3 이하 또는 없음 → load_check null", () => {
+    for (const acwr of [0.7, 1.0, 1.3, null]) {
+      expect(computePrescription({ ...base, acwr }).load_check).toBeNull();
+    }
   });
 
   // ACWR 경계

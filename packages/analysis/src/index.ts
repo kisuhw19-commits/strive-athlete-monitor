@@ -104,6 +104,8 @@ export type {
   AnalysisFlag,
   AcwrLabel,
   PrescriptionState,
+  LoadCheck,
+  AcwrMetric,
   PrescriptionInput,
   PrescriptionResult,
   AggregatedFlag,

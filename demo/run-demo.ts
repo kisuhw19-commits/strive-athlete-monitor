@@ -129,19 +129,19 @@ export function buildDemoStore(): InMemoryPlayerDataStore {
     });
   }
 
-  // ── 선수 F (T1) acwr_caution — 최근 2주 완만 상승 → ACWR 1.3~1.5 구간 ──
+  // ── 선수 F (T1) 부하 증가 — 최근 1주 상승 → ACWR 1.3~1.5, 자동 조정 없이 확인만 ──
   store.upsertPlayerConfig("F-Minsoo", {
     periodization_model: "TP",
     wearable_source: "whoop",
   });
-  for (let i = 27; i >= 14; i--) {
+  for (let i = 27; i >= 8; i--) {
     store.upsertDailyInput("F-Minsoo", shiftDate(TODAY, -i), {
       internal_load: { rpe: 5, duration_min: 50 },
       external_load: { acd_load: 1200 },
       whoop: { day_strain: 10, hrv_rmssd_ms: 44 + (i % 2), resting_hr_bpm: 55 },
     });
   }
-  for (let i = 13; i >= 1; i--) {
+  for (let i = 7; i >= 1; i--) {
     store.upsertDailyInput("F-Minsoo", shiftDate(TODAY, -i), {
       internal_load: { rpe: 8, duration_min: 80 },
       external_load: { acd_load: 2800 },
@@ -310,7 +310,7 @@ const TODAY_INPUTS: Record<string, DailyInputPayload> = {
   "E-Woosung": {
     internal_load: { rpe: 6, duration_min: 55 },
   },
-  // F — ACWR caution (1.3~1.5 구간) → technical
+  // F — ACWR 1.3~1.5 → 훈련 유지 + 부하 증가 확인
   "F-Minsoo": {
     internal_load: { rpe: 7, duration_min: 75, session_type: "field" },
     external_load: { acd_load: 2400 },

@@ -100,6 +100,7 @@ export type HistorySeries = {
   srpe_au: ReadonlyArray<number | null>;
   gps_acd_load?: ReadonlyArray<number | null>;
   gps_hsr_sprint?: ReadonlyArray<number | null>;
+  gps_total_distance?: ReadonlyArray<number | null>;   // 지표별 ACWR 용 (§5.5 D-07)
   whoop_day_strain_load?: ReadonlyArray<number | null>;
   rmssd_history?: ReadonlyArray<number | null>;  // T1-T2 HRV 공급
 };
@@ -288,10 +289,14 @@ export type GpsCsvParseResult = {
 
 export type PrescriptionState = "regular" | "technical" | "recovery" | "off_day";
 
+export type LoadCheck = "increase" | "spike";
+
+export type AcwrMetric = "srpe" | "total_distance" | "whoop_day_strain" | "gps_acd_load";
+
 export type PrescriptionInput = {
   tier: TierBase;
   confidence?: import("@strive/formulas").Confidence | null;
-  acwr?: number | null;                     // 보통 acwr_rolling
+  acwr?: number | null;                     // 대표 ACWR = EWMA (§5.5 D-07)
   active_flags?: ReadonlyArray<string>;     // 호출 측에서 지속일 집계된 "활성" 플래그 이름들
   injury_reported?: boolean;
   injury_since?: string | null;             // 설명 문구용 (§5.5 D-06)
@@ -312,6 +317,7 @@ export type PrescriptionResult = {
   active_flag_count: number;
   medical_consult_recommended: boolean;
   decision_path: string[];                  // 어느 분기를 거쳐 결정됐는지 (디버그·감사)
+  load_check?: LoadCheck | null;            // ACWR 1.3/1.5 초과 — 자동 조정 없이 코치 확인 (§6.1). 이전 기록에는 없음
 };
 
 export type DailyAnalysisResult = {
@@ -332,7 +338,15 @@ export type DailyAnalysisResult = {
   computed: {
     srpe_au: number | null;
     acwr_rolling: number | null;
-    acwr_ewma: number | null;
+    acwr_ewma: number | null;                  // load_metric_source.primary 기준
+    // 대표 ACWR 과 지표별 ACWR — 모두 EWMA (§5.5 D-07). v1.0.2 이전 기록에는 없음
+    acwr?: number | null;
+    acwr_metric?: AcwrMetric | null;
+    acwr_by_metric?: {
+      srpe: number | null;
+      total_distance: number | null;
+      hsr_total: number | null;                // 고속 합계(HSR+Sprint). 표시 전용
+    };
     cross_check_acwr_rolling: number | null;   // Dual ACWR 교차검증용
     cross_check_acwr_ewma: number | null;
     monotony_7d: number | null;

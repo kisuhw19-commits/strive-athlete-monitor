@@ -6669,7 +6669,7 @@
 
     // ── 훈련 부하 (모든 Tier 공통, 기본 펼침) ──
     const training = [
-      trendRow('ACWR (rolling)', '', ts.acwr_rolling || [], { digits: 2, stroke: '#EF4444', higher_is_better: false }),
+      trendRow('ACWR', '', ts.acwr || ts.acwr_rolling || [], { digits: 2, stroke: '#EF4444', higher_is_better: false }),
       trendRow('sRPE', 'AU', ts.srpe_au || [], { digits: 0, stroke: '#3B82F6', higher_is_better: false }),
       trendRow('Monotony (7d)', '', ts.monotony_7d || [], { digits: 2, stroke: '#F59E0B', higher_is_better: false }),
     ];
@@ -6775,6 +6775,23 @@
     `).join('');
   }
 
+  // ACWR 은 부상 예측이 아니라 "최근 부하가 평소보다 얼마나 늘었는지" 다. 1.3 초과는 확인 표시만 하고 코치가 결정한다 (명세 §6.1, §5.5 D-07)
+  const ACWR_LABEL_KR = {
+    sweet: '평소 수준', caution: '부하 증가, 확인', danger: '부하 급증, 확인', under_training: '저부하',
+  };
+  const ACWR_METRIC_KR = { srpe: 'sRPE', total_distance: '총거리', whoop_day_strain: 'WHOOP 스트레인', gps_acd_load: 'ACD Load' };
+
+  function acwrSubHtml(p) {
+    if (p.acwr == null) return '부하 기록이 14일 이상 쌓이면 표시됩니다. 최근 7일 중 3일 이상 기록이 없어도 계산하지 않습니다.';
+    const metric = ACWR_METRIC_KR[p.acwr_metric];
+    const m = p.acwr_by_metric || {};
+    const parts = [['sRPE', m.srpe], ['총거리', m.total_distance], ['고속 합계', m.hsr_total]]
+      .filter(([, v]) => v != null).map(([k, v]) => `${k} ${Number(v).toFixed(2)}`);
+    return `${ACWR_LABEL_KR[p.acwr_label] || '—'}${metric ? ` · ${metric} 기준` : ''}`
+      + (parts.length > 1 ? `<br/>${parts.join(' · ')}` : '')
+      + (m.hsr_total != null ? '<br/>고속 합계는 경기일마다 크게 오르므로 참고용입니다.' : '');
+  }
+
   // ───── Detail panel ─────
   function selectPlayer(playerId) {
     const p = OVERVIEW.players.find((x) => x.player_id === playerId);
@@ -6791,21 +6808,17 @@
       `<span class="dot dot-${p.status_color}"></span> ${p.player_id}${variantTag}`;
     const confStr = p.confidence ? ` · 신뢰도 <b>${p.confidence}</b>` : '';
     document.getElementById('detailMeta').innerHTML =
-      `Tier <b>${p.tier}</b>${confStr} · ACWR <b>${p.acwr == null ? '—' : p.acwr.toFixed(2)}</b> <span class="conf-tag">(${p.acwr_label || '—'})</span>`;
+      `Tier <b>${p.tier}</b>${confStr} · ACWR <b>${p.acwr == null ? '—' : p.acwr.toFixed(2)}</b> <span class="conf-tag">(${ACWR_LABEL_KR[p.acwr_label] || '—'})</span>`;
 
     // grid
     const grid = document.getElementById('detailGrid');
     grid.innerHTML = '';
 
-    const acwrLabelKr = {
-      sweet: 'Sweet spot', caution: '주의', danger: '위험', under_training: '저부하',
-    }[p.acwr_label] || '—';
-
     grid.innerHTML = `
       <div class="detail-card">
         <h3>ACWR</h3>
         <div class="big ${p.acwr_label || 'sweet'}">${p.acwr == null ? '—' : p.acwr.toFixed(2)}</div>
-        <div class="sub">${acwrLabelKr} · ${p.prescription_state} 처방 트리거</div>
+        <div class="sub">${acwrSubHtml(p)}</div>
       </div>
       <div class="detail-card">
         <h3>볼륨 조정</h3>
@@ -6815,7 +6828,7 @@
 
       <div class="rx-card">
         <div class="top">
-          <div class="state-chip rx-${p.prescription_state}">${p.prescription_state}</div>
+          <div class="state-chip rx-${p.load_check && p.prescription_state === 'regular' ? 'technical' : p.prescription_state}">${p.load_check && p.prescription_state === 'regular' ? '확인 필요' : p.prescription_state}</div>
           <div class="numbers">볼륨 <b>${p.volume_adjustment_pct}%</b> · 강도 <b>${p.intensity_cap ?? '—'}</b> · 플래그 <b>${p.active_flag_count}</b></div>
         </div>
         <div class="rationale">
@@ -7004,9 +7017,7 @@
 
   function rxRationale(p) {
     const parts = [];
-    if (p.acwr_label === 'danger') parts.push('ACWR danger 구간');
-    else if (p.acwr_label === 'caution') parts.push('ACWR caution');
-    else if (p.acwr_label === 'sweet') parts.push('ACWR sweet');
+    if (ACWR_LABEL_KR[p.acwr_label]) parts.push(`ACWR ${ACWR_LABEL_KR[p.acwr_label]}`);
     if (p.medical_consult) parts.push('부상·danger 트리거');
     if (p.flag_types.includes('hrv_low')) parts.push('HRV 회복 부족');
     if (p.flag_types.length >= 2) parts.push(`플래그 ${p.flag_types.length}개 복합`);
@@ -7017,6 +7028,12 @@
       recovery: '회복 세션 — 저강도 유산소 30분 + 가동성.',
       off_day: '능동적 휴식 — 근력·고강도 러닝·경기 전부 제외.',
     }[p.prescription_state] || '';
+
+    if (p.load_check && p.prescription_state === 'regular') {
+      const what = p.load_check === 'spike' ? '부하 급증' : '부하 증가';
+      for (const t of p.flag_types) if (FLAG_LABELS[t] && t !== 'hrv_low') parts.push(FLAG_LABELS[t]);
+      return `<b>${what}, 확인 — 훈련량을 자동으로 줄이지 않았습니다. 컨디션과 통증을 확인하고 결정해 주세요.</b><br/><span class="conf-tag">사유: ${parts.join(' / ') || '—'}</span>`;
+    }
 
     return `<b>${rxMsg}</b><br/><span class="conf-tag">사유: ${parts.join(' / ') || '—'}</span>`;
   }
@@ -7058,23 +7075,39 @@
       icon: '⚠', severity: 'warn',
       spec: '§6.3',
     },
+    hrv_low: {
+      label: 'HRV 3일 연속 낮음 → 회복 세션',
+      icon: '💤', severity: 'warn',
+      spec: '§6.3',
+    },
+    load_spike_check: {
+      label: '부하 급증 (ACWR 1.5 초과) → 자동 조정 없음, 코치 확인',
+      icon: '📈', severity: 'warn',
+      spec: '§6.1',
+    },
+    load_increase_check: {
+      label: '부하 증가 (ACWR 1.3 초과) → 자동 조정 없음, 코치 확인',
+      icon: '📈', severity: 'info',
+      spec: '§6.1',
+    },
+    // 아래 두 개는 2026-12-24 이전 기록에만 남아 있다
     acwr_danger_or_hrv: {
-      label: 'ACWR danger OR HRV 회복 부족 → 회복 세션',
+      label: '[이전 기준] 부하 급증 또는 HRV 회복 부족 → 회복 세션',
       icon: '📈', severity: 'warn',
       spec: '§6.1 · §6.3',
     },
     acwr_caution: {
-      label: 'ACWR caution (1.3~1.5) → 기술/전술 중심 볼륨 −15%',
+      label: '[이전 기준] ACWR 1.3~1.5 → 기술/전술 중심 볼륨 −15%',
       icon: '🟡', severity: 'warn',
       spec: '§6.1',
     },
     acwr_under_training: {
-      label: 'ACWR under-training (<0.8) → 점진 증가 (주당 +10% 상한)',
+      label: '저부하 (ACWR 0.8 미만) → 점진 증가 (주당 +10% 상한)',
       icon: '📉', severity: 'info',
       spec: '§6.1',
     },
     default_regular: {
-      label: 'ACWR sweet + 플래그 없음 → 정규 훈련 (기본)',
+      label: '자동으로 조정할 이유 없음 → 정규 훈련 (기본)',
       icon: '🟢', severity: 'info',
       spec: '§6.3',
     },
@@ -8059,7 +8092,7 @@
     // 'danger' or 'caution' 상태 선수 추출
     const alertedPlayers = players.filter((p) => {
       const sev = (p.status_color || '').toLowerCase();
-      return sev === 'danger' || sev === 'caution' || (p.active_flag_count || 0) > 0 || p.medical_consult;
+      return sev === 'danger' || sev === 'caution' || (p.active_flag_count || 0) > 0 || p.medical_consult || p.load_check;
     });
     if (alertedPlayers.length === 0) {
       el.innerHTML = `<div class="ha-empty">자동 분석에서 표시된 선수가 없습니다. 기록이 없는 선수는 여기에 나오지 않으니, 오늘 상태는 위의 “아침 컨디션 확인”을 봐 주세요.</div>`;
@@ -8070,6 +8103,7 @@
       const sev = p.medical_consult || p.status_color === 'danger' ? 'danger' : 'caution';
       const sevLabel = sev === 'danger' ? '위험' : '주의';
       const flags = (p.flag_types || []).slice(0, 3).map((t) => FLAG_LABELS_HOME[t] || t);
+      if (p.load_check) flags.unshift(p.load_check === 'spike' ? '부하 급증, 확인' : '부하 증가, 확인');
       if (p.medical_consult) flags.unshift('의료 상담');
       return `<div class="ha-card ${sev}" data-pid="${escapeHtml(p.player_id)}">
         <div class="ha-head">

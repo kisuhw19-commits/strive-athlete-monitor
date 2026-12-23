@@ -17,6 +17,7 @@ import {
 } from "@strive/formulas";
 
 import type {
+  AcwrMetric,
   AnalysisFlag,
   DailyAnalysisInput,
   DailyAnalysisResult,
@@ -67,6 +68,9 @@ export function computeDailyAnalysis(
         srpe_au: null,
         acwr_rolling: null,
         acwr_ewma: null,
+        acwr: null,
+        acwr_metric: null,
+        acwr_by_metric: { srpe: null, total_distance: null, hsr_total: null },
         cross_check_acwr_rolling: null,
         cross_check_acwr_ewma: null,
         monotony_7d: null,
@@ -131,6 +135,32 @@ export function computeDailyAnalysis(
     }),
   );
 
+  // 지표별 ACWR (§5.5 D-07) — 단위가 달라 합치지 않고 각각 계산한다
+  const ewmaOf = (series?: ReadonlyArray<number | null>): number | null =>
+    series == null ? null : computeAcwr(series).acwr_ewma;
+  const acwr_by_metric = {
+    srpe: ewmaOf(input.history.srpe_au),
+    total_distance: ewmaOf(input.history.gps_total_distance),
+    hsr_total: ewmaOf(input.history.gps_hsr_sprint),
+  };
+  // 대표 값: sRPE → 총거리 → WHOOP·ACD Load. 고속 합계는 경기일마다 크게 올라 대표로 쓰지 않는다
+  let acwr: number | null = null;
+  let acwr_metric: AcwrMetric | null = null;
+  const primary = loadResolved.primary;
+  if (acwr_by_metric.srpe != null) {
+    acwr = acwr_by_metric.srpe;
+    acwr_metric = "srpe";
+  } else if (acwr_by_metric.total_distance != null) {
+    acwr = acwr_by_metric.total_distance;
+    acwr_metric = "total_distance";
+  } else if (
+    acwrPrimary.acwr_ewma != null &&
+    (primary === "whoop_day_strain" || primary === "gps_acd_load")
+  ) {
+    acwr = acwrPrimary.acwr_ewma;
+    acwr_metric = primary;
+  }
+
   // Cross-check ACWR + Dual discrepancy (T1-T2 cross_check=srpe 또는 whoop)
   let cross_check_acwr_rolling: number | null = null;
   let cross_check_acwr_ewma: number | null = null;
@@ -139,10 +169,10 @@ export function computeDailyAnalysis(
     const crossAcwr = computeAcwr(loadResolved.cross_check_series);
     cross_check_acwr_rolling = crossAcwr.acwr_rolling;
     cross_check_acwr_ewma = crossAcwr.acwr_ewma;
-    if (acwrPrimary.acwr_rolling != null && crossAcwr.acwr_rolling != null) {
+    if (acwrPrimary.acwr_ewma != null && crossAcwr.acwr_ewma != null) {
       const dualRes = computeDualAcwrDiscrepancy(
-        acwrPrimary.acwr_rolling,
-        crossAcwr.acwr_rolling,
+        acwrPrimary.acwr_ewma,
+        crossAcwr.acwr_ewma,
         input.options?.dual_acwr_threshold_pct,
       );
       dual_acwr_discrepancy_pct = dualRes.discrepancy_pct;
@@ -269,6 +299,9 @@ export function computeDailyAnalysis(
       srpe_au,
       acwr_rolling: acwrPrimary.acwr_rolling,
       acwr_ewma: acwrPrimary.acwr_ewma,
+      acwr,
+      acwr_metric,
+      acwr_by_metric,
       cross_check_acwr_rolling,
       cross_check_acwr_ewma,
       monotony_7d,

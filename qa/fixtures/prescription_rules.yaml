@@ -1,10 +1,10 @@
 # prescription_rules.yaml
-# sports-science-advisor v1.0.1 §6.1 (ACWR 구간) + §6.2 (다변량 플래그) + §6.0 (Tier별 활성 룰셋)
+# sports-science-advisor v1.0.3 §6.1 (ACWR 구간) + §6.2 (다변량 플래그) + §6.0 (Tier별 활성 룰셋)
 # 변경 시: spec 버전 범프 → 이 파일 갱신 → PR 머지 순서 필수
 
 meta:
-  spec_version: "sports-science-advisor@1.0.2"
-  last_updated: "2026-12-23"
+  spec_version: "sports-science-advisor@1.0.3"
+  last_updated: "2026-12-24"
   authoritative_source: "agents/sports-science-advisor.md §6 + qa/qa-strategy.md §3"
 
 # 엄격 검증 필드: state, medical_referral_banner, confidence_disclaimer_shown
@@ -33,7 +33,7 @@ rule_cases:
     notes: "§6.3 매트릭스 1행 — ACWR sweet + all green → regular."
 
   - id: R-02
-    description: "T2 caution — HRV 2일 지속 (아직 3일 임계 미달, flag 미활성) → caution 처리만"
+    description: "T2 ACWR 1.42 — HRV 2일 지속 (아직 3일 임계 미달, flag 미활성) → 부하 증가 확인만"
     tier: T2
     confidence: medium
     input_state:
@@ -44,17 +44,18 @@ rule_cases:
       is_test_day: false
       danger_days_in_last_7: 0
     expected_prescription:
-      state: technical
-      volume_adjustment_pct: -15
-      intensity_cap: moderate
+      state: regular
+      volume_adjustment_pct: 0
+      intensity_cap: high
       medical_referral_banner: false
       confidence_disclaimer_shown: false
+      load_check: increase
     notes: |
-      §6.3: ACWR caution + HRV OK → technical.
+      §6.1 v1.0.3: ACWR 만으로 자동 조정하지 않음 → 정규 훈련 유지 + 코치 확인.
       QA 명세표에는 hrv_low 표기됐지만, §6.2 임계(3일 연속) 를 아직 못 넘긴 상태라 flag 미활성이 맞음.
 
   - id: R-03
-    description: "T3 danger + wellness_low 3일 → recovery + 신뢰도 낮아 disclaimer"
+    description: "T3 ACWR 1.6 + wellness_low 3일 → 부하 급증 확인 + 신뢰도 낮아 disclaimer"
     tier: T3
     confidence: low
     input_state:
@@ -65,12 +66,13 @@ rule_cases:
       is_test_day: false
       danger_days_in_last_7: 0
     expected_prescription:
-      state: recovery
-      volume_adjustment_pct: -30
-      intensity_cap: low
+      state: regular
+      volume_adjustment_pct: 0
+      intensity_cap: high
       medical_referral_banner: false
       confidence_disclaimer_shown: true
-    notes: "§6.1 danger → recovery. T3 low confidence → '참고 권고' disclaimer 필수."
+      load_check: spike
+    notes: "§6.1 v1.0.3: 자동 회복 없음. 사유에 함께 켜진 플래그(wellness_low)를 적어 코치가 판단. T3 low confidence → '참고 권고' disclaimer 필수."
 
   - id: R-04
     description: "T1 sweet + 통증 입력 → 의료진 상담 즉시 (§D-02) + 완만한 recovery (-20%)"
@@ -95,7 +97,7 @@ rule_cases:
       부하 자체는 OK 라 완전 회복(-30%)이 아닌 완만한 조정.
 
   - id: R-05
-    description: "T2 danger + recovery_red + monotony_high + danger 7일 중 3회 → off_day + 의료 배너"
+    description: "T2 ACWR 1.6 + recovery_red + monotony_high + danger 7일 중 3회 → off_day + 의료 배너"
     tier: T2
     confidence: medium
     input_state:
@@ -111,12 +113,13 @@ rule_cases:
       intensity_cap: low
       medical_referral_banner: true
       confidence_disclaimer_shown: false
+      load_check: spike
     notes: |
       medical trigger + flags ≥ 2 동시 발생 → off_day (가장 보수적, 분기 C-1).
-      완전 휴식 + 의료진 상담 배너 동시 노출.
+      완전 휴식 + 의료진 상담 배너 동시 노출. ACWR 과 무관하게 결정되며 load_check 도 함께 표시.
 
   - id: R-06
-    description: "T4 danger + monotony_high → recovery + T4 advisory_only disclaimer"
+    description: "T4 ACWR 2.1 + monotony_high → 부하 급증 확인 + T4 advisory_only disclaimer"
     tier: T4
     confidence: advisory_only
     input_state:
@@ -127,12 +130,33 @@ rule_cases:
       is_test_day: false
       danger_days_in_last_7: 0
     expected_prescription:
+      state: regular
+      volume_adjustment_pct: 0
+      intensity_cap: high
+      medical_referral_banner: false
+      confidence_disclaimer_shown: true
+      load_check: spike
+    notes: "T4 는 항상 advisory_only → disclaimer 필수. §6.1 v1.0.3: 자동 회복 없음."
+
+  - id: R-07
+    description: "T1 ACWR 1.6 + HRV 3일 저하 → recovery 는 HRV 때문, 부하 급증도 함께 표시"
+    tier: T1
+    confidence: high
+    input_state:
+      acwr_ewma: 1.6
+      flags_active: [hrv_low]
+      consecutive_flag_days: 3
+      injury_reported: false
+      is_test_day: false
+      danger_days_in_last_7: 0
+    expected_prescription:
       state: recovery
       volume_adjustment_pct: -30
       intensity_cap: low
       medical_referral_banner: false
-      confidence_disclaimer_shown: true
-    notes: "T4 는 항상 advisory_only → disclaimer 필수. ACWR danger → recovery."
+      confidence_disclaimer_shown: false
+      load_check: spike
+    notes: "HRV 3일 저하의 자동 처방은 그대로 유지 (§6.3)."
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 명세·구현 격차 (known_delta) — 현재 비어 있음 (2026-11-22 해소)

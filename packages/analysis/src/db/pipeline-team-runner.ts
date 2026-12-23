@@ -88,6 +88,7 @@ class WindowedStore extends InMemoryPlayerDataStore {
       srpe_au: tail(h.srpe_au),
       gps_acd_load: tail(h.gps_acd_load ?? []),
       gps_hsr_sprint: tail(h.gps_hsr_sprint ?? []),
+      gps_total_distance: tail(h.gps_total_distance ?? []),
       whoop_day_strain_load: tail(h.whoop_day_strain_load ?? []),
     };
   }

@@ -47,11 +47,13 @@ describe("demo/run-demo — smoke", () => {
   });
 
   // ── 결정 분기 노출 (11개 중 핵심 분기가 각 선수에게서 발화되는지) ──
-  it("선수 F → acwr_caution 분기", () => {
+  it("선수 F → 부하 증가 확인, 훈련은 자동으로 줄이지 않음", () => {
     const o = runDemo();
     const f = o.players.find((p) => p.player_id === "F-Minsoo")!;
-    expect(f.decision_path).toContain("acwr_caution");
-    expect(f.prescription_state).toBe("technical");
+    expect(f.decision_path).toContain("load_increase_check");
+    expect(f.load_check).toBe("increase");
+    expect(f.prescription_state).toBe("regular");
+    expect(f.status_color).toBe("yellow");
   });
 
   it("선수 G → acwr_under_training 분기", () => {

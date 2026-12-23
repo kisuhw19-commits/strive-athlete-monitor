@@ -26,7 +26,7 @@ import type {
 } from "../src/index.js";
 import { getFixtureById, loadFixtures } from "./fixture-loader.js";
 
-const SPEC_VERSION = "sports-science-advisor@1.0.2";
+const SPEC_VERSION = "sports-science-advisor@1.0.3";
 
 const withinTolerance = (actual: number, expected: number, tolerance = 0) => {
   expect(Math.abs(actual - expected)).toBeLessThanOrEqual(tolerance);

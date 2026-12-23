@@ -87,7 +87,7 @@ export function computeFullDailyReport(
   const rx: PrescriptionResult = computePrescription({
     tier: daily.tier,
     confidence: daily.confidence,
-    acwr: daily.computed.acwr_rolling,
+    acwr: daily.computed.acwr,
     active_flags: tierFiltered,
     injury_reported: flagResult.injury_reported,
     injury_since: sig.injury_since,

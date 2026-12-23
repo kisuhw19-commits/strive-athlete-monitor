@@ -132,11 +132,14 @@ export class InMemoryPlayerDataStore implements PlayerDataStore {
       ),
       gps_hsr_sprint: pick("external_load" as never).map((v: unknown) => {
         if (v == null) return null;
-        const ext = v as { hsr_distance_m?: number; sprint_distance_m?: number };
-        const h = ext.hsr_distance_m ?? 0;
-        const s = ext.sprint_distance_m ?? 0;
-        return h + s === 0 ? null : h + s;
+        const ext = v as { hsr_distance_m?: number | null; sprint_distance_m?: number | null };
+        // 고속 0 m 는 "안 뛴 것" 이지 결측이 아니다. 둘 다 없을 때만 결측 (§5.5 D-07)
+        if (ext.hsr_distance_m == null && ext.sprint_distance_m == null) return null;
+        return (ext.hsr_distance_m ?? 0) + (ext.sprint_distance_m ?? 0);
       }),
+      gps_total_distance: pick("external_load" as never).map((v: unknown) =>
+        v == null ? null : ((v as { total_distance_m?: number | null }).total_distance_m ?? null),
+      ),
       whoop_day_strain_load: pick("whoop_day_strain_load") as (number | null)[],
       // wearable HRV — hrv_value_ms 가 우선, legacy hrv_rmssd_ms 폴백
       rmssd_history: pick("whoop" as never).map((v: unknown) => {

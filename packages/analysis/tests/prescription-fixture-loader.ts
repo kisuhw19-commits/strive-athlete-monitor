@@ -30,6 +30,7 @@ export type PrescriptionRuleCase = {
     intensity_cap: "low" | "moderate" | "high";
     medical_referral_banner: boolean;
     confidence_disclaimer_shown: boolean;
+    load_check?: "increase" | "spike";
   };
   notes?: string;
 };

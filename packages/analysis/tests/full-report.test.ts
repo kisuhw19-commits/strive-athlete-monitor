@@ -246,3 +246,65 @@ describe("computeFullDailyReport — End-to-end 시나리오 (§7.1 → §7.2)",
     expect(r.aggregated_flags.active_flags).not.toContain("nordic_imbalance");
   });
 });
+
+describe("지표별 ACWR 과 대표 값 (§5.5 D-07, §6.1 v1.0.3)", () => {
+  // 주간 패턴: 휴식 · MD-4 · MD-3 · MD-2 · MD-1 · 경기 · 회복
+  const SRPE = [0, 450, 600, 350, 200, 700, 150];
+  const DIST = [0, 6000, 7000, 4500, 3000, 10000, 2000];
+  const HSR = [0, 175, 420, 140, 105, 700, 0];
+  // 마지막 날이 경기일(토)이 되도록 28일
+  const weeks = (w: number[]) => Array.from({ length: 28 }, (_, i) => w[(i + 6) % 7]!);
+  const mk = (history: FullReportInput["history"], extra: Partial<FullReportInput> = {}): FullReportInput => ({
+    player_id: "p-d07",
+    date: "2026-12-19",
+    player_config: {},
+    external_load: { total_distance_m: 10000, hsr_distance_m: 500, sprint_distance_m: 200 },
+    internal_load: { rpe: 8, duration_min: 90 },
+    has_recent_test_within_30d: true,
+    days_accumulated: 28,
+    history,
+    ...extra,
+  });
+  const dur = weeks([0, 75, 85, 70, 50, 90, 30]);
+
+  it("세 지표를 따로 계산하고 대표 값은 sRPE", () => {
+    const r = computeFullDailyReport(
+      mk({ internal_duration_min: dur, srpe_au: weeks(SRPE), gps_total_distance: weeks(DIST), gps_hsr_sprint: weeks(HSR) }),
+    );
+    const m = r.computed.acwr_by_metric!;
+    expect(m.srpe).toBeCloseTo(1.16, 1);
+    expect(m.total_distance).not.toBeNull();
+    expect(r.computed.acwr).toBe(m.srpe);
+    expect(r.computed.acwr_metric).toBe("srpe");
+  });
+
+  it("매주 똑같이 훈련한 경기일 — 고속 합계는 1.3 을 넘어도 부하 확인을 띄우지 않는다", () => {
+    const r = computeFullDailyReport(
+      mk({ internal_duration_min: dur, srpe_au: weeks(SRPE), gps_total_distance: weeks(DIST), gps_hsr_sprint: weeks(HSR) }),
+    );
+    expect(r.computed.acwr_by_metric!.hsr_total!).toBeGreaterThan(1.3);
+    expect(r.prescription.acwr_label).toBe("sweet");
+    expect(r.prescription.load_check).toBeNull();
+  });
+
+  it("RPE 가 없으면 총거리, 고속 합계만 있으면 대표 값 없음", () => {
+    const none = constSeries(28, null);
+    const a = computeFullDailyReport(mk({ internal_duration_min: dur, srpe_au: none, gps_total_distance: weeks(DIST), gps_hsr_sprint: weeks(HSR) }));
+    expect(a.computed.acwr_metric).toBe("total_distance");
+    const b = computeFullDailyReport(mk({ internal_duration_min: dur, srpe_au: none, gps_hsr_sprint: weeks(HSR) }));
+    expect([b.computed.acwr, b.computed.acwr_metric, b.prescription.acwr_label]).toEqual([null, null, null]);
+  });
+
+  it("처방은 rolling 이 아니라 EWMA 를 쓴다 — 7일 합계가 같아도 최근 급증을 구분", () => {
+    const flat = constSeries(21, 350) as number[];
+    const run = (last7: number[]) =>
+      computeFullDailyReport(mk({ internal_duration_min: constSeries(28, 60), srpe_au: [...flat, ...last7] }));
+    const early = run([1050, 350, 350, 350, 350, 350, 350]);
+    const today = run([350, 350, 350, 350, 350, 350, 1050]);
+    expect(early.computed.acwr_rolling).toBeCloseTo(today.computed.acwr_rolling!, 6);
+    expect(early.prescription.load_check).toBeNull();
+    expect(today.prescription.load_check).toBe("increase");
+    expect(today.prescription.state).toBe("regular");
+    expect(today.prescription.volume_adjustment_pct).toBe(0);
+  });
+});

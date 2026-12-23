@@ -21,16 +21,16 @@ function caseToInput(c: PrescriptionRuleCase): PrescriptionInput {
 }
 
 describe("prescription_rules.yaml meta", () => {
-  it("spec_version 일치 (1.0.2)", () => {
+  it("spec_version 일치 (1.0.3)", () => {
     expect(loadPrescriptionFixtures().meta.spec_version).toBe(
-      "sports-science-advisor@1.0.2",
+      "sports-science-advisor@1.0.3",
     );
   });
 
-  it("rule_cases 6행 로드", () => {
+  it("rule_cases 7행 로드", () => {
     const f = loadPrescriptionFixtures();
     const ids = f.rule_cases.map((r) => r.id).sort();
-    expect(ids).toEqual(["R-01", "R-02", "R-03", "R-04", "R-05", "R-06"]);
+    expect(ids).toEqual(["R-01", "R-02", "R-03", "R-04", "R-05", "R-06", "R-07"]);
   });
 
   it("known_delta 섹션 — 해소 후 빈 배열", () => {
@@ -40,7 +40,7 @@ describe("prescription_rules.yaml meta", () => {
   });
 });
 
-describe("처방 룰 regression (R-01 ~ R-06)", () => {
+describe("처방 룰 regression (R-01 ~ R-07)", () => {
   // R-01: 가장 단순 — 전부 엄격 일치
   it("R-01: T1 sweet / no flags → regular, 0%, high", () => {
     const c = getPrescriptionCase("R-01");
@@ -57,24 +57,24 @@ describe("처방 룰 regression (R-01 ~ R-06)", () => {
   });
 
   // R-02: ACWR caution — flags 없는 상태 (HRV 2일만으론 미발동)
-  it("R-02: T2 caution / no active flag → technical, -15%, moderate", () => {
+  it("R-02: T2 ACWR 1.42 / no active flag → regular, 0%, 부하 증가 확인", () => {
     const c = getPrescriptionCase("R-02");
     const r = computePrescription(caseToInput(c));
-    expect(r.state).toBe("technical");
-    expect(r.volume_adjustment_pct).toBe(-15);
-    expect(r.intensity_cap).toBe("moderate");
+    expect(r.state).toBe("regular");
+    expect(r.volume_adjustment_pct).toBe(0);
+    expect(r.load_check).toBe("increase");
     expect(r.medical_consult_recommended).toBe(false);
     expect(r.confidence_disclaimer).toBeNull();
   });
 
   // R-03: ACWR danger + wellness_low + T3 low confidence
-  it("R-03: T3 danger + wellness_low → recovery, -30%, low + disclaimer", () => {
+  it("R-03: T3 ACWR 1.6 + wellness_low → regular, 부하 급증 확인 + disclaimer", () => {
     const c = getPrescriptionCase("R-03");
     const r = computePrescription(caseToInput(c));
-    // 명세: single flag (wellness_low) + ACWR danger → §6.3 E분기(danger) → recovery
-    expect(r.state).toBe("recovery");
-    expect(r.volume_adjustment_pct).toBe(-30);
-    expect(r.intensity_cap).toBe("low");
+    expect(r.state).toBe("regular");
+    expect(r.volume_adjustment_pct).toBe(0);
+    expect(r.load_check).toBe("spike");
+    expect(r.rationale).toContain("웰니스 저하");
     expect(r.medical_consult_recommended).toBe(false);
     expect(r.confidence_disclaimer).not.toBeNull();
     expect(r.confidence_disclaimer).toContain("참고");
@@ -103,12 +103,12 @@ describe("처방 룰 regression (R-01 ~ R-06)", () => {
   });
 
   // R-06: T4 danger + monotony_high + advisory_only disclaimer
-  it("R-06: T4 danger + monotony_high → recovery + T4 disclaimer", () => {
+  it("R-06: T4 ACWR 2.1 + monotony_high → regular, 부하 급증 확인 + T4 disclaimer", () => {
     const c = getPrescriptionCase("R-06");
     const r = computePrescription(caseToInput(c));
-    expect(r.state).toBe("recovery");
-    expect(r.volume_adjustment_pct).toBe(-30);
-    expect(r.intensity_cap).toBe("low");
+    expect(r.state).toBe("regular");
+    expect(r.volume_adjustment_pct).toBe(0);
+    expect(r.load_check).toBe("spike");
     expect(r.medical_consult_recommended).toBe(false);
     expect(r.confidence_disclaimer).not.toBeNull();
     expect(r.confidence_disclaimer).toContain("참고");
@@ -116,6 +116,16 @@ describe("처방 룰 regression (R-01 ~ R-06)", () => {
 });
 
 describe("처방 룰 — 공통 invariant", () => {
+  it("모든 case 에서 state·볼륨·강도·load_check 가 expected 와 일치", () => {
+    for (const c of loadPrescriptionFixtures().rule_cases) {
+      const r = computePrescription(caseToInput(c));
+      const e = c.expected_prescription;
+      expect([c.id, r.state, r.volume_adjustment_pct, r.intensity_cap, r.load_check]).toEqual([
+        c.id, e.state, e.volume_adjustment_pct, e.intensity_cap, e.load_check ?? null,
+      ]);
+    }
+  });
+
   it("모든 case 에서 confidence_disclaimer 노출 여부가 expected 와 일치", () => {
     const cases = loadPrescriptionFixtures().rule_cases;
     for (const c of cases) {

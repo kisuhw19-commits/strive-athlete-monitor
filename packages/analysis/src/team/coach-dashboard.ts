@@ -28,7 +28,7 @@ export type PlayerTimeseries = {
   dates: string[];
   // 모든 Tier 공통
   srpe_au: (number | null)[];
-  acwr_rolling: (number | null)[];
+  acwr: (number | null)[];           // 대표 ACWR = EWMA (§5.5 D-07)
   monotony_7d: (number | null)[];
   // T1 GPS
   gps_acd_load?: (number | null)[];
@@ -66,7 +66,7 @@ function buildTimeseries(
   const ts: PlayerTimeseries = {
     dates: [...dates],
     srpe_au: dailyRecords.map((r) => r?.srpe_au ?? null),
-    acwr_rolling: reports.map((r) => r?.computed.acwr_rolling ?? null),
+    acwr: reports.map((r) => r?.computed.acwr ?? r?.computed.acwr_ewma ?? null),
     monotony_7d: reports.map((r) => r?.computed.monotony_7d ?? null),
   };
 

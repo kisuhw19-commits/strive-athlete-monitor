@@ -182,8 +182,11 @@ describe("computeTeamOverview", () => {
 
   it("player row — acwr/label/flag_types 추출", () => {
     const r = mkReport({ player_id: "a" });
-    r.computed.acwr_rolling = 1.42;
+    r.computed.acwr_rolling = 1.9; // 화면은 rolling 이 아니라 대표 값(EWMA)을 쓴다
+    r.computed.acwr = 1.42;
+    r.computed.acwr_metric = "srpe";
     r.prescription.acwr_label = "caution";
+    r.prescription.load_check = "increase";
     r.aggregated_flags.flag_details = [
       { type: "hrv_low", severity: "warn", evidence: {}, active_in_tier: "T1" },
     ];
@@ -191,7 +194,22 @@ describe("computeTeamOverview", () => {
     const row = o.players[0]!;
     expect(row.acwr).toBe(1.42);
     expect(row.acwr_label).toBe("caution");
+    expect(row.acwr_metric).toBe("srpe");
+    expect(row.load_check).toBe("increase");
     expect(row.flag_types).toContain("hrv_low");
+  });
+
+  it("v1.0.2 이전 기록(대표 값 없음) → 저장된 EWMA 로 표시", () => {
+    const r = mkReport({ player_id: "old" });
+    r.computed.acwr_ewma = 1.11;
+    const row = computeTeamOverview([r], { date: "2026-11-22" }).players[0]!;
+    expect([row.acwr, row.acwr_metric, row.acwr_by_metric, row.load_check]).toEqual([1.11, null, null, null]);
+  });
+
+  it("부하 급증만 있는 선수 → yellow (확인)", () => {
+    const r = mkReport({ player_id: "s" });
+    r.prescription.load_check = "spike";
+    expect(deriveStatusColor(r)).toBe("yellow");
   });
 
   it("player row — 처방 투명성 필드 (decision_path, rationale, intensity_cap)", () => {

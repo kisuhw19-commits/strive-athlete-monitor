@@ -109,6 +109,15 @@ describe("InMemoryPlayerDataStore — getHistorySeries", () => {
     expect(h.gps_acd_load!.slice(21).every((v) => v === 2000)).toBe(true);
   });
 
+  it("고속 0 m 는 0, 값이 아예 없으면 null (D-07)", () => {
+    const s = new InMemoryPlayerDataStore();
+    s.upsertDailyInput("p1", "2026-11-21", { external_load: { total_distance_m: 3000, hsr_distance_m: 0, sprint_distance_m: 0 } });
+    s.upsertDailyInput("p1", "2026-11-22", { external_load: { total_distance_m: 3000 } });
+    const h = s.getHistorySeries("p1", "2026-11-22", 3);
+    expect(h.gps_hsr_sprint).toEqual([null, 0, null]);
+    expect(h.gps_total_distance).toEqual([null, 3000, 3000]);
+  });
+
   it("gps_hsr_sprint 는 hsr + sprint 합산", () => {
     const s = new InMemoryPlayerDataStore();
     s.upsertDailyInput("p1", "2026-11-22", {

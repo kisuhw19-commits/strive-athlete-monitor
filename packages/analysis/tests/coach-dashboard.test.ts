@@ -75,7 +75,7 @@ describe("buildCoachDashboard — Tier 별 timeseries 조립", () => {
     expect(p.tier).toBe("T1");
     expect(p.timeseries.dates).toHaveLength(14);
     expect(p.timeseries.srpe_au).toHaveLength(14);
-    expect(p.timeseries.acwr_rolling).toHaveLength(14);
+    expect(p.timeseries.acwr).toHaveLength(14);
     // T1 GPS
     expect(p.timeseries.gps_acd_load).toBeDefined();
     expect(p.timeseries.gps_hsr_sprint).toBeDefined();
@@ -135,7 +135,7 @@ describe("buildCoachDashboard — Tier 별 timeseries 조립", () => {
     expect(d.players[0]!.timeseries.dates).toHaveLength(7);
   });
 
-  it("report 없는 과거 날짜의 acwr_rolling/monotony_7d 는 null", () => {
+  it("report 없는 과거 날짜의 acwr/monotony_7d 는 null", () => {
     // pipeline 호출 없이 upsert 만 한 선수
     const store = new InMemoryPlayerDataStore();
     for (let i = 27; i >= 0; i--) {
@@ -149,7 +149,7 @@ describe("buildCoachDashboard — Tier 별 timeseries 조립", () => {
       internal_load: { rpe: 5, duration_min: 60 },
     });
     const d = buildCoachDashboard(store, ["raw-only"], TODAY, { window_days: 14 });
-    const acwr = d.players[0]!.timeseries.acwr_rolling;
+    const acwr = d.players[0]!.timeseries.acwr;
     // 마지막 (오늘) 만 값이 있고 나머지는 null
     expect(acwr[13]).not.toBeNull();
     expect(acwr.slice(0, 13).every((v) => v === null)).toBe(true);

@@ -46,8 +46,12 @@ begin
       coalesce(dr.tier, 'T0') as tier,
       case when dr.report->>'tier_variant' = 'T1_prime' then 'T1_prime' end as tier_variant,
       dr.confidence,
-      dr.acwr_rolling as acwr,
+      -- 대표 ACWR = EWMA (명세 §5.5 D-07). 이전 기록에는 acwr 가 없어 acwr_ewma 로 대신한다
+      coalesce(dr.report->'computed'->>'acwr', dr.report->'computed'->>'acwr_ewma')::numeric as acwr,
       dr.report->'prescription'->>'acwr_label' as acwr_label,
+      dr.report->'computed'->>'acwr_metric' as acwr_metric,
+      dr.report->'computed'->'acwr_by_metric' as acwr_by_metric,
+      dr.report->'prescription'->>'load_check' as load_check,
       coalesce(dr.prescription_state, 'off_day') as prescription_state,
       coalesce((dr.report->'prescription'->>'volume_adjustment_pct')::numeric, 0) as volume_adjustment_pct,
       coalesce(dr.report->'prescription'->>'intensity_cap', 'low') as intensity_cap,
@@ -73,6 +77,7 @@ begin
         when coalesce(dr.medical_consult_recommended, false) then 'red'
         when coalesce(dr.prescription_state, '') in ('off_day', 'recovery') then 'orange'
         when coalesce(dr.prescription_state, '') = 'technical' then 'yellow'
+        when dr.report->'prescription'->>'load_check' is not null then 'yellow'
         when coalesce(dr.prescription_state, '') = 'regular' then 'green'
         else 'grey'
       end as status_color,

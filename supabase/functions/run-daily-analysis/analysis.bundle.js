@@ -850,10 +850,11 @@ class InMemoryPlayerDataStore {
         if (v == null)
           return null;
         const ext = v;
-        const h = ext.hsr_distance_m ?? 0;
-        const s = ext.sprint_distance_m ?? 0;
-        return h + s === 0 ? null : h + s;
+        if (ext.hsr_distance_m == null && ext.sprint_distance_m == null)
+          return null;
+        return (ext.hsr_distance_m ?? 0) + (ext.sprint_distance_m ?? 0);
       }),
+      gps_total_distance: pick("external_load").map((v) => v == null ? null : v.total_distance_m ?? null),
       whoop_day_strain_load: pick("whoop_day_strain_load"),
       rmssd_history: pick("whoop").map((v) => {
         if (v == null)
@@ -1228,6 +1229,9 @@ function computeDailyAnalysis(input) {
         srpe_au: null,
         acwr_rolling: null,
         acwr_ewma: null,
+        acwr: null,
+        acwr_metric: null,
+        acwr_by_metric: { srpe: null, total_distance: null, hsr_total: null },
         cross_check_acwr_rolling: null,
         cross_check_acwr_ewma: null,
         monotony_7d: null,
@@ -1275,6 +1279,25 @@ function computeDailyAnalysis(input) {
     severity: f.severity,
     evidence: f.evidence ?? undefined
   }));
+  const ewmaOf = (series) => series == null ? null : computeAcwr(series).acwr_ewma;
+  const acwr_by_metric = {
+    srpe: ewmaOf(input.history.srpe_au),
+    total_distance: ewmaOf(input.history.gps_total_distance),
+    hsr_total: ewmaOf(input.history.gps_hsr_sprint)
+  };
+  let acwr = null;
+  let acwr_metric = null;
+  const primary = loadResolved.primary;
+  if (acwr_by_metric.srpe != null) {
+    acwr = acwr_by_metric.srpe;
+    acwr_metric = "srpe";
+  } else if (acwr_by_metric.total_distance != null) {
+    acwr = acwr_by_metric.total_distance;
+    acwr_metric = "total_distance";
+  } else if (acwrPrimary.acwr_ewma != null && (primary === "whoop_day_strain" || primary === "gps_acd_load")) {
+    acwr = acwrPrimary.acwr_ewma;
+    acwr_metric = primary;
+  }
   let cross_check_acwr_rolling = null;
   let cross_check_acwr_ewma = null;
   let dual_acwr_discrepancy_pct = null;
@@ -1282,8 +1305,8 @@ function computeDailyAnalysis(input) {
     const crossAcwr = computeAcwr(loadResolved.cross_check_series);
     cross_check_acwr_rolling = crossAcwr.acwr_rolling;
     cross_check_acwr_ewma = crossAcwr.acwr_ewma;
-    if (acwrPrimary.acwr_rolling != null && crossAcwr.acwr_rolling != null) {
-      const dualRes = computeDualAcwrDiscrepancy(acwrPrimary.acwr_rolling, crossAcwr.acwr_rolling, input.options?.dual_acwr_threshold_pct);
+    if (acwrPrimary.acwr_ewma != null && crossAcwr.acwr_ewma != null) {
+      const dualRes = computeDualAcwrDiscrepancy(acwrPrimary.acwr_ewma, crossAcwr.acwr_ewma, input.options?.dual_acwr_threshold_pct);
       dual_acwr_discrepancy_pct = dualRes.discrepancy_pct;
       if (dualRes.flag_triggered) {
         dualRes.flags.forEach((f) => flags.push({
@@ -1368,6 +1391,9 @@ function computeDailyAnalysis(input) {
       srpe_au,
       acwr_rolling: acwrPrimary.acwr_rolling,
       acwr_ewma: acwrPrimary.acwr_ewma,
+      acwr,
+      acwr_metric,
+      acwr_by_metric,
       cross_check_acwr_rolling,
       cross_check_acwr_ewma,
       monotony_7d,
@@ -1402,6 +1428,24 @@ function classifyAcwr(acwr) {
     return "caution";
   return "danger";
 }
+function loadCheckOf(label) {
+  if (label === "danger")
+    return "spike";
+  if (label === "caution")
+    return "increase";
+  return null;
+}
+var SIGNAL_KR = {
+  hrv_low: "HRV 저하",
+  sleep_low: "수면 부족",
+  self_sleep_low: "수면 부족",
+  resting_hr_high: "안정시 심박 상승",
+  monotony_high: "훈련 단조도 높음",
+  recovery_red: "WHOOP 회복 낮음",
+  wellness_low: "웰니스 저하",
+  nordic_imbalance: "좌우 노르딕 불균형",
+  strain_high: "누적 부하 높음"
+};
 var PERIODIZATION_OVERLAY = {
   TP: "Tactical Periodization (Bordonau): Morphocycle 요일 특성 유지, 볼륨만 조정.",
   FP: "Football Periodisation (Verheijen): 경기 다음날 D+1 회복 세션 보호.",
@@ -1458,13 +1502,16 @@ function tierT0Result(input) {
     acwr_label: null,
     active_flag_count: 0,
     medical_consult_recommended: false,
-    decision_path: ["tier_T0"]
+    decision_path: ["tier_T0"],
+    load_check: null
   };
 }
 function computePrescription(input) {
   if (input.tier === "T0")
     return tierT0Result(input);
   const acwrLabel = classifyAcwr(input.acwr ?? null);
+  const loadCheck = loadCheckOf(acwrLabel);
+  const loadCheckPath = loadCheck === "spike" ? "load_spike_check" : "load_increase_check";
   const flags = input.active_flags ?? [];
   const injury = input.injury_reported === true;
   const dangerDays = input.danger_days_in_last_7 ?? 0;
@@ -1506,19 +1553,15 @@ function computePrescription(input) {
     state = "off_day";
     rationale = `활성 플래그 ${otherFlags.length}개 (${otherFlags.join(", ")}) — off day + 능동적 회복.`;
     path.push("flags_ge_2");
-  } else if (acwrLabel === "danger" || flags.includes("hrv_low")) {
+  } else if (flags.includes("hrv_low")) {
     state = "recovery";
-    const reasons = [];
-    if (acwrLabel === "danger")
-      reasons.push("ACWR danger (>1.5)");
-    if (flags.includes("hrv_low"))
-      reasons.push("HRV 회복 부족");
-    rationale = `${reasons.join(" / ")} — 회복 세션 (저강도 유산소 30min + 가동성).`;
-    path.push("acwr_danger_or_hrv");
-  } else if (acwrLabel === "caution") {
-    state = "technical";
-    rationale = "ACWR caution (1.3~1.5) — 기술/전술 중심, 볼륨 10~20% 감소 (§6.1).";
-    path.push("acwr_caution");
+    rationale = "HRV 회복 부족 — 회복 세션 (저강도 유산소 30min + 가동성).";
+    path.push("hrv_low");
+  } else if (loadCheck != null) {
+    state = "regular";
+    const also = [...new Set(otherFlags.map((f) => SIGNAL_KR[f] ?? f))];
+    rationale = `${loadCheck === "spike" ? "부하 급증" : "부하 증가"} (ACWR ${input.acwr.toFixed(2)}), 확인 필요 — ` + `자동으로 줄이지 않았습니다. 컨디션과 통증을 확인하고 훈련량을 결정해 주세요.` + (also.length > 0 ? ` 함께 나타난 신호: ${also.join(", ")}.` : "");
+    path.push(loadCheckPath);
   } else if (acwrLabel === "under_training") {
     state = "regular";
     rationale = "ACWR under-training (<0.8) — 정규 훈련 재개, 주당 +10% 상한 점진 증가 (§6.1).";
@@ -1528,6 +1571,8 @@ function computePrescription(input) {
     rationale = acwrLabel === "sweet" ? "ACWR sweet spot (0.8~1.3), 플래그 없음 — 주기화 모델이 지정한 요일 세션 정상 진행." : "플래그 없음 — 정상 훈련 진행.";
     path.push("default_regular");
   }
+  if (loadCheck != null && !path.includes(loadCheckPath))
+    path.push(loadCheckPath);
   const defaults = stateDefaults(state);
   const finalVolume = volumeOverride != null ? volumeOverride : defaults.volume_adjustment_pct;
   return {
@@ -1540,7 +1585,8 @@ function computePrescription(input) {
     acwr_label: acwrLabel,
     active_flag_count: flags.length,
     medical_consult_recommended: medicalConsult,
-    decision_path: path
+    decision_path: path,
+    load_check: loadCheck
   };
 }
 var TIER_INACTIVE_FLAGS = {
@@ -1623,7 +1669,7 @@ function computeFullDailyReport(input) {
   const rx = computePrescription({
     tier: daily.tier,
     confidence: daily.confidence,
-    acwr: daily.computed.acwr_rolling,
+    acwr: daily.computed.acwr,
     active_flags: tierFiltered,
     injury_reported: flagResult.injury_reported,
     injury_since: sig.injury_since,
@@ -1853,6 +1899,7 @@ class WindowedStore extends InMemoryPlayerDataStore {
       srpe_au: tail(h.srpe_au),
       gps_acd_load: tail(h.gps_acd_load ?? []),
       gps_hsr_sprint: tail(h.gps_hsr_sprint ?? []),
+      gps_total_distance: tail(h.gps_total_distance ?? []),
       whoop_day_strain_load: tail(h.whoop_day_strain_load ?? [])
     };
   }

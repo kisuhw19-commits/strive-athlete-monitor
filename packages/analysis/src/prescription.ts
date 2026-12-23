@@ -15,8 +15,8 @@
 //   C-2. injury 또는 danger_days_in_last_7 ≥ 3 → recovery + medical_consult (§D-02)
 //        └─ injury 단독 + ACWR 비-danger/caution + 플래그 없음 → volume_adj −20% (완만)
 //   D. active_flags ≥ 2 → off_day
-//   E. acwr_danger OR hrv_low 플래그 → recovery
-//   F. acwr_caution → technical (볼륨 −15%)
+//   E. hrv_low 플래그 → recovery
+//   F. ACWR > 1.3 → 자동 조정 없음. "부하 증가/급증, 확인" 만 표시하고 코치가 결정 (v1.0.3)
 //   G. acwr_under_training → regular + 점진 증가 메모 (주당 +10% 상한)
 //   H. default (sweet + all green) → regular
 //
@@ -29,6 +29,7 @@ import type {
   PrescriptionResult,
   PrescriptionState,
   AcwrLabel,
+  LoadCheck,
 } from "./types.js";
 
 function classifyAcwr(acwr: number | null): AcwrLabel | null {
@@ -38,6 +39,25 @@ function classifyAcwr(acwr: number | null): AcwrLabel | null {
   if (acwr <= 1.5) return "caution";
   return "danger";
 }
+
+function loadCheckOf(label: AcwrLabel | null): LoadCheck | null {
+  if (label === "danger") return "spike";
+  if (label === "caution") return "increase";
+  return null;
+}
+
+// 함께 켜진 신호를 사유에 적어 코치가 판단할 수 있게 한다
+const SIGNAL_KR: Record<string, string> = {
+  hrv_low: "HRV 저하",
+  sleep_low: "수면 부족",
+  self_sleep_low: "수면 부족",
+  resting_hr_high: "안정시 심박 상승",
+  monotony_high: "훈련 단조도 높음",
+  recovery_red: "WHOOP 회복 낮음",
+  wellness_low: "웰니스 저하",
+  nordic_imbalance: "좌우 노르딕 불균형",
+  strain_high: "누적 부하 높음",
+};
 
 const PERIODIZATION_OVERLAY: Record<string, string> = {
   TP: "Tactical Periodization (Bordonau): Morphocycle 요일 특성 유지, 볼륨만 조정.",
@@ -101,6 +121,7 @@ function tierT0Result(input: PrescriptionInput): PrescriptionResult {
     active_flag_count: 0,
     medical_consult_recommended: false,
     decision_path: ["tier_T0"],
+    load_check: null,
   };
 }
 
@@ -111,6 +132,8 @@ export function computePrescription(
   if (input.tier === "T0") return tierT0Result(input);
 
   const acwrLabel = classifyAcwr(input.acwr ?? null);
+  const loadCheck = loadCheckOf(acwrLabel);
+  const loadCheckPath = loadCheck === "spike" ? "load_spike_check" : "load_increase_check";
   const flags = input.active_flags ?? [];
   const injury = input.injury_reported === true;
   const dangerDays = input.danger_days_in_last_7 ?? 0;
@@ -181,20 +204,21 @@ export function computePrescription(
     rationale = `활성 플래그 ${otherFlags.length}개 (${otherFlags.join(", ")}) — off day + 능동적 회복.`;
     path.push("flags_ge_2");
   }
-  // E. ACWR danger OR HRV deviation → recovery
-  else if (acwrLabel === "danger" || flags.includes("hrv_low")) {
+  // E. HRV deviation → recovery
+  else if (flags.includes("hrv_low")) {
     state = "recovery";
-    const reasons: string[] = [];
-    if (acwrLabel === "danger") reasons.push("ACWR danger (>1.5)");
-    if (flags.includes("hrv_low")) reasons.push("HRV 회복 부족");
-    rationale = `${reasons.join(" / ")} — 회복 세션 (저강도 유산소 30min + 가동성).`;
-    path.push("acwr_danger_or_hrv");
+    rationale = "HRV 회복 부족 — 회복 세션 (저강도 유산소 30min + 가동성).";
+    path.push("hrv_low");
   }
-  // F. ACWR caution → technical, 볼륨 -15%
-  else if (acwrLabel === "caution") {
-    state = "technical";
-    rationale = "ACWR caution (1.3~1.5) — 기술/전술 중심, 볼륨 10~20% 감소 (§6.1).";
-    path.push("acwr_caution");
+  // F. ACWR > 1.3 → 자동으로 줄이지 않는다. 코치가 컨디션·통증을 보고 결정 (§6.1 v1.0.3)
+  else if (loadCheck != null) {
+    state = "regular";
+    const also = [...new Set(otherFlags.map((f) => SIGNAL_KR[f] ?? f))];
+    rationale =
+      `${loadCheck === "spike" ? "부하 급증" : "부하 증가"} (ACWR ${input.acwr!.toFixed(2)}), 확인 필요 — ` +
+      `자동으로 줄이지 않았습니다. 컨디션과 통증을 확인하고 훈련량을 결정해 주세요.` +
+      (also.length > 0 ? ` 함께 나타난 신호: ${also.join(", ")}.` : "");
+    path.push(loadCheckPath);
   }
   // G. ACWR under_training → regular + 점진 증가 메모
   else if (acwrLabel === "under_training") {
@@ -212,6 +236,9 @@ export function computePrescription(
         : "플래그 없음 — 정상 훈련 진행.";
     path.push("default_regular");
   }
+
+  // 다른 이유로 결정된 날에도 부하 증가는 함께 알린다
+  if (loadCheck != null && !path.includes(loadCheckPath)) path.push(loadCheckPath);
 
   // Tier 별 하한 (§6.0)
   // T4 는 Monotony/Strain 만 활성화 — hrv_low 등 전달되어도 Tier 상 비활성이므로 호출 측에서 걸러주는 걸 전제.
@@ -232,6 +259,7 @@ export function computePrescription(
     active_flag_count: flags.length,
     medical_consult_recommended: medicalConsult,
     decision_path: path,
+    load_check: loadCheck,
   };
 }
 
