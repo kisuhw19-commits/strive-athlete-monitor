@@ -182,3 +182,28 @@ struct RoleUnsupportedView: View {
         .padding()
     }
 }
+
+// MARK: - 키보드 닫기
+
+enum Keyboard {
+    @MainActor
+    static func dismiss() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+}
+
+extension View {
+    /// 숫자 키패드에는 닫는 키가 없어 하단 탭을 가린다. "완료" 버튼과 화면 밀기로 닫게 한다.
+    /// NavigationStack 안의 ScrollView·Form 에 화면당 한 번만 붙인다.
+    func keyboardDismissable() -> some View {
+        self
+            .scrollDismissesKeyboard(.immediately)
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("완료") { Keyboard.dismiss() }
+                        .fontWeight(.semibold)
+                }
+            }
+    }
+}

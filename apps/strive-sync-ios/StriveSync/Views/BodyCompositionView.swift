@@ -42,6 +42,7 @@ struct BodyCompositionView: View {
                 .padding(16)
             }
             .background(Color(.systemGroupedBackground))
+            .keyboardDismissable()
             .navigationTitle("신체")
             .task { await loadHistory() }
             .refreshable { await loadHistory() }

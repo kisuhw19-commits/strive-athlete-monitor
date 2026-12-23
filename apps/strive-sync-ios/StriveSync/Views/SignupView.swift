@@ -124,6 +124,7 @@ struct SignupView: View {
                         .font(.caption)
                 }
             }
+            .keyboardDismissable()
             .navigationTitle("회원가입")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

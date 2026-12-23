@@ -74,6 +74,7 @@ struct AddScheduleSheet: View {
                     Section { Text(errorMsg).font(.caption).foregroundStyle(.red) }
                 }
             }
+            .keyboardDismissable()
             .navigationTitle("일정 추가")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

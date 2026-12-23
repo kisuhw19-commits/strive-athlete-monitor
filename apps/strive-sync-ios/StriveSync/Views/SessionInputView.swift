@@ -85,6 +85,7 @@ struct SessionInputView: View {
                 .padding(.vertical, 16)
             }
             .background(Color(.systemGroupedBackground))
+            .keyboardDismissable()
             .navigationTitle("컨디션 입력")
             .alert("저장 완료", isPresented: $showSuccess) {
                 Button("확인") {
@@ -286,6 +287,7 @@ struct SessionInputView: View {
     }
 
     private func submitWellness() async {
+        Keyboard.dismiss()
         isSubmitting = true
         submitResult = nil
         defer { isSubmitting = false }
