@@ -1,10 +1,8 @@
-name: WHOOP Daily Pull
+name: WHOOP Pull (manual)
 
-# 매일 06:30 KST (21:30 UTC) — morning wearable sync 보다 조금 앞서
-# 선수 WHOOP 데이터를 서버에서 직접 pull → Supabase 저장
+# 매일 수집은 DB 예약(supabase/morning-schedule.sql)이 한다. GitHub 예약은 수 시간씩 늦어 끔 (2026-12-23).
+# 여기서는 과거 데이터를 다시 채울 때 수동으로만 실행한다.
 on:
-  schedule:
-    - cron: '30 21 * * *'    # 21:30 UTC = 06:30 KST
   workflow_dispatch:
     inputs:
       days:
