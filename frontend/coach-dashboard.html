@@ -8241,6 +8241,8 @@
     const maxUses = parseInt(document.getElementById('inviteMaxUses').value, 10);
     const ttl = parseInt(document.getElementById('inviteTtlHours').value, 10);
     const note = document.getElementById('inviteNote').value.trim() || null;
+    if (!(maxUses >= 1 && maxUses <= 500) || !(ttl >= 1 && ttl <= 8760)) { alert('최대 인원은 1~500명, 유효 시간은 1~8760시간으로 입력해 주세요.'); return; }
+    const expiresAt = new Date(Date.now() + ttl * 3600_000).toISOString();
     const jwt = window.STRIVE_USER_JWT;
 
     const submitBtn = document.getElementById('inviteSubmitBtn');
@@ -8248,7 +8250,7 @@
     submitBtn.textContent = '생성 중...';
 
     try {
-      const resp = await fetch(`${LIVE_SUPABASE_URL}/rest/v1/rpc/generate_team_invite_code`, {
+      const resp = await fetch(`${LIVE_SUPABASE_URL}/rest/v1/rpc/coach_issue_invite_code`, {
         method: 'POST',
         headers: {
           apikey: LIVE_ANON_KEY,
@@ -8257,9 +8259,9 @@
         },
         body: JSON.stringify({
           p_team_id: ctx.teamId,
+          p_label: note,
+          p_expires_at: expiresAt,
           p_max_uses: maxUses,
-          p_ttl_hours: ttl,
-          p_note: note,
         }),
       });
       const j = await resp.json();
@@ -8270,12 +8272,12 @@
       }
       // 결과 블록 전환
       document.getElementById('resultCode').textContent = j.code;
-      const url = `https://strive-player.vercel.app/join.html?code=${encodeURIComponent(j.code)}`;
+      const url = `https://kisuhw19-commits.github.io/strive-athlete-monitor/frontend/join.html?code=${encodeURIComponent(j.code)}`;
       const urlEl = document.getElementById('resultUrl');
       urlEl.textContent = url;
       urlEl.href = url;
       document.getElementById('resultExpires').textContent =
-        new Date(j.expires_at).toLocaleString('ko-KR') + ` · 최대 ${j.max_uses}명`;
+        new Date(expiresAt).toLocaleString('ko-KR') + ` · 최대 ${maxUses}명`;
       document.getElementById('inviteFormBlock').style.display = 'none';
       document.getElementById('inviteResultBlock').style.display = 'block';
     } catch (e) {

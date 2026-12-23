@@ -36,8 +36,8 @@
 - `coach-dashboard.html`: 코치 메인 (약 14,690줄)
 - `morning-check.js`: HOME 맨 위 "아침 컨디션 확인"(통증 → 확인 필요 → 미수신). `daily_inputs`를 직접 읽고 자동 분석을 기다리지 않는다. 기준은 명세 §6.2.1, 시험은 `bun test ./frontend/tests/morning-check.test.ts`
 - `admin.html`: 구단·코치 관리
-- `player-form.html`: 선수 입력 PWA. "아침 컨디션"(앱과 같은 3문항, `submit_my_wellness`)과 "훈련 후"(RPE, `submit_my_daily_input`)를 따로 저장한다. 문항은 앱과 맞춘다
-- `join.html` / `coach-join.html` / `coach-approve.html`: 가입·승인
+- `player-form.html`: 선수 입력 PWA. 선수가 모두 앱을 써서 더 개발하지 않는다(2026-12-24, 소유자). "아침 컨디션"(앱과 같은 3문항, `submit_my_wellness`)과 "훈련 후"(RPE, `submit_my_daily_input`)를 따로 저장한다. 문항은 앱과 맞춘다
+- `coach-join.html` / `coach-approve.html`: 코치 가입·승인. `join.html`: 선수용 앱 설치 안내(`?code=`), 가입은 앱에서만. 안드로이드 새 버전을 올리면 `join.html`과 `docs/u16-player-onboarding.html`의 APK 주소를 함께 바꾼다
 - `player-detail.html`: 선수 상세 (`?team=&player=`). 프로필·컨디션·GPS 동작(GPS는 60분 이상 뛴 경기 평균 대비 %), 주간 일정(팀+개별+보강 처방, 읽기 전용) 동작. 시간대 규칙은 아래 도메인 규칙 참고, AI는 자리만 있음
 - `ai-lab.html`: AI 실험 화면
 
@@ -123,7 +123,7 @@ cd apps/strive-sync-ios && xcodegen generate
 
 ## 배포
 
-- `main`에 푸시하면 GitHub Pages 화면에 반영된다. Vercel(`strive-player`) 주소도 함께 쓰이며, 자동 연동 여부는 확인되지 않았다.
+- `main`에 푸시하면 GitHub Pages 화면에 반영된다. Vercel(`strive-player`) 주소도 함께 쓰이며, 자동으로 갱신되지 않아 옛 화면이 떠 있다(2026-12-24 확인). 공유 링크는 GitHub Pages 주소를 쓴다.
 - Edge Function: `supabase functions deploy <이름>`. JWT 설정은 `supabase/config.toml`.
 - SQL: Supabase SQL Editor에서 해당 파일 실행.
 - 기능을 추가하면 `docs/brochure.html`과 `docs/brochure.md` 갱신 여부를 묻는다.
