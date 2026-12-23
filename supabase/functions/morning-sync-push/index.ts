@@ -4,7 +4,8 @@
 // 호출 방식:
 //   POST /functions/v1/morning-sync-push
 //   x-cron-secret: <DB 예약 비밀값>  또는  Authorization: Bearer <SERVICE_ROLE_KEY>
-//   body: { player_ids?, team_id? }  (둘 다 생략 시 모든 활성 선수)
+//   body: { player_ids?, team_id?, kind? }  (player_ids·team_id 생략 시 모든 활성 선수)
+//     kind "remind" = 화면에 뜨는 미입력 알림. player_ids 가 꼭 있어야 한다. 그 외 = 보이지 않는 깨우기 신호
 //
 // 환경변수 (send-push 와 동일):
 //   APNS_TEAM_ID / APNS_KEY_ID / APNS_P8_KEY / APNS_BUNDLE_ID / APNS_HOST
@@ -77,6 +78,12 @@ interface ServiceAccount {
   token_uri?: string;
 }
 
+const REMIND = {
+  title: "오늘 컨디션을 알려주세요",
+  body: "훈련 전에 코치가 확인해요. 앱에서 컨디션 입력을 눌러 주세요.",
+};
+const REMIND_TTL_SEC = 2 * 3600; // 꺼져 있던 휴대폰에 한참 뒤 뜨지 않게
+
 async function importPkcs8RsaKey(pem: string): Promise<CryptoKey> {
   const b64 = pem
     .replace(/-----BEGIN PRIVATE KEY-----/g, "")
@@ -131,15 +138,23 @@ async function sendFcmPush(
   accessToken: string,
   projectId: string,
   target: SendTarget,
+  remind: boolean,
 ): Promise<{ player_id: string; ok: boolean; reason?: string }> {
   const url = `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`;
   // data-only message (silent) → FcmService.onMessageReceived 호출
   const payload = {
-    message: {
-      token: target.token,
-      data: { kind: "morning_sync" },
-      android: { priority: "HIGH" as const },
-    },
+    message: remind
+      ? {
+        token: target.token,
+        notification: REMIND,
+        data: { kind: "wellness_reminder" },
+        android: { priority: "HIGH" as const, ttl: `${REMIND_TTL_SEC}s` },
+      }
+      : {
+        token: target.token,
+        data: { kind: "morning_sync" },
+        android: { priority: "HIGH" as const },
+      },
   };
   try {
     const resp = await fetch(url, {
@@ -173,24 +188,25 @@ interface SendTarget {
   bundle_id?: string;
 }
 
-async function sendBackgroundPush(
+async function sendApnsPush(
   cfg: { host: string; teamId: string; keyId: string; p8Pem: string; bundleId: string },
   target: SendTarget,
+  remind: boolean,
 ): Promise<{ player_id: string; ok: boolean; reason?: string }> {
   const jwt = await getApnsJwt(cfg.teamId, cfg.keyId, cfg.p8Pem);
   const url = `https://${cfg.host}/3/device/${target.token}`;
-  const payload = {
-    aps: { "content-available": 1 },
-    kind: "morning_sync",
-  };
+  const payload = remind
+    ? { aps: { alert: REMIND, sound: "default" }, kind: "wellness_reminder" }
+    : { aps: { "content-available": 1 }, kind: "morning_sync" };
   try {
     const resp = await fetch(url, {
       method: "POST",
       headers: {
         "authorization": `bearer ${jwt}`,
         "apns-topic": target.bundle_id ?? cfg.bundleId,
-        "apns-push-type": "background",
-        "apns-priority": "5",
+        "apns-push-type": remind ? "alert" : "background",
+        "apns-priority": remind ? "10" : "5",
+        ...(remind ? { "apns-expiration": String(Math.floor(Date.now() / 1000) + REMIND_TTL_SEC) } : {}),
         "content-type": "application/json",
       },
       body: JSON.stringify(payload),
@@ -233,9 +249,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
   if (!await isServerCaller(req, supa, serviceKey)) return json({ ok: false, error: "forbidden" }, 403);
   if (!apnsTeamId || !apnsKeyId || !apnsP8) return json({ ok: false, error: "missing_apns_env" }, 500);
 
-  let body: { team_id?: string; player_ids?: string[] } = {};
+  let body: { team_id?: string; player_ids?: string[]; kind?: string } = {};
   try { body = await req.json(); } catch { /* 빈 바디 허용 */ }
   const only = requestedPlayers(body);
+  const remind = body.kind === "remind";
+  // 화면에 뜨는 알림을 실수로 전체 선수에게 보내지 않는다
+  if (remind && !only) return json({ ok: false, error: "player_ids_required" }, 400);
 
   // 활성 iOS device_tokens — 2단계 쿼리 (FK 없이도 작동)
   // 1) device_tokens 조회
@@ -297,7 +316,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   // iOS APNs
   for (let i = 0; i < iosTargets.length; i += BATCH) {
     const chunk = iosTargets.slice(i, i + BATCH);
-    const r = await Promise.all(chunk.map((t) => sendBackgroundPush(cfg, t)));
+    const r = await Promise.all(chunk.map((t) => sendApnsPush(cfg, t, remind)));
     results.push(...r.map((x) => ({ ...x, platform: "ios" })));
   }
 
@@ -315,7 +334,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         const projectId = sa.project_id;
         for (let i = 0; i < androidTargets.length; i += BATCH) {
           const chunk = androidTargets.slice(i, i + BATCH);
-          const r = await Promise.all(chunk.map((t) => sendFcmPush(accessToken, projectId, t)));
+          const r = await Promise.all(chunk.map((t) => sendFcmPush(accessToken, projectId, t, remind)));
           results.push(...r.map((x) => ({ ...x, platform: "android" })));
         }
       } catch (e) {

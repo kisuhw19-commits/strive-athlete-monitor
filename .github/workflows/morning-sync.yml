@@ -1,12 +1,8 @@
 name: Morning Wearable Sync Push
 
-# 매일 아침 07:30 / 08:00 / 08:30 KST 3회 silent push (cron skip 대비 안전마진)
-# 코치가 09:00~10:00 대시보드 확인 시 전날 수면/HRV 데이터 완비 상태
+# 매일 실행은 DB 예약(supabase/morning-schedule.sql)이 한다. GitHub 예약은 수 시간씩 늦어 끔 (2026-12-23).
+# 여기서는 수동 시험용으로만 쓴다. 화면에 보이지 않는 깨우기 신호만 보낸다.
 on:
-  schedule:
-    - cron: '30 22 * * *'    # 22:30 UTC = 07:30 KST
-    - cron: '0 23 * * *'     # 23:00 UTC = 08:00 KST
-    - cron: '30 23 * * *'    # 23:30 UTC = 08:30 KST
   workflow_dispatch:         # 수동 트리거 (테스트용)
 
 jobs:
