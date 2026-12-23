@@ -3180,6 +3180,7 @@
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.11/dist/purify.min.js"></script>
 <script src="./morning-check.js?v=6"></script>
+<script src="./rx-days.js?v=1"></script>
 
 <div class="app">
 
@@ -4224,12 +4225,32 @@
                   </select>
                 </div>
               </div>
+              <div class="form-row" id="extraWeekdaysRow">
+                <label>운동 요일 *</label>
+                <div class="aic-weekdays" role="group" aria-label="운동 요일">
+                  <label class="aic-wd-chip"><input type="checkbox" name="rx_wd" value="1"/><span>월</span></label><label class="aic-wd-chip"><input type="checkbox" name="rx_wd" value="2"/><span>화</span></label><label class="aic-wd-chip"><input type="checkbox" name="rx_wd" value="3"/><span>수</span></label><label class="aic-wd-chip"><input type="checkbox" name="rx_wd" value="4"/><span>목</span></label><label class="aic-wd-chip"><input type="checkbox" name="rx_wd" value="5"/><span>금</span></label><label class="aic-wd-chip"><input type="checkbox" name="rx_wd" value="6"/><span>토</span></label><label class="aic-wd-chip"><input type="checkbox" name="rx_wd" value="7"/><span>일</span></label>
+                  <button type="button" class="btn-ghost" id="extraEveryDay" style="padding:0 14px; height:38px;">매일</button>
+                </div>
+              </div>
               <div class="form-row">
-                <label>설명 (선택)</label>
+                <label>언제 하나요</label>
+                <select name="timing">
+                  <option value="">정하지 않음</option>
+                  <option value="before">팀 훈련 전</option>
+                  <option value="after">팀 훈련 후</option>
+                  <option value="separate">따로</option>
+                </select>
+              </div>
+              <div class="form-row">
+                <label>선수에게 보낼 메모 (선택)</label>
+                <textarea name="player_note" rows="2" placeholder="예: 통증이 있으면 멈추고 알려주세요"></textarea>
+              </div>
+              <div class="form-row">
+                <label>코치 메모 (선수 앱에 표시되지 않음)</label>
                 <textarea name="description" rows="2" placeholder="테스트 결과 요약 · 처방 근거 등"></textarea>
               </div>
               <div class="form-row">
-                <label>운동 항목</label>
+                <label>운동 항목 (운동별 메모도 선수에게 보입니다)</label>
                 <div class="items-table" id="extraItemsTable"></div>
                 <button type="button" class="items-add-btn" id="extraItemsAddBtn">+ 항목 추가</button>
               </div>
@@ -8042,12 +8063,15 @@
       const prescRes = await fetch(`${url}/rest/v1/rpc/get_team_workout_prescriptions`, {
         method: 'POST',
         headers: { 'apikey': key, 'Authorization': `Bearer ${jwt}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ p_team_id: ctx.teamId, p_from: anchor, p_to: isoAddDays(anchor, 6) }),
+        body: JSON.stringify({ p_team_id: rxTeamId(ctx), p_from: anchor, p_to: isoAddDays(anchor, 6) }),
       });
       const prescData = prescRes.ok ? await prescRes.json() : { items: [] };
       renderHomeWeek(data, anchor, todayIso, prescData.items || []);
     } catch (e) { console.warn('[home-week]', e); }
   }
+
+  // "개인 선수"를 고르면 처방은 personal 팀으로 조회한다. personal_all 로 부르면 거절된다
+  const rxTeamId = (ctx) => (ctx.teamId === 'personal_all' ? 'personal' : ctx.teamId);
 
   function renderHomeWeek(data, anchor, todayIso, wkpItems) {
     const el = document.getElementById('homeWeekGrid');
@@ -8088,7 +8112,7 @@
       const playerCount = (day.plans || []).filter((p) => p.player_id).length;
       if (playerCount > 0) chips.push(`<span class="hw-chip boost">개별 ${playerCount}</span>`);
       // 처방 적용된 선수 수
-      const wkpCount = wkpItems.filter((w) => iso >= w.from_date && (!w.to_date || iso <= w.to_date)).length;
+      const wkpCount = wkpItems.filter((w) => StriveRx.onDay(w, iso, todayIso)).length;
       if (wkpCount > 0) chips.push(`<span class="hw-chip boost">보강 ${wkpCount}</span>`);
 
       return `<div class="hw-day ${isToday ? 'today' : ''} ${sat ? 'saturday' : ''} ${sun ? 'sunday' : ''}" data-day-iso="${iso}" data-md="${nearestOffset ?? ''}">
@@ -8114,7 +8138,7 @@
     const cache = window.__HOME_WEEK_CACHE;
     if (!cache) return;
     const day = cache.byDate.get(iso) || { matches: [], plans: [] };
-    const wkpOnDay = (cache.wkpItems || []).filter((w) => iso >= w.from_date && (!w.to_date || iso <= w.to_date));
+    const wkpOnDay = (cache.wkpItems || []).filter((w) => StriveRx.onDay(w, iso, todayIsoKr()));
     const dowKr = ['일','월','화','수','목','금','토'];
     const dow = dowKr[isoDayOfWeek(iso)];
     const md = cell.dataset.md;
@@ -8177,7 +8201,7 @@
       const items = wkpOnDay.map((w) => {
         return `<div class="hwt-item boost">
           <div class="t">보강 처방 · ${escapeHtml(w.player_name)}</div>
-          <div class="m">${escapeHtml(w.title)}</div>
+          <div class="m">${escapeHtml([StriveRx.timingText(w), w.title].filter(Boolean).join(' · '))}</div>
         </div>`;
       }).join('');
       sections.push(`<div class="hwt-sec"><div class="hwt-sec-title">보강 처방</div>${items}</div>`);
@@ -12669,8 +12693,9 @@
 
   function renderExtraCard(wkp) {
     const statusKr = { active: '진행중', completed: '완료', cancelled: '취소' }[wkp.status] || wkp.status;
-    const period = `${wkp.from_date}${wkp.to_date ? ` ~ ${wkp.to_date}` : ' ~'}`;
-    const desc = wkp.description ? `<div class="extra-card-desc">${escapeHtml(wkp.description)}</div>` : '';
+    const period = escapeHtml([StriveRx.periodText(wkp), StriveRx.timingText(wkp)].filter(Boolean).join(' · '));
+    const memo = (label, v) => (v ? `<div class="extra-card-desc"><b>${label}</b> ${escapeHtml(v)}</div>` : '');
+    const desc = memo('선수에게', wkp.player_note) + memo('코치 메모', wkp.description);
     const sidesLabel = { both: '양쪽', left: '왼쪽', right: '오른쪽' };
     const itemsHtml = (wkp.items || []).map((it) => {
       const sets = it.sets ? `${it.sets}세트` : '—';
@@ -12734,9 +12759,12 @@
       title.textContent = '처방 편집';
       form.title.value = wkp.title;
       form.description.value = wkp.description || '';
+      form.player_note.value = wkp.player_note || '';
+      form.timing.value = wkp.timing || '';
       form.from_date.value = wkp.from_date;
       form.to_date.value = wkp.to_date || '';
       form.status.value = wkp.status;
+      setExtraWeekdays(wkp.weekdays);
       renderExtraItemsForm(wkp.items || []);
       delBtn.hidden = false;
     } else {
@@ -12744,11 +12772,26 @@
       const today = todayIsoKr();
       form.from_date.value = today;
       form.status.value = 'active';
+      setExtraWeekdays(null);
       renderExtraItemsForm([{ name: '', sets: 3, reps: 10, duration_s: null, sides: 'both', notes: '' }]);
       delBtn.hidden = true;
     }
+    paintExtraWeekdays();
     modal.hidden = false;
   }
+
+  // 요일: 비어 있으면 매일이라는 뜻이라 일곱 개를 모두 켠다
+  const extraWdBoxes = () => [...document.querySelectorAll('#extraForm input[name="rx_wd"]')];
+  function setExtraWeekdays(days) {
+    extraWdBoxes().forEach((b) => { b.checked = !days?.length || days.includes(Number(b.value)); });
+  }
+  // 하루짜리 처방은 요일을 고를 필요가 없어 숨긴다
+  function paintExtraWeekdays() {
+    const f = document.getElementById('extraForm');
+    document.getElementById('extraWeekdaysRow').style.display = f.to_date.value && f.to_date.value === f.from_date.value ? 'none' : '';
+  }
+  document.getElementById('extraForm').addEventListener('change', (e) => { if (/^(from|to)_date$/.test(e.target.name)) paintExtraWeekdays(); });
+  document.getElementById('extraEveryDay').addEventListener('click', () => setExtraWeekdays(null));
 
   function closeExtraModal() {
     document.getElementById('extraModal').hidden = true;
@@ -12794,7 +12837,7 @@
         <option value="weight" ${it.load_type==='weight'?'selected':''}>웨이트</option>
       </select>
       <input type="text" name="intensity" placeholder="강도 (예: 10RM, 40kg, RPE 7)" value="${escapeHtml(it.intensity || '')}" />
-      <input type="text" name="notes" placeholder="메모" value="${escapeHtml(it.notes || '')}" />
+      <input type="text" name="notes" placeholder="메모 (선수에게 보임)" value="${escapeHtml(it.notes || '')}" />
       <button type="button" class="item-row-remove" data-idx="${idx}" title="삭제">✕</button>
     </div>`;
   }
@@ -13020,16 +13063,16 @@
             form.description.value = data.description || '';
             const today = todayIsoKr();
             form.from_date.value = today;
-            form.to_date.value = isoAddDays(today, 14);
+            form.to_date.value = today; // "하루 (단일 세션)"
+            paintExtraWeekdays();
             renderExtraItemsForm(data.items || []);
             const box = document.getElementById('extraAiReasoning');
             const body = document.getElementById('extraAiReasoningBody');
             if (data.reasoning) { box.hidden = false; body.textContent = data.reasoning; }
             return;
           } else {
-            // 여러 명 — 각 선수에게 바로 저장 (today ~ +14일)
+            // 여러 명 — 각 선수에게 바로 저장 (오늘 하루)
             const today = todayIsoKr();
-            const two = isoAddDays(today, 14);
             try {
               const r = await fetch(`${url}/rest/v1/rpc/create_workout_prescription`, {
                 method: 'POST',
@@ -13037,7 +13080,7 @@
                 body: JSON.stringify({
                   p_player: player, p_title: data.title || '처방',
                   p_description: data.description || null,
-                  p_from_date: today, p_to_date: two,
+                  p_from_date: today, p_to_date: today,
                   p_items: data.items || [],
                 }),
               });
@@ -13209,11 +13252,21 @@
     if (!player || !url || !key || !jwt) { alert('로그인·선수 선택 필요'); return; }
     const form = e.target;
     const items = collectItemsFromForm();
+    const from = form.from_date.value, to = form.to_date.value || null;
+    const picked = extraWdBoxes().filter((b) => b.checked).map((b) => Number(b.value));
+    const weekdays = to === from || picked.length === 7 ? null : picked;
+    if (to && to < from) { alert('종료일이 시작일보다 빠릅니다.'); return; }
+    if (weekdays && !weekdays.length) { alert('운동 요일을 하나 이상 선택하세요.'); return; }
+    if (!StriveRx.hasAnyDay(from, to, weekdays)) { alert('기간 안에 고른 요일이 없습니다. 날짜나 요일을 바꿔 주세요.'); return; }
+    // 수정할 때 비운 칸은 지워진다. 빈 값도 모두 보낸다
     const payload = {
       p_title: form.title.value.trim(),
       p_description: form.description.value.trim() || null,
-      p_from_date: form.from_date.value || null,
-      p_to_date: form.to_date.value || null,
+      p_player_note: form.player_note.value.trim() || null,
+      p_timing: form.timing.value || null,
+      p_weekdays: weekdays,
+      p_from_date: from || null,
+      p_to_date: to,
       p_items: items,
     };
     try {
@@ -13398,9 +13451,9 @@
         method: 'POST',
         headers: { 'apikey': key, 'Authorization': `Bearer ${jwt}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          p_team_id: ctx.teamId,
-          p_from: SCHED_STATE.data.from_date,
-          p_to: SCHED_STATE.data.to_date,
+          p_team_id: rxTeamId(ctx),
+          p_from: isoAddDays(SCHED_STATE.data.from_date, -6), // 달이 바뀌는 주에도 양쪽 달 처방이 보이게
+          p_to: isoAddDays(SCHED_STATE.data.to_date, 6),
         }),
       });
       if (!res.ok) return;
@@ -13664,14 +13717,13 @@
           ${p.title ? `<div class="wk-item-sub">${escapeHtml(p.title)}</div>` : ''}
         </div>`);
       }
-      // EXTRA WORKOUT 처방 — 기간 내 날짜마다 표시
+      // EXTRA WORKOUT 처방 — 기간 안의 고른 요일에만 표시 (rx-days.js)
       for (const w of (SCHED_STATE.wkpItems || [])) {
-        if (iso < w.from_date) continue;
-        if (w.to_date && iso > w.to_date) continue;
+        if (!StriveRx.onDay(w, iso, todayIsoKr())) continue;
         const ownerHtml = `<span class="wk-item-owner personal">${escapeHtml(w.player_name)}</span>`;
         items.push(`<div class="wk-item boost wk-item-wkp">
           <div class="wk-item-head">보강 처방 ${ownerHtml}</div>
-          <div class="wk-item-sub">${escapeHtml(w.title)}</div>
+          <div class="wk-item-sub">${escapeHtml([StriveRx.timingText(w), w.title].filter(Boolean).join(' · '))}</div>
         </div>`);
       }
       const bodyInner = items.length

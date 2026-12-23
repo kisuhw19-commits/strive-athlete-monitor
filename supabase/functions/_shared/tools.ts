@@ -144,7 +144,8 @@ export const SEMANTIC_TOOLS: ToolSchema[] = [
       "자연어 예시: '김솔로 다음 일정 뭐야?', 'A-Minjun 이번 주 뭐 하나?'. " +
       "반환: next_match {date, opponent, home_away, venue, kickoff, days_away}, " +
       "team_sessions [{date, session_type, title}], individual_sessions [{date, title}], " +
-      "active_prescriptions [{title, from_date, to_date}]. " +
+      "active_prescriptions [{title, from_date, to_date, weekdays, timing}]. " +
+      "weekdays 는 1=월 ~ 7=일이며 그 요일에만 하는 처방, null 이면 기간 안의 매일. timing 은 팀 훈련 before(전)/after(후)/separate(따로). " +
       "**팀 전체 일정** (특정 선수 지정 없음) 질문일 때는 get_team_upcoming_schedule 을 쓰세요.",
     input_schema: {
       type: "object",

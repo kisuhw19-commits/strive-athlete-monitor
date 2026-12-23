@@ -9,7 +9,7 @@
 --   next_match: { date, opponent, home_away, venue, kickoff, competition, days_away } | null,
 --   team_sessions:        [ {date, session_type, title, duration_min, planned_rpe, days_away}, ... ],
 --   individual_sessions:  [ {date, session_type, title, days_away}, ... ],
---   active_prescriptions: [ {id, title, from_date, to_date, days_until_start, days_until_end}, ... ]
+--   active_prescriptions: [ {id, title, from_date, to_date, weekdays, timing, days_until_start, days_until_end}, ... ]
 -- }
 
 create or replace function public.get_upcoming_schedule(
@@ -80,6 +80,8 @@ begin
            w.title,
            to_char(w.from_date, 'YYYY-MM-DD') as from_date,
            case when w.to_date is null then null else to_char(w.to_date, 'YYYY-MM-DD') end as to_date,
+           w.weekdays,  -- 1=월 ~ 7=일. null = 기간 안의 매일
+           w.timing,    -- 팀 훈련 before / after / separate
            greatest((w.from_date - v_today)::int, 0) as days_until_start,
            case when w.to_date is null then null else (w.to_date - v_today)::int end as days_until_end
       from public.workout_prescriptions w

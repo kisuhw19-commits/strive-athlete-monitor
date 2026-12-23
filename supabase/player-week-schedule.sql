@@ -3,6 +3,9 @@
 -- 각 날짜 type 분류: match > training > rest.
 -- 적용: Supabase SQL Editor → 전체 실행 (idempotent).
 
+-- 보강 처방(workout_prescriptions)은 training_plan 에 복사하지 않고 여기서 읽어 더한다.
+--   복사하면 처방을 고칠 때 어긋나고, RPE 를 안 넣은 날이 ACWR 결측으로 잡힌다(명세 D-08).
+--   먼저 workout-prescriptions.sql 이 적용돼 있어야 한다.
 -- 이 파일이 get_my_week_schedule 의 기준 정의다 (선수 앱 일정 탭이 사용).
 alter table public.training_plan add column if not exists session_time time;
 
@@ -92,10 +95,50 @@ begin
        and plan_date between v_start and v_end
        and (player_id is null or player_id = v_player_id)
   ),
+  -- 보강 처방. 지금 앱이 아는 항목만 쓴다. 코치 메모(description)는 넣지 않는다
+  prescriptions as (
+    select days.d, w.timing, w.created_at,
+           jsonb_build_object(
+             'kind',          'training',
+             'session_type',  'boost',
+             'title',         case w.timing when 'before'   then '팀 훈련 전 · '
+                                            when 'after'    then '팀 훈련 후 · '
+                                            when 'separate' then '따로 · '
+                                            else '' end || w.title,
+             'time',          null,
+             'duration_min',  null,
+             'planned_rpe',   null,
+             'description',   nullif(concat_ws(E'\n', w.player_note, x.lines), ''),
+             'is_individual', true,
+             'timezone',      null
+           ) as item
+      from public.workout_prescriptions w
+      join days on days.d >= w.from_date
+               and (w.to_date is null or days.d <= w.to_date)
+               and (w.weekdays is null or extract(isodow from days.d)::smallint = any (w.weekdays))
+               and (w.status = 'active' or (w.status = 'completed' and days.d <= v_today))
+      left join lateral (
+        select string_agg(
+                 concat_ws(' · ',
+                   concat_ws(' ', i->>'name', nullif(concat_ws(' × ',
+                     nullif(i->>'sets', '') || '세트',
+                     coalesce(nullif(i->>'reps', '') || '회', nullif(i->>'duration_s', '') || '초')), '')),
+                   case i->>'sides' when 'left' then '왼쪽' when 'right' then '오른쪽' else '양쪽' end,
+                   case i->>'load_type' when 'bodyweight' then '맨몸' end,
+                   nullif(btrim(i->>'intensity'), ''))
+                 || coalesce(E'\n   ' || nullif(btrim(i->>'notes'), ''), ''),
+                 E'\n' order by n) as lines
+          from jsonb_array_elements(case when jsonb_typeof(w.items) = 'array' then w.items else '[]'::jsonb end)
+               with ordinality as t(i, n)
+      ) x on true
+     where w.player_id = v_player_id
+  ),
   combined as (
-    select d, item from matches
+    select d, item, false as rx, 1 as ord, null::timestamptz as at from matches
     union all
-    select d, item from trainings
+    select d, item, false, 1, null from trainings
+    union all
+    select d, item, true, case when timing = 'before' then 0 else 2 end, created_at from prescriptions
   ),
   per_day as (
     select days.d as date,
@@ -103,14 +146,15 @@ begin
              when 0 then 'sun' when 1 then 'mon' when 2 then 'tue'
              when 3 then 'wed' when 4 then 'thu' when 5 then 'fri'
              when 6 then 'sat' end as dow,
-           coalesce(jsonb_agg(c.item order by c.item->>'time' nulls last)
+           coalesce(jsonb_agg(c.item order by c.ord, c.item->>'time' nulls last, c.at)
                     filter (where c.item is not null), '[]'::jsonb) as sessions,
            -- type 결정: match 있으면 match, training 있으면 training, 없으면 rest
+           -- 처방은 일정으로 정한 종류를 바꾸지 않는다. 휴식일에만 training 으로 바꿔 선수가 열어 보게 한다
            case
-             when bool_or(c.item->>'kind' = 'match')    then 'match'
-             when bool_or(c.item->>'kind' = 'training') then 'training'
-             when bool_or(c.item->>'kind' = 'recovery') then 'recovery'
-             when bool_or(c.item->>'kind' = 'rest')     then 'rest'
+             when bool_or(c.item->>'kind' = 'match'    and not c.rx) then 'match'
+             when bool_or(c.item->>'kind' = 'training' and not c.rx) then 'training'
+             when bool_or(c.item->>'kind' = 'recovery' and not c.rx) then 'recovery'
+             when bool_or(c.rx)                                      then 'training'
              else 'rest'
            end as day_type
       from days

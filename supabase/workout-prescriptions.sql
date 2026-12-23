@@ -21,6 +21,18 @@ create table if not exists public.workout_prescriptions (
   updated_at      timestamptz not null default now()
 );
 
+-- 요일·선수 메모·시점 (2026-12-24). 모두 비워 둘 수 있다
+alter table public.workout_prescriptions
+  add column if not exists weekdays    smallint[],  -- 1=월 ~ 7=일. null = 기간 안의 매일
+  add column if not exists player_note text,        -- 선수에게 보일 메모. description 은 코치 메모라 앱에 내보내지 않는다
+  add column if not exists timing      text;        -- 팀 훈련 before / after / separate. null = 정하지 않음
+alter table public.workout_prescriptions drop constraint if exists wkp_weekdays_check;
+alter table public.workout_prescriptions add constraint wkp_weekdays_check
+  check (weekdays is null or (cardinality(weekdays) between 1 and 7 and weekdays <@ array[1,2,3,4,5,6,7]::smallint[]));
+alter table public.workout_prescriptions drop constraint if exists wkp_timing_check;
+alter table public.workout_prescriptions add constraint wkp_timing_check
+  check (timing is null or timing in ('before', 'after', 'separate'));
+
 create index if not exists idx_wkp_player on public.workout_prescriptions(player_id, status, from_date desc);
 
 -- updated_at 트리거
@@ -100,6 +112,9 @@ begin
         'from_date',   to_char(w.from_date, 'YYYY-MM-DD'),
         'to_date',     case when w.to_date is null then null else to_char(w.to_date, 'YYYY-MM-DD') end,
         'status',      w.status,
+        'weekdays',    w.weekdays,
+        'player_note', w.player_note,
+        'timing',      w.timing,
         'items',       w.items,
         -- auth.users 접근 제거 (403 원인) — prescribed_by 는 UUID 로 노출
         'prescribed_by', w.prescribed_by::text,
@@ -121,13 +136,18 @@ $$;
 -- =========================================================================
 -- 4. RPC — create_workout_prescription
 -- =========================================================================
+-- 인자가 늘어 옛 함수를 먼저 지운다. 같은 이름이 둘 남으면 화면에서 호출이 실패한다
+drop function if exists public.create_workout_prescription(text, text, date, date, jsonb, text);
 create or replace function public.create_workout_prescription(
   p_player     text,
   p_title      text,
   p_from_date  date,
   p_to_date    date,
   p_items      jsonb,
-  p_description text default null
+  p_description text default null,
+  p_weekdays    smallint[] default null,
+  p_player_note text default null,
+  p_timing      text default null
 )
 returns jsonb
 language plpgsql
@@ -146,9 +166,10 @@ begin
   end if;
 
   insert into public.workout_prescriptions
-    (player_id, title, description, from_date, to_date, items, prescribed_by)
+    (player_id, title, description, from_date, to_date, items, prescribed_by, weekdays, player_note, timing)
   values
-    (p_player, p_title, p_description, p_from_date, p_to_date, coalesce(p_items, '[]'::jsonb), auth.uid())
+    (p_player, p_title, p_description, p_from_date, p_to_date, coalesce(p_items, '[]'::jsonb), auth.uid(),
+     p_weekdays, nullif(btrim(p_player_note), ''), p_timing)
   returning id into v_id;
 
   return jsonb_build_object('ok', true, 'id', v_id);
@@ -158,6 +179,9 @@ $$;
 -- =========================================================================
 -- 5. RPC — update_workout_prescription
 -- =========================================================================
+-- 제목·시작일·상태·운동은 비우면 그대로 둔다.
+-- 종료일·코치 메모·선수 메모·요일·시점은 받은 값으로 바꾼다. 비워 보내면 지워지므로 화면은 항상 전부 보낸다.
+drop function if exists public.update_workout_prescription(uuid, text, text, date, date, text, jsonb);
 create or replace function public.update_workout_prescription(
   p_id          uuid,
   p_title       text default null,
@@ -165,7 +189,10 @@ create or replace function public.update_workout_prescription(
   p_from_date   date default null,
   p_to_date     date default null,
   p_status      text default null,
-  p_items       jsonb default null
+  p_items       jsonb default null,
+  p_weekdays    smallint[] default null,
+  p_player_note text default null,
+  p_timing      text default null
 )
 returns jsonb
 language plpgsql
@@ -174,9 +201,12 @@ as $$
 begin
   update public.workout_prescriptions set
     title       = coalesce(p_title, title),
-    description = case when p_description is null then description else p_description end,
+    description = nullif(btrim(p_description), ''),
     from_date   = coalesce(p_from_date, from_date),
-    to_date     = case when p_to_date is null then to_date else p_to_date end,
+    to_date     = p_to_date,
+    weekdays    = p_weekdays,
+    player_note = nullif(btrim(p_player_note), ''),
+    timing      = p_timing,
     status      = coalesce(p_status, status),
     items       = case when p_items is null then items else p_items end
   where id = p_id;
@@ -211,7 +241,8 @@ $$;
 -- =========================================================================
 -- 7. get_team_workout_prescriptions — 팀 전원 처방 (날짜 범위 overlap)
 -- =========================================================================
--- 주간/월간 스케줄 뷰 등에서 사용. active 처방 중 from_date..to_date 가 입력 범위와 겹치는 것.
+-- 주간/월간 스케줄 뷰 등에서 사용. 취소하지 않은 처방 중 from_date..to_date 가 입력 범위와 겹치는 것.
+-- 요일과 "완료한 처방은 오늘까지만" 은 화면(rx-days.js)이 거른다. 선수 앱(get_my_week_schedule)과 같은 조건이다.
 
 create or replace function public.get_team_workout_prescriptions(
   p_team_id  text,
@@ -242,14 +273,16 @@ begin
         'title',       w.title,
         'from_date',   to_char(w.from_date, 'YYYY-MM-DD'),
         'to_date',     case when w.to_date is null then null else to_char(w.to_date, 'YYYY-MM-DD') end,
-        'status',      w.status
+        'status',      w.status,
+        'weekdays',    w.weekdays,
+        'timing',      w.timing
       )
     ), '[]'::jsonb)
   ) into v_result
   from public.workout_prescriptions w
   join public.players pl on pl.id = w.player_id
   where pl.team_id = p_team_id
-    and w.status = 'active'
+    and w.status <> 'cancelled'
     and w.from_date <= p_to
     and (w.to_date is null or w.to_date >= p_from);
 
@@ -261,11 +294,13 @@ revoke all on function public.get_team_workout_prescriptions(text, date, date) f
 grant execute on function public.get_team_workout_prescriptions(text, date, date) to authenticated, service_role;
 
 revoke all on function public.get_workout_prescriptions(text, text)                                      from public, anon;
-revoke all on function public.create_workout_prescription(text, text, date, date, jsonb, text)            from public, anon;
-revoke all on function public.update_workout_prescription(uuid, text, text, date, date, text, jsonb)      from public, anon;
+revoke all on function public.create_workout_prescription(text, text, date, date, jsonb, text, smallint[], text, text) from public, anon;
+revoke all on function public.update_workout_prescription(uuid, text, text, date, date, text, jsonb, smallint[], text, text) from public, anon;
 revoke all on function public.delete_workout_prescription(uuid)                                           from public, anon;
 
 grant execute on function public.get_workout_prescriptions(text, text)                                   to authenticated, service_role;
-grant execute on function public.create_workout_prescription(text, text, date, date, jsonb, text)        to authenticated, service_role;
-grant execute on function public.update_workout_prescription(uuid, text, text, date, date, text, jsonb)  to authenticated, service_role;
+grant execute on function public.create_workout_prescription(text, text, date, date, jsonb, text, smallint[], text, text) to authenticated, service_role;
+grant execute on function public.update_workout_prescription(uuid, text, text, date, date, text, jsonb, smallint[], text, text) to authenticated, service_role;
 grant execute on function public.delete_workout_prescription(uuid)                                       to authenticated, service_role;
+
+notify pgrst, 'reload schema';

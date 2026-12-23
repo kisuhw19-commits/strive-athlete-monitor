@@ -136,6 +136,7 @@
   }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.46.1/dist/umd/supabase.min.js"></script>
+<script src="./rx-days.js?v=1"></script>
 </head>
 <body>
 
@@ -638,7 +639,7 @@ async function loadSchedule() {
         .gte('match_date', today).order('match_date').order('kickoff_time').limit(1),
       sb.from('training_plan').select('*').eq('team_id', SCHED.team).or(mine('player_id'))
         .gte('plan_date', from).lte('plan_date', to).order('plan_date'),
-      sb.from('workout_prescriptions').select('id,title,from_date,to_date,status').eq('player_id', playerId)
+      sb.from('workout_prescriptions').select('id,title,from_date,to_date,status,weekdays,timing').eq('player_id', playerId)
         .neq('status', 'cancelled').lte('from_date', to).or(`to_date.is.null,to_date.gte.${from}`),
     ]);
     if (seq !== SCHED.seq) return; // 그 사이 다른 주로 이동함
@@ -671,8 +672,9 @@ function renderSchedule({ from, to, today, matches, next, plans, workouts, worko
       items.push({ time, html: `<div class="sc-item ${cls}"><b>${esc([time, label].filter(Boolean).join(' '))}${p.player_id && p.session_type !== 'boost' ? ' · 개별' : ''}</b>${lines(koreaTime(d, time, eventTz(p)), p.title !== label && p.title, [p.duration_min && `${p.duration_min}분`, p.planned_rpe != null && `계획 RPE ${p.planned_rpe}`].filter(Boolean).join(' · '), text)}</div>` });
     }
     items.sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
-    for (const w of workouts.filter((x) => x.from_date <= d && (!x.to_date || x.to_date >= d))) {
-      items.push({ html: `<div class="sc-item own"><b>보강 처방</b>${lines(w.title)}</div>` });
+    for (const w of workouts.filter((x) => StriveRx.onDay(x, d, today))) {
+      const item = { html: `<div class="sc-item own"><b>보강 처방</b>${lines([StriveRx.timingText(w), w.title].filter(Boolean).join(' · '))}</div>` };
+      if (w.timing === 'before') items.unshift(item); else items.push(item);
     }
     count += items.length;
     const rpe = COND.rows.find((x) => x.date === d)?.rpe;
