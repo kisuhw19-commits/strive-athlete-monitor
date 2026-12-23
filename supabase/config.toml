@@ -22,3 +22,7 @@ verify_jwt = false
 
 [functions.morning-sync-push]
 verify_jwt = false
+
+# 바뀐 선수의 분석 다시 계산 — DB 예약이 x-cron-secret 으로 호출 (_shared/cron-auth.ts)
+[functions.run-daily-analysis]
+verify_jwt = false
