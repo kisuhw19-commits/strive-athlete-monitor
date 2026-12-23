@@ -508,7 +508,8 @@
     .ss-player-line .ps-alert { color: #B45309; }
     /* 모닝 웰니스: 점수·체중·주의가 함께 나와 한 줄에 안 들어가므로 이름 아래 줄에 둔다 */
     .ss-players-list.well { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
-    .ss-player-line.well { min-width: 0; }
+    #wsPlayersGrid > .ss-collapse { grid-column: 1 / -1; min-width: 0; }
+    .ss-player-line.well { min-width: 0; grid-template-columns: minmax(0, 1fr) auto auto; }
     .ss-player-line.well.has-input, .ss-player-line.well.has-injury { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; }
     .ss-player-line.well.has-input .ps, .ss-player-line.well.has-injury .ps { grid-column: 1 / -1; justify-content: flex-start; flex-wrap: wrap; white-space: normal; text-align: left; gap: 2px 8px; }
     .ss-player-card {
