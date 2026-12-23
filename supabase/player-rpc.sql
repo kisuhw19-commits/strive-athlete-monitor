@@ -123,11 +123,13 @@ begin
            || p_payload
            || jsonb_build_object('rpe_sessions', v_rpe_sessions);
 
-  -- 부상 신고는 그날 다른 입력으로 꺼지지 않는다. 선수가 통증 "없음" 을 직접 보낸 경우(pain_areas = [])만 해제.
-  v_injury := case
-    when p_payload->'pain_areas' = '[]'::jsonb then false
-    else coalesce(p_injury_reported, false) or coalesce(v_old_injury, false)
-  end;
+  -- 부상 신고는 선수의 다른 입력으로 꺼지지 않는다. 해제는 코치의 복귀 확인으로만 (injury-status.sql).
+  v_injury := coalesce(p_injury_reported, false) or coalesce(v_old_injury, false);
+  if coalesce(p_injury_reported, false) then
+    v_merged := v_merged || jsonb_build_object(
+      'injury_reported_at', now(),
+      'injury_areas', coalesce(nullif(p_payload->'pain_areas', '[]'::jsonb), v_existing->'injury_areas', '[]'::jsonb));
+  end if;
 
   insert into public.daily_inputs (
     player_id, date, payload,

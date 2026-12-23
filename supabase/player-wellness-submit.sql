@@ -121,7 +121,8 @@ begin
     v_merged := jsonb_set(v_merged, '{wellness_self_report,pain}', to_jsonb(p_pain));
   end if;
   if p_pain then
-    v_merged := v_merged || jsonb_build_object('pain_areas', to_jsonb(v_areas), 'pain_detail', v_detail);
+    v_merged := v_merged || jsonb_build_object('pain_areas', to_jsonb(v_areas), 'pain_detail', v_detail,
+                'injury_reported_at', now(), 'injury_areas', to_jsonb(v_areas));  -- 부상 유지 기준 (injury-status.sql)
   elsif p_pain = false and not coalesce(v_old_injury, false) then
     v_merged := (v_merged - 'pain_detail') || jsonb_build_object('pain_areas', '[]'::jsonb);
   end if;

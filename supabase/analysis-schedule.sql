@@ -4,7 +4,7 @@
 -- 웰니스·WHOOP·워치·GPS 가 들어오면 5분 안팎으로 분석과 처방이 새로 계산된다.
 -- 실행 시각은 매시 2·7·12…분 — WHOOP 수집(…55·00분) 바로 뒤에 돌도록 2분 늦춘다.
 --
--- 전제: morning-schedule.sql (strive_cron_secret, verify_cron_secret) 적용, run-daily-analysis 배포
+-- 전제: morning-schedule.sql (strive_cron_secret, verify_cron_secret), injury-status.sql 적용, run-daily-analysis 배포
 
 create table if not exists public.analysis_state (
   player_id   text primary key references public.players(id) on delete cascade,
@@ -56,7 +56,9 @@ begin
              -- 앱을 열 때마다 바뀌는 전송 시각은 빼고 비교한다
              md5(v_day::text || string_agg(
                concat_ws('|', i.date, (i.payload #- '{apple_health,recorded_at}' #- '{samsung_health,recorded_at}')::text,
-                         i.injury_reported, i.nordic_imbalance_pct, i.is_test_day), '~' order by i.date)) as hash
+                         i.injury_reported, i.nordic_imbalance_pct, i.is_test_day), '~' order by i.date)
+               -- 복귀 확인을 누르면 입력이 그대로여도 다시 분석한다
+               || coalesce((select max(c.cleared_at)::text from public.injury_clearances c where c.player_id = i.player_id), '')) as hash
         from public.daily_inputs i
         join public.players p on p.id = i.player_id and not coalesce(p.pending_approval, false)
        where i.date between v_day - 1 and v_day
