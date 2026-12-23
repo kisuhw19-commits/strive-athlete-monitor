@@ -90,54 +90,15 @@
       font-family: ui-monospace, monospace;
     }
 
-    /* Player selector */
-    .selector {
-      padding: 14px 18px;
-      border-bottom: 1px solid var(--slate-100);
-    }
-    .selector label {
-      font-size: 11px; color: var(--slate-500); font-weight: 700;
-      letter-spacing: 0.08em; text-transform: uppercase;
-      display: block; margin-bottom: 6px;
-    }
-    .selector select {
-      width: 100%;
-      font-size: 16px; font-weight: 600;
-      padding: 10px 12px;
-      border: 1px solid var(--slate-300);
-      border-radius: 10px;
-      background: white;
-      color: var(--slate-900);
-      -webkit-appearance: none;
-      appearance: none;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%2364748B' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
-      background-repeat: no-repeat;
-      background-position: right 14px center;
-      background-size: 10px;
-      padding-right: 32px;
-    }
-    .selector .meta {
-      display: flex; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--slate-500);
-      align-items: center;
-    }
-    .tier-pill {
-      display: inline-block; padding: 2px 8px; border-radius: 4px;
-      font-size: 10px; font-weight: 800; color: white; letter-spacing: 0.04em;
-    }
-    .tier-T1 { background: var(--blue-500); }
-    .tier-T2 { background: var(--emerald); }
-    .tier-T3 { background: var(--amber); }
-    .tier-T4 { background: var(--slate-500); }
-    .wearable-pill {
-      display: inline-block; padding: 2px 8px; border-radius: 4px;
-      font-size: 11px; font-weight: 600;
-      background: var(--slate-100); color: var(--slate-700);
-    }
+    /* 입력 종류 */
+    .mode { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 14px 18px 0; padding: 4px; background: var(--slate-100); border-radius: 12px; }
+    .mode button { padding: 11px 6px; border: 0; border-radius: 9px; background: none; font: 700 14px/1.2 inherit; font-family: inherit; color: var(--slate-500); cursor: pointer; }
+    .mode button[aria-pressed="true"] { background: white; color: var(--slate-900); box-shadow: 0 1px 3px rgba(15,23,42,0.16); }
 
     /* Form sections */
     .form {
       flex: 1;
-      padding: 10px 18px 100px;
+      padding: 0 18px 24px;
     }
     .section {
       margin-top: 18px;
@@ -156,13 +117,13 @@
     /* RPE */
     .rpe-grid {
       display: grid;
-      grid-template-columns: repeat(10, 1fr);
-      gap: 4px;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
     }
     .rpe-cell {
-      aspect-ratio: 1 / 1;
+      height: 44px; padding: 0; font-family: inherit;
       display: flex; align-items: center; justify-content: center;
-      font-size: 14px; font-weight: 800;
+      font-size: 16px; font-weight: 800;
       border-radius: 8px;
       cursor: pointer;
       user-select: none;
@@ -177,7 +138,7 @@
     .rpe-cell[data-v="9"], .rpe-cell[data-v="10"] { background: #DC2626; color: white; }
     .rpe-cell.selected {
       border: 2px solid var(--slate-900);
-      transform: scale(1.1);
+      transform: scale(1.05);
       box-shadow: 0 4px 8px rgba(0,0,0,0.18);
     }
     .rpe-labels {
@@ -191,7 +152,7 @@
       display: flex; flex-wrap: wrap; gap: 6px;
     }
     .chip {
-      padding: 10px 14px;
+      padding: 10px 14px; border: 0; font-family: inherit;
       font-size: 14px; font-weight: 600;
       background: var(--slate-100);
       color: var(--slate-700);
@@ -224,46 +185,16 @@
       font-size: 13px; color: var(--slate-500); font-weight: 600;
     }
 
-    /* Wellness 4문항 (T3) */
-    .wellness-item { margin-bottom: 14px; }
-    .wellness-item:last-child { margin-bottom: 0; }
-    .wellness-item .q {
-      font-size: 13px; color: var(--slate-800); font-weight: 600;
-      margin-bottom: 6px;
+    /* 수면 · 더 입력하기 */
+    .sleep-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .sleep-pick select, .more input, .more textarea {
+      width: 100%; padding: 11px 12px; font: 600 16px/1.4 inherit; font-family: inherit;
+      border: 1px solid var(--slate-300); border-radius: 10px; background: white; color: var(--slate-900);
     }
-    .likert-row {
-      display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px;
-    }
-    .likert-cell {
-      padding: 10px 0;
-      text-align: center;
-      font-size: 13px; font-weight: 700;
-      border-radius: 8px;
-      background: var(--slate-100);
-      color: var(--slate-700);
-      cursor: pointer;
-      user-select: none;
-    }
-    .likert-cell.selected {
-      background: var(--violet);
-      color: white;
-    }
-    .likert-hint {
-      display: flex; justify-content: space-between;
-      font-size: 10px; color: var(--slate-400);
-      margin-top: 4px;
-    }
-
-    /* Sleep hours */
-    .sleep-row input[type="number"] {
-      width: 100%;
-      font-size: 20px; font-weight: 800;
-      padding: 10px 12px;
-      border: 1px solid var(--slate-300);
-      border-radius: 10px;
-      font-family: ui-monospace, monospace;
-      text-align: center;
-    }
+    .sleep-device { padding: 11px 12px; border-radius: 10px; background: var(--slate-100); font-weight: 700; }
+    .more { border: 1px solid var(--slate-200); border-radius: 12px; padding: 12px 14px; }
+    .more summary { font-size: 14px; font-weight: 700; color: var(--slate-700); cursor: pointer; }
+    .more label { display: block; margin: 12px 0 4px; font-size: 13px; font-weight: 600; color: var(--slate-700); }
 
     /* Pain areas */
     .pain-row.pain-yn { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .pain-yn .chip { text-align: center; padding-top: 12px; padding-bottom: 12px; font-weight: 700; }
@@ -285,9 +216,9 @@
       gap: 12px;
     }
     .timer {
-      font-size: 11px; color: var(--slate-500);
-      font-family: ui-monospace, monospace;
+      flex: 1; font-size: 12.5px; line-height: 1.4; color: var(--slate-500);
     }
+    .timer:empty { display: none; }
     .submit-btn {
       flex: 1;
       padding: 14px 20px;
@@ -333,7 +264,7 @@
 
     /* Weekly summary */
     .weekly {
-      padding: 14px 18px;
+      padding: 14px 18px 100px;
       border-top: 1px solid var(--slate-100);
       background: white;
     }
@@ -449,7 +380,7 @@
   <header class="topbar">
     <div class="logo">S</div>
     <div class="title">
-      오늘 컨디션
+      <span id="playerName">오늘 컨디션</span>
       <span class="offline-indicator" id="offlineIndicator">오프라인</span>
     </div>
     <div class="date" id="todayDate">—</div>
@@ -466,11 +397,10 @@
     <button type="button" id="pendingLogout" style="background: none; color: #78350F; border: 1px solid #F59E0B; padding: 8px 14px; border-radius: 6px; font-size: 13px; margin-left: 6px; cursor: pointer;">로그아웃</button>
   </section>
 
-  <section class="selector">
-    <label>선수 선택</label>
-    <select id="playerSelect"></select>
-    <div class="meta" id="playerMeta">—</div>
-  </section>
+  <div class="mode" id="mode" role="group" aria-label="입력 종류">
+    <button type="button" data-v="wellness">🌅 아침 컨디션</button>
+    <button type="button" data-v="session">🏃 훈련 후</button>
+  </div>
 
   <section class="form" id="form">
     <!-- 동적 렌더 -->
@@ -487,7 +417,7 @@
   </section>
 
   <div class="submit-bar">
-    <div class="timer" id="timer">—</div>
+    <div class="timer" id="hint" aria-live="polite"></div>
     <button class="submit-btn" id="submitBtn">제출</button>
   </div>
 
@@ -495,71 +425,10 @@
 
 <div class="toast" id="toast">저장됨 · 코치에게 전송됨</div>
 
-<script id="players-data" type="application/json">
-[
-  {
-    "player_id": "A-Minjun",
-    "tier": "T1",
-    "wearable_source": "whoop"
-  },
-  {
-    "player_id": "B-Chanhee",
-    "tier": "T1",
-    "wearable_source": "garmin"
-  },
-  {
-    "player_id": "C-Jihoo",
-    "tier": "T2",
-    "wearable_source": "apple_health"
-  },
-  {
-    "player_id": "D-Mongyu",
-    "tier": "T3",
-    "wearable_source": null
-  },
-  {
-    "player_id": "E-Woosung",
-    "tier": "T4",
-    "wearable_source": null
-  },
-  {
-    "player_id": "F-Minsoo",
-    "tier": "T1",
-    "wearable_source": "whoop"
-  },
-  {
-    "player_id": "G-Taewoong",
-    "tier": "T2",
-    "wearable_source": "garmin"
-  },
-  {
-    "player_id": "H-Seungwoo",
-    "tier": "T2",
-    "wearable_source": "whoop"
-  },
-  {
-    "player_id": "I-Hyunwoo",
-    "tier": "T2",
-    "wearable_source": "whoop"
-  },
-  {
-    "player_id": "J-Donghyun",
-    "tier": "T4",
-    "wearable_source": "whoop"
-  },
-  {
-    "player_id": "K-Sungmin",
-    "tier": "T2",
-    "wearable_source": "whoop"
-  }
-]
-</script>
-
 <script>
 (function(){
   'use strict';
 
-  const PLAYERS = JSON.parse(document.getElementById('players-data').textContent);
   const QUEUE_KEY = 'strive_input_queue';
   // 선수 휴대폰의 현지 날짜 (iPhone 앱과 같은 기준). UTC 로 자르면 한국 오전 9시 전 입력이 전날로 저장된다.
   const localToday = () => {
@@ -587,157 +456,155 @@
     '허벅지 앞', '햄스트링', '사타구니', '엉덩이', '종아리', '무릎', '발목', '발', '허리', '어깨', '기타',
   ];
 
-  // State
-  let selectedPlayer = null;
+  // ───── 상태 ─────
+  // 아침 컨디션(wellness)과 훈련 후(session)는 따로 저장한다 — iPhone·안드로이드 앱과 같은 문항
+  let player = null;               // { player_id, display_name, preview }
+  let mode = 'wellness';
+  let deviceSleep = null;          // 오늘 기기가 잰 수면(시간). 있으면 수면을 묻지 않는다
   let state = resetState();
   let formOpenedAt = performance.now();
 
   function resetState() {
     return {
-      rpe: null,
-      session_type: null,
-      duration_min: null,
-      pain_areas: [],
-      pain_none: false,
-      pain_yes: false,
-      pain_detail: '',
-      wellness: { sleep_hours: null, mood: null, muscle_soreness: null, stress: null },
+      fatigue: null, soreness: null, sleep_h: '', sleep_m: '0', weight: '', note: '',   // 아침 컨디션
+      rpe: null, session_type: null, duration_min: null,                               // 훈련 후
+      pain_areas: [], pain_none: false, pain_yes: false, pain_detail: '',
     };
   }
 
-  // Player dropdown
-  function initPlayers() {
-    const sel = document.getElementById('playerSelect');
-    for (const p of PLAYERS) {
-      const opt = document.createElement('option');
-      opt.value = p.player_id;
-      opt.textContent = p.is_me ? p.display_name : `${p.player_id} (${p.tier})`;
-      sel.appendChild(opt);
-    }
-    sel.addEventListener('change', (e) => selectPlayer(e.target.value));
-    if (PLAYERS.length > 0) selectPlayer(PLAYERS[0].player_id);
-  }
-
-  function selectPlayer(id) {
-    selectedPlayer = PLAYERS.find((p) => p.player_id === id);
-    document.getElementById('playerSelect').value = id;
-    state = resetState();
-    formOpenedAt = performance.now();
-    renderPlayerMeta();
-    renderForm();
+  function start(p) {
+    player = p;
+    document.getElementById('playerName').textContent = p.display_name;
+    const sent = loadQueue().some((e) => e.player_id === p.player_id && e.date === TODAY && e.kind === 'wellness');
+    setMode(sent ? 'session' : 'wellness');
     renderHistory();
     renderWeekly();
+    if (!p.preview) loadDeviceSleep();
+  }
+
+  function setMode(m) {
+    mode = m;
+    state = resetState();
+    formOpenedAt = performance.now();
+    document.querySelectorAll('#mode button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === m)));
+    renderForm();
     updateSubmit();
   }
+  document.getElementById('mode').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b && player && b.dataset.v !== mode) setMode(b.dataset.v);
+  });
 
-  function renderPlayerMeta() {
-    const meta = document.getElementById('playerMeta');
-    if (selectedPlayer.is_me) { meta.innerHTML = ''; return; }
-    const wearable = selectedPlayer.wearable_source
-      ? `<span class="wearable-pill">⌚ ${wearableBrand(selectedPlayer.wearable_source)}</span>`
-      : '';
-    meta.innerHTML = `<span class="tier-pill tier-${selectedPlayer.tier}">${selectedPlayer.tier}</span> ${wearable}`;
+  async function loadDeviceSleep() {
+    try {
+      const s = await rpc('get_my_stats', {});
+      const t = s?.today || {};
+      deviceSleep = s?.today_iso && s.today_iso !== TODAY ? null : (t.sleep ?? t.sleep_wearable ?? null);
+    } catch { deviceSleep = null; }
+    const slot = document.getElementById('sleepSlot');
+    if (slot) renderSleep(slot);
   }
 
-  function wearableBrand(source) {
-    return {
-      whoop: 'WHOOP',
-      apple_health: 'Apple Watch',
-      garmin: 'Garmin',
-      samsung_health: 'Galaxy Watch',
-      oura: 'Oura',
-      manual: '수동',
-    }[source] || source;
+  function sleepText(hours) {
+    const m = Math.round(hours * 60);
+    return `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}`;
   }
 
-  // ───── Form ─────
-  function renderForm() {
-    const form = document.getElementById('form');
-    form.innerHTML = '';
-    const tier = selectedPlayer.tier;
-
-    // 1) RPE (모든 Tier)
-    form.appendChild(buildRpeSection());
-
-    // 2) Session type (T1-T3)
-    if (tier !== 'T4') form.appendChild(buildSessionSection());
-
-    // 3) Duration (T4만, 다른 Tier 는 WHOOP/GPS 자동 추정)
-    //    로그인한 실제 선수는 GPS 유무를 화면이 알 수 없어 선택 입력으로 보여준다
-    if (tier === 'T4' || selectedPlayer.is_me) form.appendChild(buildDurationSection());
-
-    // 4) Wellness 4문항 (T3만)
-    if (tier === 'T3') form.appendChild(buildWellnessSection());
-
-    // 5) Pain areas (모든 Tier)
-    form.appendChild(buildPainSection());
-  }
-
-  function buildRpeSection() {
+  // ───── 폼 ─────
+  function section(title, note, body) {
     const sec = document.createElement('div');
     sec.className = 'section';
-    sec.innerHTML = `
-      <div class="sec-head">
-        <h3>오늘 훈련 강도 (RPE)</h3>
-        <span class="optional">1 ~ 10</span>
-      </div>
-      <div class="rpe-grid" id="rpeGrid"></div>
-      <div class="rpe-labels">
-        <span>매우 가볍다</span>
-        <span>매우 힘들다</span>
-      </div>
-    `;
-    const grid = sec.querySelector('#rpeGrid');
-    for (let v = 1; v <= 10; v++) {
-      const cell = document.createElement('div');
-      cell.className = 'rpe-cell';
-      cell.dataset.v = v;
-      cell.textContent = v;
-      cell.addEventListener('click', () => {
-        state.rpe = v;
-        grid.querySelectorAll('.rpe-cell').forEach((c) =>
-          c.classList.toggle('selected', +c.dataset.v === v));
-        updateSubmit();
-      });
-      grid.appendChild(cell);
-    }
+    sec.innerHTML = `<div class="sec-head"><h3>${title}</h3>${note ? `<span class="optional">${note}</span>` : ''}</div>${body}`;
     return sec;
   }
 
-  function buildSessionSection() {
-    const sec = document.createElement('div');
-    sec.className = 'section';
-    sec.innerHTML = `
-      <div class="sec-head"><h3>세션 종류</h3></div>
-      <div class="chip-row" id="sessionRow"></div>
-    `;
-    const row = sec.querySelector('#sessionRow');
-    for (const s of SESSION_TYPES) {
-      const chip = document.createElement('div');
-      chip.className = 'chip';
-      chip.dataset.v = s.value;
-      chip.textContent = s.label;
-      chip.addEventListener('click', () => {
-        state.session_type = s.value;
-        row.querySelectorAll('.chip').forEach((c) =>
-          c.classList.toggle('selected', c.dataset.v === s.value));
-        updateSubmit();
-      });
-      row.appendChild(chip);
+  function renderForm() {
+    const form = document.getElementById('form');
+    if (mode === 'wellness') {
+      form.replaceChildren(
+        scale('fatigue', '피로도', '가볍다', '매우 피곤하다'),
+        scale('soreness', '근육통', '없다', '매우 심하다'),
+        buildPainSection('지금 통증이 있나요?', ''),
+        buildSleepSection(),
+        buildMoreSection(),
+      );
+    } else {
+      form.replaceChildren(
+        scale('rpe', '훈련 강도 (RPE)', '매우 가볍다', '매우 힘들다'),
+        buildSessionSection(),
+        buildDurationSection(),
+        buildPainSection('훈련하면서 새로 아픈 곳이 있나요?', '선택'),
+      );
     }
+  }
+
+  function scale(key, title, low, high) {
+    const cells = Array.from({ length: 10 }, (_, i) =>
+      `<button type="button" class="rpe-cell" data-v="${i + 1}" aria-pressed="false" aria-label="${title} ${i + 1}">${i + 1}</button>`).join('');
+    const sec = section(title, '1 ~ 10', `<div class="rpe-grid" data-key="${key}">${cells}</div>
+      <div class="rpe-labels"><span>1 ${low}</span><span>${high} 10</span></div>`);
+    sec.querySelector('.rpe-grid').addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      state[key] = +b.dataset.v;
+      sec.querySelectorAll('.rpe-cell').forEach((c) => press(c, c === b));
+      updateSubmit();
+    });
+    return sec;
+  }
+
+  function press(el, on) { el.classList.toggle('selected', on); el.setAttribute('aria-pressed', String(on)); }
+
+  function buildSleepSection() {
+    const box = document.createElement('div');
+    box.id = 'sleepSlot';
+    renderSleep(box);
+    return box;
+  }
+
+  function renderSleep(box) {
+    if (deviceSleep != null) {
+      state.sleep_h = '';
+      box.replaceChildren(section('어젯밤 수면', '기기 기록', `<div class="sleep-device">⌚ ${sleepText(+deviceSleep)}</div>`));
+      return;
+    }
+    const opt = (v, label, cur) => `<option value="${v}"${String(v) === cur ? ' selected' : ''}>${label}</option>`;
+    const hours = [opt('', '시간 선택', state.sleep_h), ...Array.from({ length: 14 }, (_, i) => opt(i + 1, `${i + 1}시간`, state.sleep_h))].join('');
+    const mins = [0, 15, 30, 45].map((m) => opt(m, `${m}분`, state.sleep_m)).join('');
+    const sec = section('어젯밤 실제로 잔 시간', '선택', `<div class="sleep-pick">
+      <select id="sleepH" aria-label="잔 시간">${hours}</select><select id="sleepM" aria-label="잔 분">${mins}</select></div>`);
+    sec.querySelector('#sleepH').addEventListener('change', (e) => { state.sleep_h = e.target.value; });
+    sec.querySelector('#sleepM').addEventListener('change', (e) => { state.sleep_m = e.target.value; });
+    box.replaceChildren(sec);
+  }
+
+  function buildMoreSection() {
+    const d = document.createElement('details');
+    d.className = 'section more';
+    d.innerHTML = `<summary>더 입력하기 (체중, 특이사항)</summary>
+      <label for="weightInput">체중 (kg)</label><input type="text" id="weightInput" inputmode="decimal" maxlength="6" placeholder="예: 68.5" />
+      <label for="noteInput">특이사항</label><textarea id="noteInput" rows="2" maxlength="500" placeholder="몸 상태에 대한 메모"></textarea>`;
+    d.querySelector('#weightInput').addEventListener('input', (e) => { state.weight = e.target.value; updateSubmit(); });
+    d.querySelector('#noteInput').addEventListener('input', (e) => { state.note = e.target.value; });
+    return d;
+  }
+
+  function buildSessionSection() {
+    const sec = section('세션 종류', '', `<div class="chip-row">${SESSION_TYPES.map((s) =>
+      `<button type="button" class="chip" data-v="${s.value}" aria-pressed="false">${s.label}</button>`).join('')}</div>`);
+    sec.querySelector('.chip-row').addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      state.session_type = b.dataset.v;
+      sec.querySelectorAll('.chip').forEach((c) => press(c, c === b));
+      updateSubmit();
+    });
     return sec;
   }
 
   function buildDurationSection() {
-    const sec = document.createElement('div');
-    sec.className = 'section';
-    sec.innerHTML = `
-      <div class="sec-head"><h3>훈련 시간</h3>${selectedPlayer.is_me ? '<span class="optional">선택</span>' : ''}</div>
-      <div class="duration-row">
-        <input type="number" id="durationInput" placeholder="예: 60" min="0" max="300" inputmode="numeric" />
+    const sec = section('훈련 시간', '선택', `<div class="duration-row">
+        <input type="number" id="durationInput" aria-label="훈련 시간(분)" placeholder="예: 60" min="0" max="300" inputmode="numeric" />
         <span class="unit">분</span>
-      </div>
-    `;
+      </div>`);
     sec.querySelector('#durationInput').addEventListener('input', (e) => {
       const v = parseInt(e.target.value, 10);
       state.duration_min = Number.isFinite(v) && v > 0 ? v : null;
@@ -746,62 +613,12 @@
     return sec;
   }
 
-  function buildWellnessSection() {
-    const sec = document.createElement('div');
-    sec.className = 'section';
-    sec.innerHTML = `
-      <div class="sec-head"><h3>오늘의 몸 상태 (4문항)</h3>${selectedPlayer.is_me ? '<span class="optional">선택</span>' : ''}</div>
-      <div class="wellness-item">
-        <div class="q">① 어젯밤 몇 시간 주무셨나요?</div>
-        <div class="sleep-row">
-          <input type="number" id="sleepInput" placeholder="예: 7.5" step="0.5" min="0" max="16" inputmode="decimal" />
-        </div>
-      </div>
-      ${likertBlock('mood', '② 지금 기분은 어때요?', ['매우 나쁨', '나쁨', '보통', '좋음', '매우 좋음'])}
-      ${likertBlock('muscle_soreness', '③ 근육통 정도는?', ['없음', '약간', '보통', '심함', '매우 심함'])}
-      ${likertBlock('stress', '④ 스트레스 정도는?', ['없음', '약간', '보통', '높음', '매우 높음'])}
-    `;
-    sec.querySelector('#sleepInput').addEventListener('input', (e) => {
-      const v = parseFloat(e.target.value);
-      state.wellness.sleep_hours = Number.isFinite(v) && v >= 0 ? v : null;
-      updateSubmit();
-    });
-    sec.querySelectorAll('.likert-row').forEach((row) => {
-      const key = row.dataset.key;
-      row.querySelectorAll('.likert-cell').forEach((cell) => {
-        cell.addEventListener('click', () => {
-          const v = +cell.dataset.v;
-          state.wellness[key] = v;
-          row.querySelectorAll('.likert-cell').forEach((c) =>
-            c.classList.toggle('selected', +c.dataset.v === v));
-          updateSubmit();
-        });
-      });
-    });
-    return sec;
-  }
-
-  function likertBlock(key, question, labels) {
-    const cells = [1, 2, 3, 4, 5].map((v) =>
-      `<div class="likert-cell" data-v="${v}">${v}</div>`).join('');
-    return `
-      <div class="wellness-item">
-        <div class="q">${question}</div>
-        <div class="likert-row" data-key="${key}">${cells}</div>
-        <div class="likert-hint">
-          <span>${labels[0]}</span>
-          <span>${labels[4]}</span>
-        </div>
-      </div>
-    `;
-  }
-
   // 통증 — "있음"일 때만 부위와 증상 입력란이 열린다
-  function buildPainSection() {
+  function buildPainSection(title, note) {
     const sec = document.createElement('div');
     sec.className = 'section';
     sec.innerHTML = `
-      <div class="sec-head"><h3>지금 통증이 있나요?</h3></div>
+      <div class="sec-head"><h3>${title}</h3><span class="optional">${note}</span></div>
       <div class="pain-row pain-yn" id="painYn">
         <button type="button" class="chip" data-v="no" aria-pressed="false">없음</button>
         <button type="button" class="chip" data-v="yes" aria-pressed="false">있음</button>
@@ -814,7 +631,6 @@
       </div>
     `;
     const yn = sec.querySelector('#painYn'), more = sec.querySelector('#painMore'), row = sec.querySelector('#painRow');
-    const press = (el, on) => { el.classList.toggle('selected', on); el.setAttribute('aria-pressed', String(on)); };
     yn.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       const yes = b.dataset.v === 'yes';
@@ -839,31 +655,29 @@
     return sec;
   }
 
-  // ───── Validation / Submit ─────
-  function isValid() {
-    if (state.rpe == null) return false;
-    if (!state.pain_none && !state.pain_yes) return false;
-    if (state.pain_yes && (!state.pain_areas.length || !state.pain_detail.trim())) return false;
-    const tier = selectedPlayer.tier;
-    if (tier === 'T4') return state.duration_min != null;
-    if (tier !== 'T4') {
-      if (state.session_type == null) return false;
+  // ───── 확인 / 제출 ─────
+  const weightKg = () => { const v = parseFloat(state.weight.replace(',', '.')); return Number.isFinite(v) ? v : null; };
+
+  /** 아직 남은 항목 안내. 없으면 빈 문자열 = 제출 가능 */
+  function missing() {
+    if (mode === 'wellness') {
+      if (state.fatigue == null || state.soreness == null) return '피로도와 근육통을 선택해 주세요.';
+      if (!state.pain_none && !state.pain_yes) return '통증 여부를 선택해 주세요.';
+    } else {
+      if (state.rpe == null) return '훈련 강도를 선택해 주세요.';
+      if (!state.session_type) return '세션 종류를 선택해 주세요.';
+      if (state.duration_min != null && state.duration_min > 300) return '훈련 시간은 300분까지 입력할 수 있어요.';
     }
-    if (tier === 'T3' && !selectedPlayer.is_me) {
-      const w = state.wellness;
-      const filled = [w.sleep_hours, w.mood, w.muscle_soreness, w.stress]
-        .filter((v) => v != null).length;
-      if (filled < 2) return false;
-    }
-    return true;
+    if (state.pain_yes && (!state.pain_areas.length || !state.pain_detail.trim())) return '아픈 부위와 증상을 입력해 주세요.';
+    if (mode === 'wellness' && state.weight.trim() && !(weightKg() >= 25 && weightKg() <= 200)) return '체중을 확인해 주세요.';
+    return '';
   }
 
   function updateSubmit() {
-    document.getElementById('submitBtn').disabled = !isValid();
-    const sec = Math.floor((performance.now() - formOpenedAt) / 1000);
-    document.getElementById('timer').textContent = `입력 소요 ${sec}초`;
+    const m = player ? missing() : ' ';
+    document.getElementById('submitBtn').disabled = !!m;
+    document.getElementById('hint').textContent = m;
   }
-  setInterval(updateSubmit, 1000);
 
   document.getElementById('submitBtn').addEventListener('click', submit);
 
@@ -875,105 +689,99 @@
   const SUPABASE_ANON_KEY = window.STRIVE_SUPABASE_ANON_KEY || null;
   const SUPABASE_ENABLED = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
 
-  async function postToSupabase(entry) {
+  async function rpc(name, body) {
     if (!SUPABASE_ENABLED) throw new Error('supabase_not_configured');
-    const jwt = window.STRIVE_USER_JWT;
-    if (!jwt) throw new Error('not_logged_in');
-    const { payload, injury_reported } = mapStateToDailyInputPayload(
-      entry.state,
-      entry.player_tier,
-    );
-    // Phase 7-2차-δ-3: JWT 로 submit_my_daily_input — player_id 는 team_members 매핑으로 자동 결정.
-    const resp = await fetch(`${SUPABASE_URL}/rest/v1/rpc/submit_my_daily_input`, {
+    // 화면을 오래 켜 두면 처음 받은 로그인 표가 만료되므로 매번 최신 것을 받는다
+    const session = await window.StriveAuth?.getSession();
+    if (!session) throw new Error('not_logged_in');
+    const resp = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
       method: 'POST',
-      headers: {
-        apikey: SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${jwt}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        p_date: entry.date,
-        p_payload: payload,
-        p_injury_reported: injury_reported,
-        p_is_test_day: false,
-      }),
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
     });
     if (!resp.ok) throw new Error(`http_${resp.status}`);
-    const body = await resp.json();
-    if (body && body.ok === false) throw new Error(body.error || 'rpc_error');
-    return body;
+    const out = await resp.json();
+    if (out && out.ok === false) throw new Error(out.message || out.error || 'rpc_error');
+    return out;
+  }
+
+  // player_id 는 서버가 로그인 계정으로 정한다 — 다른 사람 이름으로 저장되지 않는다
+  function postToSupabase(entry) {
+    if (entry.kind === 'wellness') return rpc('submit_my_wellness', entry.args);
+    const { payload, injury_reported } = mapStateToDailyInputPayload(entry.state, entry.player_tier);
+    return rpc('submit_my_daily_input', { p_date: entry.date, p_payload: payload, p_injury_reported: injury_reported, p_is_test_day: false });
   }
 
   function submit() {
-    if (!isValid()) return;
-    const elapsedSec = (performance.now() - formOpenedAt) / 1000;
-    const id = `${selectedPlayer.player_id}-${TODAY}-${Date.now()}`;
+    if (!player || missing()) return;
+    if (player.preview) { showToast('미리보기 화면이라 저장되지 않습니다'); return; }
     const entry = {
-      id,
-      player_id: selectedPlayer.player_id,
-      player_tier: selectedPlayer.tier,
+      id: `${player.player_id}-${TODAY}-${Date.now()}`,
+      kind: mode,
+      player_id: player.player_id,
       date: TODAY,
       submitted_at: new Date().toISOString(),
-      elapsed_sec: +elapsedSec.toFixed(1),
-      // UI 용 요약 (history 렌더링에 그대로 씀)
-      rpe: state.rpe,
-      session_type: state.session_type,
-      duration_min: state.duration_min,
+      elapsed_sec: +((performance.now() - formOpenedAt) / 1000).toFixed(1),
       pain_areas: state.pain_areas,
-      wellness:
-        selectedPlayer.tier === 'T3' ? {
-          sleep_hours: state.wellness.sleep_hours,
-          mood: state.wellness.mood,
-          muscle_soreness: state.wellness.muscle_soreness,
-          stress: state.wellness.stress,
-        } : null,
-      // Supabase 변환용 raw state
-      state: JSON.parse(JSON.stringify(state)),
       sync_status: 'queued',
       sync_error: null,
     };
+    if (mode === 'wellness') {
+      Object.assign(entry, {
+        fatigue: state.fatigue, soreness: state.soreness,
+        args: {
+          p_date: TODAY,
+          p_fatigue: state.fatigue,
+          p_soreness: state.soreness,
+          p_sleep_hours: deviceSleep == null && state.sleep_h ? +state.sleep_h + +state.sleep_m / 60 : null,
+          p_weight_kg: weightKg(),
+          p_note: state.note.trim() || null,
+          p_pain: state.pain_yes,
+          p_pain_areas: state.pain_yes ? state.pain_areas : null,
+          p_pain_detail: state.pain_yes ? state.pain_detail.trim() : null,
+        },
+      });
+    } else {
+      // "새로 아픈 곳 없음"은 아침에 신고한 통증을 지우지 않도록 보내지 않는다
+      Object.assign(entry, {
+        rpe: state.rpe, session_type: state.session_type, duration_min: state.duration_min,
+        state: { ...JSON.parse(JSON.stringify(state)), pain_none: false },
+      });
+    }
     const queue = loadQueue();
     queue.push(entry);
     saveQueue(queue);
-
-    // 즉시 sync 시도 (성공/실패 UI 는 flushQueue 에서 갱신)
-    flushQueue();
-
-    showToast(
-      SUPABASE_ENABLED
-        ? `저장됨 · ${Math.round(elapsedSec)}초 · 전송 중…`
-        : `로컬 저장 · ${Math.round(elapsedSec)}초 (Supabase 미설정)`,
-    );
-    state = resetState();
-    formOpenedAt = performance.now();
-    renderForm();
+    setMode(mode === 'wellness' ? 'session' : mode);
     renderHistory();
     renderWeekly();
-    updateSubmit();
+    window.scrollTo({ top: 0 });
+    showToast(navigator.onLine ? '저장 중…' : '휴대폰에 저장했어요. 인터넷이 연결되면 전송됩니다');
+    flushQueue().then(() => {
+      const e = loadQueue().find((x) => x.id === entry.id);
+      if (e?.sync_status === 'synced') showToast('저장됨 · 코치에게 전송됨');
+      else if (e?.sync_status === 'error') showToast('아직 전송하지 못했어요. 자동으로 다시 시도합니다');
+    });
   }
 
-  async function flushQueue() {
-    if (!SUPABASE_ENABLED || !navigator.onLine) return;
-    const queue = loadQueue();
-    let changed = false;
-    for (const entry of queue) {
-      if (entry.sync_status === 'synced') continue;
-      if (!entry.state) continue; // 구버전 엔트리 (상태 없음) 건너뛰기
-      try {
-        await postToSupabase(entry);
-        entry.sync_status = 'synced';
-        entry.sync_error = null;
-        changed = true;
-      } catch (err) {
-        entry.sync_status = 'error';
-        entry.sync_error = err && err.message ? err.message : String(err);
-        changed = true;
-      }
+  // 한 번에 하나씩만 보낸다. 보내는 동안 새로 저장된 입력이 지워지지 않게 결과는 최신 목록에 적는다
+  let flushing = null;
+  function flushQueue() {
+    flushing = (flushing || Promise.resolve()).then(flushOnce).catch(() => {});
+    return flushing;
+  }
+  async function flushOnce() {
+    if (!SUPABASE_ENABLED || !navigator.onLine || !player || player.preview) return;
+    // 같은 휴대폰에서 다른 선수가 저장한 입력을 내 계정으로 보내지 않는다
+    const todo = loadQueue().filter((e) => e.sync_status !== 'synced' && e.player_id === player.player_id && (e.args || e.state));
+    for (const entry of todo) {
+      let status = 'synced', error = null;
+      try { await postToSupabase(entry); }
+      catch (err) { status = 'error'; error = err?.message || String(err); }
+      const queue = loadQueue();
+      const same = queue.find((e) => e.id === entry.id);
+      if (same) { same.sync_status = status; same.sync_error = error; saveQueue(queue); }
     }
-    if (changed) {
-      saveQueue(queue);
-      renderHistory();
-    }
+    if (todo.length) renderHistory();
   }
 
   // 온라인 복귀 시 자동 flush + 주기 재시도 (30초)
@@ -993,16 +801,17 @@
   }
 
   function renderHistory() {
+    if (!player) return;
     const list = document.getElementById('historyList');
     const queue = loadQueue().filter(
-      (e) => e.player_id === selectedPlayer.player_id && e.date === TODAY,
+      (e) => e.player_id === player.player_id && e.date === TODAY,
     );
     if (queue.length === 0) {
       list.innerHTML = `<div class="history-empty">오늘 아직 보낸 입력 없음</div>`;
       return;
     }
     list.innerHTML = queue.map((e) => {
-      const t = e.submitted_at.slice(11, 16);
+      const t = new Date(e.submitted_at).toTimeString().slice(0, 5);
       const sessionLabel = e.session_type
         ? (SESSION_TYPES.find((s) => s.value === e.session_type)?.label ?? e.session_type)
         : '';
@@ -1010,11 +819,11 @@
       return `
         <div class="history-item">
           <div>
-            <b>RPE ${e.rpe}</b> ${sessionLabel}
+            ${e.kind === 'wellness' ? `<b>아침 컨디션</b> 피로 ${e.fatigue} · 근육통 ${e.soreness}` : `<b>RPE ${e.rpe}</b> ${sessionLabel}`}
             ${e.pain_areas.length ? '· 통증 ' + e.pain_areas.join(',') : ''}
             ${syncBadge}
           </div>
-          <div class="time">${t} (${e.elapsed_sec}s)</div>
+          <div class="time">${t}</div>
         </div>
       `;
     }).join('');
@@ -1027,7 +836,7 @@
       return ' <span class="sync-badge sync-ok" title="Supabase 동기화 완료">✓ 동기화</span>';
     }
     if (s === 'error') {
-      return ` <span class="sync-badge sync-err" title="${entry.sync_error || 'error'}">⚠ 재시도 대기</span>`;
+      return ` <span class="sync-badge sync-err" title="${String(entry.sync_error || 'error').replace(/["<>&]/g, '')}">⚠ 재시도 대기</span>`;
     }
     return ' <span class="sync-badge sync-queued" title="전송 대기 중">⏳ 전송 중</span>';
   }
@@ -1052,9 +861,10 @@
   }
 
   function renderWeekly() {
+    if (!player) return;
     const target = document.getElementById('weeklyContent');
     const all = loadQueue().filter(
-      (e) => e.player_id === selectedPlayer.player_id,
+      (e) => e.player_id === player.player_id && e.rpe != null,
     );
     // 지난 7일 (오늘 포함) 날짜 리스트
     const dates = [];
@@ -1137,7 +947,7 @@
     }
     pendingBlock.style.display = 'block';
     // 주요 섹션 숨기기
-    ['.selector', '.form', '.history', '.weekly'].forEach((sel) => {
+    ['.mode', '.form', '.history', '.weekly', '.submit-bar'].forEach((sel) => {
       const el = document.querySelector(sel);
       if (el) el.style.display = 'none';
     });
@@ -1166,16 +976,16 @@
   updateOnlineStatus();
 
   // Init — 로그인 가드 후 player 자동 결정
+  const PREVIEW = { player_id: 'preview', display_name: '미리보기 (저장 안 됨)', preview: true };
   (async function initWithAuth() {
     let tries = 0;
-    while (!window.StriveAuth && tries < 40) {
+    while (!window.StriveAuth && tries < 200) {
       await new Promise((r) => setTimeout(r, 50));
       tries++;
     }
     if (window.StriveAuth) {
       const session = await window.StriveAuth.ensureSession();
       if (session) {
-        window.STRIVE_USER_JWT = session.access_token;
         // 내 player_id 조회
         try {
           const resp = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_my_player_id`, {
@@ -1219,37 +1029,26 @@
                 const rows = await nr.json();
                 if (Array.isArray(rows) && rows[0]?.display_name) myName = rows[0].display_name;
               } catch { /* 이름을 못 읽으면 ID 표시 */ }
-              PLAYERS.length = 0;
-              PLAYERS.push({ player_id: myId, display_name: myName, tier: 'T3', wearable_source: null, is_me: true });
-              initPlayers();
-              const pSel = document.getElementById('playerSelect');
-              if (pSel) {
-                pSel.disabled = true;
-                pSel.style.pointerEvents = 'none';
-                pSel.style.opacity = '0.6';
-              }
+              start({ player_id: myId, display_name: myName });
             }
           } else {
             // 로그인은 됐지만 team_members 에 player 매핑 없음 (예: 코치 계정)
             // → 다시 로그인 유도
             const email = session.user?.email || '';
-            if (confirm(`현재 계정(${email})은 선수 계정이 아닙니다.\n선수 계정으로 다시 로그인 하시겠습니까?\n(취소 시 데모 모드로 작동)`)) {
+            if (confirm(`현재 계정(${email})은 선수 계정이 아닙니다.\n선수 계정으로 다시 로그인 하시겠습니까?\n(취소하면 저장되지 않는 미리보기로 봅니다)`)) {
               await window.StriveAuth.signOut();
               // signOut 은 location.reload() 함
               return;
             }
-            initPlayers();
-            showToast('⚠ 선수 매핑 없음 — 데모 모드');
+            start(PREVIEW);
           }
         } catch (err) {
           console.warn('[player-form] get_my_player_id 실패', err);
-          initPlayers();
+          showToast('화면을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요');
         }
-      } else {
-        initPlayers();
       }
     } else {
-      initPlayers();
+      showToast('화면을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요');
     }
   })();
 })();

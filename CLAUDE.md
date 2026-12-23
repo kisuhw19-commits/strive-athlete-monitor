@@ -36,7 +36,7 @@
 - `coach-dashboard.html`: 코치 메인 (약 14,690줄)
 - `morning-check.js`: HOME 맨 위 "아침 컨디션 확인"(통증 → 확인 필요 → 미수신). `daily_inputs`를 직접 읽고 자동 분석을 기다리지 않는다. 기준은 명세 §6.2.1, 시험은 `bun test ./frontend/tests/morning-check.test.ts`
 - `admin.html`: 구단·코치 관리
-- `player-form.html`: 선수 입력 PWA
+- `player-form.html`: 선수 입력 PWA. "아침 컨디션"(앱과 같은 3문항, `submit_my_wellness`)과 "훈련 후"(RPE, `submit_my_daily_input`)를 따로 저장한다. 문항은 앱과 맞춘다
 - `join.html` / `coach-join.html` / `coach-approve.html`: 가입·승인
 - `player-detail.html`: 선수 상세 (`?team=&player=`). 프로필·컨디션·GPS 동작(GPS는 60분 이상 뛴 경기 평균 대비 %), 주간 일정(팀+개별+보강 처방, 읽기 전용) 동작. 시간대 규칙은 아래 도메인 규칙 참고, AI는 자리만 있음
 - `ai-lab.html`: AI 실험 화면
@@ -66,7 +66,7 @@
 - Tier는 입력 데이터로 매일 자동 판정: T1 GPS+웨어러블+테스트, T2 웨어러블, T3 자가입력, T4 RPE+시간.
 - 처방은 권고이며, 의료 상담 배너는 코치에게만 보인다.
 - 팀 ID는 소문자 연령(`mu16`), 개인 선수는 `personal`. `fc-strive`는 옛 이름이다.
-- 웰니스 저장 형식은 3종이고 방향이 다르다(시트: 높을수록 좋음 / 앱 `*_1_10`: 피로·근육통·스트레스는 높을수록 나쁨 / 웹 폼: 1~5). 표시할 때 `player-detail.html`의 `normalizeWellness()`처럼 통일한다.
+- 웰니스 저장 형식은 3종이고 방향이 다르다(시트: 높을수록 좋음 / 앱 `*_1_10`: 피로·근육통·스트레스는 높을수록 나쁨 / 옛 웹 폼: 1~5, 2026-12-24부터 웹도 앱 형식). 표시할 때 `player-detail.html`의 `normalizeWellness()`처럼 통일한다.
 - 자동 분석(`pipeline-team-runner.ts`)은 `daily_inputs`에 쓰지 않는다. 저장 형식이 바뀌면 `raw-input-normalizer.ts`와 테스트를 함께 고친다. Actions 로그도 공개이므로 선수 ID를 출력하지 않는다.
 - 아침 수집 예약은 `supabase/morning-schedule.sql`(pg_cron, 5분마다). 선수 현지 시각 기준으로 `whoop-daily-pull`과 `morning-sync-push`를 부르고, 호출자 확인은 `_shared/cron-auth.ts`가 한다. WHOOP은 `merge_whoop_day`로만 저장한다(웰니스 보존). 화면에 뜨는 미입력 알림은 `morning_reminder_teams`에 넣은 팀에만 간다.
 - 자동 분석은 `supabase/analysis-schedule.sql`(pg_cron, 5분마다)이 어제·오늘 기록이 바뀐 선수만 `run-daily-analysis`에 넘겨 다시 계산한다. GitHub 파이프라인은 예비다. `packages/analysis`·`packages/formulas`를 고치면 `bun supabase/functions/run-daily-analysis/build.ts`로 다시 묶고 함수를 배포한다(시험이 어긋남을 잡는다).
