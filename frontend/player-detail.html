@@ -290,14 +290,19 @@ const md = (iso) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
 // dir: up=높을수록 좋음, down=낮을수록 좋음, none=좋고 나쁨 판정 안 함
 const COND_METRICS = [
   { key: 'wellness', label: '웰니스',      unit: '점',  dec: 0, dir: 'up' },
+  { key: 'fatigue',  label: '피로 점수',   unit: '/10', dec: 0, dir: 'up' },
+  { key: 'soreness', label: '근육통 점수', unit: '/10', dec: 0, dir: 'up' },
   { key: 'hrv',      label: 'HRV',         unit: 'ms',  dec: 0, dir: 'up' },
   { key: 'rhr',      label: '안정시 심박', unit: 'bpm', dec: 0, dir: 'down' },
-  { key: 'sleep',    label: '수면',        unit: '시간', dec: 1, dir: 'up' },
+  { key: 'sleep',    label: '수면',        unit: '시간', dec: 1, dir: 'up', hm: true },
   { key: 'weight',   label: '체중',        unit: 'kg',  dec: 1, dir: 'none' },
   { key: 'rpe',      label: 'RPE',         unit: '',    dec: 1, dir: 'none', bar: true },
   { key: 'recovery', label: 'WHOOP 회복',  unit: '점',  dec: 0, dir: 'up' },
 ];
 
+// 수면은 7.5시간 대신 7시간 30분으로 표시
+const hmText = (h) => { const t = Math.round(h * 60), mm = t % 60, hh = Math.floor(t / 60); return [hh || !mm ? `${hh}시간` : '', mm ? `${mm}분` : ''].filter(Boolean).join(' '); };
+const hmClock = (h) => { const t = Math.round(h * 60); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 const HRV_SOURCE_LABEL = { whoop: 'WHOOP', apple_health: 'Apple', samsung_health: 'Samsung' };
 
 const fmtNum = (v, dec) => Number(v).toLocaleString('ko-KR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
@@ -346,7 +351,7 @@ async function loadCondition() {
     const row = (d) => { if (!map.has(d)) map.set(d, { date: d }); return map.get(d); };
     for (const s of (trendErr ? [] : trend.data?.series || [])) {
       Object.assign(row(s.date), {
-        hrv: toNum(s.hrv_ms), hrvSource: s.hrv_source || null, rhr: toNum(s.rhr_bpm), sleep: toNum(s.sleep_hours), rpe: toNum(s.rpe),
+        hrv: toNum(s.hrv_ms), hrvSource: s.hrv_source || null, rhr: toNum(s.rhr_bpm), sleep: toNum(s.sleep_hours), sleepSource: s.sleep_source || null, rpe: toNum(s.rpe),
         recovery: toNum(s.recovery_score), injury: s.injury_reported === true,
         td: toNum(s.td_m), hsr: toNum(s.hsr_m), sprint: toNum(s.sprint_m), maxv: toNum(s.max_v_kph),
         acc: toNum(s.acc_count), dec: toNum(s.dec_count), sessions: Array.isArray(s.gps_sessions) ? s.gps_sessions : [],
@@ -356,7 +361,7 @@ async function loadCondition() {
     for (const d of (daily.error ? [] : daily.data || [])) {
       const w = normalizeWellness(d.wellness);
       Object.assign(row(d.date), {
-        w, wellness: w?.pct ?? null,
+        w, wellness: w?.pct ?? null, fatigue: w?.items.fatigue ?? null, soreness: w?.items.soreness ?? null,
         painAreas: Array.isArray(d.pain_areas) ? d.pain_areas.filter((x) => typeof x === 'string' && x !== '없음') : [], painDetail: d.pain_detail || null, painReported: d.injury_reported === true,
         weight: toNum(d.weight_kg) ?? toNum(d.body_composition?.weight_kg) ?? toNum(d.wellness?.weight_kg),
       });
@@ -384,8 +389,16 @@ function judge(m, pts) {
   const mean = v.reduce((a, b) => a + b, 0) / v.length;
   const std = Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / v.length);
   const diff = v[v.length - 1] - mean;
+  if (m.hm) {
+    const same = Math.round(Math.abs(diff) * 60) === 0;
+    return judgeTag(m, pts, v, diff, std, same ? '평소와 같음' : `평소(${hmText(mean)})보다 ${hmText(Math.abs(diff))} ${diff > 0 ? '김' : '짧음'}`);
+  }
   const f = Math.abs(diff).toFixed(m.dec);
-  const text = Number(f) === 0 ? '평소와 같음' : `평소(${mean.toFixed(m.dec)})보다 ${f}${m.unit} ${diff > 0 ? '높음' : '낮음'}`;
+  const text = Number(f) === 0 ? '평소와 같음' : `평소(${mean.toFixed(m.dec)})보다 ${f}${m.unit === '/10' ? '점' : m.unit} ${diff > 0 ? '높음' : '낮음'}`;
+  return judgeTag(m, pts, v, diff, std, text);
+}
+
+function judgeTag(m, pts, v, diff, std, text) {
   // 3일 넘게 지난 기록은 현재 상태로 오해하지 않도록 판정을 붙이지 않음
   if (m.dir === 'none' || dayGap(pts[pts.length - 1].d, COND.today) > 3) return { text };
   const bad = std < 1e-9 ? 0 : (m.dir === 'up' ? -diff : diff) / std;
@@ -403,7 +416,7 @@ function condChart(m, from, days = COND.days) {
   if (m.bar) { lo = 0; hi = m.key === 'rpe' ? 10 : Math.max(hi, 1); } else if (hi - lo < 10 ** -m.dec * 2) { lo -= 1; hi += 1; }
   const step = (W - L - R) / days;
   const x = (i) => L + step * (i + 0.5), y = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
-  const out = [hi, lo].map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,0.09)"/><text x="${W - R + 5}" y="${y(v) + 3.5}">${v.toFixed(m.bar ? 0 : m.dec)}</text>`);
+  const out = [hi, lo].map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,0.09)"/><text x="${W - R + 5}" y="${y(v) + 3.5}">${m.hm ? hmClock(v) : v.toFixed(m.bar ? 0 : m.dec)}</text>`);
   if (m.bar) {
     const w = Math.max(1.5, Math.min(12, step - 2));
     for (const p of pts) { const h = Math.max(1, y(0) - y(p.v)); out.push(`<rect x="${x(p.i) - w / 2}" y="${y(0) - h}" width="${w}" height="${h}" rx="${Math.min(2, w / 2)}" fill="${m.gps && p.match ? '#C6F432' : '#6E95FF'}"/>`); }
@@ -426,19 +439,22 @@ function renderCondition() {
   const body = document.getElementById('condBody');
   const from = addDays(COND.today, -(COND.days - 1));
   const series = (k) => COND.rows.filter((r) => r[k] != null).map((r) => ({ d: r.date, v: r[k] }));
-  const used = COND_METRICS.filter((m) => series(m.key).length);
   const wellRows = COND.rows.filter((r) => r.w);
+  // 매일 3문항에는 합계가 없다 — 그 뒤로는 옛 합계 대신 피로·근육통 항목을 본다
+  const lastTotal = series('wellness').pop()?.d, lastWell = wellRows[wellRows.length - 1]?.date;
+  const used = COND_METRICS.filter((m) => series(m.key).length);
+  const tileMetrics = used.filter((m) => !(m.key === 'wellness' && lastTotal < lastWell)); // 옛 합계는 날짜별 표에 남는다
   const warn = COND.partial ? `<p class="cond-foot st-warn">⚠ ${COND.partial} 데이터를 불러오지 못해 일부만 표시합니다.</p>` : '';
   if (!used.length && !wellRows.length) {
     body.innerHTML = `${warn}<div class="placeholder"><div class="icon">❤</div>최근 90일 컨디션 기록이 없습니다.<br/>선수가 앱에서 웰니스를 입력하거나 웨어러블을 연결하면 표시됩니다.</div>`;
     return;
   }
   const ago = (d) => { const g = dayGap(d, COND.today); return g <= 0 ? '오늘' : g === 1 ? '어제' : `${g}일 전`; };
-  const tiles = used.map((m) => {
+  const tiles = tileMetrics.map((m) => {
     const pts = series(m.key), last = pts[pts.length - 1], j = judge(m, pts);
     return `<div class="cond-tile">
-      <div class="top"><span>${m.label}${m.key === 'hrv' && HRV_SOURCE_LABEL[COND.hrvSource] ? ` (${HRV_SOURCE_LABEL[COND.hrvSource]})` : ''}</span><span class="when">${md(last.d)} · ${ago(last.d)}</span></div>
-      <div class="val">${last.v.toFixed(m.dec)}<small>${m.unit}</small></div>
+      <div class="top"><span>${m.label}${m.key === 'hrv' && HRV_SOURCE_LABEL[COND.hrvSource] ? ` (${HRV_SOURCE_LABEL[COND.hrvSource]})` : ''}${m.key === 'sleep' && COND.rows.find((r) => r.date === last.d)?.sleepSource === 'self_report' ? ' (직접 입력)' : ''}</span><span class="when">${md(last.d)} · ${ago(last.d)}</span></div>
+      <div class="val">${m.hm ? hmText(last.v).replace(/(시간|분)/g, '<small>$1</small>') : `${last.v.toFixed(m.dec)}<small>${m.unit}</small>`}</div>
       <div class="cmp">${j.tag ? `<b class="${j.cls}">${j.tag}</b> · ` : ''}${j.text}</div>
       ${condChart(m, from)}
     </div>`;
@@ -461,11 +477,11 @@ function renderCondition() {
 
   const inRange = COND.rows.filter((r) => r.date >= from && (used.some((m) => r[m.key] != null) || r.injury)).reverse();
   const table = `<details class="cond-det"><summary>날짜별 기록 보기 (${inRange.length}일)</summary><div class="cond-table-wrap"><table class="cond-table">
-    <thead><tr><th>날짜</th>${used.map((m) => `<th>${m.label}${m.unit ? ` (${m.unit})` : ''}</th>`).join('')}<th>통증 신고</th></tr></thead>
-    <tbody>${inRange.map((r) => `<tr><td>${md(r.date)}</td>${used.map((m) => `<td>${r[m.key] == null ? '—' : r[m.key].toFixed(m.dec)}</td>`).join('')}<td>${r.injury ? '<b class="st-bad">⚠ 있음</b>' : '—'}</td></tr>`).join('')}</tbody></table></div></details>`;
+    <thead><tr><th>날짜</th>${used.map((m) => `<th>${m.label}${m.unit && !m.hm ? ` (${m.unit.replace('/10', '10점')})` : ''}</th>`).join('')}<th>통증 신고</th></tr></thead>
+    <tbody>${inRange.map((r) => `<tr><td>${md(r.date)}</td>${used.map((m) => `<td>${r[m.key] == null ? '—' : m.hm ? hmText(r[m.key]) : r[m.key].toFixed(m.dec)}</td>`).join('')}<td>${r.injury ? '<b class="st-bad">⚠ 있음</b>' : '—'}</td></tr>`).join('')}</tbody></table></div></details>`;
 
   body.innerHTML = `${warn}<div class="cond-grid">${tiles}</div>${well}${table}
-    <p class="cond-foot">평소 = 최근 90일 평균. 평소보다 나쁜 쪽으로 크게 벗어나면 주의·나쁨으로 표시합니다. 평소와 너무 다른 값은 측정 오류일 수 있어 확인을 권합니다. 3일 넘게 지난 기록은 판정하지 않습니다. 웰니스는 100점 만점으로 환산한 값입니다. 참고용이며 의학적 진단이 아닙니다.</p>`;
+    <p class="cond-foot">평소 = 최근 90일 평균. 평소보다 나쁜 쪽으로 크게 벗어나면 주의·나쁨으로 표시합니다. 평소와 너무 다른 값은 측정 오류일 수 있어 확인을 권합니다. 3일 넘게 지난 기록은 판정하지 않습니다. 피로·근육통 점수는 10점 만점이며 높을수록 좋습니다. 웰니스는 5문항 합계를 100점으로 환산한 값이며, 매일 3문항으로 바뀐 뒤에는 만들지 않습니다. 참고용이며 의학적 진단이 아닙니다.</p>`;
   body.querySelectorAll('.cond-plot').forEach((el) => bindTip(el, from));
 }
 
@@ -567,7 +583,7 @@ function bindTip(el, from, days = COND.days) {
     const p = pts.reduce((a, b) => (Math.abs(b.i - i) < Math.abs(a.i - i) ? b : a));
     const px = 4 + step * (p.i + 0.5);
     hair.setAttribute('x1', px); hair.setAttribute('x2', px); hair.setAttribute('visibility', 'visible');
-    tip.textContent = `${md(p.d)}  ${fmtNum(p.v, m.dec)}${m.unit}`;
+    tip.textContent = `${md(p.d)}  ${m.hm ? hmText(p.v) : `${fmtNum(p.v, m.dec)}${m.unit}`}`;
     tip.hidden = false;
     tip.style.left = `${Math.max(45, Math.min(box.width - 45, px / 300 * box.width))}px`;
   };

@@ -14,6 +14,10 @@
   const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
   const sd = (a) => { const m = mean(a); return Math.sqrt(mean(a.map((x) => (x - m) ** 2))); };
   const f1 = (v) => String(Math.round(v * 10) / 10);
+  function hm(h) { // 7.5 → 7시간 30분
+    const m = Math.round(h * 60), mm = m % 60;
+    return `${Math.floor(m / 60)}시간${mm ? ` ${mm}분` : ''}`;
+  }
   function dateIn(tz, now) {
     try { return new Intl.DateTimeFormat('en-CA', { timeZone: tz || SEOUL }).format(now); }
     catch { return new Intl.DateTimeFormat('en-CA', { timeZone: SEOUL }).format(now); }
@@ -132,12 +136,15 @@
         }
       }
     }
-    const sleepOf = (r) => (r ? (dev ? deviceValues(r[dev.key])?.sleep : null) ?? r.w?.sleepHours ?? null : null);
+    // 기기 기록이 있으면 그 값, 없으면 선수가 직접 입력한 값
+    const devSleep = (r) => (r && dev ? deviceValues(r[dev.key])?.sleep ?? null : null);
+    const sleepOf = (r) => devSleep(r) ?? r?.w?.sleepHours ?? null;
     const s0 = sleepOf(cur), s1 = sleepOf(list.find((r) => r.date === addDays(today, -1)));
     if (s0 != null) {
-      if (s0 > 12 || s0 < 2) info.push(`수면 ${f1(s0)}시간 (측정값 확인)`);
-      else if (s0 < 6 && s1 != null && s1 < 6 && s1 >= 2) check.push(`수면 6시간 미만 2일째 (${f1(s1)} → ${f1(s0)}시간)`);
-      else info.push(`수면 ${f1(s0)}시간`);
+      const self = devSleep(cur) == null ? ' (직접 입력)' : '';
+      if (s0 > 12 || s0 < 2) info.push(`수면 ${hm(s0)}${self} · 값 확인`);
+      else if (s0 < 6 && s1 != null && s1 < 6 && s1 >= 2) check.push(`수면 6시간 미만 2일째 (${hm(s1)} → ${hm(s0)})${self}`);
+      else info.push(`수면 ${hm(s0)}${self}`);
     }
 
     return {
@@ -156,7 +163,7 @@
     return { all, pain: g('pain'), check: g('check').sort((a, b) => b.check.length - a.check.length), ok: g('ok'), missing: all.filter((x) => !x.answered), answered: all.filter((x) => x.answered).length };
   }
 
-  root.StriveMorning = { build, assess, wellness, painNote, hrvLow, addDays, dateIn };
+  root.StriveMorning = { build, assess, wellness, painNote, hrvLow, addDays, dateIn, hm };
   if (typeof document === 'undefined') return;
 
   // ───── 화면 ─────

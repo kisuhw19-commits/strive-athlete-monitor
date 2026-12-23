@@ -54,6 +54,18 @@ describe("분류", () => {
     expect(M.hrvLow(s(6).slice(1), T)).toBe(false); // 오늘 값 없음
     expect(M.hrvLow(s(6).slice(0, 10), T)).toBe(false); // 기준 부족
   });
+  it("매일 3문항: 스트레스·기분·합계가 없어도 답한 것으로 보고 낮은 점수로 계산하지 않는다", () => {
+    const short = (f: number, s: number) => ({ fatigue_1_10: f, soreness_1_10: s, stress_1_10: null, mood_1_10: null, sleep_hours: null, total: null, survey_version: 2 });
+    const r = run([...hist(20, calm), { date: T, wellness: short(4, 3), pain: [] }]);
+    expect([r.group, r.answered, r.check.length]).toEqual(["ok", true, 0]);
+    expect(run([...hist(20, calm), { date: T, wellness: short(6, 3) }]).check[0]).toContain("피로 평소보다 나쁨");
+  });
+  it("수면: 기기 값이 먼저, 없을 때만 직접 입력을 출처와 함께 표시", () => {
+    const w = app(3, 3, { sleep_hours: 7.25 });
+    expect(run([{ date: T, wellness: w }]).info).toContain("수면 7시간 15분 (직접 입력)");
+    expect(run([{ date: T, wellness: w, whoop: { sleep_hours: 6.4 } }]).info).toContain("수면 6시간 24분");
+    expect([M.hm(7), M.hm(6.999), M.hm(0.5)]).toEqual(["7시간", "7시간", "0시간 30분"]);
+  });
   it("두 기기면 WHOOP 값만 쓴다", () => {
     const r = run([{ date: T, wellness: app(3, 3), whoop: { hrv_rmssd_ms: 98 }, apple_health: { hrv_sdnn_ms: 40 } }]);
     expect(r.device.label).toBe("WHOOP"); expect(r.info.join()).toContain("HRV 98ms"); expect(r.info.join()).not.toContain("40");

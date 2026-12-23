@@ -3122,7 +3122,7 @@
 <!-- Markdown 렌더링 (AI 응답 표시용) -->
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.11/dist/purify.min.js"></script>
-<script src="./morning-check.js?v=2"></script>
+<script src="./morning-check.js?v=3"></script>
 
 <div class="app">
 
@@ -8439,7 +8439,8 @@
     const rows = players.map((p) => {
       const has = !!p.has_input;
       const totalVal = p.total;
-      const isLow = has && totalVal != null && totalVal < 25;
+      // 매일 3문항(피로·근육통·통증)에는 합계가 없어 항목 점수로 본다 (10점 만점, 높을수록 좋음)
+      const isLow = has && (totalVal != null ? totalVal < 25 : [p.fatigue, p.soreness].some((v) => v != null && v <= 3));
       const cls = isLow ? 'has-injury' : (has ? 'has-input' : 'missing');
       const totalCls = totalVal == null ? '' :
                       totalVal >= 40 ? 'low' :
@@ -8468,6 +8469,10 @@
       let statusHtml;
       if (totalVal != null) {
         statusHtml = `<span class="ss-player-rpe ${totalCls}">${totalVal}/50</span>`;
+        if (subParts.length) statusHtml += `<span class="ps-sub">${subParts.join(' · ')}</span>`;
+      } else if (has) {
+        const items = [['피로', p.fatigue], ['근육통', p.soreness]].filter(([, v]) => v != null).map(([l, v]) => `${l} ${v}/10`);
+        statusHtml = `<span class="ss-player-rpe">${items.join(' · ') || '입력함'}</span>`;
         if (subParts.length) statusHtml += `<span class="ps-sub">${subParts.join(' · ')}</span>`;
       } else {
         statusHtml = `<span class="ss-missing-badge">미제출</span>`;
