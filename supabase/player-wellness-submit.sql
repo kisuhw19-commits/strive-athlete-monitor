@@ -10,7 +10,13 @@
 --
 -- 적용: Supabase SQL Editor → 전체 실행 (idempotent)
 
+-- 통증 질문 (2026-12-23, 앱 빌드 39 부터):
+--   p_pain = true  → 부위(p_pain_areas)와 증상(p_pain_detail)을 함께 받아 payload.pain_areas / pain_detail 에 저장, injury_reported = true
+--   p_pain = false → 통증 없음. 그날 이미 신고된 통증은 지우지 않는다 (해제는 코치의 복귀 확인, 명세 D-06)
+--   p_pain = null  → 묻지 않은 것 (이전 버전 앱). 통증 정보를 건드리지 않는다
+
 drop function if exists public.submit_my_wellness(date, numeric, int, int, int, int, numeric, text);
+drop function if exists public.submit_my_wellness(date, numeric, int, int, int, int, numeric, text, boolean, text[], text);
 
 create function public.submit_my_wellness(
   p_date         date default null,  -- null 이면 오늘 (app_timezone 기준)
@@ -20,7 +26,10 @@ create function public.submit_my_wellness(
   p_stress       int default null,
   p_mood         int default null,
   p_weight_kg    numeric default null,
-  p_note         text default null
+  p_note         text default null,
+  p_pain         boolean default null,
+  p_pain_areas   text[] default null,
+  p_pain_detail  text default null
 )
 returns jsonb
 language plpgsql
@@ -36,6 +45,9 @@ declare
   v_total     int;
   v_wellness  jsonb;
   v_merged    jsonb;
+  v_old_injury boolean;
+  v_areas     text[];
+  v_detail    text := left(nullif(trim(coalesce(p_pain_detail, '')), ''), 500);
 begin
   v_player_id := public.get_my_player_id();
   if v_player_id is null then
@@ -63,6 +75,15 @@ begin
     return jsonb_build_object('ok', false, 'error', 'weight_out_of_range');
   end if;
 
+  -- 통증 있음이면 부위와 증상이 모두 있어야 한다
+  if p_pain then
+    select array_agg(distinct left(trim(a), 40)) into v_areas
+      from unnest(p_pain_areas) a where trim(coalesce(a, '')) not in ('', '없음');
+    if v_areas is null or v_detail is null then
+      return jsonb_build_object('ok', false, 'error', 'pain_detail_required', 'message', '아픈 부위와 증상을 입력해 주세요.');
+    end if;
+  end if;
+
   -- 합계: 피로/근육통/스트레스 는 역산 (10 - 값 + 1), 수면/기분 은 정값
   -- 기존 Google Sheets 매퍼와 동일 포맷.
   v_total := null;
@@ -87,18 +108,28 @@ begin
     'submitted_at',     now()
   );
 
-  select payload into v_existing
+  select payload, injury_reported into v_existing, v_old_injury
     from public.daily_inputs
    where player_id = v_player_id and date = v_date;
 
   v_merged := coalesce(v_existing, '{}'::jsonb)
            || jsonb_build_object('wellness_self_report', v_wellness);
 
-  insert into public.daily_inputs (player_id, date, payload, wellness_score)
-  values (v_player_id, v_date, v_merged, v_total)
+  if p_pain is not null then
+    v_merged := jsonb_set(v_merged, '{wellness_self_report,pain}', to_jsonb(p_pain));
+  end if;
+  if p_pain then
+    v_merged := v_merged || jsonb_build_object('pain_areas', to_jsonb(v_areas), 'pain_detail', v_detail);
+  elsif p_pain = false and not coalesce(v_old_injury, false) then
+    v_merged := (v_merged - 'pain_detail') || jsonb_build_object('pain_areas', '[]'::jsonb);
+  end if;
+
+  insert into public.daily_inputs (player_id, date, payload, wellness_score, injury_reported)
+  values (v_player_id, v_date, v_merged, v_total, coalesce(p_pain, false))
   on conflict (player_id, date) do update set
     payload        = v_merged,
     wellness_score = coalesce(v_total, public.daily_inputs.wellness_score),
+    injury_reported = coalesce(p_pain, false) or coalesce(public.daily_inputs.injury_reported, false),
     submitted_at   = now();
 
   return jsonb_build_object(
@@ -119,8 +150,8 @@ exception
 end;
 $$;
 
-revoke all on function public.submit_my_wellness(date, numeric, int, int, int, int, numeric, text) from public, anon;
-grant execute on function public.submit_my_wellness(date, numeric, int, int, int, int, numeric, text)
+revoke all on function public.submit_my_wellness(date, numeric, int, int, int, int, numeric, text, boolean, text[], text) from public, anon;
+grant execute on function public.submit_my_wellness(date, numeric, int, int, int, int, numeric, text, boolean, text[], text)
   to authenticated, service_role;
 
 -- 사용 예
