@@ -506,6 +506,11 @@
       color: var(--slate-500);
     }
     .ss-player-line .ps-alert { color: #B45309; }
+    /* 모닝 웰니스: 점수·체중·주의가 함께 나와 한 줄에 안 들어가므로 이름 아래 줄에 둔다 */
+    .ss-players-list.well { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+    .ss-player-line.well { min-width: 0; }
+    .ss-player-line.well.has-input, .ss-player-line.well.has-injury { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; }
+    .ss-player-line.well.has-input .ps, .ss-player-line.well.has-injury .ps { grid-column: 1 / -1; justify-content: flex-start; flex-wrap: wrap; white-space: normal; text-align: left; gap: 2px 8px; }
     .ss-player-card {
       display: flex; flex-direction: column; gap: 4px;
       padding: 10px 12px; border-radius: 8px;
@@ -8448,7 +8453,8 @@
                       totalVal >= 20 ? 'high' : 'max';
       const lowItems = [];
       if (has) {
-        if (p.sleep != null && p.sleep <= 5)    lowItems.push(`수면 ${p.sleep}`);
+        // 3문항 답의 수면은 시간을 환산한 값(7시간 = 5점)이라 주의로 표시하지 않는다. 짧은 수면은 아침 컨디션 확인에서 본다
+        if (totalVal != null && p.sleep != null && p.sleep <= 5)    lowItems.push(`수면 ${p.sleep}`);
         if (p.fatigue != null && p.fatigue <= 5) lowItems.push(`피로 ${p.fatigue}`);
         if (p.soreness != null && p.soreness <= 5) lowItems.push(`근육통 ${p.soreness}`);
         if (p.stress != null && p.stress <= 5)   lowItems.push(`스트레스 ${p.stress}`);
@@ -8478,7 +8484,7 @@
         statusHtml = `<span class="ss-missing-badge">미제출</span>`;
       }
       return `
-        <div class="ss-player-line ${cls}">
+        <div class="ss-player-line well ${cls}">
           <span class="pn">${escapeHtml(p.display_name || p.player_id)}</span>
           <span class="pj">${p.jersey ? '#' + escapeHtml(p.jersey) : ''}</span>
           <span class="ps">${statusHtml}</span>
@@ -8487,7 +8493,7 @@
     grid.innerHTML = `
       <details class="ss-collapse">
         <summary>선수별 상세 (${playerCount}명)</summary>
-        <div class="ss-players-list">${rows}</div>
+        <div class="ss-players-list well">${rows}</div>
       </details>`;
   }
 
