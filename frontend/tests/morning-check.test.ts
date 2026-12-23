@@ -42,9 +42,10 @@ describe("분류", () => {
     expect(today({ recovery_score: 34 }).group).toBe("ok");
     expect(today({ resting_hr_bpm: 58 }).check[0]).toContain("심박 높음 58");
     expect(today({ resting_hr_bpm: 57 }).group).toBe("ok");
-    expect(today({ sleep_hours: 5 }).group).toBe("ok");
+    expect(today({ sleep_hours: 6.1 }).group).toBe("ok"); // 평소보다 1시간 24분 짧음
+    expect(today({ sleep_hours: 6 }).check[0]).toBe("수면 6시간, 평소보다 1시간 30분 짧음");
     base[0] = { date: d(1), ...calm(1), ...w({ sleep_hours: 5.5 }) } as any;
-    expect(run([...base, { date: T, wellness: app(3, 3), ...w({ sleep_hours: 5 }) }]).check[0]).toContain("2일째");
+    expect(run([...base, { date: T, wellness: app(3, 3), ...w({ sleep_hours: 5 }) }]).check[0]).toContain("이틀 연속");
     expect(run([...base, { date: T, wellness: app(3, 3), ...w({ sleep_hours: 0.1 }) }]).group).toBe("ok");
   });
   it("HRV: 하루 낮은 것으로는 표시하지 않고, 7일 평균이 3일 연속 낮아야 표시", () => {
@@ -75,6 +76,85 @@ describe("분류", () => {
   it("두 기기면 WHOOP 값만 쓴다", () => {
     const r = run([{ date: T, wellness: app(3, 3), whoop: { hrv_rmssd_ms: 98 }, apple_health: { hrv_sdnn_ms: 40 } }]);
     expect(r.device.label).toBe("WHOOP"); expect(r.info.join()).toContain("HRV 98ms"); expect(r.info.join()).not.toContain("40");
+  });
+});
+describe("등급 (명세 §6.2.1)", () => {
+  // 평소: 피로 7~8점, 근육통 8점, 수면 7시간 30분, 심박 50, HRV 80대
+  const dev = (o: object = {}) => ({ whoop: { resting_hr_bpm: 50, sleep_hours: 7.5, recovery_score: 60, hrv_rmssd_ms: 82, ...o } });
+  const past = (over: (i: number) => object | null = () => ({})) => Array.from({ length: 34 }, (_, k) => k + 1).flatMap((i) => {
+    const o = over(i);
+    return o == null ? [] : [{ date: d(i), ...calm(i), ...dev({ hrv_rmssd_ms: 80 + (i % 5) }), ...o }];
+  });
+  const lowHrv = (i: number) => (i <= 6 ? dev({ hrv_rmssd_ms: 45 }) : {});
+  const at = (today: object | null, over?: (i: number) => object | null) => run([...past(over), ...(today ? [{ date: T, wellness: app(3, 3), ...dev(), ...today }] : [])]);
+  const g = (r: any) => [r.level, r.why];
+
+  it("응답 + 기기 → 먼저 확인", () => {
+    const r = at({ wellness: app(6, 3), ...dev({ sleep_hours: 5.3 }) });
+    expect(g(r)).toEqual(["first", "피로 높음 + 수면 부족"]);
+    expect(r.ask).toContain("회복이 됐는지");
+    expect(r.check).toEqual(["피로 평소보다 나쁨 5/10 (평소 7.5)", "수면 5시간 18분, 평소보다 2시간 12분 짧음"]);
+  });
+  it("심박 높음 + HRV 낮음, 응답 좋음 → 먼저 확인", () => {
+    const r = at(dev({ resting_hr_bpm: 60, hrv_rmssd_ms: 45 }), lowHrv);
+    expect(g(r)).toEqual(["first", "HRV 낮음 + 심박 높음"]);
+    expect(r.ask).toContain("몸살");
+  });
+  it("응답 좋음 + 수면 부족 + HRV 낮음 → 확인. 응답이 없으면 '응답은 괜찮음' 이라고 쓰지 않는다", () => {
+    const bad = dev({ sleep_hours: 5, hrv_rmssd_ms: 45 });
+    expect(g(at(bad, lowHrv))).toEqual(["check", "응답은 괜찮음, 기기 값 2개 나쁨"]);
+    const none = at({ ...bad, wellness: null }, lowHrv);
+    expect([...g(none), none.answered]).toEqual(["check", "기기 값 2개 나쁨", false]);
+  });
+  it("피로 + 근육통 → 확인 (기기가 정상이거나 없어도)", () => {
+    expect(g(at({ wellness: app(6, 6) }))).toEqual(["check", "피로 높음 + 근육통 심함"]);
+    expect(g(run([...hist(20, calm), { date: T, wellness: app(6, 6) }]))).toEqual(["check", "피로 높음 + 근육통 심함"]);
+  });
+  it("3점 이하는 신호가 하나여도 확인, 기록 8일이면 절대 기준만", () => {
+    expect(g(at({ wellness: app(8, 3) }))).toEqual(["check", "피로 높음"]);
+    expect(run([...hist(8, calm), { date: T, wellness: app(8, 3) }])).toMatchObject({ level: "check", baseline: 8 });
+    expect(run([...hist(8, calm), { date: T, wellness: app(6, 3) }]).group).toBe("ok");
+    expect(at({ wellness: app(6, 3) }).level).toBe("note"); // 평소보다 나쁘지만 3점 초과, 하나뿐
+  });
+  it("수면만 부족 → 참고, 3일 이어지면 확인, 중간에 기록이 없으면 끊긴다", () => {
+    const short = dev({ sleep_hours: 5 });
+    expect(g(at(short))).toEqual(["note", "수면 부족"]);
+    expect(at(short, (i) => (i === 1 ? short : {})).level).toBe("note");
+    expect(g(at(short, (i) => (i <= 2 ? short : {})))).toEqual(["check", "수면 부족 3일째"]);
+    expect(at(short, (i) => (i === 1 ? null : i <= 3 ? short : {})).level).toBe("note");
+  });
+  it("WHOOP 회복은 다른 기기 신호가 없을 때만 센다", () => {
+    expect(g(at(dev({ recovery_score: 20 })))).toEqual(["note", "WHOOP 회복 낮음"]);
+    const r = at(dev({ recovery_score: 20, hrv_rmssd_ms: 45 }), (i) => (i <= 4 ? dev({ hrv_rmssd_ms: 45 }) : {}));
+    expect(r.check.length).toBe(1);
+    expect(r.why).toStartWith("HRV 낮음");
+    expect(r.info).toContain("회복 낮음 20"); // 값은 항상 보인다
+    expect(g(at({ ...dev({ recovery_score: 20 }), wellness: app(6, 3) }))[0]).toBe("first");
+  });
+  it("수면 평균은 같은 출처끼리만 비교한다", () => {
+    // 기기 평소 7시간 30분, 오늘은 기기 기록 없이 직접 5시간 30분 입력 → 직접 입력 기록이 없어 비교하지 않음
+    const r = at({ wellness: app(3, 3, { sleep_hours: 5.5 }), whoop: { resting_hr_bpm: 50 } });
+    expect([r.group, r.info.some((x: string) => x.includes("직접 입력"))]).toEqual(["ok", true]);
+    const own = hist(20, (i) => ({ wellness: app(3 + (i % 2), 3, { sleep_hours: 8 }) }));
+    expect(run([...own, { date: T, wellness: app(3, 3, { sleep_hours: 6 }) }]).check).toEqual(["수면 6시간, 평소보다 2시간 짧음 (직접 입력)"]);
+  });
+  it("웰니스 합계는 표시만, 통증은 항상 먼저 확인", () => {
+    const r = at({ wellness: { ...app(4, 3), total: 15 } });
+    expect([r.group, r.info.some((x: string) => x.startsWith("웰니스 합계 낮음"))]).toEqual(["ok", true]);
+    expect(g(at({ injury: true, pain: ["무릎"] }))).toEqual(["first", "통증"]);
+    const cleared = M.assess(P(), [...past(), { date: T, wellness: app(3, 3), ...dev(), injury: true }], NOW, null);
+    expect([cleared.level, cleared.group]).toEqual([null, "ok"]);
+  });
+  it("모든 선수가 어느 한 곳에는 나오고, 통증 → 신호 수 → 이름순", () => {
+    const mk = (id: string, name: string, today: object | null, over?: any) => ({ p: P({ id, name }), rows: [...past(over), ...(today ? [{ date: T, wellness: app(3, 3), ...dev(), ...today }] : [])].map((r) => ({ ...r, player_id: id })) });
+    const all = [
+      mk("1", "하", { injury: true }), mk("2", "나", { wellness: app(6, 6), ...dev({ sleep_hours: 5 }) }), mk("3", "가", { wellness: app(6, 3), ...dev({ sleep_hours: 5 }) }),
+      mk("4", "다", { wellness: app(9, 3) }), mk("5", "라", dev({ sleep_hours: 5 })), mk("6", "마", {}), mk("7", "바", null), mk("8", "사", { wellness: null, ...dev({ sleep_hours: 5 }) }),
+    ];
+    const r = M.build(all.map((x) => x.p), all.flatMap((x) => x.rows), NOW, new Map([["1", { since: T, areas: [] }]]));
+    const n = (k: string) => r[k].map((x: any) => x.name);
+    expect([n("first"), n("check"), n("note"), n("ok"), n("missing")]).toEqual([["하", "나", "가"], ["다"], ["라", "사"], ["마"], ["바", "사"]]);
+    expect(new Set([...r.first, ...r.check, ...r.note, ...r.ok, ...r.missing]).size).toBe(all.length);
   });
 });
 describe("통증", () => {

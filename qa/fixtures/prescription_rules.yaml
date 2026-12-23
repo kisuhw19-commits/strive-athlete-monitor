@@ -3,7 +3,7 @@
 # 변경 시: spec 버전 범프 → 이 파일 갱신 → PR 머지 순서 필수
 
 meta:
-  spec_version: "sports-science-advisor@1.0.3"
+  spec_version: "sports-science-advisor@1.0.4"
   last_updated: "2026-12-24"
   authoritative_source: "agents/sports-science-advisor.md §6 + qa/qa-strategy.md §3"
 

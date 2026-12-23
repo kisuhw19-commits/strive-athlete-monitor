@@ -1,9 +1,9 @@
-// 아침 컨디션 확인 (HOME) — 오늘 누구를 먼저 봐야 하는지 한 화면에 보여준다.
+// 아침 컨디션 확인 (HOME) — 오늘 확인이 필요한 선수를 등급별로 보여준다.
 //
 // 자동 분석(daily_reports)을 기다리지 않고 daily_inputs 를 직접 읽는다.
 // 쓰기는 "대신 입력" 하나뿐 — 답하지 않은 선수에게 코치가 물어보고 넣는다 (coach_submit_wellness).
 // 기준은 agents/sports-science-advisor.md §6.2 와 §6.2.1. 기준을 바꿀 때는 그 문서를 먼저 고친다.
-// 부상을 예측하지 않는다. "확인 필요" 는 직접 물어보라는 뜻이다.
+// 훈련을 결정하거나 부상을 예측하지 않는다. 먼저 물어볼 선수를 이유와 함께 보여주는 화면이다.
 (function (root) {
   'use strict';
   const DAY = 86400000, SEOUL = 'Asia/Seoul';
@@ -77,7 +77,7 @@
       .map((r) => ({ ...r, w: wellness(r.wellness) }));
     const cur = list.find((r) => r.date === today) || null;
     const past = list.filter((r) => r.date < today && gap(r.date, today) <= BASE_DAYS);
-    const pain = [], check = [], info = [];
+    const pain = [], info = [];
 
     // 1) 통증 — 오늘 신고 + 코치가 복귀 확인하기 전인 부상 (명세 D-06)
     const areasOf = (r) => (Array.isArray(r.pain) ? r.pain.filter((x) => typeof x === 'string' && x !== '없음') : []);
@@ -105,67 +105,107 @@
       for (const n of notesOf(r).filter(painNote)) pain.push(`${r.date === today ? '오늘' : '어제'} 메모: ${n}`);
     }
 
-    // 2) 피로·근육통 — 본인 최근 28일과 비교
-    const w = cur?.w || null;
+    // 2) 신호 — 오늘과, "3일 이어짐" 을 보기 위한 앞의 이틀을 같은 기준으로 계산
+    const w = cur?.w || null, dev = pickDevice(list, today);
+    const now0 = signals(list, dev, today);
+    info.push(...now0.info);
+    const answers = now0.found.filter((x) => x.src === 'answer'), devs = now0.found.filter((x) => x.src === 'device');
+    const kinds = new Set(now0.found.map((x) => x.kind)), only = now0.found.length === 1 ? now0.found[0] : null;
+    const lasting = !!only && [1, 2].every((k) => signals(list, dev, addDays(today, -k)).raw.has(only.kind));
+    const names = now0.found.map((x) => SHORT[x.kind]).join(' + ');
+    // 위에서부터 처음 맞는 등급 (명세 §6.2.1)
+    let level = null, why = '', ask = '';
+    if (pain.length) [level, why, ask] = ['first', '통증', ASK.pain];
+    else if (answers.length && devs.length) [level, why, ask] = ['first', names, ASK.both];
+    else if (kinds.has('rhr') && kinds.has('hrv')) [level, why, ask] = ['first', names, ASK.ill];
+    else if (devs.length >= 2) [level, why, ask] = ['check', `${w ? '응답은 괜찮음, ' : ''}기기 값 ${devs.length}개 나쁨`, ASK.device];
+    else if (answers.length === 2 || answers.some((x) => x.severe)) [level, why, ask] = ['check', names, ASK.answer];
+    else if (lasting) [level, why, ask] = ['check', `${names} 3일째`, only.src === 'answer' ? ASK.answer : ASK.device];
+    else if (only) [level, why, ask] = ['note', names, only.src === 'answer' ? ASK.answer : ASK.device];
+
     const baseN = past.filter((r) => r.w).length;
-    if (w) {
-      for (const [k, label] of [['fatigue', '피로'], ['soreness', '근육통']]) {
-        const v = w[k];
-        if (v == null) continue;
-        const b = past.map((r) => r.w?.[k]).filter((x) => x != null);
-        const m = b.length >= BASE_MIN ? mean(b) : null, s = m == null ? null : sd(b);
-        if (v <= 3) check.push(`${label} 심함 ${f1(v)}/10${m == null ? '' : ` (평소 ${f1(m)})`}`);
-        else if (m != null && m - v >= 2 && m - v >= 1.5 * s) check.push(`${label} 평소보다 나쁨 ${f1(v)}/10 (평소 ${f1(m)})`);
-        else info.push(`${label} ${f1(v)}/10`);
-      }
-      if (w.total != null && w.total / w.max < 0.5) check.push(`웰니스 합계 낮음 ${f1(w.total)}/${w.max}`);
-    }
-
-    // 3) 기기 값
-    const dev = pickDevice(list, today);
-    let device = null;
-    if (dev) {
-      const val = (r) => (r ? deviceValues(r[dev.key]) : null);
-      const v = val(cur);
-      device = { label: dev.label, received: !!v };
-      if (v) {
-        if (v.recovery != null) (v.recovery < 34 ? check : info).push(`회복 ${v.recovery < 34 ? '낮음 ' : ''}${Math.round(v.recovery)}`);
-        if (v.hrv != null) {
-          const low = hrvLow(list.map((r) => ({ date: r.date, v: val(r)?.hrv ?? 0 })).filter((p) => p.v > 0), today);
-          (low ? check : info).push(low ? `HRV 3일째 낮음 ${Math.round(v.hrv)}ms` : `HRV ${Math.round(v.hrv)}ms`);
-        }
-        if (v.rhr != null) {
-          const b = past.map((r) => val(r)?.rhr).filter((x) => x != null), m = b.length >= BASE_MIN ? mean(b) : null;
-          if (m != null && v.rhr > m + 7) check.push(`안정시 심박 높음 ${Math.round(v.rhr)} (평소 ${Math.round(m)})`); else info.push(`심박 ${Math.round(v.rhr)}`);
-        }
-      }
-    }
-    // 기기 기록이 있으면 그 값, 없으면 선수가 직접 입력한 값
-    const devSleep = (r) => (r && dev ? deviceValues(r[dev.key])?.sleep ?? null : null);
-    const sleepOf = (r) => devSleep(r) ?? r?.w?.sleepHours ?? null;
-    const s0 = sleepOf(cur), s1 = sleepOf(list.find((r) => r.date === addDays(today, -1)));
-    if (s0 != null) {
-      const self = devSleep(cur) == null ? ' (직접 입력)' : '';
-      if (s0 > 12 || s0 < 2) info.push(`수면 ${hm(s0)}${self} · 값 확인`);
-      else if (s0 < 6 && s1 != null && s1 < 6 && s1 >= 2) check.push(`수면 6시간 미만 2일째 (${hm(s1)} → ${hm(s0)})${self}`);
-      else info.push(`수면 ${hm(s0)}${self}`);
-    }
-
     return {
-      id: player.id, name: player.name, team: player.team, today, answered: !!w, device, pain, check, info,
+      id: player.id, name: player.name, team: player.team, today, answered: !!w, pain, info, level, why, ask,
+      check: now0.found.map((x) => x.text),
+      device: dev ? { label: dev.label, received: !!deviceValues(cur?.[dev.key]) } : null,
       note: w?.note && !painNote(w.note) ? w.note : null,
       proxy: cur?.wellness?.submitted_source === 'coach_proxy' ? { ...cur.wellness, pain_areas: areasOf(cur), pain_detail: cur.pain_detail || '' } : null,
       baseline: w && baseN < BASE_MIN ? baseN : null,
-      group: pain.length ? 'pain' : check.length ? 'check' : w ? 'ok' : 'missing',
+      group: pain.length ? 'pain' : level || (w ? 'ok' : 'missing'),
     };
+  }
+
+  const SHORT = { fatigue: '피로 높음', soreness: '근육통 심함', sleep: '수면 부족', hrv: 'HRV 낮음', rhr: '심박 높음', recovery: 'WHOOP 회복 낮음' };
+  const ASK = {
+    pain: '어디가, 언제부터 아픈지 물어보세요',
+    both: '어제 훈련 뒤 회복이 됐는지 물어보세요',
+    ill: '열이나 목 통증 같은 몸살 증상이 있는지 물어보세요',
+    device: '잠은 잘 잤는지, 별일은 없는지 물어보세요',
+    answer: '특히 힘든 부위나 일이 있는지 물어보세요',
+  };
+
+  // 하루치 신호. found = 등급에 세는 신호, raw = 이어짐을 볼 때 쓰는 종류, info = 신호가 아닌 값
+  function signals(list, dev, day) {
+    const found = [], info = [], raw = new Set();
+    const add = (kind, src, text, severe) => { found.push({ kind, src, text, severe: !!severe }); raw.add(kind); };
+    const cur = list.find((r) => r.date === day);
+    if (!cur) return { found, info, raw };
+    const past = list.filter((r) => r.date < day && gap(r.date, day) <= BASE_DAYS);
+    const avg = (vals) => (vals.length >= BASE_MIN ? mean(vals) : null);
+    const pick = (f) => past.map(f).filter((x) => x != null);
+
+    // 응답 — 피로·근육통
+    const w = cur.w;
+    for (const [k, label] of [['fatigue', '피로'], ['soreness', '근육통']]) {
+      const v = w?.[k];
+      if (v == null) continue;
+      const b = pick((r) => r.w?.[k]), m = avg(b);
+      if (v <= 3) add(k, 'answer', `${label} 심함 ${f1(v)}/10${m == null ? '' : ` (평소 ${f1(m)})`}`, true);
+      else if (m != null && m - v >= 2 && m - v >= 1.5 * sd(b)) add(k, 'answer', `${label} 평소보다 나쁨 ${f1(v)}/10 (평소 ${f1(m)})`);
+      else info.push(`${label} ${f1(v)}/10`);
+    }
+    if (w?.total != null && w.total / w.max < 0.5) info.push(`웰니스 합계 낮음 ${f1(w.total)}/${w.max}`);
+
+    // 기기 — 수면. 기기 기록이 있으면 그 값, 없으면 직접 입력한 값
+    const val = (r) => (r && dev ? deviceValues(r[dev.key]) : null);
+    const devSleep = (r) => val(r)?.sleep ?? null, ownSleep = (r) => r?.w?.sleepHours ?? null;
+    const okSleep = (h) => (h != null && h >= 2 && h <= 12 ? h : null);
+    const s0 = devSleep(cur) ?? ownSleep(cur), y = list.find((r) => r.date === addDays(day, -1));
+    if (s0 != null) {
+      const byDevice = devSleep(cur) != null, self = byDevice ? '' : ' (직접 입력)';
+      const s1 = okSleep(devSleep(y) ?? ownSleep(y));
+      const m = avg(pick((r) => okSleep(byDevice ? devSleep(r) : ownSleep(r)))); // 같은 출처끼리만 비교
+      if (okSleep(s0) == null) info.push(`수면 ${hm(s0)}${self} · 값 확인`);
+      else if (s0 < 6 && s1 != null && s1 < 6) add('sleep', 'device', `수면 이틀 연속 6시간 미만 (${hm(s1)} → ${hm(s0)})${self}`);
+      else if (m != null && m - s0 >= 1.5) add('sleep', 'device', `수면 ${hm(s0)}, 평소보다 ${hm(m - s0)} 짧음${self}`);
+      else info.push(`수면 ${hm(s0)}${self}`);
+    }
+    // 기기 — HRV, 심박
+    const v = val(cur);
+    if (v?.hrv != null) {
+      const low = hrvLow(list.map((r) => ({ date: r.date, v: val(r)?.hrv ?? 0 })).filter((p) => p.v > 0), day);
+      if (low) add('hrv', 'device', `HRV 3일째 낮음 ${Math.round(v.hrv)}ms`); else info.push(`HRV ${Math.round(v.hrv)}ms`);
+    }
+    if (v?.rhr != null) {
+      const m = avg(pick((r) => val(r)?.rhr));
+      if (m != null && v.rhr > m + 7) add('rhr', 'device', `안정시 심박 높음 ${Math.round(v.rhr)} (평소 ${Math.round(m)})`); else info.push(`심박 ${Math.round(v.rhr)}`);
+    }
+    // WHOOP 회복은 HRV·심박·수면으로 만든 값 → 다른 기기 신호가 없을 때만 센다
+    if (v?.recovery != null) {
+      const low = v.recovery < 34, text = `회복 ${low ? '낮음 ' : ''}${Math.round(v.recovery)}`;
+      if (low && !found.some((x) => x.src === 'device')) add('recovery', 'device', text); else info.push(text);
+      if (low) raw.add('recovery');
+    }
+    return { found, info, raw };
   }
 
   function build(players, rows, now, injuries) {
     const by = new Map();
     for (const r of rows) { if (!by.has(r.player_id)) by.set(r.player_id, []); by.get(r.player_id).push(r); }
     const all = players.map((p) => assess(p, by.get(p.id) || [], now, injuries ? injuries.get(p.id) || null : undefined)).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
-    const g = (k) => all.filter((x) => x.group === k);
-    return { all, pain: g('pain'), check: g('check').sort((a, b) => b.check.length - a.check.length), ok: g('ok'), missing: all.filter((x) => !x.answered), answered: all.filter((x) => x.answered).length };
+    const g = (k) => all.filter((x) => x.group === k), most = (a, b) => b.check.length - a.check.length; // 이름순은 위에서 정렬됨
+    const at = (k) => all.filter((x) => x.level === k).sort((a, b) => (b.pain.length > 0) - (a.pain.length > 0) || most(a, b));
+    return { all, first: at('first'), check: at('check'), note: at('note'), pain: g('pain'), ok: g('ok'), missing: all.filter((x) => !x.answered), answered: all.filter((x) => x.answered).length };
   }
 
   root.StriveMorning = { build, assess, wellness, painNote, hrvLow, addDays, dateIn, hm };
@@ -173,7 +213,7 @@
 
   // ───── 화면 ─────
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const ST = { seq: 0, team: null, data: null, okOpen: false };
+  const ST = { seq: 0, team: null, data: null, open: {} };
 
   async function get(path) {
     const res = await fetch(`${root.STRIVE_SUPABASE_URL}/rest/v1/${path}`, {
@@ -237,35 +277,43 @@
     }
   }
 
-  const tags = (p) => (p.answered ? '' : '<span class="mc-tag miss">미수신</span>')
+  const tags = (p) => (p.answered ? '' : '<span class="mc-tag miss">응답 없음</span>')
     + (p.device && !p.device.received ? `<span class="mc-tag">${esc(p.device.label)} 아직 없음</span>` : '')
     + (p.baseline != null ? `<span class="mc-tag">기준 만드는 중 ${p.baseline}/${BASE_MIN}일</span>` : '');
-  const row = (p) => `<div class="mc-item"><a class="mc-row" href="./player-detail.html?team=${encodeURIComponent(p.team)}&player=${encodeURIComponent(p.id)}">
+  // 첫 줄 = 조합 이름, 다음 줄 = 실제 값, 마지막 줄 = 물어볼 것
+  const row = (p) => {
+    const facts = [...p.pain, ...p.check];
+    return `<div class="mc-item"><a class="mc-row" href="./player-detail.html?team=${encodeURIComponent(p.team)}&player=${encodeURIComponent(p.id)}">
       <span class="mc-name">${esc(p.name)}</span>
-      <span class="mc-why">${p.pain.map((x) => `<b class="pain">${esc(x)}</b>`).join('')}${p.check.map((x) => `<b>${esc(x)}</b>`).join('')}
-        <i>${esc(p.info.join(' · '))}</i>${p.note ? `<i>메모: ${esc(p.note)}</i>` : ''}</span>
+      <span class="mc-why">${p.why ? `<b>${esc(p.why)}</b>` : ''}${facts.length ? `<em>${facts.map((x) => `<span>${esc(x)}</span>`).join('')}</em>` : ''}
+        <i>${esc(p.info.join(' · '))}</i>${p.note ? `<i>메모: ${esc(p.note)}</i>` : ''}${p.ask ? `<u>→ ${esc(p.ask)}</u>` : ''}</span>
       <span class="mc-tags">${tags(p)}</span></a>${p.proxy ? `<button type="button" class="mc-edit" data-proxy="${esc(p.id)}">코치 대신 입력 · 수정</button>` : ''}${!p.answered ? `<button type="button" class="mc-edit" data-proxy="${esc(p.id)}">대신 입력</button>` : ''}</div>`;
+  };
   const sec = (cls, title, items) => (items.length ? `<div class="mc-sec ${cls}"><h4>${title} <span>${items.length}명</span></h4>${items.map(row).join('')}</div>` : '');
+  const fold = (cls, title, items, inner) => (items.length ? `<details class="mc-sec ${cls}" data-fold="${cls}"${ST.open[cls] ? ' open' : ''}><summary>${title} <span>${items.length}명</span></summary>${inner}</details>` : '');
+
+  function headline(d) {
+    const n = d.first.length + d.check.length;
+    if (n) return `오늘 확인이 필요한 선수 <b>${n}명</b>`;
+    if (!d.answered) return '아직 컨디션을 답한 선수가 없습니다';
+    return '답한 선수 중 오늘 확인이 필요한 선수는 없습니다';
+  }
 
   function render(now) {
     const d = ST.data, body = document.getElementById('mcBody');
-    const hm = new Intl.DateTimeFormat('ko-KR', { timeZone: SEOUL, month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
-    document.getElementById('mcMeta').textContent = `${hm} 기준`;
+    const at = new Intl.DateTimeFormat('ko-KR', { timeZone: SEOUL, month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
+    document.getElementById('mcMeta').textContent = `${at} 기준`;
     if (!d.all.length) { body.innerHTML = '<div class="mc-empty">등록된 선수가 없습니다.</div>'; return; }
     const miss = d.missing.map((p) => `<span class="mc-chip"><a href="./player-detail.html?team=${encodeURIComponent(p.team)}&player=${encodeURIComponent(p.id)}">${esc(p.name)}${p.device?.received ? `<i>${esc(p.device.label)} 있음</i>` : ''}</a><button type="button" data-proxy="${esc(p.id)}" aria-label="${esc(p.name)} 대신 입력">대신 입력</button></span>`).join('');
     body.innerHTML = `
-      <div class="mc-sum">
-        <div class="n pain${d.pain.length ? ' on' : ''}"><b>${d.pain.length}</b>통증</div>
-        <div class="n check${d.check.length ? ' on' : ''}"><b>${d.check.length}</b>확인 필요</div>
-        <div class="n miss${d.missing.length ? ' on' : ''}"><b>${d.missing.length}</b>미수신</div>
-        <div class="n"><b>${d.answered}<small>/${d.all.length}</small></b>답변</div>
-      </div>
-      ${sec('pain', '통증', d.pain)}
-      ${sec('check', '확인 필요', d.check)}
-      ${d.missing.length ? `<div class="mc-sec miss"><h4>미수신 <span>${d.missing.length}명</span><button type="button" id="mcCopy">명단 복사</button></h4><p>오늘 웰니스 답이 없습니다. 정상이 아니라 <b>정보 없음</b>이니 훈련 전에 직접 확인해 주세요. 물어본 답은 <b>대신 입력</b>으로 바로 넣을 수 있습니다.</p><div class="mc-chips">${miss}</div></div>` : ''}
-      ${d.ok.length ? `<details class="mc-sec ok"${ST.okOpen ? ' open' : ''}><summary>확인할 사항 없음 <span>${d.ok.length}명</span></summary>${d.ok.map(row).join('')}</details>` : ''}
-      <p class="mc-foot">피로·근육통은 10점 만점이며 높을수록 좋습니다. 본인의 최근 28일(기록 14일 이상)과 비교합니다. ${ST.injuryState ? '통증 신고는 코치가 복귀 확인을 할 때까지 보여줍니다.' : '통증 신고는 7일 동안, 선수가 "없음"이라고 답할 때까지 보여줍니다.'} 훈련 여부는 직접 확인한 뒤 결정해 주세요.</p>`;
-    body.querySelector('details.ok')?.addEventListener('toggle', (e) => { ST.okOpen = e.target.open; });
+      <p class="mc-lead">${headline(d)} <span>응답 ${d.answered}/${d.all.length}명</span></p>
+      ${sec('first', '먼저 확인', d.first)}
+      ${sec('check', '확인', d.check)}
+      ${fold('note', '참고', d.note, d.note.map(row).join(''))}
+      ${fold('ok', '이상 없음', d.ok, d.ok.map(row).join(''))}
+      ${fold('miss', '응답 없음', d.missing, `<p>오늘 컨디션 답이 없습니다. 정상이 아니라 <b>정보 없음</b>이니 훈련 전에 직접 확인해 주세요. 물어본 답은 <b>대신 입력</b>으로 바로 넣을 수 있습니다. <button type="button" id="mcCopy">명단 복사</button></p><div class="mc-chips">${miss}</div>`)}
+      <p class="mc-foot">먼저 물어볼 순서를 정하는 명단이며, 훈련 여부는 직접 확인한 뒤 결정해 주세요. "참고"는 신호가 하나뿐인 선수입니다. 피로·근육통은 10점 만점이며 높을수록 좋고, 본인의 최근 28일(기록 14일 이상)과 비교합니다. ${ST.injuryState ? '통증 신고는 코치가 복귀 확인을 할 때까지 보여줍니다.' : '통증 신고는 7일 동안, 선수가 "없음"이라고 답할 때까지 보여줍니다.'}</p>`;
+    body.querySelectorAll('details[data-fold]').forEach((x) => x.addEventListener('toggle', () => { ST.open[x.dataset.fold] = x.open; }));
     body.querySelectorAll('[data-proxy]').forEach((b) => b.addEventListener('click', () => openProxy(d.all.find((p) => p.id === b.dataset.proxy))));
     body.querySelector('#mcCopy')?.addEventListener('click', async (e) => {
       const text = `[컨디션 미입력 ${d.missing.length}명]\n${d.missing.map((p) => p.name).join(', ')}`;

@@ -21,9 +21,9 @@ function caseToInput(c: PrescriptionRuleCase): PrescriptionInput {
 }
 
 describe("prescription_rules.yaml meta", () => {
-  it("spec_version 일치 (1.0.3)", () => {
+  it("spec_version 일치 (1.0.4)", () => {
     expect(loadPrescriptionFixtures().meta.spec_version).toBe(
-      "sports-science-advisor@1.0.3",
+      "sports-science-advisor@1.0.4",
     );
   });
 

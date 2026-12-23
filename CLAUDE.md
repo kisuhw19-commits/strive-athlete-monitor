@@ -34,7 +34,7 @@
 ### 화면 파일
 
 - `coach-dashboard.html`: 코치 메인 (약 14,690줄)
-- `morning-check.js`: HOME 맨 위 "아침 컨디션 확인"(통증 → 확인 필요 → 미수신). `daily_inputs`를 직접 읽고 자동 분석을 기다리지 않는다. 기준은 명세 §6.2.1, 시험은 `bun test ./frontend/tests/morning-check.test.ts`
+- `morning-check.js`: HOME 맨 위 "아침 컨디션 확인". 신호 조합으로 먼저 확인 / 확인 / 참고 / 이상 없음 / 응답 없음을 나누며 훈련을 결정하지 않는다. HOME "훈련 부하 확인"은 `load_check`만 보여주는 별도 카드(`loadHomeLoad()`). `daily_inputs`를 직접 읽고 자동 분석을 기다리지 않는다. 기준은 명세 §6.2.1, 시험은 `bun test ./frontend/tests/morning-check.test.ts`
 - `admin.html`: 구단·코치 관리
 - `player-form.html`: 선수 입력 PWA. 선수가 모두 앱을 써서 더 개발하지 않는다(2026-12-24, 소유자). "아침 컨디션"(앱과 같은 3문항, `submit_my_wellness`)과 "훈련 후"(RPE, `submit_my_daily_input`)를 따로 저장한다. 문항은 앱과 맞춘다
 - `coach-join.html` / `coach-approve.html`: 코치 가입·승인. `join.html`: 선수용 앱 설치 안내(`?code=`), 가입은 앱에서만. 안드로이드 새 버전을 올리면 `join.html`과 `docs/u16-player-onboarding.html`의 APK 주소를 함께 바꾼다

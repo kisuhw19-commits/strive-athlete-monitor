@@ -313,22 +313,20 @@
     }
     /* HOME 아침 컨디션 확인 */
     .mc-head { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--slate-500); }
-    .mc-head button { white-space: nowrap; } .mc-head button, .mc-sec h4 button { background: transparent; border: 1px solid rgba(128,128,128,0.35); color: inherit; border-radius: 7px; padding: 5px 10px; font: inherit; font-size: 12px; cursor: pointer; }
-    .mc-sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
-    .mc-sum .n { background: rgba(128,128,128,0.08); border-radius: 10px; padding: 10px 12px; font-size: 12px; color: var(--slate-500); }
-    .mc-sum b { display: block; font-size: 24px; line-height: 1.2; color: var(--slate-900); font-variant-numeric: tabular-nums; }
-    .mc-sum small { font-size: 14px; color: var(--slate-500); font-weight: 500; }
-    .mc-sum .pain.on b { color: #FF5C5C; } .mc-sum .check.on b, .mc-sum .miss.on b { color: #F5A524; }
+    .mc-head button { white-space: nowrap; } .mc-head button, .mc-sec p button { background: transparent; border: 1px solid rgba(128,128,128,0.35); color: inherit; border-radius: 7px; padding: 5px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+    .mc-lead { margin: 0 0 4px; font-size: 16px; font-weight: 700; color: var(--slate-900); } .mc-lead span { margin-left: 8px; font-size: 12.5px; font-weight: 500; color: var(--slate-500); white-space: nowrap; }
     .mc-sec { margin-top: 14px; }
     .mc-sec h4, .mc-sec summary { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--slate-900); }
     .mc-sec summary { cursor: pointer; padding: 6px 0; } .mc-sec summary::before { content: '▸'; } .mc-sec[open] summary::before { content: '▾'; }
-    .mc-sec h4 span, .mc-sec summary span { font-weight: 500; color: var(--slate-500); font-size: 12px; } .mc-sec h4 button { margin-left: auto; }
+    .mc-sec h4 span, .mc-sec summary span { font-weight: 500; color: var(--slate-500); font-size: 12px; }
     .mc-sec p { margin: 0 0 8px; font-size: 12.5px; color: var(--slate-500); }
     .mc-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 9px 12px; margin-bottom: 5px; border-left: 3px solid rgba(128,128,128,0.4); background: rgba(128,128,128,0.06); border-radius: 0 8px 8px 0; text-decoration: none; color: inherit; font-size: 13px; }
     .mc-row:hover { background: rgba(128,128,128,0.13); }
-    .mc-sec.pain .mc-row { border-color: #FF5C5C; } .mc-sec.check .mc-row { border-color: #F5A524; }
+    .mc-sec.first h4 { color: #FF7A7A; } .mc-sec.check h4 { color: #F5A524; }
+    .mc-sec.first .mc-row { border-color: #FF5C5C; } .mc-sec.check .mc-row { border-color: #F5A524; }
     .mc-name { font-weight: 700; color: var(--slate-900); overflow-wrap: anywhere; }
-    .mc-why b { display: block; font-weight: 600; color: var(--slate-900); overflow-wrap: anywhere; } .mc-why b.pain { color: #FF7A7A; }
+    .mc-why b { display: block; font-weight: 600; color: var(--slate-900); overflow-wrap: anywhere; } .mc-why em { display: block; font-style: normal; color: var(--slate-600); overflow-wrap: anywhere; } .mc-why em span:not(:last-child)::after { content: ' · '; }
+    .mc-why u { display: block; margin-top: 3px; text-decoration: none; color: var(--slate-900); }
     .mc-why i { display: block; font-style: normal; font-size: 12px; color: var(--slate-500); overflow-wrap: anywhere; } .mc-why i:empty { display: none; }
     .mc-tags { display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
     .mc-tag { font-size: 11px; padding: 2px 7px; border-radius: 6px; background: rgba(128,128,128,0.16); color: var(--slate-500); white-space: nowrap; } .mc-tag.miss { background: rgba(245,165,36,0.18); color: #F5A524; }
@@ -350,7 +348,7 @@
     @media (max-width: 640px) {
       #mcCard .home-section-head { flex-wrap: wrap; gap: 6px; } .mc-head { width: 100%; justify-content: space-between; }
       .mc-row { grid-template-columns: 1fr; gap: 3px; } .mc-tags { flex-direction: row; justify-content: flex-start; flex-wrap: wrap; }
-      .mc-sum { gap: 6px; } .mc-sum .n { padding: 8px; font-size: 11px; } .mc-sum b { font-size: 20px; }
+      .mc-lead span { display: block; margin: 2px 0 0; }
     }
     /* HOME 1행 2열 (웰니스 | 세션) */
     .home-2col {
@@ -692,6 +690,8 @@
       padding: 10px 12px; display: flex; flex-direction: column; gap: 4px;
       cursor: pointer; transition: border-color 0.1s;
     }
+    a.ha-card { text-decoration: none; } .ha-card .load-status { font-size: 12px; white-space: nowrap; } a.ha-card .ha-flags { font-size: 12px; }
+    .ha-empty.plain { background: rgba(128,128,128,0.06); border-color: rgba(128,128,128,0.2); }
     .ha-card:hover { border-color: var(--blue-500); }
     .ha-card.danger  { border-left: 3px solid var(--red-500); }
     .ha-card.caution { border-left: 3px solid var(--amber); }
@@ -3179,7 +3179,7 @@
 <!-- Markdown 렌더링 (AI 응답 표시용) -->
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.11/dist/purify.min.js"></script>
-<script src="./morning-check.js?v=5"></script>
+<script src="./morning-check.js?v=6"></script>
 
 <div class="app">
 
@@ -4482,14 +4482,14 @@
     </div>
     <div class="pending-grid" id="pendingGrid" hidden></div>
 
-    <!-- 컨디션 이상 선수 요약 -->
+    <!-- 훈련 부하 확인 -->
     <div class="home-main-card">
     <div class="home-section-head">
-      <h3>⚠ 컨디션 이상 선수</h3>
-      <a href="#" class="home-link" id="homeAlertHint">선수 리스트 아래로</a>
+      <h3>📈 훈련 부하 확인</h3>
+      <a href="#" class="home-link" id="homeAlertHint">훈련 부하 표 보기 →</a>
     </div>
     <div class="home-alert-row" id="homeAlertRow"></div>
-    </div><!-- /.home-main-card 컨디션 이상 -->
+    </div><!-- /.home-main-card 훈련 부하 확인 -->
 
     <!-- AI 어시스턴트 -->
     <section class="panel ai-panel home-ai-panel">
@@ -6577,8 +6577,6 @@
       row.addEventListener('click', () => selectPlayer(p.player_id));
       list.appendChild(row);
     }
-    // HOME 상단 컨디션 이상 선수도 갱신
-    renderHomeAlerts();
   }
 
   // ───── Sparkline SVG ─────
@@ -7653,6 +7651,7 @@
       if (!e.target.closest('a')) location.href = tr.dataset.href;
     }));
   }
+  const fetchTeamLoad = (ctx, today) => liveRpc('get_team_overview', { p_team_id: ctx.teamId === 'personal_all' ? 'personal' : ctx.teamId, p_date: today });
   async function loadTeamLoad() {
     const ctx = window.STRIVE_CURRENT_CONTEXT;
     const body = document.getElementById('loadBody');
@@ -7662,7 +7661,7 @@
     sub.textContent = '';
     const today = todayIsoKr();
     try {
-      const data = await liveRpc('get_team_overview', { p_team_id: ctx.teamId === 'personal_all' ? 'personal' : ctx.teamId, p_date: today });
+      const data = await fetchTeamLoad(ctx, today);
       if (window.STRIVE_CURRENT_CONTEXT !== ctx) return; // 불러오는 사이 팀을 바꾼 경우
       const players = data.players || [];
       const check = players.filter((p) => p.load_latest?.load_check).length;
@@ -8026,6 +8025,7 @@
     const ctx = window.STRIVE_CURRENT_CONTEXT;
     if (!ctx || !url || !key || !jwt) return;
     loadInjuries();
+    loadHomeLoad();
     const todayIso = todayIsoKr();
     const anchor = mondayOf(todayIso);
     const ymNow = todayIso.slice(0,7);
@@ -8222,48 +8222,36 @@
     e.preventDefault();
     switchSection('schedule');
   });
-  // "선수 리스트 아래로" 링크 — 같은 섹션 내 스크롤
   document.getElementById('homeAlertHint')?.addEventListener('click', (e) => {
     e.preventDefault();
-    document.getElementById('playerList')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    switchSection('load');
   });
 
-  // 컨디션 이상 선수 요약 (OVERVIEW 데이터 기반)
-  function renderHomeAlerts() {
+  // 훈련 부하 확인 — 부하 증가·급증(load_check)만. 컨디션은 위의 "아침 컨디션 확인" 이 맡는다 (명세 §6.2.1)
+  async function loadHomeLoad() {
     const el = document.getElementById('homeAlertRow');
-    if (!el) return;
-    const players = (OVERVIEW && OVERVIEW.players) || [];
-    // 'danger' or 'caution' 상태 선수 추출
-    const alertedPlayers = players.filter((p) => {
-      const sev = (p.status_color || '').toLowerCase();
-      return sev === 'danger' || sev === 'caution' || (p.active_flag_count || 0) > 0 || p.medical_consult || p.load_check;
-    });
-    if (alertedPlayers.length === 0) {
-      el.innerHTML = `<div class="ha-empty">자동 분석에서 표시된 선수가 없습니다. 기록이 없는 선수는 여기에 나오지 않으니, 오늘 상태는 위의 “아침 컨디션 확인”을 봐 주세요.</div>`;
+    const ctx = window.STRIVE_CURRENT_CONTEXT;
+    if (!el || !ctx?.teamId) return;
+    const today = todayIsoKr();
+    let players;
+    try { players = (await fetchTeamLoad(ctx, today)).players || []; }
+    catch (e) {
+      if (window.STRIVE_CURRENT_CONTEXT === ctx) el.innerHTML = '<div class="ha-empty plain">훈련 부하를 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.</div>';
       return;
     }
-    const FLAG_LABELS_HOME = window.FLAG_LABELS || {};
-    el.innerHTML = alertedPlayers.slice(0, 8).map((p) => {
-      const sev = p.medical_consult || p.status_color === 'danger' ? 'danger' : 'caution';
-      const sevLabel = sev === 'danger' ? '위험' : '주의';
-      const flags = (p.flag_types || []).slice(0, 3).map((t) => FLAG_LABELS_HOME[t] || t);
-      if (p.load_check) flags.unshift(p.load_check === 'spike' ? '부하 급증, 확인' : '부하 증가, 확인');
-      if (p.medical_consult) flags.unshift('의료 상담');
-      return `<div class="ha-card ${sev}" data-pid="${escapeHtml(p.player_id)}">
-        <div class="ha-head">
-          <span class="ha-name">${escapeHtml(p.player_id)}</span>
-          <span class="ha-sev ${sev}">${sevLabel}</span>
-        </div>
-        <div class="ha-flags">${flags.length ? flags.join(' · ') : '컨디션 주시'}</div>
-      </div>`;
-    }).join('');
-    el.querySelectorAll('.ha-card').forEach((card) => {
-      card.addEventListener('click', () => {
-        const pid = card.dataset.pid;
-        if (typeof selectPlayer === 'function') selectPlayer(pid);
-        document.getElementById('detailHero')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      });
-    });
+    if (window.STRIVE_CURRENT_CONTEXT !== ctx) return; // 불러오는 사이 팀을 바꾼 경우
+    const rows = players.map(loadRow), on = rows.filter((r) => r.rank <= 1).sort((a, b) => a.rank - b.rank || b.l.acwr - a.l.acwr);
+    const known = rows.filter((r) => r.rank <= 2).length;
+    if (!on.length) {
+      el.innerHTML = `<div class="ha-empty plain">${known
+        ? `부하가 평소보다 크게 늘어난 선수가 없습니다 (계산된 선수 ${known}/${rows.length}명).`
+        : '아직 부하를 계산할 만큼 기록이 쌓인 선수가 없습니다.'}</div>`;
+      return;
+    }
+    el.innerHTML = on.map((r) => `<a class="ha-card caution" href="./player-detail.html?team=${encodeURIComponent(r.p.team_id || '')}&player=${encodeURIComponent(r.p.player_id)}">
+        <div class="ha-head"><span class="ha-name">${escapeHtml(r.p.display_name || r.p.player_id)}</span><span class="load-status ${r.cls}">${escapeHtml(r.status)}</span></div>
+        <div class="ha-flags">${escapeHtml(ACWR_METRIC_KR[r.l.acwr_metric] || 'ACWR')} ${Number(r.l.acwr).toFixed(2)} · ${loadAsOf(r.l.acwr_as_of, today)}</div>
+      </a>`).join('');
   }
 
   // ───── 승인 대기 선수 (자가 가입 SR3) ─────
@@ -9038,6 +9026,7 @@
       applyTeamBranding(null);
       if (typeof renderPlayerList === 'function') renderPlayerList();
       if (document.getElementById('section-team-overview')?.classList.contains('active')) {
+        if (typeof loadMorningCheck === 'function') loadMorningCheck();
         if (typeof loadHomeWeekly === 'function') loadHomeWeekly();
       }
       if (document.getElementById('section-players')?.classList.contains('active')) { loadPlayersManage(); loadInviteCodes(); }
