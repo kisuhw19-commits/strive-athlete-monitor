@@ -82,7 +82,10 @@
     // 1) 통증 — 오늘 신고 + 코치가 복귀 확인하기 전인 부상 (명세 D-06)
     const areasOf = (r) => (Array.isArray(r.pain) ? r.pain.filter((x) => typeof x === 'string' && x !== '없음') : []);
     const say = (r) => [areasOf(r).join(', '), String(r.pain_detail || '').trim()].filter(Boolean).join(' — ');
-    const painToday = cur && (cur.injury === true || areasOf(cur).length > 0);
+    // 부상 상태를 읽었는데 열린 부상이 없으면(null) 오늘 신고도 이미 복귀 확인된 것
+    const clearedToday = open === null && cur?.injury === true;
+    const painToday = cur && !clearedToday && (cur.injury === true || areasOf(cur).length > 0);
+    if (clearedToday) info.push('오늘 통증 신고 · 복귀 확인됨');
     if (painToday) pain.push(`오늘 통증 신고${say(cur) ? `: ${say(cur)}` : ''}`);
     if (open && open.since < today) {
       const src = list.find((r) => r.date === open.since), txt = (src && say(src)) || (open.areas || []).join(', ');

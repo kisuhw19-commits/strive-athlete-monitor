@@ -91,7 +91,9 @@ describe("통증", () => {
     const A = (open: any, rs: object[] = rows) => M.assess(P(), rs, NOW, open);
     expect(A({ since: d(2), areas: ["햄스트링"] }).pain).toEqual(["12/21 통증 신고: 햄스트링 — 뛸 때 당김 · 복귀 확인 전 3일째"]);
     expect(A(null).group).toBe("ok"); // 복귀 확인됨
-    expect(A(null, [{ ...ok, injury: true, pain: ["발목"], pain_detail: "접질림" }]).pain).toEqual(["오늘 통증 신고: 발목 — 접질림"]);
+    const cleared = A(null, [{ ...ok, injury: true, pain: ["발목"], pain_detail: "접질림" }]); // 오늘 신고했지만 복귀 확인을 누른 경우
+    expect([cleared.group, cleared.info[0]]).toEqual(["ok", "오늘 통증 신고 · 복귀 확인됨"]);
+    expect(A(undefined, [{ ...ok, injury: true, pain: ["발목"] }]).group).toBe("pain"); // 부상 상태를 못 읽었으면 그대로 보여준다
     expect(A({ since: T, areas: ["발목"] }, [{ ...ok, injury: true, pain: ["발목"] }]).pain).toEqual(["오늘 통증 신고: 발목"]);
     expect(A({ since: d(40), areas: ["무릎"] }, [ok]).pain[0]).toContain("무릎 · 복귀 확인 전 41일째");
   });
