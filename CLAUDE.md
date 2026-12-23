@@ -67,7 +67,7 @@
 - 팀 ID는 소문자 연령(`mu16`), 개인 선수는 `personal`. `fc-strive`는 옛 이름이다.
 - 웰니스 저장 형식은 3종이고 방향이 다르다(시트: 높을수록 좋음 / 앱 `*_1_10`: 피로·근육통·스트레스는 높을수록 나쁨 / 웹 폼: 1~5). 표시할 때 `player-detail.html`의 `normalizeWellness()`처럼 통일한다.
 - 자동 분석(`pipeline-team-runner.ts`)은 `daily_inputs`에 쓰지 않는다. 저장 형식이 바뀌면 `raw-input-normalizer.ts`와 테스트를 함께 고친다. Actions 로그도 공개이므로 선수 ID를 출력하지 않는다.
-- 아침 수집 예약은 `supabase/morning-schedule.sql`(pg_cron, 5분마다). 선수 현지 시각 기준으로 `whoop-daily-pull`과 `morning-sync-push`를 부르고, 호출자 확인은 `_shared/cron-auth.ts`가 한다. WHOOP은 `merge_whoop_day`로만 저장한다(웰니스 보존).
+- 아침 수집 예약은 `supabase/morning-schedule.sql`(pg_cron, 5분마다). 선수 현지 시각 기준으로 `whoop-daily-pull`과 `morning-sync-push`를 부르고, 호출자 확인은 `_shared/cron-auth.ts`가 한다. WHOOP은 `merge_whoop_day`로만 저장한다(웰니스 보존). 화면에 뜨는 미입력 알림은 `morning_reminder_teams`에 넣은 팀에만 간다.
 - WHOOP은 v2 API만 쓴다(v1 지원 종료). 날짜는 선수 현지의 기상일 기준이며 규칙은 `whoop-daily-pull/whoop-days.ts`, 시험은 `bun test supabase/functions/tests`. 두 기기 이상이면 WHOOP → Apple → Galaxy 순으로 쓴다(명세 §4.5.6). HRV는 기기마다 계산 방식이 달라 한 그래프에 섞지 않는다.
 - 날짜는 KST 기준. `supabase/app-timezone.sql` 참고.
 - 일정 시간대(`supabase/player-timezone.sql`): `match_schedule`·`training_plan`의 날짜·시각은 `timezone`(일정 장소)의 현지 시각이다. null이면 개인 일정은 선수 활동 지역, 팀 일정은 한국. 활동 지역은 `player_configs.config.timezone`이며 선수 앱이 휴대폰 시간대로 갱신하고, `timezone_source`가 `manual`이면 코치가 고정한 값을 유지한다. 코치 화면 폼은 한국 시각으로 받아 장소 시각으로 바꿔 저장한다.

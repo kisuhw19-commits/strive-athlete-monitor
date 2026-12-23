@@ -5,6 +5,8 @@
 --   WHOOP       07:00 07:30 07:55 08:30 08:55 09:30 10:00 11:00 — 그날 회복·수면이 들어오면 건너뜀
 --               12:00 — 항상 한 번 더 (다시 잠든 날의 최종 값, 빠진 날 보충)
 --   휴대폰 깨우기 07:30 08:00 08:30 — 그날 워치 수면이 들어오면 건너뜀
+--   미입력 알림  한국 08:20 (선수 현지가 07:30 전이면 07:30까지 기다림) — 하루 한 번,
+--               morning_reminder_teams 에 넣은 팀에서 오늘 웰니스를 답하지 않은 선수만
 --
 -- 비밀값은 DB 가 스스로 만들어 Vault 에 보관한다. 이 파일·코드·화면 어디에도 나오지 않는다.
 -- 적용 순서: 이 SQL → whoop-daily-pull, morning-sync-push 배포 (config.toml 의 verify_jwt=false 와 함께)
@@ -57,7 +59,7 @@ grant execute on function public.merge_whoop_day(text, date, jsonb) to service_r
 
 -- 4) 실행 기록 — 같은 시각에 두 번 부르지 않게 하고, 언제 돌았는지 확인할 때 본다 (14일 보관)
 create table if not exists public.morning_job_runs (
-  job        text        not null check (job in ('whoop', 'wake')),
+  job        text        not null check (job in ('whoop', 'wake', 'remind')),
   player_id  text        not null references public.players(id) on delete cascade,
   slot_at    timestamptz not null,
   request_id bigint,
@@ -66,6 +68,17 @@ create table if not exists public.morning_job_runs (
 );
 alter table public.morning_job_runs enable row level security;
 revoke all on public.morning_job_runs from public, anon, authenticated;
+alter table public.morning_job_runs drop constraint if exists morning_job_runs_job_check;
+alter table public.morning_job_runs add constraint morning_job_runs_job_check check (job in ('whoop', 'wake', 'remind'));
+
+-- 미입력 알림을 받을 팀. 화면에 뜨는 알림이라 켠 팀에만 보낸다 (소집이 끝난 팀 선수에게 가지 않도록)
+create table if not exists public.morning_reminder_teams (
+  team_id    text        primary key,
+  created_at timestamptz not null default now()
+);
+alter table public.morning_reminder_teams enable row level security;
+revoke all on public.morning_reminder_teams from public, anon, authenticated;
+insert into public.morning_reminder_teams (team_id) values ('personal') on conflict do nothing;
 
 -- 5) 5분마다 실행되는 본체
 create or replace function public.run_morning_jobs(p_now timestamptz default now())
@@ -87,16 +100,17 @@ begin
     from vault.decrypted_secrets s where s.name = 'strive_cron_secret';
   if v_secret is null then raise exception 'strive_cron_secret 없음'; end if;
 
-  foreach v_job in array array['whoop', 'wake'] loop
+  foreach v_job in array array['whoop', 'wake', 'remind'] loop
     with who as (
       select w.player_id from public.whoop_connections w where v_job = 'whoop'
       union
       select d.player_id from public.device_tokens d
-       where v_job = 'wake' and d.player_id is not null and d.token is not null
+       where v_job in ('wake', 'remind') and d.player_id is not null and d.token is not null
     ), zoned as (
       select p.id as player_id, coalesce(z.name, public.app_timezone()) as tz
         from who
         join public.players p on p.id = who.player_id and not coalesce(p.pending_approval, false)
+         and (v_job <> 'remind' or p.team_id in (select r.team_id from public.morning_reminder_teams r))
         left join public.player_configs c on c.player_id = p.id
         left join pg_catalog.pg_timezone_names z on z.name = c.config->>'timezone'
     ), local as (
@@ -110,7 +124,16 @@ begin
         cross join lateral unnest(case when v_job = 'whoop'
           then array['07:00','07:30','07:55','08:30','08:55','09:30','10:00','11:00','12:00']::time[]
           else array['07:30','08:00','08:30']::time[] end) as s(slot)
-       where l.t >= l.t::date + s.slot and l.t < l.t::date + s.slot + interval '10 minutes'
+       where v_job <> 'remind'
+         and l.t >= l.t::date + s.slot and l.t < l.t::date + s.slot + interval '10 minutes'
+      union all
+      select q.player_id, null, q.slot_at, q.day
+        from (select l.player_id, k.day,
+                     greatest((k.day + time '08:20') at time zone public.app_timezone(),
+                              (k.day + time '07:30') at time zone l.tz) as slot_at
+                from local l
+                cross join (select (p_now at time zone public.app_timezone())::date as day) k) q
+       where v_job = 'remind' and p_now >= q.slot_at and p_now < q.slot_at + interval '10 minutes'
     ), need as (
       select d.player_id, d.slot_at
         from due d
@@ -120,6 +143,7 @@ begin
                 or i.payload->'whoop'->>'sleep_hours' is null))
           or (v_job = 'wake' and i.payload->'apple_health'->>'sleep_hours' is null
                              and i.payload->'samsung_health'->>'sleep_hours' is null)
+          or (v_job = 'remind' and coalesce(i.payload->'wellness_self_report', 'null'::jsonb) in ('null'::jsonb, '{}'::jsonb))
     ), ins as (
       insert into public.morning_job_runs (job, player_id, slot_at)
       select v_job, player_id, slot_at from need
@@ -131,7 +155,7 @@ begin
     if v_ids is not null then
       v_req := net.http_post(
         url := c_base || case v_job when 'whoop' then 'whoop-daily-pull' else 'morning-sync-push' end,
-        body := jsonb_build_object('player_ids', to_jsonb(v_ids), 'days', 3),
+        body := jsonb_build_object('player_ids', to_jsonb(v_ids), 'days', 3, 'kind', v_job),
         headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', v_secret),
         timeout_milliseconds := 60000
       );
@@ -158,4 +182,6 @@ select '적용 완료' as 결과, jobname as 예약, schedule as 주기, active 
 --   최근 실행:   select r.job, r.slot_at at time zone 'Asia/Seoul' as 한국시각, h.status_code, h.content
 --                  from public.morning_job_runs r left join net._http_response h on h.id = r.request_id
 --                 order by r.slot_at desc limit 20;
+--   알림 팀 켜기/끄기: insert into public.morning_reminder_teams (team_id) values ('팀ID');
+--                     delete from public.morning_reminder_teams where team_id = '팀ID';
 --   잠시 끄기:   select cron.unschedule('strive-morning-jobs');
