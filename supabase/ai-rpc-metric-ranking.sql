@@ -55,7 +55,7 @@ begin
     when 'resting_hr_bpm' then v_metric_expr := '(payload->''whoop''->>''resting_hr_bpm'')::numeric';
     when 'recovery_score' then v_metric_expr := '(payload->''whoop''->>''recovery_score'')::numeric';
     when 'sleep_performance' then v_metric_expr := '(payload->''whoop''->>''sleep_performance'')::numeric';
-    when 'sleep_hours' then v_metric_expr := '(payload->''wellness_self_report''->>''sleep_hours'')::numeric';
+    when 'sleep_hours' then v_metric_expr := 'coalesce((payload->''whoop''->>''sleep_hours'')::numeric, (payload->''apple_health''->>''sleep_hours'')::numeric, (payload->''samsung_health''->>''sleep_hours'')::numeric, (payload->''wearable''->>''sleep_hours'')::numeric, (payload->''wellness_self_report''->>''sleep_hours'')::numeric)';
     when 'mood' then v_metric_expr := '(payload->''wellness_self_report''->>''mood'')::numeric';
     when 'muscle_soreness' then v_metric_expr := '(payload->''wellness_self_report''->>''muscle_soreness'')::numeric';
     when 'stress' then v_metric_expr := '(payload->''wellness_self_report''->>''stress'')::numeric';

@@ -96,10 +96,10 @@ begin
       public.gps_sessions_from_payload(di.payload)                     as gps_sessions,
       -- 모닝 웰니스 (총점 + 5세부)
       (di.payload->'wellness_self_report'->>'sleep')::numeric           as wellness_sleep,
-      (di.payload->'wellness_self_report'->>'fatigue')::numeric         as wellness_fatigue,
-      (di.payload->'wellness_self_report'->>'muscle_soreness')::numeric as wellness_soreness,
-      (di.payload->'wellness_self_report'->>'stress')::numeric          as wellness_stress,
-      (di.payload->'wellness_self_report'->>'mood')::numeric            as wellness_mood,
+      coalesce((di.payload->'wellness_self_report'->>'fatigue')::numeric, 11 - (di.payload->'wellness_self_report'->>'fatigue_1_10')::numeric)         as wellness_fatigue,
+      coalesce((di.payload->'wellness_self_report'->>'muscle_soreness')::numeric, 11 - (di.payload->'wellness_self_report'->>'soreness_1_10')::numeric) as wellness_soreness,
+      coalesce((di.payload->'wellness_self_report'->>'stress')::numeric, 11 - (di.payload->'wellness_self_report'->>'stress_1_10')::numeric)          as wellness_stress,
+      coalesce((di.payload->'wellness_self_report'->>'mood')::numeric, (di.payload->'wellness_self_report'->>'mood_1_10')::numeric)            as wellness_mood,
       (di.payload->'wellness_self_report'->>'total')::numeric           as wellness_total,
       (di.payload->>'weight_kg')::numeric                               as weight_kg
       from public.daily_inputs di
@@ -164,10 +164,10 @@ begin
       -- 모닝 웰니스 추세 (총점 + 5세부)
       (di.payload->'wellness_self_report'->>'total')::numeric           as wellness_total,
       (di.payload->'wellness_self_report'->>'sleep')::numeric           as wellness_sleep,
-      (di.payload->'wellness_self_report'->>'fatigue')::numeric         as wellness_fatigue,
-      (di.payload->'wellness_self_report'->>'muscle_soreness')::numeric as wellness_soreness,
-      (di.payload->'wellness_self_report'->>'stress')::numeric          as wellness_stress,
-      (di.payload->'wellness_self_report'->>'mood')::numeric            as wellness_mood,
+      coalesce((di.payload->'wellness_self_report'->>'fatigue')::numeric, 11 - (di.payload->'wellness_self_report'->>'fatigue_1_10')::numeric)         as wellness_fatigue,
+      coalesce((di.payload->'wellness_self_report'->>'muscle_soreness')::numeric, 11 - (di.payload->'wellness_self_report'->>'soreness_1_10')::numeric) as wellness_soreness,
+      coalesce((di.payload->'wellness_self_report'->>'stress')::numeric, 11 - (di.payload->'wellness_self_report'->>'stress_1_10')::numeric)          as wellness_stress,
+      coalesce((di.payload->'wellness_self_report'->>'mood')::numeric, (di.payload->'wellness_self_report'->>'mood_1_10')::numeric)            as wellness_mood,
       (di.payload->>'weight_kg')::numeric                               as weight_kg
       from public.daily_inputs di
      where di.player_id = v_player_id

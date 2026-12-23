@@ -105,6 +105,8 @@ begin
     'weight_kg',        p_weight_kg,
     'note',             nullif(trim(coalesce(p_note, '')), ''),
     'submitted_source', v_sub_source,
+    -- 2 = 매일 3문항(피로도·근육통·통증, 앱 빌드 42 부터). 묻지 않은 항목은 비워 둔다
+    'survey_version',   case when p_pain is not null and p_stress is null and p_mood is null then 2 else 1 end,
     'submitted_at',     now()
   );
 

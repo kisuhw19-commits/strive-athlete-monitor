@@ -86,6 +86,12 @@ begin
     v_existing_source := coalesce(v_existing_payload->p_source, '{}'::jsonb);
     if v_sleep_basis and coalesce(v_existing_source->>'hrv_basis', '') <> 'sleep' then
       v_existing_source := v_existing_source - v_locked_fields;
+    -- 앱을 열 때 자동 전송(빌드 40): 새벽에 잠깐 깨서 보낸 덜 잔 기록은, 더 길게 잔 기록이 오면 교체한다
+    elsif v_sleep_basis and (p_data->>'sleep_hours')::numeric > coalesce((v_existing_source->>'sleep_hours')::numeric, 0) + 0.25 then
+      v_existing_source := v_existing_source - 'sleep_hours';
+      if p_data->>'hrv_sdnn_ms' is not null then
+        v_existing_source := v_existing_source - 'hrv_sdnn_ms';
+      end if;
     end if;
 
     -- base merge: existing || new (new 가 승리)

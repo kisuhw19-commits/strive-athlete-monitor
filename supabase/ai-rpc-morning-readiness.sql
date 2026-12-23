@@ -57,7 +57,7 @@ begin
         nullif(di.payload->'whoop'->>'resting_hr_bpm', '')::numeric as rhr_bpm,
         nullif(di.payload->'whoop'->>'recovery_score', '')::numeric as recovery_score,
         nullif(di.payload->'whoop'->>'sleep_performance', '')::numeric as sleep_perf,
-        nullif(di.payload->'wellness_self_report'->>'sleep_hours', '')::numeric as self_sleep_hours,
+        coalesce(nullif(di.payload->'whoop'->>'sleep_hours', '')::numeric, nullif(di.payload->'apple_health'->>'sleep_hours', '')::numeric, nullif(di.payload->'samsung_health'->>'sleep_hours', '')::numeric, nullif(di.payload->'wearable'->>'sleep_hours', '')::numeric, nullif(di.payload->'wellness_self_report'->>'sleep_hours', '')::numeric) as self_sleep_hours,
         nullif(di.payload->'wellness_self_report'->>'mood', '')::numeric as mood,
         nullif(di.payload->'wellness_self_report'->>'muscle_soreness', '')::numeric as muscle_soreness,
         nullif(di.payload->'wellness_self_report'->>'stress', '')::numeric as stress

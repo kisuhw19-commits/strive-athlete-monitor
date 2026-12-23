@@ -40,26 +40,62 @@ begin
      where p.team_id = p_team_id
        and coalesce(p.pending_approval, false) = false
   ),
-  today_wellness as (
+  -- 저장 형식이 달라도 "항목별 10점, 높을수록 좋음 / 합계 50점" 으로 통일해 반환.
+  --   구글 시트 : sleep·fatigue·muscle_soreness·stress·mood (이미 높을수록 좋음), total /50
+  --   선수 앱   : *_1_10 — 피로·근육통·스트레스는 높을수록 나쁨 → 11 - 값.
+  --              sleep_hours 는 submit_my_wellness 와 같은 식으로 1~10 환산. 수면 미입력이면 total /40 → /50 환산
+  --   웹 폼    : mood·muscle_soreness·stress 1~5 — 근육통·스트레스는 높을수록 나쁨. 합계 없음
+  raw_wellness as (
+    select di.player_id, di.payload,
+           di.payload->'wellness_self_report' as w,
+           case
+             when di.payload->'wellness_self_report'->>'source' = 'google_sheets_webapp' then 'sheet'
+             when di.payload->'wellness_self_report' ?| array['fatigue_1_10','soreness_1_10','stress_1_10','mood_1_10'] then 'app'
+             when di.payload->'wellness_self_report' ? 'total' then 'sheet'   -- source 표기가 없던 초기 시트 데이터
+             else 'form'
+           end as fmt
+      from public.daily_inputs di
+     where di.date = v_today
+       and di.player_id in (select id from team_players)
+       and jsonb_typeof(di.payload->'wellness_self_report') = 'object'
+  ),
+  scored as (
     select
-      di.player_id,
-      (di.payload->'wellness_self_report'->>'sleep')::numeric           as sleep,
-      (di.payload->'wellness_self_report'->>'fatigue')::numeric         as fatigue,
-      (di.payload->'wellness_self_report'->>'muscle_soreness')::numeric as soreness,
-      (di.payload->'wellness_self_report'->>'stress')::numeric          as stress,
-      (di.payload->'wellness_self_report'->>'mood')::numeric            as mood,
-      (di.payload->'wellness_self_report'->>'total')::numeric           as total,
-      (di.payload->>'weight_kg')::numeric                               as weight_kg,
-      di.payload->'wellness_self_report'->>'submitted_at'               as submitted_at
-    from public.daily_inputs di
-    where di.date = v_today
-      and di.player_id in (select id from team_players)
-      and di.payload->'wellness_self_report' is not null
+      player_id,
+      case fmt
+        when 'app' then case when (w->>'sleep_hours') is not null
+                             then least(10, greatest(1, round(((w->>'sleep_hours')::numeric - 4) * 10.0 / 6.0))) end
+        when 'sheet' then (w->>'sleep')::numeric
+      end as sleep,
+      case fmt when 'app' then 11 - (w->>'fatigue_1_10')::numeric
+               when 'sheet' then (w->>'fatigue')::numeric end as fatigue,
+      case fmt when 'app' then 11 - (w->>'soreness_1_10')::numeric
+               when 'sheet' then (w->>'muscle_soreness')::numeric
+               else (6 - (w->>'muscle_soreness')::numeric) * 2 end as soreness,
+      case fmt when 'app' then 11 - (w->>'stress_1_10')::numeric
+               when 'sheet' then (w->>'stress')::numeric
+               else (6 - (w->>'stress')::numeric) * 2 end as stress,
+      case fmt when 'app' then (w->>'mood_1_10')::numeric
+               when 'sheet' then (w->>'mood')::numeric
+               else (w->>'mood')::numeric * 2 end as mood,
+      case when fmt = 'app' and (w->>'sleep_hours') is null then round((w->>'total')::numeric * 50 / 40, 1)
+           else (w->>'total')::numeric end as total,
+      coalesce((payload->>'weight_kg')::numeric,
+               (payload->'body_composition'->>'weight_kg')::numeric,
+               (w->>'weight_kg')::numeric) as weight_kg,
+      w->>'submitted_at' as submitted_at
+    from raw_wellness
+  ),
+  today_wellness as (
+    -- 매일 3문항에는 합계가 없다. 한 항목이라도 답했으면 입력한 것으로 본다
+    select *, coalesce(fatigue, soreness, stress, mood, total) is not null as answered from scored
   ),
   prev_weight as (
     -- 어제 체중 — 변동 계산용
     select di.player_id,
-           (di.payload->>'weight_kg')::numeric as weight_kg
+           coalesce((di.payload->>'weight_kg')::numeric,
+                    (di.payload->'body_composition'->>'weight_kg')::numeric,
+                    (di.payload->'wellness_self_report'->>'weight_kg')::numeric) as weight_kg
     from public.daily_inputs di
     where di.date = v_today - 1
       and di.player_id in (select id from team_players)
@@ -69,7 +105,7 @@ begin
     'team_id', p_team_id,
     'date', to_char(v_today, 'YYYY-MM-DD'),
     'player_count',    (select count(*) from team_players),
-    'submitted_count', (select count(*) from today_wellness),
+    'submitted_count', (select count(*) from today_wellness where answered),
     'low_count',       (select count(*) from today_wellness where total < 25),  -- 저조 기준 25/50
     'avg_total',       (select round(avg(total), 1) from today_wellness),
     'min_total',       (select min(total) from today_wellness),
@@ -82,7 +118,7 @@ begin
           'display_name',  tp.display_name,
           'origin_team',   tp.origin_team,
           'jersey',        tp.jersey,
-          'has_input',     tw.total is not null,
+          'has_input',     coalesce(tw.answered, false),
           'sleep',         tw.sleep,
           'fatigue',       tw.fatigue,
           'soreness',      tw.soreness,
@@ -98,8 +134,8 @@ begin
         order by
           -- 저조 → 미입력 → 정상 순
           case
-            when tw.total is not null and tw.total < 25 then 0
-            when tw.total is null then 1
+            when tw.total < 25 or tw.fatigue <= 3 or tw.soreness <= 3 then 0
+            when tw.answered is not true then 1
             else 2
           end,
           tw.total nulls last,
@@ -115,6 +151,7 @@ begin
 end;
 $$;
 
+revoke all on function public.get_today_wellness_status(text) from public, anon;
 grant execute on function public.get_today_wellness_status(text)
   to authenticated, service_role;
 

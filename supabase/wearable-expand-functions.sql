@@ -87,10 +87,7 @@ begin
     'recovery_score', nullif(payload->'whoop'->>'recovery_score', '')::numeric,
     'sleep_performance', nullif(payload->'whoop'->>'sleep_performance', '')::numeric,
     'sleep_hours', coalesce(
-      nullif(payload->'apple_health'->>'sleep_hours', '')::numeric,
-      nullif(payload->'samsung_health'->>'sleep_hours', '')::numeric,
-      nullif(payload->'wellness_self_report'->>'sleep_hours', '')::numeric,
-      nullif(payload->'wearable'->>'sleep_hours', '')::numeric
+      nullif(payload->'whoop'->>'sleep_hours', '')::numeric, nullif(payload->'apple_health'->>'sleep_hours', '')::numeric, nullif(payload->'samsung_health'->>'sleep_hours', '')::numeric, nullif(payload->'wearable'->>'sleep_hours', '')::numeric, nullif(payload->'wellness_self_report'->>'sleep_hours', '')::numeric
     ),
     -- Apple Health 전용 필드
     'active_energy_kcal', nullif(payload->'apple_health'->>'active_energy_kcal', '')::numeric,
@@ -158,10 +155,7 @@ begin
       nullif(di.payload->'whoop'->>'recovery_score', '')::numeric as recovery_score,
       nullif(di.payload->'whoop'->>'sleep_performance', '')::numeric as sleep_perf,
       coalesce(
-        nullif(di.payload->'apple_health'->>'sleep_hours', '')::numeric,
-        nullif(di.payload->'samsung_health'->>'sleep_hours', '')::numeric,
-        nullif(di.payload->'wellness_self_report'->>'sleep_hours', '')::numeric,
-        nullif(di.payload->'wearable'->>'sleep_hours', '')::numeric
+        nullif(di.payload->'whoop'->>'sleep_hours', '')::numeric, nullif(di.payload->'apple_health'->>'sleep_hours', '')::numeric, nullif(di.payload->'samsung_health'->>'sleep_hours', '')::numeric, nullif(di.payload->'wearable'->>'sleep_hours', '')::numeric, nullif(di.payload->'wellness_self_report'->>'sleep_hours', '')::numeric
       ) as self_sleep_hours,
       nullif(di.payload->'wellness_self_report'->>'mood', '')::numeric as mood,
       nullif(di.payload->'wellness_self_report'->>'muscle_soreness', '')::numeric as muscle_soreness,
@@ -296,7 +290,7 @@ begin
     when 'resting_hr_bpm' then v_metric_expr := 'coalesce((payload->''whoop''->>''resting_hr_bpm'')::numeric, (payload->''apple_health''->>''resting_hr_bpm'')::numeric, (payload->''samsung_health''->>''resting_hr_bpm'')::numeric, (payload->''wearable''->>''resting_hr_bpm'')::numeric)';
     when 'recovery_score' then v_metric_expr := '(payload->''whoop''->>''recovery_score'')::numeric';
     when 'sleep_performance' then v_metric_expr := '(payload->''whoop''->>''sleep_performance'')::numeric';
-    when 'sleep_hours' then v_metric_expr := 'coalesce((payload->''apple_health''->>''sleep_hours'')::numeric, (payload->''samsung_health''->>''sleep_hours'')::numeric, (payload->''wellness_self_report''->>''sleep_hours'')::numeric, (payload->''wearable''->>''sleep_hours'')::numeric)';
+    when 'sleep_hours' then v_metric_expr := 'coalesce((payload->''whoop''->>''sleep_hours'')::numeric, (payload->''apple_health''->>''sleep_hours'')::numeric, (payload->''samsung_health''->>''sleep_hours'')::numeric, (payload->''wearable''->>''sleep_hours'')::numeric, (payload->''wellness_self_report''->>''sleep_hours'')::numeric)';
     when 'mood' then v_metric_expr := '(payload->''wellness_self_report''->>''mood'')::numeric';
     when 'muscle_soreness' then v_metric_expr := '(payload->''wellness_self_report''->>''muscle_soreness'')::numeric';
     when 'stress' then v_metric_expr := '(payload->''wellness_self_report''->>''stress'')::numeric';
