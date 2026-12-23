@@ -7520,18 +7520,23 @@
     const sub = document.getElementById('pmSub');
     if (!tbody) return;
     tbody.innerHTML = '<tr><td colspan="9" class="gps-table-empty">불러오는 중…</td></tr>';
+    const ctx = window.STRIVE_CURRENT_CONTEXT;
     try {
-      // 현재 컨텍스트 팀의 선수만 노출 (team 선택 시) / personal_all 이면 전체 (null)
-      const ctx = window.STRIVE_CURRENT_CONTEXT;
-      const teamIdFilter = (ctx && ctx.kind === 'team' && ctx.teamId && ctx.teamId !== 'personal_all')
-        ? ctx.teamId
-        : null;
-      const data = await liveRpc('get_team_players_full', { p_team_id: teamIdFilter });
+      // 상단에서 선택한 팀(또는 개인)의 선수만 노출. 팀이 정해지기 전에는 부르지 않는다 (정해지면 applyContextSelection 이 부름)
+      if (!ctx?.teamId) {
+        PM_STATE.players = [];
+        if (window.STRIVE_COACH_CONTEXTS) tbody.innerHTML = '<tr><td colspan="9" class="gps-table-empty">담당 팀이 없거나 팀 목록을 불러오지 못했습니다</td></tr>';
+        return;
+      }
+      const teamId = ctx.teamId === 'personal_all' ? 'personal' : ctx.teamId;
+      const data = await liveRpc('get_team_players_full', { p_team_id: teamId });
+      if (window.STRIVE_CURRENT_CONTEXT !== ctx) return; // 불러오는 사이 팀을 바꾼 경우
       PM_STATE.players = data.players || [];
-      const scopeLabel = teamIdFilter ? `${teamIdFilter} 전용` : '전체 (개인 포함)';
+      const scopeLabel = teamId === 'personal' ? '개인 선수' : (window.STRIVE_COACH_CONTEXTS || []).find((c) => c.team_id === teamId)?.team_name || teamId;
       sub.textContent = `${scopeLabel} · ${PM_STATE.players.length}명 · 대기 ${PM_STATE.players.filter((p) => p.pending).length} · 활성 ${PM_STATE.players.filter((p) => !p.pending && p.is_active !== false).length}`;
       renderPlayersManageTable();
     } catch (e) {
+      if (window.STRIVE_CURRENT_CONTEXT !== ctx) return;
       tbody.innerHTML = `<tr><td colspan="9" class="gps-table-empty" style="color:var(--red-500);">${escapeHtml(e.message)}</td></tr>`;
     }
   }
@@ -8861,6 +8866,7 @@
       if (document.getElementById('section-team-overview')?.classList.contains('active')) {
         if (typeof loadHomeWeekly === 'function') loadHomeWeekly();
       }
+      if (document.getElementById('section-players')?.classList.contains('active')) loadPlayersManage();
       return;
     }
     const [kind, teamId, playerId] = val.split(':');
@@ -14350,6 +14356,7 @@
     const contexts = await loadCoachContexts();
     window.STRIVE_COACH_CONTEXTS = contexts;
     populateContextDropdown(contexts);
+    if (!contexts.length && document.getElementById('section-players')?.classList.contains('active')) loadPlayersManage(); // 빈 안내 표시
     if (contexts.length > 0) {
       // URL ?team=xxx 파라미터 우선 (admin 바로가기 플로우)
       const urlTeam = new URLSearchParams(location.search).get('team');
