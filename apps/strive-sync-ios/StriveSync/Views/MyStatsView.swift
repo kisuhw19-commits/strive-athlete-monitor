@@ -146,17 +146,17 @@ struct MyStatsView: View {
     @ViewBuilder
     private func wellnessDayCard(_ day: DayPoint) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            metricRow("총점", fmtDecimal(day.wellness_total, decimals: 1), icon: "star.fill", color: .yellow)
+            if day.wellness_total != nil { metricRow("총점", fmtDecimal(day.wellness_total, decimals: 1), icon: "star.fill", color: .yellow) }
             metricRow("체중", day.weight_kg.map { String(format: "%.1f kg", $0) } ?? "—", icon: "scalemass.fill", color: .brown)
             let hasDetail = (day.wellness_sleep ?? day.wellness_fatigue ?? day.wellness_soreness ?? day.wellness_stress ?? day.wellness_mood) != nil
             if hasDetail {
                 Divider()
-                Text("세부 (1~5점)").font(.caption).foregroundStyle(.secondary)
-                metricRow("수면", wellnessScore(day.wellness_sleep), icon: "moon.fill", color: .indigo)
+                Text("세부 (10점 만점, 높을수록 좋음)").font(.caption).foregroundStyle(.secondary)
+                if day.wellness_sleep != nil { metricRow("수면", wellnessScore(day.wellness_sleep), icon: "moon.fill", color: .indigo) }
                 metricRow("피로도", wellnessScore(day.wellness_fatigue), icon: "battery.25", color: .orange)
                 metricRow("근육 통증", wellnessScore(day.wellness_soreness), icon: "bandage.fill", color: .red)
-                metricRow("스트레스", wellnessScore(day.wellness_stress), icon: "exclamationmark.triangle.fill", color: .pink)
-                metricRow("기분", wellnessScore(day.wellness_mood), icon: "face.smiling.fill", color: .green)
+                if day.wellness_stress != nil { metricRow("스트레스", wellnessScore(day.wellness_stress), icon: "exclamationmark.triangle.fill", color: .pink) }
+                if day.wellness_mood != nil { metricRow("기분", wellnessScore(day.wellness_mood), icon: "face.smiling.fill", color: .green) }
             }
         }
     }
@@ -166,7 +166,7 @@ struct MyStatsView: View {
         VStack(alignment: .leading, spacing: 12) {
             metricRow("HRV", day.hrv.map { String(format: "%.0f ms", $0) } ?? "—", icon: "heart.fill", color: .pink)
             metricRow("RHR (안정시 심박)", day.rhr.map { String(format: "%.0f bpm", $0) } ?? "—", icon: "heart.text.square.fill", color: .red)
-            metricRow("수면", day.sleep.map { String(format: "%.1f h", $0) } ?? "—", icon: "bed.double.fill", color: .indigo)
+            metricRow("수면", day.sleep.map(SleepText.format) ?? "—", icon: "bed.double.fill", color: .indigo)
         }
     }
 
@@ -308,7 +308,7 @@ struct MyStatsView: View {
     }
     private func wellnessScore(_ v: Double?) -> String {
         guard let v else { return "—" }
-        return "\(Int(v)) / 5"
+        return "\(Int(v)) / 10"
     }
     private func sessionPeriodLabel(_ p: String) -> String {
         switch p {
@@ -635,15 +635,15 @@ struct WellnessTrendCharts: View {
                 data: recentDays.map { ($0.date, $0.wellness_total) }, decimals: 1)
             MetricTrendChart(title: "체중", unit: "kg", color: .brown, icon: "scalemass.fill",
                 data: recentDays.map { ($0.date, $0.weight_kg) }, decimals: 1)
-            MetricTrendChart(title: "수면", unit: "/5", color: .indigo, icon: "moon.fill",
+            MetricTrendChart(title: "수면", unit: "/10", color: .indigo, icon: "moon.fill",
                 data: recentDays.map { ($0.date, $0.wellness_sleep) }, decimals: 0)
-            MetricTrendChart(title: "피로도", unit: "/5", color: .orange, icon: "battery.25",
+            MetricTrendChart(title: "피로도", unit: "/10", color: .orange, icon: "battery.25",
                 data: recentDays.map { ($0.date, $0.wellness_fatigue) }, decimals: 0)
-            MetricTrendChart(title: "근육 통증", unit: "/5", color: .red, icon: "bandage.fill",
+            MetricTrendChart(title: "근육 통증", unit: "/10", color: .red, icon: "bandage.fill",
                 data: recentDays.map { ($0.date, $0.wellness_soreness) }, decimals: 0)
-            MetricTrendChart(title: "스트레스", unit: "/5", color: .pink, icon: "exclamationmark.triangle.fill",
+            MetricTrendChart(title: "스트레스", unit: "/10", color: .pink, icon: "exclamationmark.triangle.fill",
                 data: recentDays.map { ($0.date, $0.wellness_stress) }, decimals: 0)
-            MetricTrendChart(title: "기분", unit: "/5", color: .green, icon: "face.smiling.fill",
+            MetricTrendChart(title: "기분", unit: "/10", color: .green, icon: "face.smiling.fill",
                 data: recentDays.map { ($0.date, $0.wellness_mood) }, decimals: 0)
         }
     }

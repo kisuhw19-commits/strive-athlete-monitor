@@ -13,6 +13,7 @@ enum ConditionMode: String, CaseIterable, Identifiable {
 }
 
 struct SessionInputView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @State private var mode: ConditionMode = .wellness
 
     // 세션
@@ -21,11 +22,12 @@ struct SessionInputView: View {
     @State private var note: String = ""
 
     // 웰니스
-    @State private var wSleep: Double = 7.5
+    @State private var wSleep: Double? = nil   // 직접 고른 경우에만 저장 (기본값을 실제 답처럼 보내지 않는다)
+    @State private var deviceSleep: Double? = nil
+    @State private var showSleepPicker = false
+    @State private var showMore = false
     @State private var wFatigue: Int = 0
     @State private var wSoreness: Int = 0
-    @State private var wStress: Int = 0
-    @State private var wMood: Int = 0
     @State private var wWeight: String = ""
     @State private var wNote: String = ""
     @State private var wPain: Bool? = nil      // nil = 미선택
@@ -86,11 +88,18 @@ struct SessionInputView: View {
             }
             .background(Color(.systemGroupedBackground))
             .keyboardDismissable()
+            .task { await refreshDeviceSleep() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { Task { await refreshDeviceSleep() } }
+            }
+            .onChange(of: autoSync.state) { _, state in
+                if state == .sent { Task { await refreshDeviceSleep() } }
+            }
             .navigationTitle("컨디션 입력")
             .alert("저장 완료", isPresented: $showSuccess) {
                 Button("확인") {
                     if mode == .wellness {
-                        wFatigue = 0; wSoreness = 0; wStress = 0; wMood = 0
+                        wFatigue = 0; wSoreness = 0; wSleep = nil; showMore = false
                         wWeight = ""; wNote = ""
                         wPain = nil; wPainAreas = []; wPainDetail = ""
                     } else {
@@ -109,39 +118,17 @@ struct SessionInputView: View {
     private func wellnessForm() -> some View {
         VStack(spacing: 20) {
             watchStatus()
-            sectionCard(title: "수면 시간 (어제 밤)") {
-                HStack {
-                    Text(String(format: "%.1f h", wSleep))
-                        .font(.title2).fontWeight(.bold)
-                        .frame(minWidth: 80, alignment: .leading)
-                    Slider(value: $wSleep, in: 3...12, step: 0.5)
-                }
-            }
             sectionCard(title: "피로도 (1 가벼움 → 10 매우 피곤)") { pills($wFatigue, color: .orange) }
             sectionCard(title: "근육통 (1 없음 → 10 심함)")         { pills($wSoreness, color: .red) }
             painCard()
-            sectionCard(title: "스트레스 (1 낮음 → 10 매우 높음)")   { pills($wStress, color: .purple) }
-            sectionCard(title: "기분 (1 매우 나쁨 → 10 매우 좋음)")  { pills($wMood, color: .green) }
-            sectionCard(title: "체중 (선택 · kg)") {
-                TextField("예: 68.5", text: $wWeight)
-                    .keyboardType(.decimalPad)
-                    .padding(10)
-                    .background(RoundedRectangle(cornerRadius: 8).fill(Color(.systemGray6)))
-            }
-            sectionCard(title: "특이사항 (선택)") {
-                TextField("", text: $wNote,
-                    prompt: Text("몸 상태에 대한 메모").foregroundStyle(.secondary.opacity(0.6)),
-                    axis: .vertical)
-                    .lineLimit(2...5)
-                    .padding(10)
-                    .background(RoundedRectangle(cornerRadius: 8).fill(Color(.systemGray6)))
-            }
+            sleepCard()
+            moreCard()
 
-            saveButton(label: "✓ 웰니스 저장", enabled: painAnswered && (wFatigue > 0 || wSoreness > 0 || wStress > 0 || wMood > 0)) {
+            saveButton(label: "✓ 웰니스 저장", enabled: painAnswered && wFatigue > 0 && wSoreness > 0) {
                 Task { await submitWellness() }
             }
-            if !painAnswered {
-                Text(wPain == true ? "아픈 부위와 증상을 입력하면 저장할 수 있어요." : "통증 여부를 선택하면 저장할 수 있어요.")
+            if wFatigue == 0 || wSoreness == 0 || !painAnswered {
+                Text(missingHint)
                     .font(.caption).foregroundStyle(.secondary)
             }
             if let r = submitResult, !showSuccess {
@@ -149,6 +136,83 @@ struct SessionInputView: View {
                     .foregroundStyle(r.hasPrefix("✓") ? .green : .red)
             }
         }
+    }
+
+    private var missingHint: String {
+        if wFatigue == 0 || wSoreness == 0 { return "피로도와 근육통을 선택해 주세요." }
+        return wPain == true ? "아픈 부위와 증상을 입력하면 저장할 수 있어요." : "통증 여부를 선택하면 저장할 수 있어요."
+    }
+
+    // 수면 — 워치·WHOOP 기록이 있으면 묻지 않는다
+    @ViewBuilder
+    private func sleepCard() -> some View {
+        if let h = deviceSleep {
+            HStack {
+                Label("어젯밤 수면 (기기 기록)", systemImage: "applewatch")
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text(SleepText.format(h)).fontWeight(.semibold)
+            }
+            .font(.subheadline)
+            .padding(.horizontal, 4)
+        } else {
+            sectionCard(title: "어젯밤 실제로 잔 시간은? (선택)") {
+                Button {
+                    Keyboard.dismiss()
+                    showSleepPicker = true
+                } label: {
+                    HStack {
+                        Text(wSleep.map(SleepText.format) ?? "수면 시간 선택")
+                            .fontWeight(.semibold)
+                        Spacer()
+                        Image(systemName: "chevron.up.chevron.down").foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .padding(.horizontal, 12)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(Color(.systemGray6)))
+                }
+                .buttonStyle(.plain)
+            }
+            .sheet(isPresented: $showSleepPicker) {
+                SleepPickerSheet(hours: $wSleep)
+            }
+        }
+    }
+
+    // 체중·메모 — 필요할 때만 연다
+    @ViewBuilder
+    private func moreCard() -> some View {
+        DisclosureGroup(isExpanded: $showMore) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("체중 (kg)").font(.subheadline).foregroundStyle(.secondary)
+                TextField("예: 68.5", text: $wWeight)
+                    .keyboardType(.decimalPad)
+                    .padding(10)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(Color(.systemGray6)))
+                Text("특이사항").font(.subheadline).foregroundStyle(.secondary)
+                TextField("", text: $wNote,
+                    prompt: Text("몸 상태에 대한 메모").foregroundStyle(.secondary.opacity(0.6)),
+                    axis: .vertical)
+                    .lineLimit(2...5)
+                    .padding(10)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(Color(.systemGray6)))
+            }
+            .padding(.top, 12)
+        } label: {
+            Text("더 입력하기 (체중, 특이사항)")
+                .font(.subheadline).fontWeight(.semibold)
+                .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Color(.secondarySystemGroupedBackground)))
+    }
+
+    /// 오늘 기기 수면이 서버에 있는지 확인 (WHOOP 은 서버가 수집하므로 앱만으로는 알 수 없다)
+    private func refreshDeviceSleep() async {
+        // 실패하면 비운다 — 앱을 켜 둔 채 날짜가 바뀌었을 때 어제 값이 남지 않게
+        let stats = try? await PlayerStatsService.shared.fetch()
+        deviceSleep = stats?.today?.displaySleep
     }
 
     // 워치 데이터 자동 전송 상태 한 줄
@@ -292,11 +356,9 @@ struct SessionInputView: View {
         submitResult = nil
         defer { isSubmitting = false }
         var input = WellnessInput()
-        input.sleepHours = wSleep
+        if deviceSleep == nil { input.sleepHours = wSleep }
         if wFatigue > 0  { input.fatigue  = wFatigue }
         if wSoreness > 0 { input.soreness = wSoreness }
-        if wStress > 0   { input.stress   = wStress }
-        if wMood > 0     { input.mood     = wMood }
         if let w = Double(wWeight), w > 20 { input.weightKg = w }
         if !wNote.isEmpty { input.note = wNote }
         input.pain = wPain
@@ -696,5 +758,70 @@ struct SessionInputView: View {
         } catch {
             gpsResult = "❌ \(error.localizedDescription)"
         }
+    }
+}
+
+// MARK: - 수면 시간 다이얼
+
+enum SleepText {
+    /// 7.5 → "7시간 30분"
+    static func format(_ hours: Double) -> String {
+        let total = Int((hours * 60).rounded())
+        let h = total / 60, m = total % 60
+        if m == 0 { return "\(h)시간" }
+        return h == 0 ? "\(m)분" : "\(h)시간 \(m)분"
+    }
+}
+
+/// 시간 + 15분 단위 분. 확인을 눌러야 입력된다.
+struct SleepPickerSheet: View {
+    @Binding var hours: Double?
+    @Environment(\.dismiss) private var dismiss
+    @State private var h: Int
+    @State private var m: Int
+
+    init(hours: Binding<Double?>) {
+        _hours = hours
+        let total = Int(((hours.wrappedValue ?? 7) * 60).rounded())
+        _h = State(initialValue: total / 60)
+        _m = State(initialValue: total % 60)
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 8) {
+                HStack(spacing: 0) {
+                    Picker("시간", selection: $h) {
+                        ForEach(1...14, id: \.self) { Text("\($0)시간").tag($0) }
+                    }
+                    .pickerStyle(.wheel)
+                    Picker("분", selection: $m) {
+                        ForEach([0, 15, 30, 45], id: \.self) { Text("\($0)분").tag($0) }
+                    }
+                    .pickerStyle(.wheel)
+                }
+                if hours != nil {
+                    Button("입력한 수면 시간 지우기", role: .destructive) {
+                        hours = nil
+                        dismiss()
+                    }
+                    .font(.subheadline)
+                }
+            }
+            .padding(.horizontal, 16)
+            .navigationTitle("실제로 잔 시간")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("취소") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("확인") {
+                        hours = Double(h) + Double(m) / 60
+                        dismiss()
+                    }
+                    .fontWeight(.semibold)
+                }
+            }
+        }
+        .presentationDetents([.height(340)])
     }
 }
