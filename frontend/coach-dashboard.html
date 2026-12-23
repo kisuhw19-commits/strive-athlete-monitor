@@ -2556,7 +2556,7 @@
     }
     body.has-bg-image::after {
       content: ''; position: fixed; inset: 0; z-index: -1;
-      background: var(--th-topbar-bg, var(--bg-elevated));
+      background: var(--bg-page);
       opacity: 0.90;
     }
     body.has-bg-image, body.has-bg-image .app, body.has-bg-image main {
@@ -8805,17 +8805,13 @@
     root.setProperty('--th-button-bg', buttonBg);
     root.setProperty('--th-button-on', colorMeta(buttonBg).onColor);
 
-    // page_bg 는 topbar_bg 에서 자동 derive (밝게/투명한 느낌 +35%) — 사용자 요청
-    // card_bg 는 page 와 topbar 사이 중간 톤 (+15%)
+    // 본문·카드 배경은 정한 색을 그대로 쓴다 (관리자 미리보기와 같음, 2026-12-24 소유자 결정).
+    // 색이 없는 옛 테마만 탑바 색을 밝게 만들어 쓴다.
     const hasCustomTopbar = !!theme.topbar_bg && theme.topbar_bg.toLowerCase() !== '#14161c';
-    if (hasCustomTopbar) {
-      root.setProperty('--bg-page', shadeColor(topbarBg, 35));
-      if (theme.card_bg) root.setProperty('--bg-card', theme.card_bg);
-      else root.setProperty('--bg-card', shadeColor(topbarBg, 15));
-    } else {
-      if (theme.page_bg) root.setProperty('--bg-page', theme.page_bg);
-      if (theme.card_bg) root.setProperty('--bg-card', theme.card_bg);
-    }
+    const pageBg = theme.page_bg || (hasCustomTopbar ? shadeColor(topbarBg, 35) : null);
+    const cardBg = theme.card_bg || (hasCustomTopbar ? shadeColor(topbarBg, 15) : null);
+    if (pageBg) root.setProperty('--bg-page', pageBg);
+    if (cardBg) root.setProperty('--bg-card', cardBg);
     // 글자색
     root.removeProperty('--th-topbar-text');
     root.removeProperty('--th-body-text');

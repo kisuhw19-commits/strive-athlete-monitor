@@ -11,8 +11,10 @@
 //                                 active_tab, player_accent, button_bg,
 //                                 page_bg, card_bg, topbar_text, body_text } }
 //
-// 관리자만 (kisuhw19@gmail.com JWT) 호출. Verify JWT OFF 전제.
+// 관리자만 (kisuhw19@gmail.com JWT) 호출. Verify JWT 는 꺼져 있고, 함수 안에서 인증 서버로 확인한다.
 // Secrets: ANTHROPIC_API_KEY
+
+import { isAdminCaller } from "../_shared/admin-auth.ts";
 
 const ADMIN_EMAIL = "kisuhw19@gmail.com";
 const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
@@ -43,19 +45,6 @@ function json(body: ThemeResult, status: number, h: Record<string, string>): Res
     status,
     headers: { "Content-Type": "application/json; charset=utf-8", ...h },
   });
-}
-
-function verifyAdmin(authHeader: string | null): boolean {
-  const jwt = authHeader?.replace(/^Bearer\s+/i, "") ?? "";
-  if (!jwt) return false;
-  try {
-    const parts = jwt.split(".");
-    if (parts.length !== 3) return false;
-    const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
-    return (payload.email ?? "").toLowerCase() === ADMIN_EMAIL;
-  } catch {
-    return false;
-  }
 }
 
 // 큰 Uint8Array → base64 (스택 오버플로우 방지 — 32KB 단위 chunk)
@@ -106,8 +95,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const h = cors(origin);
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
   if (req.method !== "POST") return json({ ok: false, error: "method_not_allowed" }, 405, h);
-  if (!verifyAdmin(req.headers.get("authorization"))) {
-    return json({ ok: false, error: "forbidden" }, 403, h);
+  const authServer = { url: Deno.env.get("SUPABASE_URL") ?? "", anonKey: Deno.env.get("SUPABASE_ANON_KEY") ?? "" };
+  if (!(await isAdminCaller(req, ADMIN_EMAIL, authServer))) {
+    return json({ ok: false, error: "forbidden", message: "관리자 로그인을 확인하지 못했습니다. 다시 로그인해 주세요." }, 403, h);
   }
 
   const anthropicKey = Deno.env.get("ANTHROPIC_API_KEY");

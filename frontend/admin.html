@@ -211,6 +211,15 @@
           <button type="button" class="btn btn-secondary btn-small" id="tmThResetBtn" style="padding:4px 10px;">🔄 기본값</button>
         </div>
       </div>
+      <div class="form-row"><label>🪄 홈페이지 URL</label>
+        <div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <input id="tmAutoUrl" placeholder="예: fcseoul.com" style="flex:1; min-width:200px;" />
+            <button type="button" class="btn btn-primary btn-small" id="tmAiThemeBtn" style="padding:8px 12px;" title="홈페이지 화면을 AI 가 보고 색 11개를 정함">🤖 AI 테마</button>
+          </div>
+          <div id="tmAiMsg" style="font-size:11px; color:var(--mute); margin-top:4px;"></div>
+        </div>
+      </div>
       <div class="form-row"><label>🪪 ① 탑바 배경</label><input id="tmTh_topbar_bg" type="color" value="#14161C" /></div>
       <div class="form-row"><label>📏 ② 탑바 하단 띠</label><input id="tmTh_topbar_border" type="color" value="#C6F432" /></div>
       <div class="form-row"><label>🏷 ③ 브랜드명 세로선</label><input id="tmTh_brand_bar" type="color" value="#C6F432" /></div>
@@ -295,7 +304,7 @@
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <input id="ctAutoUrl" placeholder="예: fcseoul.com" style="flex:1; min-width:200px;" />
           <button class="btn btn-secondary btn-small" id="ctAutoBtn" style="padding:8px 12px;" title="theme-color 1개만 추출 (가벼움)">🪄 기본 추출</button>
-          <button class="btn btn-primary btn-small" id="ctAiThemeBtn" style="padding:8px 12px;" title="스크린샷 + Claude Vision → 7-slot 자동">🤖 AI 테마</button>
+          <button class="btn btn-primary btn-small" id="ctAiThemeBtn" style="padding:8px 12px;" title="홈페이지 화면을 AI 가 보고 색 11개를 정함">🤖 AI 테마</button>
         </div>
         <div id="ctAiMsg" style="font-size:11px; color:var(--mute); margin-top:4px;"></div>
       </div>
@@ -430,6 +439,14 @@ function paintPreview(elId, { brand, logo, theme }) {
   el.style.setProperty('--p-player-accent', theme.player_accent);
   el.style.setProperty('--p-button-bg', theme.button_bg);
   el.style.setProperty('--p-button-on', _onColor(theme.button_bg));
+  // 배경 이미지 — 대시보드와 같이 본문 배경색을 90% 로 덮는다
+  const bodyEl = el.querySelector('.tp-body');
+  if (bodyEl) {
+    const veil = 'color-mix(in srgb, var(--p-bg) 90%, transparent)';
+    bodyEl.style.background = theme.bg_image_url
+      ? `linear-gradient(${veil}, ${veil}), url(${JSON.stringify(theme.bg_image_url)}) center / cover`
+      : '';
+  }
   // brand 이름 + 로고
   const brandEl = el.querySelector('.tp-brand');
   if (brandEl) brandEl.textContent = brand || 'FC 이름';
@@ -464,10 +481,28 @@ function _themeFromInputs(prefix) {
     bg_image_url:  qs(`${prefix}_bg_image_url`).value.trim() || null,
   };
 }
+// 미리보기용 테마 — 올리기 전의 배경 파일도 보여 준다
+const _bgPreviewUrl = {};
+function _previewTheme(prefix) {
+  const theme = _themeFromInputs(prefix);
+  if (_bgPreviewUrl[prefix]) { URL.revokeObjectURL(_bgPreviewUrl[prefix]); delete _bgPreviewUrl[prefix]; }
+  const file = qs(`${prefix}_bg_image_file`).files[0];
+  if (file) theme.bg_image_url = _bgPreviewUrl[prefix] = URL.createObjectURL(file);
+  return theme;
+}
+// 배경 이미지 파일 업로드 → Storage 공개 주소
+async function uploadBgImage(teamId, file) {
+  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const path = `${teamId}-bg.${ext}`;
+  const up = await sb.storage.from('team-logos').upload(path, file, { upsert: true, contentType: file.type });
+  if (up.error) throw new Error('배경 업로드 실패: ' + up.error.message);
+  const { data: pu } = sb.storage.from('team-logos').getPublicUrl(path);
+  return pu.publicUrl + '?t=' + Date.now();   // 캐시 우회
+}
 function updateCtPreview() {
   const file = qs('ctLogoFile').files[0];
   const brand = qs('ctBrandName').value.trim() || qs('ctTeamName').value.trim() || 'FC 이름';
-  const theme = _themeFromInputs('ctTh');
+  const theme = _previewTheme('ctTh');
   const applyLogo = (src) => paintPreview('ctPreview', { brand, logo: src, theme });
   if (file) {
     const reader = new FileReader();
@@ -480,7 +515,7 @@ function updateCtPreview() {
 function updateTmPreview() {
   const file = qs('tmLogoFile').files[0];
   const brand = qs('tmBrandName').value.trim() || qs('tmTeamName').value.trim() || '구단';
-  const theme = _themeFromInputs('tmTh');
+  const theme = _previewTheme('tmTh');
   const applyLogo = (src) => paintPreview('tmPreview', { brand, logo: src, theme });
   if (file) {
     const reader = new FileReader();
@@ -550,12 +585,12 @@ document.addEventListener('DOMContentLoaded', () => {
 function bindPreviewInputs() {
   const ctIds = ['ctColor', 'ctBrandName', 'ctTeamName', 'ctLogoAutoUrl',
     'ctTh_topbar_bg','ctTh_topbar_border','ctTh_brand_bar','ctTh_section_bar','ctTh_active_tab','ctTh_player_accent','ctTh_button_bg',
-    'ctTh_page_bg','ctTh_card_bg','ctTh_topbar_text','ctTh_body_text'];
+    'ctTh_page_bg','ctTh_card_bg','ctTh_topbar_text','ctTh_body_text','ctTh_bg_image_url','ctTh_bg_image_file'];
   ctIds.forEach((id) => { const el = qs(id); if (el) el.addEventListener('input', updateCtPreview); });
   const ctFile = qs('ctLogoFile'); if (ctFile) ctFile.addEventListener('change', updateCtPreview);
   const tmIds = ['tmColor', 'tmBrandName', 'tmTeamName', 'tmLogoUrl',
     'tmTh_topbar_bg','tmTh_topbar_border','tmTh_brand_bar','tmTh_section_bar','tmTh_active_tab','tmTh_player_accent','tmTh_button_bg',
-    'tmTh_page_bg','tmTh_card_bg','tmTh_topbar_text','tmTh_body_text'];
+    'tmTh_page_bg','tmTh_card_bg','tmTh_topbar_text','tmTh_body_text','tmTh_bg_image_url','tmTh_bg_image_file'];
   tmIds.forEach((id) => { const el = qs(id); if (el) el.addEventListener('input', updateTmPreview); });
   const tmFile = qs('tmLogoFile'); if (tmFile) tmFile.addEventListener('change', updateTmPreview);
   const ctReset = qs('ctThResetBtn');
@@ -633,14 +668,19 @@ qs('ctAutoBtn').addEventListener('click', async () => {
   } finally { qs('ctAutoBtn').disabled = false; }
 });
 
-// 🤖 AI 테마 추출 — 스크린샷 + Claude Vision → 7-slot 자동 세팅
-qs('ctAiThemeBtn').addEventListener('click', async () => {
-  const url = qs('ctAutoUrl').value.trim();
-  const aim = qs('ctAiMsg');
-  if (!url) { aim.textContent = '❌ URL 먼저 입력'; aim.style.color = '#FF5C5C'; return; }
-  qs('ctAiThemeBtn').disabled = true;
-  aim.textContent = '⏳ 스크린샷 생성 중 (~10초) · Claude Vision 분석 중...';
-  aim.style.color = 'var(--amber)';
+// 🤖 AI 테마 추출 — 홈페이지 화면을 AI 가 보고 색 11개를 채운다. 저장은 하지 않는다.
+// prefix: 'ct' 신규 구단 / 'tm' 구단 상세
+async function runAiTheme(prefix) {
+  const aim = qs(`${prefix}AiMsg`);
+  const btn = qs(`${prefix}AiThemeBtn`);
+  const say = (text, color) => { aim.textContent = text; aim.style.color = color; };
+  const url = qs(`${prefix}AutoUrl`).value.trim();
+  if (!url) { say('❌ URL 먼저 입력', '#FF5C5C'); return; }
+  // 기다리는 동안 다른 구단을 열면 그 구단에 색이 섞이지 않게 버린다
+  const teamAtStart = qs('teamModal').dataset.teamId;
+  const isStale = () => prefix === 'tm' && qs('teamModal').dataset.teamId !== teamAtStart;
+  btn.disabled = true;
+  say('⏳ 홈페이지 화면을 AI 가 분석하는 중…', 'var(--amber)');
   try {
     const { data: { session } } = await sb.auth.getSession();
     const resp = await fetch(`${SUPABASE_URL}/functions/v1/fetch-team-theme`, {
@@ -653,33 +693,26 @@ qs('ctAiThemeBtn').addEventListener('click', async () => {
       body: JSON.stringify({ url }),
     });
     const data = await resp.json();
+    if (isStale()) return;
     if (!data.ok) {
-      aim.textContent = `❌ ${data.error}${data.message ? ': ' + data.message.slice(0, 120) : ''}`;
-      aim.style.color = '#FF5C5C';
+      say(`❌ ${data.error}${data.message ? ': ' + data.message.slice(0, 120) : ''}`, '#FF5C5C');
       return;
     }
-    const th = data.theme || {};
-    const setIf = (id, v) => { if (v && /^#[0-9a-fA-F]{6}$/.test(v)) qs(id).value = v; };
-    setIf('ctTh_topbar_bg',     th.topbar_bg);
-    setIf('ctTh_topbar_border', th.topbar_border);
-    setIf('ctTh_brand_bar',     th.brand_bar);
-    setIf('ctTh_section_bar',   th.section_bar);
-    setIf('ctTh_active_tab',    th.active_tab);
-    setIf('ctTh_player_accent', th.player_accent);
-    setIf('ctTh_button_bg',     th.button_bg);
-    setIf('ctTh_page_bg',       th.page_bg);
-    setIf('ctTh_card_bg',       th.card_bg);
-    setIf('ctTh_topbar_text',   th.topbar_text);
-    setIf('ctTh_body_text',     th.body_text);
-    if (data.logo_url && !qs('ctLogoAutoUrl').value) qs('ctLogoAutoUrl').value = data.logo_url;
-    aim.textContent = '✓ 7-slot 자동 채움 완료 — preview 확인 후 미세 조정';
-    aim.style.color = 'var(--green)';
-    updateCtPreview();
+    const slots = Object.keys(THEME_DEFAULTS);
+    const filled = slots.filter((k) => /^#[0-9a-fA-F]{6}$/.test(data.theme?.[k] || ''));
+    if (!filled.length) { say('❌ AI 가 색을 정하지 못했습니다. 다시 시도해 주세요.', '#FF5C5C'); return; }
+    filled.forEach((k) => { qs(`${prefix}Th_${k}`).value = data.theme[k]; });
+    const logoEl = qs(prefix === 'ct' ? 'ctLogoAutoUrl' : 'tmLogoUrl');
+    if (data.logo_url && !logoEl.value) logoEl.value = data.logo_url;
+    const next = prefix === 'ct' ? '"신규 구단 생성"' : '"구단 정보 저장"';
+    say(`✓ 색 ${filled.length}/${slots.length}개 채움 — 미리보기 확인 후 ${next}을 눌러야 저장됩니다`, 'var(--green)');
+    if (prefix === 'ct') updateCtPreview(); else updateTmPreview();
   } catch (e) {
-    aim.textContent = '❌ ' + e.message;
-    aim.style.color = '#FF5C5C';
-  } finally { qs('ctAiThemeBtn').disabled = false; }
-});
+    if (!isStale()) say('❌ ' + e.message, '#FF5C5C');
+  } finally { btn.disabled = false; }
+}
+qs('ctAiThemeBtn').addEventListener('click', () => runAiTheme('ct'));
+qs('tmAiThemeBtn').addEventListener('click', () => runAiTheme('tm'));
 
 // 구단 생성 — team_id 공백·특수문자 → 하이픈 정규화
 qs('ctBtn').addEventListener('click', async () => {
@@ -699,6 +732,11 @@ qs('ctBtn').addEventListener('click', async () => {
     showMsg(msg, `❌ 팀 ID 가 너무 짧거나 한글만 입력됨 ("${teamId}"). 영어 slug 로 다시 입력 (예: ansan-greeners-fc)`, 'err');
     return;
   }
+  // 같은 ID 로 만들면 기존 구단의 이름·로고·색을 덮어쓰므로 막는다
+  if (knownTeamIds.has(teamId)) {
+    showMsg(msg, `❌ 이미 있는 팀 ID 입니다 ("${teamId}"). 수정은 아래 목록의 "📋 상세"에서 해 주세요.`, 'err');
+    return;
+  }
   qs('ctBtn').disabled = true;
   try {
     let logoUrl = logoUrlManual || null;
@@ -710,15 +748,9 @@ qs('ctBtn').addEventListener('click', async () => {
       const { data: pu } = sb.storage.from('team-logos').getPublicUrl(path);
       logoUrl = pu.publicUrl;
     }
-    const theme = {
-      topbar_bg:      qs('ctTh_topbar_bg').value,
-      topbar_border:  qs('ctTh_topbar_border').value,
-      brand_bar:      qs('ctTh_brand_bar').value,
-      section_bar:    qs('ctTh_section_bar').value,
-      active_tab:     qs('ctTh_active_tab').value,
-      player_accent:  qs('ctTh_player_accent').value,
-      button_bg:      qs('ctTh_button_bg').value,
-    };
+    const theme = _themeFromInputs('ctTh');
+    const bgFile = qs('ctTh_bg_image_file').files[0];
+    if (bgFile) theme.bg_image_url = await uploadBgImage(teamId, bgFile);
     await rpc('admin_create_team', {
       p_team_id: teamId, p_team_name: teamName,
       p_brand_name: brand || null, p_logo_url: logoUrl,
@@ -730,6 +762,9 @@ qs('ctBtn').addEventListener('click', async () => {
     qs('ctAutoUrl').value = ''; qs('ctTeamId').value = ''; qs('ctTeamName').value = '';
     qs('ctBrandName').value = ''; qs('ctLogoAutoUrl').value = ''; qs('ctLogoFile').value = '';
     qs('ctBgColor').value = '#0A0B0F'; qs('ctTopbarColor').value = '#14161C';
+    qs('ctColor').value = '#C6F432'; qs('ctAiMsg').textContent = '';
+    qs('ctTh_bg_image_url').value = ''; qs('ctTh_bg_image_file').value = '';
+    resetThemeInputs('ctTh');   // 다음 구단에 이전 색이 남지 않게
     loadTeams();
   } catch (e) {
     showMsg(msg, '❌ ' + e.message, 'err');
@@ -755,12 +790,15 @@ qs('ccBtn').addEventListener('click', async () => {
 });
 
 // 전체 구단 로드
+const knownTeamIds = new Set();
 async function loadTeams() {
   const body = qs('teamBody');
   const sel = qs('ccTeamSelect');
   try {
     const data = await rpc('admin_list_teams');
     const teams = data.teams || [];
+    knownTeamIds.clear();
+    teams.forEach((t) => knownTeamIds.add(t.team_id));
     if (teams.length === 0) { body.innerHTML = '<tr><td colspan="9" class="empty">구단 없음</td></tr>'; return; }
     const protectedIds = new Set(['mu16', 'personal']);
     body.innerHTML = teams.map((t) => {
@@ -821,6 +859,7 @@ window.openTeamDetail = async (teamId) => {
   currentTeamId = teamId;
   const modal = qs('teamModal');
   modal.dataset.teamId = teamId;   // dataset 에도 저장 (scope-safe)
+  qs('tmAutoUrl').value = ''; qs('tmAiMsg').textContent = '';
   modal.classList.remove('hidden');
   modal.style.display = 'flex';    // inline style 복원 (close 때 none 됐으므로)
   await loadTeamDetail(teamId);
@@ -931,20 +970,7 @@ window.saveTeamInfo = async () => {
     const theme = _themeFromInputs('tmTh');
     // 배경 이미지 파일 업로드 → Storage
     const bgFile = qs('tmTh_bg_image_file').files[0];
-    console.log('[saveTeamInfo] teamId =', teamId, ' bgFile =', bgFile?.name, ' theme.bg_image_url =', theme.bg_image_url);
-    if (bgFile) {
-      const ext = (bgFile.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
-      const path = `${teamId}-bg.${ext}`;
-      console.log('[saveTeamInfo] uploading to Storage path =', path, ' size =', bgFile.size);
-      const up = await sb.storage.from('team-logos').upload(path, bgFile, { upsert: true, contentType: bgFile.type });
-      if (up.error) {
-        console.error('[saveTeamInfo] upload error', up.error);
-        throw new Error('배경 업로드 실패: ' + up.error.message);
-      }
-      const { data: pu } = sb.storage.from('team-logos').getPublicUrl(path);
-      theme.bg_image_url = pu.publicUrl + '?t=' + Date.now();
-      console.log('[saveTeamInfo] bg_image_url →', theme.bg_image_url);
-    }
+    if (bgFile) theme.bg_image_url = await uploadBgImage(teamId, bgFile);
     await rpc('admin_update_team', {
       p_team_id: teamId,
       p_team_name: qs('tmTeamName').value.trim() || null,

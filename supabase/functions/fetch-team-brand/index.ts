@@ -6,6 +6,8 @@
 //
 // 관리자만 호출 (JWT 검증 후 email = kisuhw19@gmail.com 체크)
 
+import { isAdminCaller } from "../_shared/admin-auth.ts";
+
 const ADMIN_EMAIL = "kisuhw19@gmail.com";
 
 interface BrandResult {
@@ -34,20 +36,6 @@ function json(body: BrandResult, status: number, h: Record<string, string>): Res
     status,
     headers: { "Content-Type": "application/json; charset=utf-8", ...h },
   });
-}
-
-async function verifyAdmin(authHeader: string | null): Promise<boolean> {
-  const jwt = authHeader?.replace(/^Bearer\s+/i, "") ?? "";
-  if (!jwt) return false;
-  try {
-    // JWT payload decode (verify 안 하고 email 만 확인 — Supabase 가 이미 route 레벨에서 validate)
-    const parts = jwt.split(".");
-    if (parts.length !== 3) return false;
-    const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
-    return (payload.email ?? "").toLowerCase() === ADMIN_EMAIL;
-  } catch {
-    return false;
-  }
 }
 
 function absolutize(base: URL, maybeRel: string): string {
@@ -101,8 +89,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
   if (req.method !== "POST") return json({ ok: false, error: "method_not_allowed" }, 405, h);
 
-  if (!(await verifyAdmin(req.headers.get("authorization")))) {
-    return json({ ok: false, error: "forbidden" }, 403, h);
+  const authServer = { url: Deno.env.get("SUPABASE_URL") ?? "", anonKey: Deno.env.get("SUPABASE_ANON_KEY") ?? "" };
+  if (!(await isAdminCaller(req, ADMIN_EMAIL, authServer))) {
+    return json({ ok: false, error: "forbidden", message: "관리자 로그인을 확인하지 못했습니다. 다시 로그인해 주세요." }, 403, h);
   }
 
   let body: { url?: string };
