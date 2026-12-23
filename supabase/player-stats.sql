@@ -7,6 +7,8 @@
 --   - 웰니스 5세부 (sleep/fatigue/soreness/stress/mood) 날짜별 반환
 --   - duration_min / session_period 날짜별 반환
 --   - rpe 소스: internal_load 우선 → session 폴백
+--   - 2026-12-24: hrv 는 한 기기 값만 반환. 기기마다 계산 방식이 달라(WHOOP=RMSSD, Apple=SDNN)
+--     섞으면 기기를 바꾼 날 HRV 가 급변한 것처럼 보인다. 규칙은 코치 화면 keepOneHrvDevice() 와 같다.
 --
 -- 전제: app_timezone(), agg_gps_day(), gps_sessions_from_payload() 선행 적용.
 
@@ -22,6 +24,7 @@ declare
   v_player_id    text;
   v_today        date    := (now() at time zone public.app_timezone())::date;
   v_history_days integer := 90;  -- last_7d 필드명이지만 실제 N일 반환
+  v_hrv_source   text;           -- HRV 를 보여 줄 기기
   v_result       jsonb;
 begin
   -- 호출자의 player_id 결정
@@ -33,6 +36,24 @@ begin
   if v_player_id is null then
     return jsonb_build_object('ok', false, 'error', 'no_player_mapping');
   end if;
+
+  -- 최근 7일 안에 WHOOP 값이 있으면 WHOOP, 없으면 가장 최근에 HRV 를 잰 기기
+  select h.src into v_hrv_source
+    from (
+      select di.date,
+             case
+               when coalesce(di.payload->'whoop'->>'hrv_rmssd_ms', di.payload->'whoop'->>'hrv_sdnn_ms') is not null then 'whoop'
+               when di.payload->'apple_health'->>'hrv_sdnn_ms'    is not null then 'apple_health'
+               when di.payload->'samsung_health'->>'hrv_rmssd_ms' is not null then 'samsung_health'
+               when di.payload->'wearable'->>'hrv_ms'             is not null then 'wearable'
+             end as src
+        from public.daily_inputs di
+       where di.player_id = v_player_id
+         and di.date between v_today - (v_history_days - 1) and v_today
+    ) h
+   where h.src is not null
+   order by (h.src = 'whoop' and h.date >= v_today - 7) desc, h.date desc
+   limit 1;
 
   with
   p as (
@@ -48,12 +69,11 @@ begin
   ),
   today_input as (
     select
-      coalesce(
-        (di.payload->'whoop'->>'hrv_rmssd_ms')::numeric,
-        (di.payload->'whoop'->>'hrv_sdnn_ms')::numeric,
-        (di.payload->'apple_health'->>'hrv_sdnn_ms')::numeric,
-        (di.payload->'samsung_health'->>'hrv_rmssd_ms')::numeric
-      ) as hrv,
+      case v_hrv_source
+        when 'whoop'          then coalesce((di.payload->'whoop'->>'hrv_rmssd_ms')::numeric, (di.payload->'whoop'->>'hrv_sdnn_ms')::numeric)
+        when 'apple_health'   then (di.payload->'apple_health'->>'hrv_sdnn_ms')::numeric
+        when 'samsung_health' then (di.payload->'samsung_health'->>'hrv_rmssd_ms')::numeric
+      end as hrv,
       coalesce(
         (di.payload->'whoop'->>'resting_hr_bpm')::numeric,
         (di.payload->'apple_health'->>'resting_hr_bpm')::numeric,
@@ -64,7 +84,7 @@ begin
         (di.payload->'apple_health'->>'sleep_hours')::numeric,
         (di.payload->'samsung_health'->>'sleep_hours')::numeric
       ) as sleep,
-      (di.payload->'wearable'->>'hrv_ms')::numeric          as hrv_wearable,
+      case when v_hrv_source = 'wearable' then (di.payload->'wearable'->>'hrv_ms')::numeric end as hrv_wearable,
       (di.payload->'wearable'->>'resting_hr_bpm')::numeric  as rhr_wearable,
       (di.payload->'wearable'->>'sleep_hours')::numeric     as sleep_wearable,
       di.payload->'session'->>'session_type'                as session_type,
@@ -120,13 +140,12 @@ begin
     -- 과거 N일 (기본 90일)
     select
       to_char(di.date, 'YYYY-MM-DD') as date,
-      coalesce(
-        (di.payload->'whoop'->>'hrv_rmssd_ms')::numeric,
-        (di.payload->'whoop'->>'hrv_sdnn_ms')::numeric,
-        (di.payload->'apple_health'->>'hrv_sdnn_ms')::numeric,
-        (di.payload->'samsung_health'->>'hrv_rmssd_ms')::numeric,
-        (di.payload->'wearable'->>'hrv_ms')::numeric
-      ) as hrv,
+      case v_hrv_source
+        when 'whoop'          then coalesce((di.payload->'whoop'->>'hrv_rmssd_ms')::numeric, (di.payload->'whoop'->>'hrv_sdnn_ms')::numeric)
+        when 'apple_health'   then (di.payload->'apple_health'->>'hrv_sdnn_ms')::numeric
+        when 'samsung_health' then (di.payload->'samsung_health'->>'hrv_rmssd_ms')::numeric
+        when 'wearable'       then (di.payload->'wearable'->>'hrv_ms')::numeric
+      end as hrv,
       coalesce(
         (di.payload->'whoop'->>'resting_hr_bpm')::numeric,
         (di.payload->'apple_health'->>'resting_hr_bpm')::numeric,
