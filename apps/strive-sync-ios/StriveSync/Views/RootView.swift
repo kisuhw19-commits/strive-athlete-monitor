@@ -102,6 +102,8 @@ struct PendingApprovalView: View {
 
 /// 3탭 구조 (선수) — HOME (일정 + 내 데이터) + 세션 입력 + 동기화
 struct MainTabView: View {
+    @Environment(\.scenePhase) private var scenePhase
+
     var body: some View {
         TabView {
             MyStatsView()
@@ -123,6 +125,11 @@ struct MainTabView: View {
                 .tabItem {
                     Label("동기화", systemImage: "arrow.triangle.2.circlepath")
                 }
+        }
+        // 선수가 앱을 열거나 다시 돌아올 때 오늘 워치 데이터를 자동으로 보낸다 (5분 간격 제한)
+        .task { await AutoSync.shared.run() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await AutoSync.shared.run() } }
         }
     }
 }

@@ -25,6 +25,13 @@ final class HealthKitService {
         try await store.requestAuthorization(toShare: [], read: readTypes)
     }
 
+    /// 건강 데이터 권한을 아직 물어본 적이 없는지. (허용·거절 여부는 iOS 가 알려주지 않는다)
+    func needsAuthorizationRequest() async -> Bool {
+        guard isAvailable else { return false }
+        let status = try? await store.statusForAuthorizationRequest(toShare: [], read: Set(sampleTypes()))
+        return status == .shouldRequest
+    }
+
     private func sampleTypes() -> [HKObjectType] {
         var types: [HKObjectType] = []
         if let t = HKQuantityType.quantityType(forIdentifier: .heartRateVariabilitySDNN) { types.append(t) }

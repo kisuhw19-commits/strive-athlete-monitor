@@ -12,7 +12,7 @@ struct MainView: View {
 
     @State private var isSyncing = false
     @State private var lastResult: String?
-    @State private var autoSync = UserDefaults.standard.bool(forKey: "autoSyncEnabled")
+    @State private var autoSync = AutoSync.isEnabled
     @State private var latestHRV: Double?
     @State private var latestRHR: Double?
     @State private var latestSleep: Double?
@@ -199,6 +199,7 @@ struct MainView: View {
             .navigationTitle("KFA_MU16")
             .task {
                 await refreshHealth()
+                lastSyncDate = UserDefaults.standard.object(forKey: "lastSyncDate") as? Date
                 if autoSync { BackgroundSyncScheduler.scheduleNext() }
                 whoopStatus = await WhoopService.shared.fetchStatus()
             }
@@ -209,6 +210,7 @@ struct MainView: View {
         do {
             try await HealthKitService.shared.requestAuthorization()
             await refreshHealth()
+            await AutoSync.shared.run(force: true)
         } catch {
             lastResult = "❌ Health 권한 요청 실패: \(error.localizedDescription)"
         }

@@ -1,6 +1,7 @@
 // SyncService.swift — HealthKit 데이터를 Supabase 로 전송.
 // 호출: submit_my_wearable_data(p_date, p_source="apple_health", p_data: jsonb)
 
+import Combine
 import Foundation
 
 final class SyncService {
@@ -224,6 +225,63 @@ final class SyncService {
         } catch {
             throw SyncError.networkError(error.localizedDescription)
         }
+    }
+}
+
+/// 선수가 앱을 열면 오늘 수면·HRV·안정시 심박을 자동으로 보낸다.
+/// iPhone 이 잠겨 있으면 건강 데이터를 읽을 수 없어, 앱을 여는 순간이 가장 확실하다.
+@MainActor
+final class AutoSync: ObservableObject {
+    static let shared = AutoSync()
+
+    enum State { case idle, needsPermission, sending, sent, noSleep, failed }
+    @Published private(set) var state: State = .idle
+
+    private nonisolated static let enabledKey = "autoSyncEnabled"
+    private static let everSentKey = "autoSyncEverSentSleep"
+    private var lastRun: Date?
+    private var isRunning = false
+
+    /// 선수가 직접 끈 적이 없으면 켜짐
+    nonisolated static var isEnabled: Bool {
+        UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true
+    }
+
+    /// 수면을 보낸 적이 있는 선수에게만 "아직 없음"을 알린다 (워치가 없는 선수에게는 띄우지 않음)
+    var hasSentSleepBefore: Bool { UserDefaults.standard.bool(forKey: Self.everSentKey) }
+
+    func run(force: Bool = false) async {
+        guard Self.isEnabled, HealthKitService.shared.isAvailable, !isRunning else { return }
+        if !force, let lastRun, Date().timeIntervalSince(lastRun) < 5 * 60 { return }
+        isRunning = true
+        defer { isRunning = false }
+        if await HealthKitService.shared.needsAuthorizationRequest() {
+            state = .needsPermission
+            return
+        }
+        lastRun = Date()
+        state = .sending
+        do {
+            let resp = try await SyncService.shared.syncNow()
+            guard resp.ok else { state = .failed; return }
+            UserDefaults.standard.set(Date(), forKey: "lastSyncDate")
+            if resp.fields_received?.contains("sleep_hours") == true {
+                UserDefaults.standard.set(true, forKey: Self.everSentKey)
+                state = .sent
+            } else {
+                state = .noSleep
+            }
+        } catch SyncService.SyncError.noData {
+            state = .noSleep
+        } catch {
+            lastRun = nil   // 다음에 열 때 바로 다시 시도
+            state = .failed
+        }
+    }
+
+    func requestPermission() async {
+        try? await HealthKitService.shared.requestAuthorization()
+        await run(force: true)
     }
 }
 

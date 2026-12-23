@@ -66,6 +66,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         }
         Task {
             do {
+                // 오늘 값도 보낸다. 자는 중이거나 폰이 잠겨 있으면 실패할 수 있고, 그때는 앱을 열 때 전송된다.
+                _ = try? await SyncService.shared.syncNow(background: true)
                 _ = try await SyncService.shared.backfill(days: 2)
                 completionHandler(.newData)
             } catch {

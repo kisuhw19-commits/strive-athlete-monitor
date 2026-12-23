@@ -32,6 +32,7 @@ struct SessionInputView: View {
     @State private var wPainAreas: Set<String> = []
     @State private var wPainDetail: String = ""
 
+    @ObservedObject private var autoSync = AutoSync.shared
     @State private var isSubmitting = false
     @State private var submitResult: String?
     @State private var showSuccess = false
@@ -106,6 +107,7 @@ struct SessionInputView: View {
     @ViewBuilder
     private func wellnessForm() -> some View {
         VStack(spacing: 20) {
+            watchStatus()
             sectionCard(title: "수면 시간 (어제 밤)") {
                 HStack {
                     Text(String(format: "%.1f h", wSleep))
@@ -146,6 +148,39 @@ struct SessionInputView: View {
                     .foregroundStyle(r.hasPrefix("✓") ? .green : .red)
             }
         }
+    }
+
+    // 워치 데이터 자동 전송 상태 한 줄
+    @ViewBuilder
+    private func watchStatus() -> some View {
+        switch autoSync.state {
+        case .needsPermission:
+            Button {
+                Task { await autoSync.requestPermission() }
+            } label: {
+                Label("워치 수면·HRV 자동 전송 켜기", systemImage: "applewatch")
+                    .font(.subheadline).fontWeight(.semibold)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.bordered)
+        case .sending:
+            watchLine("워치 데이터를 보내는 중…", icon: "arrow.triangle.2.circlepath", color: .secondary)
+        case .sent:
+            watchLine("오늘 워치 기록을 보냈어요.", icon: "checkmark.circle.fill", color: .green)
+        case .noSleep where autoSync.hasSentSleepBefore:
+            watchLine("오늘 워치 수면 기록이 아직 없어요. 잠시 뒤 앱을 다시 열면 보내요.", icon: "clock", color: .secondary)
+        case .failed:
+            watchLine("워치 데이터를 보내지 못했어요. 앱을 다시 열면 재시도해요.", icon: "exclamationmark.triangle", color: .orange)
+        default:
+            EmptyView()
+        }
+    }
+
+    private func watchLine(_ text: String, icon: String, color: Color) -> some View {
+        Label(text, systemImage: icon)
+            .font(.caption)
+            .foregroundStyle(color)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // 통증 — "있음"일 때만 부위와 증상 입력란이 열린다
@@ -272,6 +307,8 @@ struct SessionInputView: View {
             if resp.ok {
                 submitResult = "✓ 저장됨"
                 showSuccess = true
+                // 앱을 연 뒤에 워치 수면이 도착했을 수 있어 한 번 더 보낸다
+                Task { await autoSync.run(force: true) }
             } else {
                 submitResult = "❌ \(resp.error ?? "실패"): \(resp.message ?? "")"
             }
