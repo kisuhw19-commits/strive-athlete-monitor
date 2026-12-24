@@ -4109,12 +4109,13 @@
                     </div>
                     <div class="form-row">
                       <label>언제 하나요</label>
-                      <select name="timing">
+                      <select name="timing" id="aicTiming">
                         <option value="">정하지 않음</option>
                         <option value="before">팀 훈련 전</option>
                         <option value="after">팀 훈련 후</option>
                         <option value="separate">따로</option>
                       </select>
+                      <div id="aicTimingHint" style="font-size:11px; color: var(--slate-500); margin-top:6px;"></div>
                     </div>
                     <div class="form-row">
                       <label>기간</label>
@@ -4211,6 +4212,7 @@
           <div class="extra-modal-content">
             <div class="ai-reasoning-box" id="extraAiReasoning" hidden>
               <div class="ai-reasoning-head">🤖 AI 추천 근거</div>
+              <div class="ai-reasoning-body" id="extraAiLoad" style="white-space:pre-line; margin-bottom:8px;" hidden></div>
               <div class="ai-reasoning-body" id="extraAiReasoningBody"></div>
             </div>
             <form id="extraForm">
@@ -13024,7 +13026,16 @@
   document.querySelectorAll('#extraAiForm input[name="duration"]').forEach((r) => {
     r.addEventListener('change', updateAiDurationVisibility);
   });
+  document.getElementById('aicTiming').addEventListener('change', updateAiTimingHint);
+  function updateAiTimingHint() {
+    const v = document.getElementById('aicTiming').value;
+    const single = document.querySelector('#extraAiForm input[name="duration"]:checked')?.value === 'single';
+    document.getElementById('aicTimingHint').textContent = !single ? '' : v === 'before'
+      ? '어제·최근 훈련량과 오늘 할 양(등록된 훈련, MD 기준)을 보고 처방합니다. MD-3은 고강도를 뺍니다.'
+      : v === 'after' ? '오늘 GPS를 올린 뒤에 받아 주세요. 훈련량이 많으면 회복·이완 세션으로 바뀝니다.' : '';
+  }
   function updateAiDurationVisibility() {
+    updateAiTimingHint();
     const val = document.querySelector('#extraAiForm input[name="duration"]:checked')?.value;
     const isMulti = val && val !== 'single';
     document.getElementById('aicWeekdaysRow').style.display = isMulti ? '' : 'none';
@@ -13053,7 +13064,8 @@
     const origHtml = btn.innerHTML;
     btn.disabled = true;
     const total = players.length;
-    let createdTotal = 0, failedTotal = 0;
+    let createdTotal = 0, failedTotal = 0, toRecovery = 0;
+    const toCheck = [], nameOf = (id) => AI_PLAYER_STATE.all.find((p) => p.player_id === id)?.display_name || id;
     try {
       for (let i = 0; i < players.length; i++) {
         const player = players[i];
@@ -13091,9 +13103,17 @@
             const box = document.getElementById('extraAiReasoning');
             const body = document.getElementById('extraAiReasoningBody');
             if (data.reasoning) { box.hidden = false; body.textContent = data.reasoning; }
+            // 훈련량 근거는 AI 가 쓴 글이 아니라 GPS·일정으로 계산한 값이다 (명세 §6.5)
+            const loadEl = document.getElementById('extraAiLoad');
+            const loadText = [...(data.load_basis || []), ...((data.load_conflicts || []).length ? [`⚠ 조건과 맞지 않는 운동이 있을 수 있습니다: ${data.load_conflicts.join(', ')}. 저장 전에 확인해 주세요.`] : [])];
+            loadEl.hidden = !loadText.length;
+            loadEl.textContent = loadText.join('\n');
+            if (loadText.length) box.hidden = false;
             return;
           } else {
             // 여러 명 — 각 선수에게 바로 저장 (오늘 하루)
+            if (data.load_mode === 'recovery') toRecovery++;
+            if ((data.load_conflicts || []).length) toCheck.push(nameOf(player));
             const today = todayIsoKr();
             try {
               const r = await fetch(`${url}/rest/v1/rpc/create_workout_prescription`, {
@@ -13119,7 +13139,9 @@
         }
       }
       document.getElementById('extraAiModal').hidden = true;
-      alert(`총 ${createdTotal}개 처방 생성${failedTotal ? ` · 실패 ${failedTotal}` : ''} (선수 ${total}명)`);
+      alert(`총 ${createdTotal}개 처방 생성${failedTotal ? ` · 실패 ${failedTotal}` : ''} (선수 ${total}명)`
+        + (toRecovery ? `\n오늘 훈련량이 많아 회복·이완 세션으로 받은 선수: ${toRecovery}명` : '')
+        + (toCheck.length ? `\n조건과 맞지 않는 운동이 있을 수 있으니 확인해 주세요: ${toCheck.join(', ')}` : ''));
       loadExtraWorkout();
     } catch (e) { alert('AI 요청 실패: ' + e.message); }
     finally { btn.disabled = false; btn.innerHTML = origHtml; }

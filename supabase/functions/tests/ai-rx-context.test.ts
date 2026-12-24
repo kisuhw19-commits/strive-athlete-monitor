@@ -72,9 +72,66 @@ describe("ai-prescribe-workout 요청 전체 흐름 (외부 호출은 가짜)", 
     const p = sent.messages[0].content;
     expect(p).toContain("처방 시작일: 2030-03-14 = MD-3");
     expect(p).toContain("**팀 훈련 전**");
+    expect(p).toContain("MD-3 기준 총거리 75%");
+    expect(await r.json()).toMatchObject({ load_mode: "limit", load_conflicts: [] });
   });
   it("기록을 못 읽으면 처방하지 않는다", async () => {
     fail = "daily_inputs"; expect((await call({ player_id: "v1" })).status).toBe(500); expect(sent).toBeNull(); fail = "";
     forbidden = true; expect((await call({ player_id: "v1" })).status).toBe(403); expect(sent).toBeNull(); forbidden = false;
+  });
+});
+
+describe("훈련량 기준 (명세 §6.5)", async () => {
+  const { conflicts, dayLoad, highReasons, loadContext, matchRef } = await import("../ai-prescribe-workout/context.ts");
+  const fx: any = Bun.YAML.parse(await Bun.file(new URL("../../../qa/fixtures/extra-workout-load.yaml", import.meta.url)).text());
+  const A = fx.match_average, g = (td: number, hsr: number, o: object = {}) => ({ total_distance_m: td, hsr_distance_m: hsr, session_type: "training", duration_min: 80, ...o });
+  const match = { date: "2030-03-03", gps_sessions: [g(A.total_distance_m, A.hsr_distance_m, { session_type: "match", duration_min: 90 })] };
+  for (const c of fx.cases) it(c.name, () => {
+    const l = dayLoad({ gps_sessions: [g(c.td, c.hsr)] }, matchRef([match]));
+    expect(highReasons(l, c.md).length > 0).toBe(c.recovery);
+  });
+  const M = [{ match_date: "2030-03-17" }]; // T(3/14) = MD-3
+  const run = (o: object) => loadContext({ day: T, today: T, timing: "after", multi: false, gpsRows: [match], matches: M, plans: [], ...o } as any);
+  const today = (td: number, hsr: number) => ({ date: T, gps_sessions: [g(td, hsr)] });
+
+  it("경기 기준: 60분 미만 출전은 빼고, 하루 두 번 훈련은 더한다", () => {
+    const short = { date: "2030-03-05", gps_sessions: [g(2000, 100, { session_type: "match", duration_min: 20 })] };
+    expect(matchRef([match, short])).toEqual({ td: 10000, hsr: 1000, count: 1 });
+    expect(dayLoad({ gps_sessions: [g(3000, 200), g(2000, 100)] }, matchRef([match]))).toMatchObject({ tdPct: 50, hsrPct: 30 });
+  });
+  it("훈련 후 + 많이 뜀 → 회복·이완", () => {
+    const r = run({ gpsRows: [match, today(8000, 750)] });
+    expect(r.mode).toBe("recovery");
+    expect(r.rules.join()).toContain("회복·이완 세션으로만");
+    expect(r.basis.join()).toContain("총거리 80%");
+  });
+  it("훈련 후 + 기준 이내 → 요청대로", () => expect(run({ gpsRows: [match, today(5000, 300)] }).mode).toBe("normal"));
+  it("훈련 후인데 오늘 GPS 없음 → 바꾸지 않고 알린다", () => {
+    const r = run({});
+    expect(r.mode).toBe("normal");
+    expect(r.basis.join()).toContain("올린 뒤 다시 받으면");
+  });
+  it("훈련 전 MD-3 → 고강도를 빼고, 등록된 훈련과 MD 기준을 함께 준다", () => {
+    const r = run({ timing: "before", plans: [{ plan_date: T, session_type: "training", title: "전술", duration_min: 90, planned_rpe: 7 }] });
+    expect(r.mode).toBe("limit");
+    expect(r.lines.join()).toContain("등록된 일정 훈련 전술 90분 계획 RPE 7, MD-3 기준 총거리 75%·고속 주행 70%");
+  });
+  it("훈련 전, 어제 많이 뜀 → 줄인다", () => {
+    const r = run({ timing: "before", matches: [], gpsRows: [match, { date: "2030-03-13", gps_sessions: [g(8000, 200)] }] });
+    expect(r.mode).toBe("limit");
+    expect(r.rules.join()).toContain("어제 훈련량이 많았다");
+  });
+  it("GPS 도 경기 기준도 없으면 자동으로 바꾸지 않는다", () => {
+    expect(run({ gpsRows: [] })).toMatchObject({ mode: "normal" });
+    const r = run({ gpsRows: [today(12000, 2000)] });
+    expect(r.mode).toBe("normal");
+    expect(r.basis.join()).toContain("경기 대비 %를 계산하지 못했습니다");
+  });
+  it("여러 주 처방에는 전환을 적용하지 않는다", () => expect(run({ multi: true, gpsRows: [match, today(9000, 900)] })).toMatchObject({ mode: "normal", rules: [] }));
+  it("조건과 어긋나는 운동을 알린다", () => {
+    const n = (...names: string[]) => names.map((name) => ({ name, load_type: "bodyweight" }));
+    expect(conflicts(n("Foam Roll Quads", "Broad Jump", "Dead Bug", "Standing Hip Flexor Stretch"), "recovery")).toEqual(["Broad Jump"]);
+    expect(conflicts(n("Glute Bridge", "Lateral Band Walk", "World's Greatest Stretch"), "limit")).toEqual([]);
+    expect(conflicts(n("Broad Jump"), "normal")).toEqual([]);
   });
 });

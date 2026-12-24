@@ -1,0 +1,13 @@
+# AI 보강 처방의 훈련량 기준 (명세 §6.5). 값은 모두 지어낸 것이다. % 는 60분 이상 뛴 본인 경기 평균 대비
+match_average: { total_distance_m: 10000, hsr_distance_m: 1000 }
+cases:
+  - { name: "MD-3 계획대로 — MD-3 수준이라 회복 전환", md: "MD-3", td: 7500, hsr: 700, recovery: true }
+  - { name: "MD-3 총거리만 도달", md: "MD-3", td: 7600, hsr: 300, recovery: true }
+  - { name: "MD-3 둘 다 못 미침", md: "MD-3", td: 7400, hsr: 690, recovery: false }
+  - { name: "MD-2 기준 이내", md: "MD-2", td: 4500, hsr: 200, recovery: false }
+  - { name: "MD-2 총거리 초과", md: "MD-2", td: 4700, hsr: 150, recovery: true }
+  - { name: "MD-1 고속 초과", md: "MD-1", td: 2500, hsr: 180, recovery: true }
+  - { name: "MD-4 기준 이내", md: "MD-4", td: 6000, hsr: 250, recovery: false }
+  - { name: "MD 기준 없는 날(MD-5) — MD-3 수준만 본다", md: "MD-5", td: 7000, hsr: 600, recovery: false }
+  - { name: "경기 당일", md: "MD(경기 당일)", td: 10000, hsr: 1000, recovery: true }
+  - { name: "고속 0m 는 0 이다", md: "MD-1", td: 2900, hsr: 0, recovery: false }

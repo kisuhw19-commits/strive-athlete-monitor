@@ -64,11 +64,131 @@ export function statusLines({ today, rows, series, injury }: Status): string[] {
   out.push(`- ${one("안정시 심박", "rhr_bpm", "bpm")}`);
   // 4) 최근 3일 훈련. 하루 여러 번 훈련한 날은 모두 적는다
   for (let k = 0; k <= 2; k++) {
-    const d = addDays(today, -k), ss = (rows.find((r) => r.date === d)?.sessions ?? []) as any[];
+    const d = addDays(today, -k), row = rows.find((r) => r.date === d), strain = num(row?.day_strain), ss = (rows.find((r) => r.date === d)?.sessions ?? []) as any[];
     const list = Array.isArray(ss) ? ss.filter((s) => num(s?.rpe) != null).map((s) => `${String(s.note || s.session_type || "훈련").trim()} RPE ${s.rpe}`) : [];
-    if (list.length) out.push(`- ${d === today ? "오늘" : d} 훈련: ${list.join(" / ")}`);
+    if (list.length) out.push(`- ${d === today ? "오늘" : d} 훈련: ${list.join(" / ")}${strain != null && d !== today ? ` (WHOOP 하루 부하 ${strain.toFixed(1)}/21)` : ""}`);
   }
   return out;
+}
+
+// ───── 훈련량 (명세 §6.5). 기준을 바꿀 때는 명세 → qa/fixtures/extra-workout-load.yaml → 여기 순서 ─────
+export const MD_TARGET: Record<string, { td: number; hsr: number }> = {
+  "MD-4": { td: 60, hsr: 25 }, "MD-3": { td: 75, hsr: 70 }, "MD-2": { td: 45, hsr: 20 }, "MD-1": { td: 30, hsr: 15 },
+};
+const HIGH = MD_TARGET["MD-3"];
+const MATCH_MIN = 60;
+
+const gpsOf = (r: any): any[] => (Array.isArray(r?.gps_sessions) && r.gps_sessions.length ? r.gps_sessions : r?.gps ? [r.gps] : []);
+const sum = (ss: any[], k: string) => {
+  const v = ss.map((s) => num(s?.[k])).filter((x): x is number => x != null);
+  return v.length ? v.reduce((a, b) => a + b, 0) : null;
+};
+
+/** 60분 이상 뛴 경기 평균. player-detail.html matchReference 와 같은 규칙 */
+export function matchRef(rows: any[]) {
+  const ms = rows.flatMap(gpsOf).filter((s) => s?.session_type === "match" && (num(s.duration_min) ?? MATCH_MIN) >= MATCH_MIN);
+  const mean = (k: string) => { const v = ms.map((s) => num(s[k])).filter((x): x is number => x != null); return v.length ? avg(v) : null; };
+  return { td: mean("total_distance_m"), hsr: mean("hsr_distance_m"), count: ms.length };
+}
+
+export interface DayLoad { td: number | null; hsr: number | null; tdPct: number | null; hsrPct: number | null }
+export function dayLoad(row: any, ref: { td: number | null; hsr: number | null }): DayLoad | null {
+  const ss = gpsOf(row), td = sum(ss, "total_distance_m"), hsr = sum(ss, "hsr_distance_m");
+  if (td == null && hsr == null) return null;
+  const pct = (v: number | null, r: number | null) => (v == null || !r ? null : Math.round((v / r) * 100));
+  return { td, hsr, tdPct: pct(td, ref.td), hsrPct: pct(hsr, ref.hsr) };
+}
+
+/** 회복·이완 세션으로 바꿀 이유. 없으면 빈 배열 */
+export function highReasons(l: DayLoad | null, md: string | null): string[] {
+  if (!l) return [];
+  const out: string[] = [], t = md ? MD_TARGET[md] : undefined;
+  const check = (label: string, v: number | null, high: number, target?: number) => {
+    if (v == null) return;
+    if (v >= high) out.push(`${label} ${v}% (많은 날 기준 ${high}% 이상)`);
+    else if (target != null && v > target) out.push(`${label} ${v}% (${md} 기준 ${target}% 초과)`);
+  };
+  check("총거리", l.tdPct, HIGH.td, t?.td);
+  check("고속 주행", l.hsrPct, HIGH.hsr, t?.hsr);
+  return out;
+}
+
+export interface LoadInput {
+  day: string; today: string; timing: Timing; multi: boolean;
+  gpsRows: any[]; matches: { match_date: string }[]; plans: any[];
+}
+export interface LoadResult { mode: "recovery" | "limit" | "normal"; lines: string[]; rules: string[]; basis: string[] }
+
+const PLAN: Record<string, string> = { training: "훈련", technical: "기술", gym: "웨이트", recovery: "회복", rest: "휴식", match_prep: "경기 준비", boost: "보강", travel: "이동", other: "기타" };
+
+/** lines = AI 에게 줄 훈련량, rules = 지킬 조건, basis = 코치 화면에 보일 근거 */
+export function loadContext(x: LoadInput): LoadResult {
+  const lines: string[] = [], rules: string[] = [], basis: string[] = [];
+  const ref = matchRef(x.gpsRows), md = mdOf(x.day, x.matches), target = md ? MD_TARGET[md] : undefined;
+  const say = (d: string) => {
+    const l = dayLoad(x.gpsRows.find((r) => r.date === d), ref);
+    if (!l) return null;
+    const one = (label: string, v: number | null, p: number | null) => (v == null ? "" : `${label} ${Math.round(v)}m${p == null ? "" : `(경기의 ${p}%)`}`);
+    return { l, text: [one("총거리", l.td, l.tdPct), one("고속 주행", l.hsr, l.hsrPct)].filter(Boolean).join(", ") };
+  };
+  // 최근에 한 양
+  for (let k = 3; k >= 1; k--) {
+    const d = addDays(x.today, -k), g = say(d);
+    if (!g) continue;
+    lines.push(`- ${k === 1 ? "어제" : `${k}일 전`}: ${g.text}`);
+    if (k === 1) basis.push(`어제: ${g.text}`);
+  }
+  const last = x.gpsRows.filter((r) => dayLoad(r, ref)).map((r) => r.date).sort().pop();
+  if (!last) { lines.push("- GPS 기록 없음 (최근 90일). 아래 RPE 를 참고한다"); basis.push("GPS 기록이 없어 RPE·회복 상태만 참고했습니다."); }
+  else if (!lines.length) lines.push(`- 최근 3일 GPS 없음 (마지막 기록 ${last})`);
+  if (last) {
+    if (!ref.count) { lines.push("- 60분 이상 뛴 경기 GPS 가 없어 경기 대비 % 를 계산하지 못함"); basis.push("60분 이상 뛴 경기 GPS가 없어 경기 대비 %를 계산하지 못했습니다."); }
+    else if (ref.count < 3) { lines.push(`- 경기 기준값은 ${ref.count}경기 평균이라 참고용`); basis.push(`경기 기준값은 ${ref.count}경기 평균이라 참고만 해주세요.`); }
+  }
+  if (x.multi) return { mode: "normal", lines, rules, basis };
+
+  // 오늘 할 양
+  const plan = x.plans.filter((p) => p.plan_date === x.day).map((p) =>
+    [PLAN[p.session_type] ?? "훈련", p.title, p.session_time ? String(p.session_time).slice(0, 5) : "", p.duration_min ? `${p.duration_min}분` : "", p.planned_rpe != null ? `계획 RPE ${p.planned_rpe}` : ""].filter(Boolean).join(" "));
+  const planText = `${plan.length ? `등록된 일정 ${plan.join(" / ")}` : "등록된 일정 없음"}${target ? `, ${md} 기준 총거리 ${target.td}%·고속 주행 ${target.hsr}% (경기 대비)` : md ? `, ${md} (정해 둔 기준 없음)` : ""}`;
+  lines.push(`- 오늘 할 양: ${planText}`);
+  // 오늘 한 양
+  const now = x.day === x.today ? say(x.today) : null;
+  if (now) lines.push(`- 오늘 한 양 (GPS): ${now.text}`);
+
+  let mode: LoadResult["mode"] = "normal";
+  if (x.timing === "before") {
+    basis.push(`오늘 할 양: ${planText}`);
+    if (now) basis.push(`오늘 이미 한 양: ${now.text}`);
+    const y = highReasons(say(addDays(x.today, -1))?.l ?? null, mdOf(addDays(x.today, -1), x.matches));
+    const already = highReasons(now?.l ?? null, md);
+    if (md === "MD-3") rules.push("- 오늘은 MD-3 으로 고속 주행이 가장 많은 날이다. 보강에서 점프, 전력질주, 고중량 하체, 강한 이심성(Nordic 등) 운동을 뺀다.");
+    if (y.length) rules.push(`- 어제 훈련량이 많았다: ${y.join(", ")}. 세트 수를 줄이고 하체 고강도 운동을 뺀다.`);
+    if (already.length) rules.push(`- 오늘 이미 많이 뛰었다: ${already.join(", ")}. 가벼운 활성화만 한다.`);
+    if (rules.length) { mode = "limit"; basis.push(`→ 고강도 운동을 빼도록 했습니다: ${[md === "MD-3" ? "MD-3은 고속 주행이 많은 날" : "", y.length ? "어제 훈련량이 많음" : "", already.length ? "오늘 이미 많이 뜀" : ""].filter(Boolean).join(", ")}`); }
+    rules.push("- 오늘 할 양을 방해하지 않게, 최근 훈련량과 오늘 할 양을 함께 보고 보강의 양을 정한다.");
+  } else if (now) {
+    basis.push(`오늘 한 양: ${now.text}`);
+    const why = highReasons(now.l, md);
+    if (why.length) {
+      mode = "recovery";
+      rules.push(`- 오늘 훈련량이 많았다: ${why.join(", ")}. **회복·이완 세션으로만 처방한다.** 폼롤링, 정적 스트레칭, 가벼운 가동성, 호흡, 아주 가벼운 순환 운동만 쓴다. 근력·점프·이심성·고강도 코어 운동은 넣지 않는다. 코치가 다른 주제를 요청했어도 이 조건이 우선이며, title 에 "회복·이완" 을 넣고 바꾼 이유를 description 에 적는다.`);
+      basis.push(`→ 회복·이완 세션으로 바꾸도록 했습니다: ${why.join(", ")}`);
+    } else if (now.l.tdPct != null || now.l.hsrPct != null) basis.push("→ 기준을 넘지 않아 요청한 주제대로 처방했습니다.");
+  } else if (x.timing === "after") {
+    rules.push("- 오늘 GPS 가 아직 없다. RPE 를 참고하되 훈련량을 추측해서 쓰지 말고, description 에 \"GPS 업로드 전 처방\" 이라고 적는다.");
+    basis.push("오늘 GPS가 아직 없습니다. 올린 뒤 다시 받으면 훈련량까지 반영됩니다.");
+  }
+  return { mode, lines, rules, basis };
+}
+
+const HARD = /jump|hop\b|bound|plyo|sprint|nordic|squat|deadlift|\brdl\b|lunge|clean|snatch|swing|slam|throw|press\b|pull-?up|copenhagen|burpee|step-?up|thrust/i;
+const LIMIT = /jump|hop\b|bound|plyo|sprint|nordic|clean\b|snatch/i;
+/** AI 가 조건을 어긴 것으로 보이는 운동. 자동으로 지우지 않고 코치에게 알린다 */
+export function conflicts(items: any[], mode: LoadResult["mode"]): string[] {
+  if (mode === "normal") return [];
+  const safe = /stretch|mobility|foam|roll/i;
+  return (items ?? []).filter((i) => !safe.test(i.name) && ((mode === "recovery" ? HARD : LIMIT).test(i.name) || i.load_type === "weight")).map((i) => i.name);
 }
 
 /** 처방이 지켜야 할 조건 */
