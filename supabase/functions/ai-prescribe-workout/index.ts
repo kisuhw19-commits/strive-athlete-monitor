@@ -8,6 +8,8 @@
 //   → Claude 에 구조화된 JSON 응답 요청
 //   → { ok, title, description, items, reasoning } 반환
 
+import { mdOf, ruleLines, statusLines, type Timing, todayKr, toTiming } from "./context.ts";
+
 function corsHeaders(origin: string | null): Record<string, string> {
   const allowed = Deno.env.get("AI_ALLOWED_ORIGINS") ?? "*";
   const originOk =
@@ -52,6 +54,14 @@ async function fetchRpc(
   if (!res.ok) {
     throw new Error(`rpc ${fn} failed: HTTP ${res.status}`);
   }
+  return await res.json();
+}
+
+async function fetchRows(supabaseUrl: string, jwt: string, anonKey: string, path: string): Promise<any[]> {
+  const res = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
+    headers: { "apikey": anonKey, "Authorization": `Bearer ${jwt}` },
+  });
+  if (!res.ok) throw new Error(`${path.split("?")[0]} read failed: HTTP ${res.status}`);
   return await res.json();
 }
 
@@ -174,7 +184,8 @@ Nordic Hamstring Curl 같은 **고자극 이심성 (eccentric) 운동** 은 근�
 - Hip/Hamstring 비대칭 > 5% → 약한 쪽 집중 강화 처방
 - HRV 3일 연속 하락 → 회복 세션 추가, 고강도 비추천
 - Sprint 기록 정체 → 가속·탄성 강화
-- 부상 신고 있으면 그 부위 재활 중심`;
+- 통증·부상 신고가 있으면 그 부위에 부하를 주지 않는다 (재활은 의료진·코치가 정한다)
+- 사용자 메시지의 [반드시 지킬 조건] 이 이 문서의 일반 규칙보다 우선한다`;
 
 Deno.serve(async (req) => {
   const origin = req.headers.get("origin");
@@ -201,29 +212,40 @@ Deno.serve(async (req) => {
     duration_weeks?: number;
     weekdays?: number[];       // [1,3,5] (월=1 ~ 일=7)
     start_date?: string;       // 'YYYY-MM-DD'
+    timing?: string;           // before | after | separate (팀 훈련 기준)
   };
   try { body = await req.json(); } catch { return json({ ok: false, error: "bad_json" }, 400, cors); }
   const playerId = body.player_id;
   const userPrompt = (body.user_prompt ?? body.topic ?? "").trim();
   const durationWeeks = Math.max(0, Math.min(Number(body.duration_weeks ?? 0), 12));
   const weekdays = Array.isArray(body.weekdays) ? body.weekdays.map(Number).filter((n) => n >= 1 && n <= 7) : [];
-  const startDate = body.start_date || new Date().toISOString().slice(0,10);
+  const startDate = body.start_date || todayKr();
   const multiSession = durationWeeks >= 1 && weekdays.length >= 1;
   if (!playerId) return json({ ok: false, error: "missing_player_id" }, 400, cors);
 
-  // Context 수집 (3개 RPC 병렬)
-  let testsData: any, trendData: any;
+  // Context 수집. 하나라도 못 읽으면 처방하지 않는다 — 빠진 값을 "이상 없음"으로 읽고 처방하는 것을 막는다
+  const today = todayKr(), id = encodeURIComponent(playerId);
+  const back = new Date(Date.parse(today) - 14 * 864e5).toISOString().slice(0, 10);
+  const ahead = new Date(Date.parse(startDate) + (durationWeeks * 7 + 14) * 864e5).toISOString().slice(0, 10);
+  let testsData: any, trendData: any, rows: any[], matches: any[], injury: any;
   try {
-    [testsData, trendData] = await Promise.all([
+    [testsData, trendData, rows, matches, injury] = await Promise.all([
       fetchRpc(supabaseUrl, jwt, anonKey, "get_personal_tests",   { p_player: playerId, p_days: 180 }),
       fetchRpc(supabaseUrl, jwt, anonKey, "get_personal_trend",   { p_player: playerId, p_days: 30 }),
+      fetchRows(supabaseUrl, jwt, anonKey, `daily_inputs?select=date,injury_reported,pain:payload->pain_areas,pain_detail:payload->>pain_detail,wellness:payload->wellness_self_report,sessions:payload->rpe_sessions&player_id=eq.${id}&date=gte.${back}&date=lte.${today}`),
+      fetchRows(supabaseUrl, jwt, anonKey, `players?select=team_id&id=eq.${id}`).then((p) =>
+        p[0] ? fetchRows(supabaseUrl, jwt, anonKey, `match_schedule?select=match_date,opponent&team_id=eq.${encodeURIComponent(p[0].team_id)}&or=(owner_player_id.is.null,owner_player_id.eq.${id})&match_date=gte.${back}&match_date=lte.${ahead}&order=match_date`) : []),
+      fetchRpc(supabaseUrl, jwt, anonKey, "get_injury_status", { p_player_id: playerId }).catch(() => null),
     ]);
+    if (trendData?.ok === false) return json({ ok: false, error: trendData.error ?? "forbidden_player", message: trendData.message }, 403, cors);
   } catch (e) {
     return json({ ok: false, error: "context_fetch_failed", message: String(e) }, 500, cors);
   }
 
   // Claude 프롬프트 빌드 — 코치 요청문 + 선수 컨텍스트 요약
-  const finalPrompt = buildUserPrompt(playerId, testsData, trendData, userPrompt, { multiSession, durationWeeks, weekdays, startDate });
+  const finalPrompt = buildUserPrompt(playerId, testsData, trendData, userPrompt, {
+    multiSession, durationWeeks, weekdays, startDate, today, matches, rows, injury, timing: toTiming(body.timing),
+  });
 
   // Anthropic 호출
   let claudeRes: Response;
@@ -263,7 +285,10 @@ function buildUserPrompt(
   tests: any,
   trend: any,
   coachRequest: string,
-  opts: { multiSession: boolean; durationWeeks: number; weekdays: number[]; startDate: string },
+  opts: {
+    multiSession: boolean; durationWeeks: number; weekdays: number[]; startDate: string;
+    today: string; matches: any[]; rows: any[]; injury: any; timing: Timing;
+  },
 ): string {
   const lines: string[] = [];
   const WEEKDAY_KR = ['', '월요일','화요일','수요일','목요일','금요일','토요일','일요일'];
@@ -308,7 +333,17 @@ function buildUserPrompt(
     lines.push("");
   }
   lines.push(`선수 ID: ${playerId}`);
-  lines.push(`오늘 날짜: ${new Date().toISOString().slice(0, 10)}`);
+  lines.push(`오늘 날짜: ${opts.today}`);
+  const md = mdOf(opts.startDate, opts.matches);
+  lines.push(`처방 시작일: ${opts.startDate}${md ? ` = ${md}` : " (가까운 경기 없음)"}`);
+  const next = opts.matches.filter((m) => m.match_date >= opts.today);
+  lines.push(`경기 일정: ${next.length ? next.map((m) => m.match_date).join(", ") : "등록된 경기 없음"}`);
+  lines.push("");
+  lines.push("[선수 상태 — 오늘]");
+  lines.push(...statusLines({ today: opts.today, rows: opts.rows, series: trend?.series ?? [], injury: opts.injury }));
+  lines.push("");
+  lines.push("[반드시 지킬 조건]");
+  lines.push(...ruleLines(opts.timing, opts.multiSession));
   lines.push("");
 
   // 테스트 — 최신값 + 추세 + 비대칭
@@ -345,12 +380,14 @@ function buildUserPrompt(
     for (const s of series) {
       const parts: string[] = [`${s.date}`];
       if (s.session_type) parts.push(s.session_type);
-      if (s.md_offset != null) parts.push(`MD${s.md_offset >= 0 ? '+' : ''}${s.md_offset}`);
+      const smd = mdOf(s.date, opts.matches); // s.md_offset 은 개인 팀에서 다른 선수 경기와 섞인다
+      if (smd) parts.push(smd);
       if (s.rpe != null)       parts.push(`RPE ${s.rpe}`);
       if (s.td_m != null)      parts.push(`TD ${Math.round(s.td_m)}m`);
       if (s.hrv_ms != null)    parts.push(`HRV ${s.hrv_ms.toFixed(1)}ms`);
       if (s.rhr_bpm != null)   parts.push(`RHR ${s.rhr_bpm}`);
       if (s.sleep_hours != null) parts.push(`Sleep ${s.sleep_hours.toFixed(1)}h`);
+      if (s.recovery_score != null) parts.push(`WHOOP 회복 ${s.recovery_score}%`);
       if (s.injury_reported)   parts.push(`⚠ 통증 신고`);
       lines.push(`- ${parts.join(" · ")}`);
     }

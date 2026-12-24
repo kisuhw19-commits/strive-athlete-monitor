@@ -124,8 +124,8 @@ begin
                      nullif(i->>'sets', '') || '세트',
                      coalesce(nullif(i->>'reps', '') || '회', nullif(i->>'duration_s', '') || '초')), '')),
                    case i->>'sides' when 'left' then '왼쪽' when 'right' then '오른쪽' else '양쪽' end,
-                   case i->>'load_type' when 'bodyweight' then '맨몸' end,
-                   nullif(btrim(i->>'intensity'), ''))
+                   -- 강도를 적었으면 그대로, 비었을 때만 "맨몸" ("맨몸 · 맨몸", "맨몸 · 밴드" 방지)
+                   coalesce(nullif(btrim(i->>'intensity'), ''), case i->>'load_type' when 'bodyweight' then '맨몸' end))
                  || coalesce(E'\n   ' || nullif(btrim(i->>'notes'), ''), ''),
                  E'\n' order by n) as lines
           from jsonb_array_elements(case when jsonb_typeof(w.items) = 'array' then w.items else '[]'::jsonb end)

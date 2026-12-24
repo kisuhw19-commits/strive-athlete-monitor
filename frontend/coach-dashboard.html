@@ -4108,6 +4108,15 @@
                                 placeholder="예: 햄스트링 집중 재활 / 상체 근비대 (Push/Pull/Legs 분할) / 경기 전 몸풀이 루틴"></textarea>
                     </div>
                     <div class="form-row">
+                      <label>언제 하나요</label>
+                      <select name="timing">
+                        <option value="">정하지 않음</option>
+                        <option value="before">팀 훈련 전</option>
+                        <option value="after">팀 훈련 후</option>
+                        <option value="separate">따로</option>
+                      </select>
+                    </div>
+                    <div class="form-row">
                       <label>기간</label>
                       <div class="aic-duration-row">
                         <label class="aic-duration-chip">
@@ -8051,16 +8060,11 @@
     loadHomeLoad();
     const todayIso = todayIsoKr();
     const anchor = mondayOf(todayIso);
-    const ymNow = todayIso.slice(0,7);
     try {
-      const res = await fetch(`${url}/rest/v1/rpc/get_month_schedule`, {
-        method: 'POST',
-        headers: { 'apikey': key, 'Authorization': `Bearer ${jwt}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ p_team_id: ctx.teamId, p_year_month: ymNow }),
-      });
-      if (!res.ok) return;
-      const data = await res.json();
-      if (!data || data.ok === false) return;
+      // 달이 바뀌는 주와 MD 계산을 위해 앞뒤 한 주가 걸친 달까지 읽는다
+      const yms = [...new Set([isoAddDays(anchor, -7), isoAddDays(anchor, 13)].map((d) => d.slice(0, 7)))];
+      const months = await Promise.all(yms.map((ym) => fetchMonthSchedule(ctx.teamId, ym)));
+      const data = { ...months[0], days: months.flatMap((m) => m.days || []) };
       // 처방도 로드
       const prescRes = await fetch(`${url}/rest/v1/rpc/get_team_workout_prescriptions`, {
         method: 'POST',
@@ -8070,6 +8074,20 @@
       const prescData = prescRes.ok ? await prescRes.json() : { items: [] };
       renderHomeWeek(data, anchor, todayIso, prescData.items || []);
     } catch (e) { console.warn('[home-week]', e); }
+  }
+
+  // 한 달 일정. HOME 주간과 TRAINING 이 함께 쓴다. 실패하면 오류를 던져 "일정 없음"으로 보이지 않게 한다
+  async function fetchMonthSchedule(teamId, ym) {
+    const jwt = window.STRIVE_USER_JWT;
+    const res = await fetch(`${window.STRIVE_SUPABASE_URL}/rest/v1/rpc/get_month_schedule`, {
+      method: 'POST',
+      headers: { 'apikey': window.STRIVE_SUPABASE_ANON_KEY, 'Authorization': `Bearer ${jwt}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_team_id: teamId, p_year_month: ym }),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (!data || data.ok === false) throw new Error(data?.message || '조회 실패');
+    return data;
   }
 
   // "개인 선수"를 고르면 처방은 personal 팀으로 조회한다. personal_all 로 부르면 거절된다
@@ -13048,7 +13066,8 @@
             topic,
             duration_weeks: durationWeeks,
             weekdays,
-            start_date: startDate,
+            start_date: isMulti ? startDate : todayIsoKr(),
+            timing: f.timing.value || null,
           }),
         });
         const data = await res.json();
@@ -13066,6 +13085,7 @@
             const today = todayIsoKr();
             form.from_date.value = today;
             form.to_date.value = today; // "하루 (단일 세션)"
+            form.timing.value = f.timing.value;
             paintExtraWeekdays();
             renderExtraItemsForm(data.items || []);
             const box = document.getElementById('extraAiReasoning');
@@ -13082,7 +13102,7 @@
                 body: JSON.stringify({
                   p_player: player, p_title: data.title || '처방',
                   p_description: data.description || null,
-                  p_from_date: today, p_to_date: today,
+                  p_from_date: today, p_to_date: today, p_timing: f.timing.value || null,
                   p_items: data.items || [],
                 }),
               });
@@ -13093,7 +13113,7 @@
           }
         } else {
           // 다중 세션 — 세션별 처방 자동 생성
-          const r = await createMultiSessionPrescriptionsSilent(player, data, startDate, weekdays);
+          const r = await createMultiSessionPrescriptionsSilent(player, data, startDate, weekdays, f.timing.value || null);
           createdTotal += r.created;
           failedTotal += r.failed;
         }
@@ -13106,7 +13126,7 @@
   });
 
   // silent 버전 — 여러 선수 루프용
-  async function createMultiSessionPrescriptionsSilent(player, data, startDate, weekdays) {
+  async function createMultiSessionPrescriptionsSilent(player, data, startDate, weekdays, timing) {
     const url = window.STRIVE_SUPABASE_URL;
     const key = window.STRIVE_SUPABASE_ANON_KEY;
     const jwt = window.STRIVE_USER_JWT;
@@ -13150,6 +13170,7 @@
             p_title: title,
             p_description: data.description || null,
             p_from_date: date, p_to_date: date,
+            p_timing: timing,
             p_items: s.items || [],
           }),
         });
@@ -13437,6 +13458,7 @@
   const SCHED_STATE = {
     year: null, month: null, // 1~12
     data: null,
+    weekDays: [],            // 앞뒤 달을 합친 날짜 (주간 보기)
     view: 'month',           // 'month' | 'week'
     weekAnchor: null,        // 주간 뷰 기준 월요일 ISO
     wkpItems: [],            // workout prescriptions overlapping month
@@ -13502,23 +13524,14 @@
     const ym = `${SCHED_STATE.year}-${pad2(SCHED_STATE.month)}`;
     grid.innerHTML = '<div class="sched-empty" style="grid-column: 1 / -1;">로딩…</div>';
     try {
-      const res = await fetch(`${url}/rest/v1/rpc/get_month_schedule`, {
-        method: 'POST',
-        headers: {
-          'apikey': key,
-          'Authorization': `Bearer ${jwt}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ p_team_id: ctx.teamId, p_year_month: ym }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      if (!data || data.ok === false) {
-        grid.innerHTML = `<div class="sched-empty" style="grid-column: 1 / -1;">${(data && data.message) || '조회 실패'}</div>`;
-        return;
-      }
-      await enrichSchedule(data);
+      // 주간 보기는 달을 걸치므로 앞뒤 달도 읽는다. 월간 보기는 이번 달(data)만 쓴다
+      const first = `${ym}-01`;
+      const [prev, data, next] = await Promise.all([isoAddDays(first, -1).slice(0, 7), ym, isoAddDays(first, 31).slice(0, 7)]
+        .map((m) => fetchMonthSchedule(ctx.teamId, m)));
+      await Promise.all([prev, data, next].map(enrichSchedule));
+      if (window.STRIVE_CURRENT_CONTEXT !== ctx || ym !== `${SCHED_STATE.year}-${pad2(SCHED_STATE.month)}`) return; // 읽는 사이 팀이나 달을 바꾼 경우
       SCHED_STATE.data = data;
+      SCHED_STATE.weekDays = [prev, data, next].flatMap((m) => m.days || []);
       SCHED_STATE.wkpItems = []; // 팀이나 달을 바꿨을 때 이전 처방이 남지 않게
       renderScheduleGrid(data);
       renderSchedWeek();
@@ -13647,7 +13660,7 @@
     renderSchedCtxBar();
     const grid = document.getElementById('schedWeekGrid');
     if (!grid) return;
-    const data = SCHED_STATE.data;
+    const data = { days: SCHED_STATE.weekDays };
     const anchor = SCHED_STATE.weekAnchor || mondayOf(todayIsoKr());
     SCHED_STATE.weekAnchor = anchor;
     const todayIso = todayIsoKr();
@@ -14136,7 +14149,7 @@
     if (editTraining) {
       const id = editTraining.dataset.editTraining;
       // training 데이터 찾기 (session_type='other' 면 '기타' 모드로)
-      for (const d of (SCHED_STATE.data?.days || [])) {
+      for (const d of SCHED_STATE.weekDays) {
         const t = (d.plans || []).find((p) => p.id === id);
         if (t) {
           const kind = t.session_type === 'other' ? 'other' : 'training';
@@ -14148,7 +14161,7 @@
     const editMatch = e.target.closest('[data-edit-match]');
     if (editMatch) {
       const id = editMatch.dataset.editMatch;
-      for (const d of (SCHED_STATE.data?.days || [])) {
+      for (const d of SCHED_STATE.weekDays) {
         const m = (d.matches || []).find((x) => x.id === id);
         if (m) { openSchedEditModal({ date: d.date, kind: 'match', editingId: id, matchItem: m }); return; }
       }
