@@ -833,6 +833,7 @@
     .sched-chip.recovery { background: #10B981; }
     .sched-chip.rest     { background: #94A3B8; }
     .sched-chip.match_prep { background: #F43F5E; }
+    .sched-chip.boost    { background: #B45309; }
 
     .sched-week { background: transparent; padding: 0; }
     .coming-soon-inline { color: var(--slate-500); text-align: center; padding: 24px; font-size: 13px; }
@@ -2539,6 +2540,7 @@
     .sched-item.training { border-color: #3B82F6; }
     .sched-item.technical{ border-color: #8B5CF6; }
     .sched-item.gym      { border-color: #F59E0B; }
+    .sched-item.boost    { border-color: #B45309; }
     .sched-item.recovery { border-color: #10B981; }
     .sched-item.rest     { border-color: #94A3B8; }
     .sched-item.match_prep { border-color: #F43F5E; }
@@ -13459,6 +13461,7 @@
       if (!res.ok) return;
       const data = await res.json();
       SCHED_STATE.wkpItems = data?.items || [];
+      renderScheduleGrid(SCHED_STATE.data);
       renderSchedWeek();
     } catch (e) { console.warn('[team-wkp]', e); }
   }
@@ -13516,6 +13519,7 @@
       }
       await enrichSchedule(data);
       SCHED_STATE.data = data;
+      SCHED_STATE.wkpItems = []; // 팀이나 달을 바꿨을 때 이전 처방이 남지 않게
       renderScheduleGrid(data);
       renderSchedWeek();
       loadTeamPrescriptions();
@@ -13579,6 +13583,10 @@
           const label = p.title || sessionTypeKrShort(t);
           chips.push(`<div class="sched-chip ${t}">${escapeHtml(label)}</div>`);
         }
+        // EXTRA WORKOUT 처방. 세 건부터는 칸이 넘치지 않게 건수만 보여준다 (명단은 날짜를 누르면 나온다)
+        const rx = SCHED_STATE.wkpItems.filter((w) => StriveRx.onDay(w, c.date, todayIso));
+        if (rx.length > 2) chips.push(`<div class="sched-chip boost">보강 처방 ${rx.length}건</div>`);
+        else for (const w of rx) chips.push(`<div class="sched-chip boost">보강 · ${escapeHtml(w.player_name)}</div>`);
         items = `<div class="items">${chips.join('')}</div>`;
       }
       return `<div class="${classes.join(' ')}" data-date="${c.date}" data-out="${c.out}">
@@ -14258,6 +14266,16 @@
         `);
       }
     }
+    const rx = SCHED_STATE.wkpItems.filter((w) => StriveRx.onDay(w, dateIso, todayIsoKr()));
+    for (const w of rx) {
+      parts.push(`
+          <div class="sched-item boost">
+            <div class="title">${escapeHtml(w.title)}</div>
+            <div class="sub">${escapeHtml(['보강 처방', w.player_name, StriveRx.timingText(w), StriveRx.periodText(w)].filter(Boolean).join(' · '))}</div>
+          </div>
+        `);
+    }
+    if (rx.length) parts.push('<div class="sub" style="font-size:12px;color:var(--slate-500);">처방 수정·삭제: PHYSICAL → PERSONAL DATA → EXTRA WORKOUT</div>');
     if (!parts.length) parts.push('<div class="sched-empty">이 날은 일정 없음 — 상단 + 버튼으로 추가</div>');
     content.innerHTML = parts.join('');
     modal.hidden = false;
