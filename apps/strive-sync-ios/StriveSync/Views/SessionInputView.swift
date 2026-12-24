@@ -1,7 +1,7 @@
 // SessionInputView.swift — 선수 "컨디션 입력" 탭.
 // 상단 토글: [웰니스 입력] / [세션 입력]
 //   · 웰니스: 수면·피로·근육통·스트레스·기분 + 체중 + 특이사항 → submit_my_wellness
-//   · 세션:  오전/오후 · RPE 1-10 · 특이사항 + GPS 선택 → submit_my_daily_input / submit_my_gps_session
+//   · 세션:  오전/오후 · RPE 1-10 · (개인 선수, GPS 없을 때) 훈련 시간 · 특이사항 + GPS 선택 → submit_my_daily_input / submit_my_gps_session
 
 import SwiftUI
 import PhotosUI
@@ -20,6 +20,9 @@ struct SessionInputView: View {
     @State private var period: SessionPeriod? = nil
     @State private var rpe: Int = 0           // 0 = 미선택
     @State private var note: String = ""
+    @State private var durationMin: Int? = nil   // nil = 미선택. 개인 선수가 GPS 없이 입력할 때만 쓴다
+    @State private var myTeam: String? = nil
+    @State private var todayGps: [GpsPeriod]? = nil
 
     // 웰니스
     @State private var wSleep: Double? = nil   // 직접 고른 경우에만 저장 (기본값을 실제 답처럼 보내지 않는다)
@@ -56,7 +59,8 @@ struct SessionInputView: View {
 
     @FocusState private var noteFocused: Bool
 
-    private var canSubmit: Bool { period != nil && rpe > 0 && !isSubmitting }
+    private var askDuration: Bool { SessionTime.shouldAsk(teamId: myTeam, gps: todayGps, period: period?.rawValue) }
+    private var canSubmit: Bool { period != nil && rpe > 0 && (!askDuration || durationMin != nil) && !isSubmitting }
 
     enum GpsInputMode: String, CaseIterable, Identifiable {
         case manual = "수치 입력"
@@ -103,7 +107,7 @@ struct SessionInputView: View {
                         wWeight = ""; wNote = ""
                         wPain = nil; wPainAreas = []; wPainDetail = ""
                     } else {
-                        rpe = 0; note = ""; period = nil
+                        rpe = 0; note = ""; period = nil; durationMin = nil
                     }
                 }
             } message: {
@@ -213,6 +217,8 @@ struct SessionInputView: View {
         // 실패하면 비운다 — 앱을 켜 둔 채 날짜가 바뀌었을 때 어제 값이 남지 않게
         let stats = try? await PlayerStatsService.shared.fetch()
         deviceSleep = stats?.today?.displaySleep
+        todayGps = stats?.today?.gps_sessions
+        if let team = stats?.player?.team_id { myTeam = team }
     }
 
     // 워치 데이터 자동 전송 상태 한 줄
@@ -413,7 +419,12 @@ struct SessionInputView: View {
                         }
                     }
 
-                    // ──────────── ③ 특이사항 ────────────
+                    // ──────────── ③ 훈련 시간 (개인 선수, GPS 없을 때) ────────────
+                    if askDuration {
+                        durationCard()
+                    }
+
+                    // ──────────── ④ 특이사항 ────────────
                     sectionCard(title: "특이사항 (선택)") {
                         TextField("", text: $note, prompt: Text("통증 및 특이사항을 입력하세요").foregroundStyle(.secondary.opacity(0.6)), axis: .vertical)
                             .lineLimit(3...6)
@@ -425,7 +436,7 @@ struct SessionInputView: View {
                             .focused($noteFocused)
                     }
 
-                    // ──────────── ④ GPS 데이터 (선택) ────────────
+                    // ──────────── ⑤ GPS 데이터 (선택) ────────────
                     gpsSection()
 
                     // ──────────── 저장 ────────────
@@ -451,6 +462,11 @@ struct SessionInputView: View {
                         }
                         .disabled(!canSubmit)
 
+                        if askDuration && rpe > 0 && durationMin == nil {
+                            Text("훈련 시간을 선택해 주세요.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+
                         if let r = submitResult, !showSuccess {
                             Text(r)
                                 .font(.caption)
@@ -459,6 +475,49 @@ struct SessionInputView: View {
                     }
         } // VStack(spacing: 24)
     } // sessionForm
+
+    // MARK: - 훈련 시간
+
+    @ViewBuilder
+    private func durationCard() -> some View {
+        sectionCard(title: "훈련 시간 (준비운동 포함)") {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                ForEach(SessionTime.presets, id: \.self) { m in
+                    let on = durationMin == m
+                    Button { durationMin = m } label: {
+                        Text("\(m)분")
+                            .font(.headline)
+                            .foregroundStyle(on ? .white : .primary)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(RoundedRectangle(cornerRadius: 10).fill(on ? Color.accentColor : Color(.systemGray5)))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            if let d = durationMin {
+                HStack {
+                    durationStep("−5분", to: d - 5)
+                    Text("\(d)분").font(.title3).fontWeight(.bold).monospacedDigit()
+                        .frame(maxWidth: .infinity)
+                    durationStep("+5분", to: d + 5)
+                }
+            }
+            Text("GPS를 올리면 GPS에 기록된 시간을 써요.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private func durationStep(_ label: String, to value: Int) -> some View {
+        Button { durationMin = value } label: {
+            Text(label).font(.subheadline).fontWeight(.semibold)
+                .frame(width: 84).frame(minHeight: 44)
+                .background(RoundedRectangle(cornerRadius: 10).fill(Color(.systemGray5)))
+        }
+        .buttonStyle(.plain)
+        .disabled(!SessionTime.range.contains(value))
+    }
 
     // MARK: - 카드 컨테이너
 
@@ -554,6 +613,7 @@ struct SessionInputView: View {
                 date: Date(),
                 period: p,
                 rpe: rpe,
+                durationMin: askDuration ? durationMin : nil,
                 note: note.isEmpty ? nil : note
             )
             if resp.ok {
@@ -755,6 +815,7 @@ struct SessionInputView: View {
             gpsDurText = ""; gpsTdText = ""; gpsHsrText = ""; gpsSprintText = ""
             gpsAccText = ""; gpsDecText = ""; gpsMaxVText = ""
             gpsImage = nil; gpsPhotoItem = nil
+            await refreshDeviceSleep()   // GPS 에 시간이 있으면 훈련 시간을 더 묻지 않는다
         } catch {
             gpsResult = "❌ \(error.localizedDescription)"
         }

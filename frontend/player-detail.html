@@ -171,6 +171,7 @@
         <div><dt>소속팀</dt><dd id="pfTeam">—</dd></div>
         <div><dt>원 소속</dt><dd id="pfOrigin">—</dd></div>
         <div><dt><label for="pfTz">활동 지역 (시간대)</label></dt><dd><select id="pfTz" class="pf-select"></select></dd></div>
+        <div><dt><label for="pfLoad">훈련량 기준 (AI 보강 처방)</label></dt><dd><select id="pfLoad" class="pf-select"></select></dd></div>
       </dl>
       <p class="cond-foot" id="pfTzMsg" role="status" hidden></p>
     </div>
@@ -754,6 +755,33 @@ function setupTimezone(conf) {
   });
 }
 
+// ───── 훈련량 기준 저장 ─────
+// AI 보강 처방이 쓰는 성인/U18 기준 (명세 §6.5). 자동 판정은 ai-prescribe-workout/context.ts loadGroup 과 같은 규칙
+function setupLoadGroup(conf, birthdate) {
+  const sel = document.getElementById('pfLoad'), KR = { adult: '성인', u18: 'U18' };
+  const y = Number(String(birthdate || '').slice(0, 4)), age = Number(playerToday().slice(0, 4)) - y;
+  const auto = !y || birthdate === '2010-01-01' ? '성인 (생년월일 확인 필요)' : age >= 19 ? '성인' : age >= 16 ? 'U18' : '기준 없음 (15세 이하)';
+  const draw = (c) => {
+    sel.innerHTML = `<option value="">자동 · ${auto}</option>` + Object.entries(KR).map(([k, v]) => `<option value="${k}">고정 · ${v}</option>`).join('');
+    sel.value = KR[c.load_standard] ? c.load_standard : '';
+  };
+  draw(conf);
+  sel.addEventListener('change', async () => {
+    const pick = sel.value || null;
+    sel.disabled = true;
+    try {
+      const { data: cur, error: e1 } = await sb.from('player_configs').select('config').eq('player_id', playerId).maybeSingle();
+      if (e1) throw new Error(e1.message);
+      const { data: saved, error: e2 } = await sb.from('player_configs')
+        .upsert({ player_id: playerId, config: { ...(cur?.config || {}), load_standard: pick } }).select('config').maybeSingle();
+      if (e2) throw new Error(e2.message);
+      if ((saved?.config?.load_standard ?? null) !== pick) throw new Error('저장 권한이 없습니다');
+      conf = saved.config;
+    } catch (e) { alert(`훈련량 기준을 저장하지 못했습니다 — ${e.message}`); }
+    finally { draw(conf); sel.disabled = false; }
+  });
+}
+
 (async function init() {
   if (!playerId) { showError('player 파라미터 필요'); return; }
   const { data: { session } } = await sb.auth.getSession();
@@ -793,6 +821,7 @@ function setupTimezone(conf) {
     document.getElementById('loadingMsg').hidden = true;
     document.getElementById('content').hidden = false;
     setupTimezone(conf);
+    setupLoadGroup(conf, player.birthdate);
     SCHED.team = player.team_id;
     await loadCondition(); // 일정의 '실제 RPE' 가 컨디션 데이터를 쓴다
     loadSchedule();

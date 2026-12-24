@@ -8,7 +8,7 @@
 //   → Claude 에 구조화된 JSON 응답 요청
 //   → { ok, title, description, items, reasoning } 반환
 
-import { conflicts, loadContext, type LoadResult, mdOf, ruleLines, statusLines, type Timing, todayKr, toTiming } from "./context.ts";
+import { birthUnsure, conflicts, loadContext, loadGroup, type LoadResult, mdOf, ruleLines, statusLines, type Timing, todayKr, toTiming } from "./context.ts";
 
 function corsHeaders(origin: string | null): Record<string, string> {
   const allowed = Deno.env.get("AI_ALLOWED_ORIGINS") ?? "*";
@@ -198,7 +198,7 @@ Deno.serve(async (req) => {
   if (!anthropicKey) return json({ ok: false, error: "no_anthropic_key" }, 500, cors);
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
   const anonKey     = Deno.env.get("SUPABASE_ANON_KEY")!;
-  const model       = Deno.env.get("ANTHROPIC_MODEL") ?? "claude-sonnet-4-5-20250929";
+  const model       = Deno.env.get("ANTHROPIC_MODEL") ?? "claude-sonnet-4-6";
 
   // Auth
   const auth = req.headers.get("authorization");
@@ -227,15 +227,15 @@ Deno.serve(async (req) => {
   const today = todayKr(), id = encodeURIComponent(playerId);
   const back = new Date(Date.parse(today) - 14 * 864e5).toISOString().slice(0, 10);
   const ahead = new Date(Date.parse(startDate) + (durationWeeks * 7 + 14) * 864e5).toISOString().slice(0, 10);
-  let testsData: any, trendData: any, rows: any[], matches: any[], injury: any, gpsRows: any[], plans: any[];
+  let testsData: any, trendData: any, rows: any[], matches: any[], injury: any, gpsRows: any[], plans: any[], me: any;
   try {
-    [testsData, trendData, rows, [matches, plans], injury, gpsRows] = await Promise.all([
+    [testsData, trendData, rows, [matches, plans, me], injury, gpsRows] = await Promise.all([
       fetchRpc(supabaseUrl, jwt, anonKey, "get_personal_tests",   { p_player: playerId, p_days: 180 }),
       fetchRpc(supabaseUrl, jwt, anonKey, "get_personal_trend",   { p_player: playerId, p_days: 30 }),
       fetchRows(supabaseUrl, jwt, anonKey, `daily_inputs?select=date,injury_reported,pain:payload->pain_areas,pain_detail:payload->>pain_detail,wellness:payload->wellness_self_report,sessions:payload->rpe_sessions,day_strain:payload->whoop->>day_strain&player_id=eq.${id}&date=gte.${back}&date=lte.${today}`),
-      fetchRows(supabaseUrl, jwt, anonKey, `players?select=team_id&id=eq.${id}`).then((p) =>
+      fetchRows(supabaseUrl, jwt, anonKey, `players?select=team_id,birthdate,player_configs(config)&id=eq.${id}`).then((p) =>
         p[0] ? Promise.all([fetchRows(supabaseUrl, jwt, anonKey, `match_schedule?select=match_date,opponent&team_id=eq.${encodeURIComponent(p[0].team_id)}&or=(owner_player_id.is.null,owner_player_id.eq.${id})&match_date=gte.${back}&match_date=lte.${ahead}&order=match_date`),
-          fetchRows(supabaseUrl, jwt, anonKey, `training_plan?select=plan_date,session_type,title,session_time,duration_min,planned_rpe&team_id=eq.${encodeURIComponent(p[0].team_id)}&or=(player_id.is.null,player_id.eq.${id})&plan_date=eq.${encodeURIComponent(startDate)}`)]) : [[], []]),
+          fetchRows(supabaseUrl, jwt, anonKey, `training_plan?select=plan_date,session_type,title,session_time,duration_min,planned_rpe&team_id=eq.${encodeURIComponent(p[0].team_id)}&or=(player_id.is.null,player_id.eq.${id})&plan_date=eq.${encodeURIComponent(startDate)}`), p[0]]) : [[], [], null]),
       fetchRpc(supabaseUrl, jwt, anonKey, "get_injury_status", { p_player_id: playerId }).catch(() => null),
       fetchRows(supabaseUrl, jwt, anonKey, `daily_inputs?select=date,gps_sessions:payload->gps_sessions,gps:payload->gps&player_id=eq.${id}&date=gte.${new Date(Date.parse(today) - 90 * 864e5).toISOString().slice(0, 10)}&date=lte.${today}&order=date`),
     ]);
@@ -245,7 +245,10 @@ Deno.serve(async (req) => {
   }
 
   const timing = toTiming(body.timing);
-  const load = loadContext({ day: startDate, today, timing, multi: multiSession, gpsRows, matches, plans });
+  // player_configs 는 선수당 한 줄이지만 PostgREST 설정에 따라 배열로 올 수 있다
+  const conf = (Array.isArray(me?.player_configs) ? me.player_configs[0] : me?.player_configs)?.config;
+  const group = loadGroup(startDate, me?.birthdate, conf?.load_standard);
+  const load = loadContext({ day: startDate, today, timing, multi: multiSession, gpsRows, rows, matches, plans, group, birthUnsure: birthUnsure(me?.birthdate, conf?.load_standard) });
 
   // Claude 프롬프트 빌드 — 코치 요청문 + 선수 컨텍스트 요약
   const finalPrompt = buildUserPrompt(playerId, testsData, trendData, userPrompt, {
@@ -284,7 +287,7 @@ Deno.serve(async (req) => {
   }
   return json({
     ok: true, ...parsed, model,
-    load_mode: load.mode, load_basis: load.basis, load_conflicts: conflicts(parsed.items ?? [], load.mode),
+    load_group: group, load_mode: load.mode, load_basis: load.basis, load_conflicts: conflicts(parsed.items ?? [], load.mode),
   }, 200, cors);
 });
 

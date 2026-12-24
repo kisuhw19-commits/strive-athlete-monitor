@@ -82,6 +82,19 @@ describe("normalizeDailyInput — 웨어러블·GPS·세션", () => {
     const n = normalizeDailyInput(row({ internal_load: { rpe: 6 }, gps: { duration_min: 70, total_distance_m: 6000 } }), null);
     expect(n.internal_load).toEqual({ rpe: 6, duration_min: 70 });
   });
+
+  it("선수가 넣은 시간은 GPS 가 없을 때 쓰고, 같은 시간대 GPS 가 올라오면 GPS 시간을 쓴다", () => {
+    const load = (period: string, duration_min: number) => ({ internal_load: { rpe: 6, session_period: period, duration_min }, rpe_sessions: [{ rpe: 6, period, duration_min }] });
+    const min = (payload: object) => normalizeDailyInput(row(payload), null).internal_load!.duration_min;
+    expect(min(load("afternoon", 90))).toBe(90);
+    expect(min({ ...load("afternoon", 90), gps_sessions: [{ period: "afternoon", duration_min: 82, total_distance_m: 6000 }] })).toBe(82);
+    // 다른 시간대 GPS 로는 바꾸지 않는다
+    expect(min({ ...load("morning", 60), gps_sessions: [{ period: "afternoon", duration_min: 82, total_distance_m: 6000 }] })).toBe(60);
+    // 오전은 입력한 시간, 오후는 GPS 시간
+    const two = normalizeDailyInput(row({ internal_load: { rpe: 7, session_period: "afternoon", duration_min: 90 }, rpe_sessions: [{ rpe: 4, period: "morning", duration_min: 50 }, { rpe: 7, period: "afternoon", duration_min: 90 }], gps_sessions: [{ period: "afternoon", duration_min: 80, total_distance_m: 6000 }] }), null).internal_load!;
+    expect(two.duration_min).toBe(130);
+    expect(two.rpe! * two.duration_min!).toBeCloseTo(4 * 50 + 7 * 80);
+  });
 });
 
 // PostgREST 흉내 — 모든 요청을 기록해 "원본에 쓰지 않음" 을 검증한다.

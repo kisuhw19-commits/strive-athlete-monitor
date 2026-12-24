@@ -101,6 +101,7 @@ struct TodayInput: Codable {
     let max_velocity_kmh: Double?
     let player_load: Double?
     let distance_per_min_m: Double?
+    let gps_sessions: [GpsPeriod]?
     // 모닝 웰니스 (Google Sheets 유입)
     let wellness_sleep: Double?
     let wellness_fatigue: Double?
@@ -121,6 +122,23 @@ struct TodayInput: Codable {
 
     var hasWellness: Bool {
         wellness_total != nil || wellness_sleep != nil || wellness_mood != nil
+    }
+}
+
+/// 오늘 GPS 세션 중 시간대와 훈련 시간만 쓴다
+struct GpsPeriod: Codable {
+    let period: String?
+    let duration_min: Double?
+}
+
+enum SessionTime {
+    static let range = 5...240
+    static let presets = [45, 60, 75, 90, 105, 120]
+
+    /// 훈련 시간을 물어볼지. 개인 선수이고 그 시간대의 GPS 시간이 없을 때만 (팀 선수는 코치가 GPS 를 올린다)
+    static func shouldAsk(teamId: String?, gps: [GpsPeriod]?, period: String?) -> Bool {
+        guard teamId == "personal", let period else { return false }
+        return !(gps ?? []).contains { ($0.duration_min ?? 0) > 0 && ($0.period == nil || $0.period == period) }
     }
 }
 

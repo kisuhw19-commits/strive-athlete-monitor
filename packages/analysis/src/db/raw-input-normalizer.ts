@@ -176,8 +176,14 @@ function normalizeLoad(
 
   const internal = obj(payload.internal_load);
   const session = obj(payload.session);
+  // GPS 가 잰 시간을 선수가 넣은 시간보다 먼저 쓴다. 선수는 GPS 가 없을 때만 시간을 넣는데, 나중에 GPS 가 올라올 수 있다
+  const gpsMin = (period: unknown): number | null =>
+    period != null ? sumOf(gps.filter((g) => g.period === period), "duration_min") : null;
+  const entered = num(internal?.duration_min) ?? num(session?.duration_min);
   const dayDuration =
-    num(internal?.duration_min) ?? num(session?.duration_min) ?? external.session_duration_min;
+    entered != null
+      ? gpsMin(internal?.session_period ?? session?.session_period) ?? entered
+      : external.session_duration_min;
   const dayRpe = num(internal?.rpe) ?? num(session?.rpe);
 
   // 오전·오후를 따로 입력했으면 세션별 RPE × 시간을 더한 뒤, 총 시간으로 나눈 평균 RPE 로 표현한다.
@@ -187,11 +193,7 @@ function normalizeLoad(
   if (rated.length > 1) {
     const parts = rated.map((s) => ({
       rpe: num(s.rpe)!,
-      min:
-        num(s.duration_min) ??
-        (s.period != null
-          ? sumOf(gps.filter((g) => g.period === s.period), "duration_min")
-          : null),
+      min: gpsMin(s.period) ?? num(s.duration_min),
     }));
     if (parts.every((p) => p.min != null && p.min > 0)) {
       const total = parts.reduce((a, p) => a + p.min!, 0);

@@ -108,6 +108,7 @@ data class TodayInput(
     val max_velocity_kmh: Double? = null,
     val player_load: Double? = null,
     val distance_per_min_m: Double? = null,
+    val gps_sessions: List<GpsPeriod>? = null,
     // 모닝 웰니스 (Google Sheets 유입)
     val wellness_sleep: Double? = null,
     val wellness_fatigue: Double? = null,
@@ -126,6 +127,20 @@ data class TodayInput(
 
     val hasWellness: Boolean
         get() = wellness_total != null || wellness_sleep != null || wellness_mood != null
+}
+
+/** 오늘 GPS 세션 중 시간대와 훈련 시간만 쓴다 */
+@Serializable
+data class GpsPeriod(val period: String? = null, val duration_min: Double? = null)
+
+object SessionTime {
+    val range = 5..240
+    val presets = listOf(45, 60, 75, 90, 105, 120)
+
+    /** 훈련 시간을 물어볼지. 개인 선수이고 그 시간대의 GPS 시간이 없을 때만 (팀 선수는 코치가 GPS 를 올린다) */
+    fun shouldAsk(teamId: String?, gps: List<GpsPeriod>?, period: String?): Boolean =
+        teamId == "personal" && period != null &&
+            gps.orEmpty().none { (it.duration_min ?: 0.0) > 0 && (it.period == null || it.period == period) }
 }
 
 @Serializable

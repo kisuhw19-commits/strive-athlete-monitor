@@ -6,6 +6,10 @@ import com.sitng13.strivesync.coach.matchPlayer
 import com.sitng13.strivesync.health.SleepNight
 import com.sitng13.strivesync.health.Span
 import com.sitng13.strivesync.schedule.SessionItem
+import com.sitng13.strivesync.session.SessionInputService
+import com.sitng13.strivesync.session.SessionPeriod
+import com.sitng13.strivesync.stats.GpsPeriod
+import com.sitng13.strivesync.stats.SessionTime
 import com.sitng13.strivesync.ui.TrendMath
 import com.sitng13.strivesync.ui.formatSleep
 import org.junit.Assert.*
@@ -81,5 +85,23 @@ class LogicTest {
             val t = TrendMath.ticks(v, zero, null)
             assertTrue("$v $t", t.first() <= v.min() && t.last() >= v.max() && t.last() > t.first() && t.size in 2..5)
         }
+    }
+
+    @Test fun `훈련 시간은 개인 선수에게, 그 시간대 GPS 시간이 없을 때만 묻는다`() {
+        val ask = { t: String?, g: List<GpsPeriod>?, p: String? -> SessionTime.shouldAsk(t, g, p) }
+        assertTrue(ask("personal", null, "morning"))
+        assertTrue(ask("personal", listOf(GpsPeriod("afternoon", 80.0)), "morning"))
+        assertTrue(ask("personal", listOf(GpsPeriod("morning", null)), "morning"))
+        assertFalse(ask("personal", listOf(GpsPeriod("morning", 80.0)), "morning"))
+        assertFalse(ask("personal", listOf(GpsPeriod(null, 80.0)), "morning"))
+        assertFalse(ask("personal", null, null))
+        assertFalse(ask("mu16", null, "morning"))
+        assertFalse(ask(null, null, "morning"))
+    }
+
+    @Test fun `세션 저장 내용 - 시간은 고른 경우에만 담는다`() {
+        val load = { d: Int? -> SessionInputService.payload(SessionPeriod.AFTERNOON, 7, null, d)["internal_load"].toString() }
+        assertEquals("""{"rpe":7,"session_period":"afternoon","duration_min":85}""", load(85))
+        assertEquals("""{"rpe":7,"session_period":"afternoon"}""", load(null))
     }
 }

@@ -36,11 +36,14 @@ import coil.compose.AsyncImage
 import com.sitng13.strivesync.StriveSyncApp
 import com.sitng13.strivesync.session.PlayerGpsService
 import com.sitng13.strivesync.session.SessionPeriod
+import com.sitng13.strivesync.stats.GpsPeriod
+import com.sitng13.strivesync.stats.PlayerStats
+import com.sitng13.strivesync.stats.SessionTime
 import kotlinx.coroutines.launch
 
 /**
  * 선수 세션 입력 — iOS SessionInputView 패리티.
- * 오전/오후 + RPE 1~10 + 특이사항 3가지만.
+ * 오전/오후 + RPE 1~10 + 특이사항. 개인 선수는 그 시간대 GPS 가 없을 때 훈련 시간도 넣는다.
  */
 enum class ConditionMode(val label: String) {
     WELLNESS("🌅 웰니스 입력"),
@@ -48,13 +51,17 @@ enum class ConditionMode(val label: String) {
 }
 
 @Composable
-fun SessionInputScreen(app: StriveSyncApp) {
+fun SessionInputScreen(app: StriveSyncApp, loadStats: suspend () -> PlayerStats = { app.stats.fetch() }) {
     var mode by remember { mutableStateOf(ConditionMode.WELLNESS) }
 
     // 세션
     var period by remember { mutableStateOf<SessionPeriod?>(null) }
     var rpe by remember { mutableStateOf(0) }
     var note by remember { mutableStateOf("") }
+    var durationMin by remember { mutableStateOf<Int?>(null) }   // null = 미선택
+    var myTeam by remember { mutableStateOf<String?>(null) }
+    var todayGps by remember { mutableStateOf<List<GpsPeriod>?>(null) }
+    var statsTick by remember { mutableStateOf(0) }
 
     // 웰니스 — 화면은 WellnessForm.kt
     val wellness = remember { WellnessFormState() }
@@ -83,7 +90,16 @@ fun SessionInputScreen(app: StriveSyncApp) {
 
     val scope = rememberCoroutineScope()
 
-    val canSubmit = period != null && rpe > 0 && !isSubmitting
+    // 세션 입력을 열 때와 GPS 를 저장한 뒤에 다시 읽는다. 실패하면 묻지 않는다 (RPE 저장을 막지 않게)
+    LaunchedEffect(mode, statsTick) {
+        if (mode != ConditionMode.SESSION) return@LaunchedEffect
+        val s = try { loadStats() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
+        todayGps = s?.today?.gps_sessions
+        s?.player?.team_id?.let { myTeam = it }
+    }
+    val askDuration = SessionTime.shouldAsk(myTeam, todayGps, period?.raw)
+
+    val canSubmit = period != null && rpe > 0 && (!askDuration || durationMin != null) && !isSubmitting
 
     Column(
         modifier = Modifier
@@ -154,7 +170,10 @@ fun SessionInputScreen(app: StriveSyncApp) {
             }
         }
 
-        // ③ 특이사항
+        // ③ 훈련 시간 (개인 선수, GPS 없을 때)
+        if (askDuration) DurationCard(durationMin) { durationMin = it }
+
+        // ④ 특이사항
         SectionCard(title = "특이사항 (선택)") {
             OutlinedTextField(
                 value = note,
@@ -166,7 +185,7 @@ fun SessionInputScreen(app: StriveSyncApp) {
             )
         }
 
-        // ④ GPS 데이터 (선택)
+        // ⑤ GPS 데이터 (선택)
         GpsSection(
             open = gpsOpen,
             onToggle = { gpsOpen = !gpsOpen },
@@ -220,6 +239,7 @@ fun SessionInputScreen(app: StriveSyncApp) {
                             gpsDur = ""; gpsTd = ""; gpsHsr = ""; gpsSprint = ""
                             gpsAcc = ""; gpsDec = ""; gpsMaxV = ""
                             gpsImageUri = null
+                            statsTick++   // GPS 에 시간이 있으면 훈련 시간을 더 묻지 않는다
                         } else {
                             gpsResult = "❌ ${resp.error ?: "실패"}: ${resp.message ?: ""}"
                         }
@@ -241,7 +261,7 @@ fun SessionInputScreen(app: StriveSyncApp) {
                         isSubmitting = true
                         submitResult = null
                         try {
-                            val resp = app.sessionInput.submit(p, rpe, note.ifBlank { null })
+                            val resp = app.sessionInput.submit(p, rpe, note.ifBlank { null }, if (askDuration) durationMin else null)
                             if (resp.ok) {
                                 submitResult = "✓ 저장됨"
                                 showSuccess = true
@@ -268,6 +288,9 @@ fun SessionInputScreen(app: StriveSyncApp) {
                     Text("저장", fontWeight = FontWeight.Bold)
                 }
             }
+            if (askDuration && rpe > 0 && durationMin == null) {
+                Text("훈련 시간을 선택해 주세요.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             submitResult?.let {
                 if (!showSuccess) {
                     Text(
@@ -289,7 +312,7 @@ fun SessionInputScreen(app: StriveSyncApp) {
             confirmButton = {
                 TextButton(onClick = {
                     showSuccess = false
-                    rpe = 0; note = ""; period = null
+                    rpe = 0; note = ""; period = null; durationMin = null
                 }) { Text("확인") }
             }
         )
@@ -308,6 +331,45 @@ internal fun SectionCard(title: String, content: @Composable () -> Unit) {
     ) {
         Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
         content()
+    }
+}
+
+@Composable
+private fun DurationCard(value: Int?, onChange: (Int) -> Unit) {
+    SectionCard(title = "훈련 시간 (준비운동 포함)") {
+        SessionTime.presets.chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { m ->
+                    DurationButton("${m}분", selected = value == m, modifier = Modifier.weight(1f)) { onChange(m) }
+                }
+            }
+        }
+        if (value != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                DurationButton("−5분", enabled = value - 5 in SessionTime.range, modifier = Modifier.width(84.dp)) { onChange(value - 5) }
+                Text(
+                    "${value}분", fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f)
+                )
+                DurationButton("+5분", enabled = value + 5 in SessionTime.range, modifier = Modifier.width(84.dp)) { onChange(value + 5) }
+            }
+        }
+        Text("GPS를 올리면 GPS에 기록된 시간을 써요.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DurationButton(label: String, selected: Boolean = false, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val fg = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(enabled = enabled) { onClick() }
+            .heightIn(min = 44.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, fontWeight = FontWeight.SemiBold, color = if (enabled) fg else fg.copy(alpha = 0.35f))
     }
 }
 

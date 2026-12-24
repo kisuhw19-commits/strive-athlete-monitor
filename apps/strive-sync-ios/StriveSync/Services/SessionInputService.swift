@@ -1,5 +1,5 @@
 // SessionInputService.swift — 선수 본인 세션 입력 (간소화 버전).
-// 입력 3가지: 오전/오후, RPE (1-10), 특이사항.
+// 입력: 오전/오후, RPE (1-10), 특이사항. 개인 선수는 그 시간대 GPS 가 없을 때 훈련 시간도 넣는다.
 // RPC: submit_my_daily_input(p_date, p_payload, ...)
 
 import Foundation
@@ -49,11 +49,12 @@ final class SessionInputService {
     }
 
     /// 선수가 오늘 세션 저장. 날짜는 기기 로컬 TZ 기준.
-    /// Duration 은 코치 GPS CSV (Total Duration) 에서 자동 매핑 — 선수 입력 X.
+    /// durationMin 은 GPS 가 없는 개인 선수만 보낸다. GPS 가 올라오면 분석은 GPS 시간을 먼저 쓴다.
     func submit(
         date: Date,
         period: SessionPeriod,
         rpe: Int,
+        durationMin: Int? = nil,
         note: String?
     ) async throws -> SessionInputResponse {
         guard let token = await SupabaseAuth.shared.validAccessToken() else {
@@ -81,12 +82,14 @@ final class SessionInputService {
         if let n = note, !n.isEmpty {
             session["note"] = n
         }
+        var load: [String: Any] = [
+            "rpe": rpe,
+            "session_period": period.rawValue,
+        ]
+        if let d = durationMin { load["duration_min"] = d }
         let payload: [String: Any] = [
             "session": session,
-            "internal_load": [
-                "rpe": rpe,
-                "session_period": period.rawValue,
-            ],
+            "internal_load": load,
             "submitted_source": "ios_native",
         ]
 

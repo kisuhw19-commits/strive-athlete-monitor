@@ -13151,8 +13151,8 @@
     const v = document.getElementById('aicTiming').value;
     const single = document.querySelector('#extraAiForm input[name="duration"]:checked')?.value === 'single';
     document.getElementById('aicTimingHint').textContent = !single ? '' : v === 'before'
-      ? '어제·최근 훈련량과 오늘 할 양(등록된 훈련, MD 기준)을 보고 처방합니다. MD-3은 고강도를 뺍니다.'
-      : v === 'after' ? '오늘 GPS를 올린 뒤에 받아 주세요. 훈련량이 많으면 회복·이완 세션으로 바뀝니다.' : '';
+      ? '어제·최근 훈련량과 오늘 할 양(등록된 훈련, MD 기준)을 보고 처방합니다. MD-3은 하체 고강도를 뺍니다.'
+      : v === 'after' ? '오늘 GPS를 올린 뒤에 받아 주세요. 훈련량이 많거나 어제 경기에 60분 이상 뛰었으면 회복·이완 세션으로 바뀝니다.' : '';
   }
   function updateAiDurationVisibility() {
     updateAiTimingHint();
@@ -13260,7 +13260,7 @@
       }
       document.getElementById('extraAiModal').hidden = true;
       alert(`총 ${createdTotal}개 처방 생성${failedTotal ? ` · 실패 ${failedTotal}` : ''} (선수 ${total}명)`
-        + (toRecovery ? `\n오늘 훈련량이 많아 회복·이완 세션으로 받은 선수: ${toRecovery}명` : '')
+        + (toRecovery ? `\n회복이 먼저인 날이라 회복·이완 세션으로 받은 선수: ${toRecovery}명` : '')
         + (toCheck.length ? `\n조건과 맞지 않는 운동이 있을 수 있으니 확인해 주세요: ${toCheck.join(', ')}` : ''));
       loadExtraWorkout();
     } catch (e) { alert('AI 요청 실패: ' + e.message); }

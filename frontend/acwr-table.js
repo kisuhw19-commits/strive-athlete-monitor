@@ -510,7 +510,9 @@ function normalizeLoad(payload) {
   const hasExternal = external.total_distance_m != null || external.hsr_distance_m != null || external.sprint_distance_m != null || external.acd_load != null;
   const internal = obj(payload.internal_load);
   const session = obj(payload.session);
-  const dayDuration = num(internal?.duration_min) ?? num(session?.duration_min) ?? external.session_duration_min;
+  const gpsMin = (period) => period != null ? sumOf(gps.filter((g) => g.period === period), "duration_min") : null;
+  const entered = num(internal?.duration_min) ?? num(session?.duration_min);
+  const dayDuration = entered != null ? gpsMin(internal?.session_period ?? session?.session_period) ?? entered : external.session_duration_min;
   const dayRpe = num(internal?.rpe) ?? num(session?.rpe);
   const rated = objs(payload.rpe_sessions).filter((s) => num(s.rpe) != null);
   let rpe = dayRpe;
@@ -518,7 +520,7 @@ function normalizeLoad(payload) {
   if (rated.length > 1) {
     const parts = rated.map((s) => ({
       rpe: num(s.rpe),
-      min: num(s.duration_min) ?? (s.period != null ? sumOf(gps.filter((g) => g.period === s.period), "duration_min") : null)
+      min: gpsMin(s.period) ?? num(s.duration_min)
     }));
     if (parts.every((p) => p.min != null && p.min > 0)) {
       const total = parts.reduce((a, p) => a + p.min, 0);

@@ -72,8 +72,8 @@ describe("ai-prescribe-workout 요청 전체 흐름 (외부 호출은 가짜)", 
     const p = sent.messages[0].content;
     expect(p).toContain("처방 시작일: 2030-03-14 = MD-3");
     expect(p).toContain("**팀 훈련 전**");
-    expect(p).toContain("MD-3 기준 총거리 75%");
-    expect(await r.json()).toMatchObject({ load_mode: "limit", load_conflicts: [] });
+    expect(p).toContain("성인 MD-3 목표 총거리 65%");
+    expect(await r.json()).toMatchObject({ load_mode: "lower", load_conflicts: [] });
   });
   it("기록을 못 읽으면 처방하지 않는다", async () => {
     fail = "daily_inputs"; expect((await call({ player_id: "v1" })).status).toBe(500); expect(sent).toBeNull(); fail = "";
@@ -82,56 +82,82 @@ describe("ai-prescribe-workout 요청 전체 흐름 (외부 호출은 가짜)", 
 });
 
 describe("훈련량 기준 (명세 §6.5)", async () => {
-  const { conflicts, dayLoad, highReasons, loadContext, matchRef } = await import("../ai-prescribe-workout/context.ts");
+  const { birthUnsure, conflicts, dayLoad, loadContext, loadGroup, matchRef } = await import("../ai-prescribe-workout/context.ts");
   const fx: any = Bun.YAML.parse(await Bun.file(new URL("../../../qa/fixtures/extra-workout-load.yaml", import.meta.url)).text());
-  const A = fx.match_average, g = (td: number, hsr: number, o: object = {}) => ({ total_distance_m: td, hsr_distance_m: hsr, session_type: "training", duration_min: 80, ...o });
-  const match = { date: "2030-03-03", gps_sessions: [g(A.total_distance_m, A.hsr_distance_m, { session_type: "match", duration_min: 90 })] };
-  for (const c of fx.cases) it(c.name, () => {
-    const l = dayLoad({ gps_sessions: [g(c.td, c.hsr)] }, matchRef([match]));
-    expect(highReasons(l, c.md).length > 0).toBe(c.recovery);
-  });
-  const M = [{ match_date: "2030-03-17" }]; // T(3/14) = MD-3
-  const run = (o: object) => loadContext({ day: T, today: T, timing: "after", multi: false, gpsRows: [match], matches: M, plans: [], ...o } as any);
-  const today = (td: number, hsr: number) => ({ date: T, gps_sessions: [g(td, hsr)] });
+  const A = fx.match_average, g = (td: number, hsr: number, sprint = 0, o: object = {}) => ({ total_distance_m: td, hsr_distance_m: hsr, sprint_distance_m: sprint, session_type: "training", duration_min: 80, ...o });
+  const match = (date: string, duration_min: number | null = 90) => ({ date, gps_sessions: [g(A.total_distance_m, A.hsr_distance_m, A.sprint_distance_m, { session_type: "match", duration_min })] });
+  const past = match("2030-02-20");
+  const add = (n: number) => new Date(Date.parse(`${T}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+  const run = (o: object) => loadContext({ day: T, today: T, timing: "after", multi: false, group: "adult", gpsRows: [past], rows: [], matches: [{ match_date: add(3) }], plans: [], ...o } as any);
+  const today = (td: number, hsr: number, sprint = 0) => ({ date: T, gps_sessions: [g(td, hsr, sprint)] });
 
-  it("경기 기준: 60분 미만 출전은 빼고, 하루 두 번 훈련은 더한다", () => {
-    const short = { date: "2030-03-05", gps_sessions: [g(2000, 100, { session_type: "match", duration_min: 20 })] };
-    expect(matchRef([match, short])).toEqual({ td: 10000, hsr: 1000, count: 1 });
-    expect(dayLoad({ gps_sessions: [g(3000, 200), g(2000, 100)] }, matchRef([match]))).toMatchObject({ tdPct: 50, hsrPct: 30 });
+  for (const c of fx.cases) it(c.name, () => {
+    const r = run({ group: c.group, matches: [{ match_date: add(-Number(c.md.slice(2))) }], gpsRows: [past, today(c.td, c.hsr, c.sprint)] });
+    expect(r.mode).toBe(c.mode);
   });
-  it("훈련 후 + 많이 뜀 → 회복·이완", () => {
-    const r = run({ gpsRows: [match, today(8000, 750)] });
-    expect(r.mode).toBe("recovery");
-    expect(r.rules.join()).toContain("회복·이완 세션으로만");
-    expect(r.basis.join()).toContain("총거리 80%");
+  it("경기 기준: 60분 미만 출전은 빼고, 하루 두 번 훈련은 더하고, 고속에 스프린트를 더한다", () => {
+    const short = { date: "2030-03-05", gps_sessions: [g(2000, 100, 0, { session_type: "match", duration_min: 20 })] };
+    expect(matchRef([past, short])).toEqual({ td: 10000, hsr: 1000, count: 1 });
+    expect(dayLoad({ gps_sessions: [g(3000, 150, 50), g(2000, 100)] }, matchRef([past]))).toMatchObject({ tdPct: 50, hsrPct: 30 });
+    // 스프린트가 없는 기록은 고속 합계를 모르는 것으로 보고 총거리만 쓴다
+    const noSprint = dayLoad({ gps_sessions: [{ total_distance_m: 3000, hsr_distance_m: 900 }] }, matchRef([past]))!;
+    expect(noSprint).toMatchObject({ tdPct: 30, hsrPct: null });
   });
-  it("훈련 후 + 기준 이내 → 요청대로", () => expect(run({ gpsRows: [match, today(5000, 300)] }).mode).toBe("normal"));
+  it("성인/U18: 연도 차이로 정하고 코치가 고른 값이 우선", () => {
+    expect([2011, 2012, 2014, 2015].map((y) => loadGroup(T, `${y}-06-01`))).toEqual(["adult", "u18", "u18", "none"]);
+    expect(loadGroup(T, null)).toBe("adult");
+    // 가입 화면 초기값은 믿지 않고 성인으로 보며 확인을 요청한다
+    expect(loadGroup("2026-12-31", "2010-01-01")).toBe("adult");
+    expect([birthUnsure("2010-01-01"), birthUnsure(null), birthUnsure("2010-01-01", "u18"), birthUnsure("2010-01-02")]).toEqual([true, true, false, false]);
+    expect(run({ birthUnsure: true }).basis.join()).toContain("생년월일을 확인해 주세요");
+    // 해가 바뀌면 나이도 바뀐다
+    expect([loadGroup("2026-12-31", "2008-07-01"), loadGroup("2027-01-01", "2008-07-01")]).toEqual(["u18", "adult"]);
+    expect(loadGroup(T, "2012-06-01", "adult")).toBe("adult");
+    expect(loadGroup(T, "2000-01-01", "x")).toBe("adult");
+  });
+  it("전날 경기 60분 이상 → GPS 와 관계없이 회복", () => {
+    const matches = [{ match_date: add(-1) }];
+    expect(run({ matches, gpsRows: [past, match(add(-1), 75)] }).mode).toBe("recovery");
+    expect(run({ matches, gpsRows: [past, match(add(-1), 59)] }).mode).toBe("normal");
+    expect(run({ matches, timing: "before", gpsRows: [past, match(add(-1), 60)] }).mode).toBe("recovery");
+    // GPS 가 없으면 선수가 넣은 시간으로
+    expect(run({ matches, rows: [{ date: add(-1), sessions: [{ rpe: 8, duration_min: 90 }] }] }).mode).toBe("recovery");
+    const unknown = run({ matches });
+    expect(unknown.mode).toBe("normal");
+    expect(unknown.basis.join()).toContain("어제 출전 시간을 확인해 주세요");
+    const pre = run({ matches, timing: "before" });
+    expect(pre.mode).toBe("normal");
+    expect(pre.basis.join()).toContain("어제 출전 시간을 확인해 주세요");
+  });
   it("훈련 후인데 오늘 GPS 없음 → 바꾸지 않고 알린다", () => {
-    const r = run({});
+    const r = run({ matches: [{ match_date: add(2) }] });
     expect(r.mode).toBe("normal");
+    expect(run({}).mode).toBe("lower"); // MD-3 훈련 후는 GPS 가 없어도 하체 고강도를 뺀다
+    expect(run({ timing: "separate" }).mode).toBe("normal");
     expect(r.basis.join()).toContain("올린 뒤 다시 받으면");
   });
-  it("훈련 전 MD-3 → 고강도를 빼고, 등록된 훈련과 MD 기준을 함께 준다", () => {
+  it("훈련 전 MD-3 → 하체 고강도를 빼고, 등록된 훈련과 목표를 함께 준다", () => {
     const r = run({ timing: "before", plans: [{ plan_date: T, session_type: "training", title: "전술", duration_min: 90, planned_rpe: 7 }] });
-    expect(r.mode).toBe("limit");
-    expect(r.lines.join()).toContain("등록된 일정 훈련 전술 90분 계획 RPE 7, MD-3 기준 총거리 75%·고속 주행 70%");
+    expect(r.mode).toBe("lower");
+    expect(r.lines.join()).toContain("등록된 일정 훈련 전술 90분 계획 RPE 7, 성인 MD-3 목표 총거리 65%·고속 합계 55%");
   });
   it("훈련 전, 어제 많이 뜀 → 줄인다", () => {
-    const r = run({ timing: "before", matches: [], gpsRows: [match, { date: "2030-03-13", gps_sessions: [g(8000, 200)] }] });
-    expect(r.mode).toBe("limit");
+    const r = run({ timing: "before", matches: [], gpsRows: [past, { date: add(-1), gps_sessions: [g(8000, 200)] }] });
+    expect(r.mode).toBe("lower");
     expect(r.rules.join()).toContain("어제 훈련량이 많았다");
   });
   it("GPS 도 경기 기준도 없으면 자동으로 바꾸지 않는다", () => {
-    expect(run({ gpsRows: [] })).toMatchObject({ mode: "normal" });
-    const r = run({ gpsRows: [today(12000, 2000)] });
+    expect(run({ gpsRows: [], matches: [] }).mode).toBe("normal");
+    const r = run({ gpsRows: [today(12000, 2000)], matches: [] });
     expect(r.mode).toBe("normal");
     expect(r.basis.join()).toContain("경기 대비 %를 계산하지 못했습니다");
   });
-  it("여러 주 처방에는 전환을 적용하지 않는다", () => expect(run({ multi: true, gpsRows: [match, today(9000, 900)] })).toMatchObject({ mode: "normal", rules: [] }));
+  it("여러 주 처방에는 전환을 적용하지 않는다", () => expect(run({ multi: true, gpsRows: [past, today(9000, 900)] })).toMatchObject({ mode: "normal", rules: [] }));
   it("조건과 어긋나는 운동을 알린다", () => {
-    const n = (...names: string[]) => names.map((name) => ({ name, load_type: "bodyweight" }));
-    expect(conflicts(n("Foam Roll Quads", "Broad Jump", "Dead Bug", "Standing Hip Flexor Stretch"), "recovery")).toEqual(["Broad Jump"]);
-    expect(conflicts(n("Glute Bridge", "Lateral Band Walk", "World's Greatest Stretch"), "limit")).toEqual([]);
-    expect(conflicts(n("Broad Jump"), "normal")).toEqual([]);
+    const n = (name: string, load_type = "bodyweight") => ({ name, load_type });
+    expect(conflicts([n("Foam Roll Quads"), n("Broad Jump"), n("Dead Bug"), n("Standing Hip Flexor Stretch"), n("Bench Press", "weight")], "recovery")).toEqual(["Broad Jump", "Bench Press"]);
+    // MD-3 저녁: 상체 웨이트와 코어는 괜찮고 하체 고강도만 걸린다
+    expect(conflicts([n("Dumbbell Bench Press", "weight"), n("Pull-Up"), n("Single Arm Dumbbell Row", "weight"), n("Side Plank"), n("Back Squat", "weight"), n("Nordic Hamstring Curl"), n("Glute Bridge")], "lower")).toEqual(["Back Squat", "Nordic Hamstring Curl"]);
+    expect(conflicts([n("Broad Jump")], "normal")).toEqual([]);
   });
 });

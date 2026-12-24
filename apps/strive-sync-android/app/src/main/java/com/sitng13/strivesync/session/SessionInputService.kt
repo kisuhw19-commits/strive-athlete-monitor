@@ -36,7 +36,7 @@ data class SessionInputResponse(
 
 /**
  * 선수 세션 입력 — submit_my_daily_input RPC.
- * iOS SessionInputService 와 동일 구조. Duration 은 코치 GPS CSV 에서 자동 매핑.
+ * iOS SessionInputService 와 동일 구조. durationMin 은 GPS 가 없는 개인 선수만 보낸다.
  */
 class SessionInputService(private val auth: SupabaseAuth) {
 
@@ -50,6 +50,7 @@ class SessionInputService(private val auth: SupabaseAuth) {
         period: SessionPeriod,
         rpe: Int,
         note: String?,
+        durationMin: Int? = null,
     ): SessionInputResponse {
         val token = auth.validAccessToken()
             ?: return SessionInputResponse(ok = false, error = "not_logged_in", message = "로그인이 필요합니다.")
@@ -59,18 +60,7 @@ class SessionInputService(private val auth: SupabaseAuth) {
         f.timeZone = TimeZone.getDefault()
         val dateStr = f.format(Date())
 
-        val payload = buildJsonObject {
-            put("session", buildJsonObject {
-                put("session_period", period.raw)
-                put("rpe", rpe)
-                if (!note.isNullOrEmpty()) put("note", note)
-            })
-            put("internal_load", buildJsonObject {
-                put("rpe", rpe)
-                put("session_period", period.raw)
-            })
-            put("submitted_source", "android_native")
-        }
+        val payload = payload(period, rpe, note, durationMin)
         val body = buildJsonObject {
             put("p_date", dateStr)
             put("p_payload", payload)
@@ -92,5 +82,21 @@ class SessionInputService(private val auth: SupabaseAuth) {
         }
         return runCatching { Json { ignoreUnknownKeys = true }.decodeFromString<SessionInputResponse>(resp.bodyAsText()) }
             .getOrElse { SessionInputResponse(ok = false, error = "decode_error", message = it.localizedMessage) }
+    }
+
+    companion object {
+        internal fun payload(period: SessionPeriod, rpe: Int, note: String?, durationMin: Int?): JsonObject = buildJsonObject {
+            put("session", buildJsonObject {
+                put("session_period", period.raw)
+                put("rpe", rpe)
+                if (!note.isNullOrEmpty()) put("note", note)
+            })
+            put("internal_load", buildJsonObject {
+                put("rpe", rpe)
+                put("session_period", period.raw)
+                if (durationMin != null) put("duration_min", durationMin)
+            })
+            put("submitted_source", "android_native")
+        }
     }
 }

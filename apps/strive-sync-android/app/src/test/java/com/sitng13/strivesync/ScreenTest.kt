@@ -14,6 +14,10 @@ import com.sitng13.strivesync.coach.TeamRosterService
 import com.sitng13.strivesync.net.SupabaseRpc
 import com.sitng13.strivesync.schedule.ScheduleService
 import com.sitng13.strivesync.stats.DayPoint
+import com.sitng13.strivesync.stats.GpsPeriod
+import com.sitng13.strivesync.stats.PlayerInfo
+import com.sitng13.strivesync.stats.PlayerStats
+import com.sitng13.strivesync.stats.TodayInput
 import com.sitng13.strivesync.ui.*
 import com.sitng13.strivesync.whoop.WhoopService
 import kotlinx.serialization.json.JsonObject
@@ -146,6 +150,38 @@ class ScreenTest {
     @Test fun `세션 입력과 홈`() {
         ui.setContent { SessionInputScreen(app) }
         ui.onNodeWithText("🏃 세션 입력").performClick(); ui.onNodeWithText("세션 시간대").assertExists()
+    }
+
+    private fun openSession(team: String, gps: List<GpsPeriod>?) {
+        ui.setContent { SessionInputScreen(app) { PlayerStats(ok = true, player = PlayerInfo(team_id = team), today = TodayInput(gps_sessions = gps)) } }
+        ui.onNodeWithText("🏃 세션 입력").performClick(); ui.waitForIdle()
+    }
+    private fun hasDuration() = ui.onAllNodesWithText("훈련 시간 (준비운동 포함)").fetchSemanticsNodes().isNotEmpty()
+
+    @Test fun `개인 선수는 GPS 가 없으면 훈련 시간을 골라야 저장된다`() {
+        openSession("personal", null)
+        assertFalse(hasDuration())
+        ui.onNodeWithText("오후").performClick(); waitFor("훈련 시간 (준비운동 포함)")
+        ui.onNodeWithText("7").performScrollTo().performClick()
+        ui.onNodeWithText("훈련 시간을 선택해 주세요.").assertExists()
+        ui.onNodeWithText("저장").performScrollTo().assertIsNotEnabled()
+        ui.onNodeWithText("90분").performScrollTo().performClick()
+        ui.onNodeWithText("−5분").performScrollTo().performClick(); ui.onNodeWithText("85분").assertExists()
+        ui.onNodeWithText("저장").performScrollTo().assertIsEnabled()
+        ui.onNodeWithText("훈련 시간 (준비운동 포함)").performScrollTo(); save("duration")
+    }
+
+    @Test fun `그 시간대 GPS 가 있으면 훈련 시간을 묻지 않는다`() {
+        openSession("personal", listOf(GpsPeriod("afternoon", 82.0)))
+        ui.onNodeWithText("오후").performClick(); ui.waitForIdle(); assertFalse(hasDuration())
+        ui.onNodeWithText("오전").performClick(); waitFor("훈련 시간 (준비운동 포함)")
+    }
+
+    @Test fun `팀 선수에게는 훈련 시간을 묻지 않는다`() {
+        openSession("mu16", null)
+        ui.onNodeWithText("오후").performClick(); ui.onNodeWithText("7").performScrollTo().performClick(); ui.waitForIdle()
+        assertFalse(hasDuration())
+        ui.onNodeWithText("저장").performScrollTo().assertIsEnabled()
     }
 
     @Test fun `지표 차트`() {
