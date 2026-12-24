@@ -71,6 +71,7 @@
 - 자동 분석(`pipeline-team-runner.ts`)은 `daily_inputs`에 쓰지 않는다. 저장 형식이 바뀌면 `raw-input-normalizer.ts`와 테스트를 함께 고친다. Actions 로그도 공개이므로 선수 ID를 출력하지 않는다.
 - 아침 수집 예약은 `supabase/morning-schedule.sql`(pg_cron, 5분마다). 선수 현지 시각 기준으로 `whoop-daily-pull`과 `morning-sync-push`를 부르고, 호출자 확인은 `_shared/cron-auth.ts`가 한다. WHOOP은 `merge_whoop_day`로만 저장한다(웰니스 보존). 화면에 뜨는 미입력 알림은 `morning_reminder_teams`에 넣은 팀에만 간다.
 - 자동 분석은 `supabase/analysis-schedule.sql`(pg_cron, 5분마다)이 어제·오늘 기록이 바뀐 선수만 `run-daily-analysis`에 넘겨 다시 계산한다. GitHub 파이프라인은 예비다. `packages/analysis`·`packages/formulas`를 고치면 `bun supabase/functions/run-daily-analysis/build.ts`로 다시 묶고 함수를 배포한다(시험이 어긋남을 잡는다).
+- 보강 처방(`workout_prescriptions`)은 `training_plan`에 복사하지 않는다. 선수 앱은 `get_my_week_schedule`이, 코치 화면은 `frontend/rx-days.js`가 같은 날짜 조건으로 보여준다. 한쪽을 고치면 다른 쪽도 고친다. `description`은 코치 메모라 앱에 내보내지 않고, 선수에게는 `player_note`를 쓴다. 완료 버튼·수행률은 만들지 않는다.
 - 코치 대리 입력은 `coach_submit_wellness`(`submitted_source = coach_proxy`). 선수 답이 항상 우선한다.
 - 부상은 코치의 복귀 확인 전까지 유지된다(명세 D-06, `supabase/injury-status.sql`). 통증을 저장하는 함수(`submit_my_wellness`, `submit_my_daily_input`, `coach_submit_wellness`)는 `injury_reported_at`과 `injury_areas`를 함께 남긴다.
 - WHOOP은 v2 API만 쓴다(v1 지원 종료). 날짜는 선수 현지의 기상일 기준이며 규칙은 `whoop-daily-pull/whoop-days.ts`, 시험은 `bun test supabase/functions/tests`. 두 기기 이상이면 WHOOP → Apple → Galaxy 순으로 쓴다(명세 §4.5.6). HRV는 기기마다 계산 방식이 달라 한 그래프에 섞지 않는다.
