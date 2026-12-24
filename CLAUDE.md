@@ -64,6 +64,7 @@
 
 - 공식·임계값 변경 순서: `agents/sports-science-advisor.md` → `qa/fixtures` → 코드 → 테스트. 코드만 바꾸지 않는다.
 - ACWR은 EWMA(명세 §5.5 D-07·D-08). 1.3·1.5 초과는 "확인" 표시만 하고 자동으로 줄이지 않는다. "위험"·"부상 위험"이라고 쓰지 않는다. 오늘 기록 전에는 어제 기준, 훈련 일정이 등록된 주의 빈 날은 부하 0. 입력 준비는 `packages/analysis/src/acwr-series.ts`.
+- PHYSICAL > GPS > ACWR 표(선수 × 14일)는 화면이 원본 기록으로 계산한다. `frontend/acwr-table.js`는 `packages/analysis/src/acwr-table.ts`를 묶은 자동 생성 파일이다. ACWR 공식이나 `acwr-series.ts`를 고치면 `bun packages/analysis/scripts/build-acwr-table.ts`로 다시 묶는다(시험이 어긋남을 잡는다).
 - Tier는 입력 데이터로 매일 자동 판정: T1 GPS+웨어러블+테스트, T2 웨어러블, T3 자가입력, T4 RPE+시간.
 - 처방은 권고이며, 의료 상담 배너는 코치에게만 보인다.
 - 팀 ID는 소문자 연령(`mu16`), 개인 선수는 `personal`. `fc-strive`는 옛 이름이다.

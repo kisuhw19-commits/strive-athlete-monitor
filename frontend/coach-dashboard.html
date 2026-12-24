@@ -1657,6 +1657,18 @@
     .gper-table td.gper-cell { font-variant-numeric: tabular-nums; color: var(--slate-900); position: relative; }
     .gper-table td.gper-cell .n { display: block; font-size: 10px; color: var(--slate-500); font-weight: 500; }
     .gper-table td.null { color: var(--slate-400); }
+    #gacwrMetricTabs .gper-mtab { white-space: nowrap; padding: 5px 11px; }
+    /* ACWR 표: 한 칸에 ACWR / 7일 EWMA / 28일 EWMA */
+    .gacwr-table th, .gacwr-table td { padding: 7px 10px; }
+    .gacwr-table th:first-child, .gacwr-table td:first-child { min-width: 92px; }
+    .gacwr-table th.today, .gacwr-table td.today { background: rgba(96,165,250,0.10); }
+    .gacwr-table th small { display: block; font-weight: 600; letter-spacing: 0; }
+    .gacwr-table .v { display: block; font-size: 15px; font-weight: 800; line-height: 1.3; }
+    .gacwr-table .v.increase { color: #FBBF24; }
+    .gacwr-table .v.spike { color: #FB923C; }
+    .gacwr-table .e { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; line-height: 1.5; color: var(--slate-600); }
+    .gacwr-table .e i { font-style: normal; color: var(--slate-500); }
+    .gacwr-table .m { display: block; font-size: 10px; color: var(--slate-500); }
     .gper-table tr.team-row { background: var(--blue-50); font-weight: 700; border-top: 2px solid var(--blue-500); }
     .gper-table tr.team-row td { color: var(--slate-900); }
     .gper-heat-0 { background: rgba(100,116,139,0.05); }
@@ -3183,6 +3195,7 @@
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.11/dist/purify.min.js"></script>
 <script src="./morning-check.js?v=6"></script>
 <script src="./rx-days.js?v=1"></script>
+<script src="./acwr-table.js?v=1"></script>
 
 <div class="app">
 
@@ -3469,6 +3482,7 @@
           <button type="button" class="gps-sub-tab active" data-subtab="trend">TREND</button>
           <button type="button" class="gps-sub-tab" data-subtab="match">MATCH</button>
           <button type="button" class="gps-sub-tab" data-subtab="periodisation">PERIODISATION</button>
+          <button type="button" class="gps-sub-tab" data-subtab="acwr">ACWR</button>
           <button type="button" class="gps-sub-tab" data-subtab="upload">📂 UPLOAD</button>
           <button type="button" class="gps-sub-tab" data-subtab="manage">🛠 관리</button>
         </div>
@@ -3662,6 +3676,22 @@
         <div class="gper-table-scroll">
           <table class="gper-table" id="gperTable" data-sortable="true"><thead></thead><tbody></tbody></table>
         </div>
+      </div>
+
+      <!-- ACWR 뷰: 선수 × 최근 14일 -->
+      <div class="gps-period" id="gpsAcwr" hidden>
+        <div class="gm-section-head">
+          <span>선수별 ACWR <small id="gacwrSub" style="font-weight:500; color:var(--slate-500);"></small></span>
+          <div class="gper-metric-tabs" id="gacwrMetricTabs">
+            <button type="button" class="gper-mtab active" data-metric="total_distance">총거리</button>
+            <button type="button" class="gper-mtab" data-metric="hsr_total">고속 합계</button>
+            <button type="button" class="gper-mtab" data-metric="srpe">sRPE</button>
+          </div>
+        </div>
+        <div class="gper-table-scroll" id="gacwrScroll">
+          <table class="gper-table gacwr-table" id="gacwrTable"><thead></thead><tbody></tbody></table>
+        </div>
+        <p class="load-note" id="gacwrNote"></p>
       </div>
 
       <!-- UPLOAD 뷰: Catapult CSV 업로드 -->
@@ -7605,6 +7635,7 @@
           const manageHidden = document.getElementById('gpsManage')?.hidden !== false;
           if (!matchHidden && typeof loadGpsMatches === 'function') loadGpsMatches();
           else if (!periodHidden && typeof loadGpsPeriodisation === 'function') loadGpsPeriodisation();
+          else if (document.getElementById('gpsAcwr')?.hidden === false) loadGpsAcwr();
           else if (!uploadHidden && typeof initGpsUpload === 'function') initGpsUpload();
           else if (!manageHidden && typeof initGpsManage === 'function') initGpsManage();
           else if (typeof loadGpsTrend === 'function') loadGpsTrend();
@@ -9120,6 +9151,7 @@
       const manageHidden = document.getElementById('gpsManage')?.hidden !== false;
       if (!matchHidden && typeof loadGpsMatches === 'function') loadGpsMatches();
       else if (!periodHidden && typeof loadGpsPeriodisation === 'function') loadGpsPeriodisation();
+      else if (document.getElementById('gpsAcwr')?.hidden === false) loadGpsAcwr();
       else if (!uploadHidden && typeof initGpsUpload === 'function') initGpsUpload();
       else if (!manageHidden && typeof initGpsManage === 'function') initGpsManage();
       else if (typeof loadGpsTrend === 'function') loadGpsTrend();
@@ -9161,6 +9193,7 @@
     if (document.getElementById('section-gps').classList.contains('active')) {
       if (!document.getElementById('gpsMatch').hidden) loadGpsMatches();
       else if (!document.getElementById('gpsPeriod').hidden) loadGpsPeriodisation();
+      else if (!document.getElementById('gpsAcwr').hidden) loadGpsAcwr();
       else loadGpsTrend();
     }
     // HOME 섹션 재로드
@@ -9933,14 +9966,101 @@
       document.getElementById('gpsTrend').hidden  = kind !== 'trend';
       document.getElementById('gpsMatch').hidden  = kind !== 'match';
       document.getElementById('gpsPeriod').hidden = kind !== 'periodisation';
+      document.getElementById('gpsAcwr').hidden = kind !== 'acwr';
       document.getElementById('gpsUpload').hidden = kind !== 'upload';
       const gmEl = document.getElementById('gpsManage');
       if (gmEl) gmEl.hidden = kind !== 'manage';
       if (kind === 'match')         loadGpsMatches();
       if (kind === 'periodisation') loadGpsPeriodisation();
+      if (kind === 'acwr')          loadGpsAcwr();
       if (kind === 'upload')        initGpsUpload();
       if (kind === 'manage')        initGpsManage();
     });
+  });
+
+  // ───── GPS > ACWR (선수 × 최근 14일) ─────
+  // 저장된 분석에는 지난 날의 EWMA 값이 없어 원본 기록으로 계산한다. 계산은 자동 분석과 같은 코드(acwr-table.js, 명세 §5.5)다.
+  const GACWR_STATE = { metric: 'total_distance', rows: [], today: null };
+  async function pgrstAll(table, params) { // 한 번에 1000행까지만 오므로 나눠 읽는다
+    const out = [];
+    for (let i = 0; ; i++) {
+      const page = await pgrstRequest('GET', table, `${params}&limit=1000&offset=${i * 1000}`);
+      out.push(...page);
+      if (page.length < 1000) return out;
+    }
+  }
+  async function loadGpsAcwr() {
+    const ctx = window.STRIVE_CURRENT_CONTEXT;
+    const table = document.getElementById('gacwrTable'), tbody = table.tBodies[0];
+    if (!ctx?.teamId || !window.STRIVE_USER_JWT) return;
+    const say = (t, color) => { table.tHead.innerHTML = ''; tbody.innerHTML = `<tr><td style="font-weight:500; color:${color || 'var(--slate-500)'};">${escapeHtml(t)}</td></tr>`; };
+    say('불러오는 중…');
+    document.getElementById('gacwrSub').textContent = '';
+    const team = encodeURIComponent(ctx.teamId === 'personal_all' ? 'personal' : ctx.teamId);
+    const today = todayIsoKr(), from = StriveAcwr.historyFrom(today, 14), sFrom = isoAddDays(from, -6), sTo = isoAddDays(today, 6);
+    try {
+      const [players, inputs, plans, matches] = await Promise.all([
+        pgrstAll('players', `?select=id,display_name,pending_approval&team_id=eq.${team}&order=id`),
+        pgrstAll('daily_inputs', '?select=player_id,date,gps_sessions:payload->gps_sessions,gps:payload->gps,external_load:payload->external_load,internal_load:payload->internal_load,session:payload->session,rpe_sessions:payload->rpe_sessions,players!inner(team_id)'
+          + `&players.team_id=eq.${team}&date=gte.${from}&date=lte.${today}&order=player_id,date`),
+        pgrstAll('training_plan', `?select=id,plan_date,session_type,player_id&team_id=eq.${team}&plan_date=gte.${sFrom}&plan_date=lte.${sTo}&order=id`),
+        pgrstAll('match_schedule', `?select=id,match_date,owner_player_id&team_id=eq.${team}&match_date=gte.${sFrom}&match_date=lte.${sTo}&order=id`),
+      ]);
+      if (window.STRIVE_CURRENT_CONTEXT !== ctx) return; // 불러오는 사이 팀을 바꾼 경우
+      const byPlayer = new Map();
+      for (const { player_id, date, players: _, ...payload } of inputs) {
+        if (!byPlayer.has(player_id)) byPlayer.set(player_id, []);
+        byPlayer.get(player_id).push({ date, payload });
+      }
+      const schedule = [
+        ...plans.map((p) => ({ who: p.player_id, date: p.plan_date, type: p.session_type, individual: p.player_id != null })),
+        ...matches.map((m) => ({ who: m.owner_player_id, date: m.match_date, type: 'match', individual: m.owner_player_id != null })),
+      ];
+      GACWR_STATE.today = today;
+      GACWR_STATE.rows = players.filter((p) => !p.pending_approval).map((p) => ({
+        id: p.id, name: p.display_name || p.id,
+        table: StriveAcwr.acwrTable(byPlayer.get(p.id) || [], schedule.filter((s) => s.who == null || s.who === p.id), today, 14),
+      })).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+      if (!GACWR_STATE.rows.length) { say('이 팀에 등록된 선수가 없습니다.'); return; }
+      renderGpsAcwr();
+      const sc = document.getElementById('gacwrScroll');
+      sc.scrollLeft = sc.scrollWidth; // 좁은 화면에서도 오늘이 먼저 보이게
+    } catch (e) {
+      if (window.STRIVE_CURRENT_CONTEXT !== ctx) return;
+      say(`ACWR을 불러오지 못했습니다 — ${e.message}`, 'var(--red-500)');
+    }
+  }
+  function renderGpsAcwr() {
+    const { metric, rows, today } = GACWR_STATE;
+    if (!rows.length) return;
+    const table = document.getElementById('gacwrTable'), dows = ['일', '월', '화', '수', '목', '금', '토'];
+    table.tHead.innerHTML = `<tr><th>선수</th>${rows[0].table[metric].map((c) => `<th class="${c.date === today ? 'today' : ''}">${c.date.slice(5)}<small>${c.date === today ? '오늘' : dows[isoDayOfWeek(c.date)]}</small></th>`).join('')}</tr>`;
+    const n = (v) => Math.round(v).toLocaleString();
+    const cell = (c) => {
+      const t = c.date === today ? ' today' : '';
+      if (c.acwr == null) {
+        const why = c.days === 0 ? '—' : c.days < StriveAcwr.MIN_DAYS ? `${c.days}/${StriveAcwr.MIN_DAYS}일` : '기록 부족';
+        return `<td class="null${t}">${why}</td>`;
+      }
+      // 고속 합계는 평소처럼 훈련해도 경기일마다 크게 올라 색을 칠하지 않는다 (명세 D-07)
+      const cls = metric === 'hsr_total' ? '' : c.acwr > 1.5 ? 'spike' : c.acwr > 1.3 ? 'increase' : '';
+      const mark = c.as_of !== c.date ? '어제 기준' : c.load == null ? (c.rest ? '휴식' : '기록 없음') : '';
+      return `<td class="gper-cell${t}"><span class="v ${cls}">${c.acwr.toFixed(2)}</span><span class="e"><i>7일</i>${n(c.ewma7)}</span><span class="e"><i>28일</i>${n(c.ewma28)}</span>${mark ? `<span class="m">${mark}</span>` : ''}</td>`;
+    };
+    table.tBodies[0].innerHTML = rows.map((r) => `<tr><td>${escapeHtml(r.name)}</td>${r.table[metric].map(cell).join('')}</tr>`).join('');
+    const has = rows.filter((r) => r.table[metric].some((c) => c.acwr != null)).length;
+    document.getElementById('gacwrSub').textContent = `최근 14일 · ${rows.length}명 중 ${has}명 계산됨`;
+    const unit = metric === 'srpe' ? 'AU (RPE × 훈련 시간)' : 'm';
+    document.getElementById('gacwrNote').innerHTML = `ACWR = 7일 EWMA ÷ 28일 EWMA. 아래 두 값은 최근 날에 비중을 더 둔 하루 평균이며 단위는 ${unit}입니다. `
+      + (metric === 'hsr_total' ? '고속 합계(HSR + 스프린트)는 경기일마다 크게 올라 참고용이며 색을 표시하지 않습니다. ' : '1.3을 넘으면 <b style="color:#FBBF24;">노란색</b>, 1.5를 넘으면 <b style="color:#FB923C;">주황색</b>입니다. 부상을 예측하는 값은 아닙니다. ')
+      + '기록이 14일 쌓여야 나오고, 최근 7일 중 3일 이상 빠지면 "기록 부족"으로 표시합니다.';
+  }
+  document.getElementById('gacwrMetricTabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-metric]');
+    if (!b) return;
+    GACWR_STATE.metric = b.dataset.metric;
+    e.currentTarget.querySelectorAll('.gper-mtab').forEach((x) => x.classList.toggle('active', x === b));
+    renderGpsAcwr();
   });
 
   // ───── GPS 관리 (업로드 사후 수정) ─────
