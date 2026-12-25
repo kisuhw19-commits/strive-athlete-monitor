@@ -43,6 +43,15 @@ export class EdgeSupabaseStore {
     return JSON.parse(text) as T;
   }
 
+  // 선수·코치·관리자만 AI 질문을 쓴다. 팀을 지정했으면 그 팀에서의 역할로 본다
+  async getStaffAccess(teamId?: string): Promise<{ allowed: boolean }> {
+    const me = await this.rpc<{ role?: string; player_id?: string | null }>("get_my_role", {});
+    if (me.role === "player" || me.role === "parent" || (me.role === "medical" && me.player_id)) return { allowed: true };
+    const real = teamId === "personal_all" ? "personal" : teamId;
+    if (!real) return { allowed: me.role === "coach" || await this.rpc<boolean>("is_admin", {}) === true };
+    return { allowed: await this.rpc<boolean>("current_user_is_coach_of", { _team_id: real }) === true };
+  }
+
   getDistanceStats(playerId: string, startDate: string, endDate: string) {
     return this.rpc<DistanceStats>("get_distance_stats", {
       p_player_id: playerId,

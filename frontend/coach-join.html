@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>SH PERFORMANCE LAB · 코치 가입</title>
+<title>SH PERFORMANCE LAB · 스태프 가입</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.46.1/dist/umd/supabase.min.js"></script>
 <style>
   body { margin: 0; padding: 40px 16px; background: #0A0B0F; color: #F2F4F7;
@@ -14,6 +14,13 @@
   .row { margin-bottom: 12px; }
   .row label { display: block; font-size: 12px; color: #A3A9B6; margin-bottom: 4px; }
   .row input { width: 100%; padding: 10px 12px; background: #1C1F27; color: #F2F4F7; border: 1px solid #272B35; border-radius: 8px; font-size: 14px; box-sizing: border-box; }
+  .role { display:flex; gap:10px; align-items:flex-start; padding:11px 12px; margin-bottom:6px; background:#1C1F27; border:1px solid #272B35; border-radius:8px; cursor:pointer; }
+  .role:has(input:checked) { border-color:#C6F432; }
+  .role input { margin-top:3px; accent-color:#C6F432; }
+  .role b { display:block; font-size:14px; color:#F2F4F7; }
+  .role span { font-size:12px; color:#A3A9B6; line-height:1.5; }
+  fieldset.roles { border:0; margin:0 0 14px; padding:0; }
+  fieldset.roles legend { font-size:12px; color:#A3A9B6; margin-bottom:6px; padding:0; }
   .row input:focus { outline: none; border-color: #C6F432; }
   .team-badge { background: rgba(198,244,50,0.1); border: 1px solid #C6F432; padding: 10px 12px; border-radius: 8px; color: #C6F432; font-size: 13px; text-align: center; margin-bottom: 16px; font-weight: 600; }
   .btn { width: 100%; padding: 14px; background: #C6F432; color: #0A0B0F; border: 0; border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer; margin-top: 8px; }
@@ -28,12 +35,12 @@
 <body>
 
 <div class="box">
-  <h1>🎯 코치 가입</h1>
-  <div class="sub" id="subTitle">관리자에게 받은 코치 초대 코드로 가입하세요.</div>
+  <h1>🎯 스태프 가입</h1>
+  <div class="sub" id="subTitle">관리자에게 받은 스태프 초대 코드로 가입하세요.</div>
 
   <!-- 코드 검증 -->
   <div id="codeStep">
-    <div class="row"><label>코치 초대 코드</label><input id="code" placeholder="예: COACH-FC-OO-A3K9" style="text-transform:uppercase;" /></div>
+    <div class="row"><label>스태프 초대 코드</label><input id="code" placeholder="예: COACH-FC-OO-A3K9" style="text-transform:uppercase;" /></div>
     <button class="btn" id="verifyBtn">코드 확인</button>
     <div id="verifyMsg"></div>
   </div>
@@ -41,6 +48,7 @@
   <!-- 가입/로그인 -->
   <div id="signupStep" style="display:none;">
     <div class="team-badge" id="teamBadge">—</div>
+    <fieldset class="roles" id="roles"><legend>역할을 골라 주세요 (필수)</legend></fieldset>
     <div class="row"><label>이름</label><input id="name" placeholder="홍길동" /></div>
     <div class="row"><label>이메일</label><input id="email" type="email" placeholder="coach@example.com" /></div>
     <div class="row"><label>비밀번호 (6자 이상)</label><input id="pw" type="password" /></div>
@@ -56,7 +64,7 @@
     <div class="team-badge" id="pendingBadge" style="background: rgba(245,165,36,0.1); border-color: #F5A524; color: #F5A524; font-size:22px;">⏳ 승인 대기 중</div>
     <div style="font-size:13px; color:#A3A9B6; line-height:1.7; margin-bottom:18px; text-align:center;">
       가입이 완료되었습니다.<br/>
-      관리자가 승인하면 코치 대시보드에<br/>접속할 수 있습니다.
+      관리자가 역할을 확인하고 승인하면<br/>대시보드에 접속할 수 있습니다.
     </div>
     <div style="background: #1C1F27; padding: 12px; border-radius: 8px; font-size: 12px; color: #A3A9B6; margin-bottom: 12px;">
       <div style="display:flex; justify-content:space-between; margin-bottom:6px;"><span>상태</span><span id="pendStatus" style="color: #F5A524; font-weight:600;">⏳ 대기 중</span></div>
@@ -68,12 +76,14 @@
   </div>
 </div>
 
+<script src="./staff-role.js?v=1"></script>
 <script>
 const SUPABASE_URL = 'https://zxmminqdsmyoafpudtqr.supabase.co';
 const SUPABASE_ANON = 'sb_publishable__KqWDcJ_3-PIhwHIm6OzHg_9R2Fb6O5';
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON, { auth: { persistSession: true } });
 
 function qs(id) { return document.getElementById(id); }
+qs('roles').insertAdjacentHTML('beforeend', Object.entries(StriveStaff.ROLES).map(([k, r]) => `<label class="role"><input type="radio" name="staff_role" value="${k}" /><div><b>${r.name}</b><span>${r.desc}</span></div></label>`).join(''));
 function showMsg(el, text, kind) { el.innerHTML = `<div class="msg ${kind}">${text}</div>`; }
 
 let resolvedCode = null;
@@ -103,12 +113,12 @@ qs('verifyBtn').addEventListener('click', async () => {
     if (!rc.error) {
       const r = rc.data || {};
       if (!r.ok) {
-        const m = { invalid_code: '코드를 찾을 수 없습니다', not_coach_code: '코치 코드가 아닙니다 (선수 코드는 앱에서 사용)',
+        const m = { invalid_code: '코드를 찾을 수 없습니다', not_coach_code: '스태프 코드가 아닙니다 (선수 코드는 앱에서 사용)',
           expired_code: '만료된 코드', code_exhausted: '사용 횟수 초과' };
         showMsg(msg, '❌ ' + (m[r.error] || '코드를 확인할 수 없습니다'), 'err'); return;
       }
       resolvedCode = r.code; resolvedTeamId = r.team_id;
-      qs('teamBadge').textContent = `✓ ${r.brand_name || r.team_name || r.team_id} 코치로 가입`;
+      qs('teamBadge').textContent = `✓ ${r.brand_name || r.team_name || r.team_id} 스태프로 가입`;
       qs('codeStep').style.display = 'none';
       qs('signupStep').style.display = 'block';
       return;
@@ -119,7 +129,7 @@ qs('verifyBtn').addEventListener('click', async () => {
     if (error) throw new Error(error.message);
     if (!data) { showMsg(msg, '❌ 코드를 찾을 수 없습니다', 'err'); return; }
     if (!data.is_active) { showMsg(msg, '❌ 비활성화된 코드', 'err'); return; }
-    if (data.role !== 'coach') { showMsg(msg, '❌ 코치 코드가 아닙니다 (선수 코드는 앱에서 사용)', 'err'); return; }
+    if (data.role !== 'coach') { showMsg(msg, '❌ 스태프 코드가 아닙니다 (선수 코드는 앱에서 사용)', 'err'); return; }
     if (data.expires_at && new Date(data.expires_at) < new Date()) { showMsg(msg, '❌ 만료된 코드', 'err'); return; }
     if (data.max_uses != null && data.uses_count >= data.max_uses) { showMsg(msg, '❌ 사용 횟수 초과', 'err'); return; }
 
@@ -131,7 +141,7 @@ qs('verifyBtn').addEventListener('click', async () => {
     resolvedCode = data.code;
     resolvedTeamId = data.team_id;
     const name = tdata?.brand_name || tdata?.team_name || data.team_id;
-    qs('teamBadge').textContent = `✓ ${name} 코치로 가입`;
+    qs('teamBadge').textContent = `✓ ${name} 스태프로 가입`;
     qs('codeStep').style.display = 'none';
     qs('signupStep').style.display = 'block';
   } catch (e) {
@@ -155,16 +165,16 @@ async function checkStatus() {
   if (data?.status === 'approved') {
     if (pendTimer) clearInterval(pendTimer);
     qs('pendStatus').innerHTML = '<span style="color:#34D399;">✅ 승인 완료</span>';
-    qs('pendingBadge').innerHTML = `✅ ${data.brand_name || data.team_name} 코치 승인 완료`;
+    qs('pendingBadge').innerHTML = `✅ ${data.brand_name || data.team_name} ${StriveStaff.name(data.staff_role) || '스태프'} 승인 완료`;
     qs('pendingBadge').style.borderColor = '#34D399';
     qs('pendingBadge').style.color = '#34D399';
     qs('pendingBadge').style.background = 'rgba(52,211,153,0.1)';
-    qs('checkBtn').innerHTML = '→ 코치 대시보드로 이동';
+    qs('checkBtn').innerHTML = '→ 대시보드로 이동';
     qs('checkBtn').onclick = () => { location.href = './coach-dashboard.html'; };
   } else if (data?.status === 'pending') {
-    qs('pendStatus').innerHTML = '<span style="color:#F5A524;">⏳ 대기 중</span>';
+    qs('pendStatus').innerHTML = `<span style="color:#F5A524;">⏳ ${StriveStaff.name(data.staff_role) || '스태프'} 역할로 신청, 승인 대기</span>`;
   } else {
-    qs('pendStatus').innerHTML = '<span style="color:#7C8392;">코치 계정 없음</span>';
+    qs('pendStatus').innerHTML = '<span style="color:#7C8392;">스태프 계정 없음</span>';
     if (pendTimer) clearInterval(pendTimer);
   }
 }
@@ -179,6 +189,8 @@ qs('signupBtn').addEventListener('click', async () => {
   const email = qs('email').value.trim();
   const pw = qs('pw').value;
   const msg = qs('signupMsg');
+  const role = document.querySelector('input[name="staff_role"]:checked')?.value;
+  if (!role) { showMsg(msg, '역할을 먼저 골라 주세요', 'err'); return; }
   if (!email || !pw || (!signinMode && !name)) { showMsg(msg, '필수 항목을 모두 입력', 'err'); return; }
   qs('signupBtn').disabled = true;
   try {
@@ -194,6 +206,7 @@ qs('signupBtn').addEventListener('click', async () => {
     const { data, error } = await sb.rpc('coach_self_register', {
       p_code: resolvedCode,
       p_display_name: name || email.split('@')[0],
+      p_staff_role: role,
     });
     if (error) throw new Error(error.message);
     if (data?.ok === false) throw new Error(data.error);

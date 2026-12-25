@@ -46,7 +46,7 @@ describe("AI 처방에 넘기는 선수 상태", () => {
 
 describe("ai-prescribe-workout 요청 전체 흐름 (외부 호출은 가짜)", () => {
   let handler: (r: Request) => Promise<Response>;
-  let sent: any = null, fail = "", forbidden = false;
+  let sent: any = null, fail = "", forbidden = false, coach = true;
   beforeAll(async () => {
     (globalThis as any).Deno = { env: { get: (k: string) => ({ ANTHROPIC_API_KEY: "x", SUPABASE_URL: "https://db.test", SUPABASE_ANON_KEY: "a" } as any)[k] }, serve: (h: any) => { handler = h; } };
     await import("../ai-prescribe-workout/index.ts");
@@ -59,6 +59,7 @@ describe("ai-prescribe-workout 요청 전체 흐름 (외부 호출은 가짜)", 
       if (url.includes("anthropic")) { sent = JSON.parse(init.body); return ok({ content: [{ text: '{"title":"t","items":[{"name":"Dead Bug","sets":2,"reps":6}]}' }] }); }
       if (url.includes("get_personal_trend")) return ok(forbidden ? { ok: false, error: "forbidden_player" } : { ok: true, series });
       if (url.includes("get_personal_tests")) return ok({ ok: true, tests: [] });
+      if (url.includes("current_user_is_coach_of")) return ok(coach);
       if (url.includes("get_injury_status")) return ok({ open: false });
       if (url.includes("/players?")) return ok([{ team_id: "vt" }]);
       if (url.includes("match_schedule")) return ok([{ match_date: "2030-03-17" }]);
@@ -78,6 +79,10 @@ describe("ai-prescribe-workout 요청 전체 흐름 (외부 호출은 가짜)", 
   it("기록을 못 읽으면 처방하지 않는다", async () => {
     fail = "daily_inputs"; expect((await call({ player_id: "v1" })).status).toBe(500); expect(sent).toBeNull(); fail = "";
     forbidden = true; expect((await call({ player_id: "v1" })).status).toBe(403); expect(sent).toBeNull(); forbidden = false;
+  });
+  it("기록을 읽을 수 있어도 코치가 아니면(구단 관계자·선수) AI 를 부르지 않는다", async () => {
+    coach = false; const r = await call({ player_id: "v1" }); coach = true;
+    expect(r.status).toBe(403); expect(await r.json()).toMatchObject({ error: "not_coach" }); expect(sent).toBeNull();
   });
 });
 

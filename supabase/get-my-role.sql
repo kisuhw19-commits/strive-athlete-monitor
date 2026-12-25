@@ -18,6 +18,7 @@ begin
   select jsonb_build_object(
     'ok', true,
     'role', tm.role,                  -- 'coach' | 'player' | 'parent' | 'medical'
+    'staff_role', tm.staff_role,      -- 스태프만. staff-roles.sql 참고
     'team_id', tm.team_id,
     'player_id', tm.player_id,        -- player 일 때만 non-null
     'user_id', tm.user_id,
@@ -36,7 +37,8 @@ begin
     when 'coach' then 0
     when 'player' then 1
     when 'medical' then 2
-    when 'parent' then 3
+    when 'official' then 3
+    when 'parent' then 4
     else 9
   end
   limit 1;

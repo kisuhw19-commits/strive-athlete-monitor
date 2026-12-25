@@ -83,7 +83,7 @@ declare
 begin
   if not exists (
     select 1 from public.team_members tm
-     where tm.user_id = auth.uid() and tm.role = 'coach' and tm.team_id = p_team_id
+     where tm.user_id = auth.uid() and tm.role in ('coach', 'official') and tm.team_id = p_team_id
   ) and (select auth.role()) != 'service_role' then
     return jsonb_build_object('ok', false, 'error', 'not_coach');
   end if;

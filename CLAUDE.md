@@ -37,7 +37,8 @@
 - `morning-check.js`: HOME 맨 위 "아침 컨디션 확인". 신호 조합으로 먼저 확인 / 확인 / 참고 / 이상 없음 / 응답 없음을 나누며 훈련을 결정하지 않는다. HOME "훈련 부하 확인"은 `load_check`만 보여주는 별도 카드(`loadHomeLoad()`). `daily_inputs`를 직접 읽고 자동 분석을 기다리지 않는다. 기준은 명세 §6.2.1, 시험은 `bun test ./frontend/tests/morning-check.test.ts`
 - `admin.html`: 구단·코치 관리
 - `player-form.html`: 선수 입력 PWA. 선수가 모두 앱을 써서 더 개발하지 않는다(2026-12-24, 소유자). "아침 컨디션"(앱과 같은 3문항, `submit_my_wellness`)과 "훈련 후"(RPE, `submit_my_daily_input`)를 따로 저장한다. 문항은 앱과 맞춘다
-- `coach-join.html` / `coach-approve.html`: 코치 가입·승인. `join.html`: 선수용 앱 설치 안내(`?code=`), 가입은 앱에서만. 안드로이드 새 버전을 올리면 `join.html`과 `docs/u16-player-onboarding.html`의 APK 주소를 함께 바꾼다
+- `staff-role.js`: 스태프 역할 이름, 역할별 화면, 열람 전용 처리. **저장·수정·삭제·업로드·승인 버튼을 새로 만들면 `data-write`를 붙인다**(구단 관계자에게 자동으로 숨음)
+- `coach-join.html`: 스태프 가입(역할 필수 선택). `admin.html`에서 관리자가 역할을 확인하고 승인. `coach-approve.html`: 옛 선수 승인 화면. `join.html`: 선수용 앱 설치 안내(`?code=`), 가입은 앱에서만. 안드로이드 새 버전을 올리면 `join.html`과 `docs/u16-player-onboarding.html`의 APK 주소를 함께 바꾼다
 - `player-detail.html`: 선수 상세 (`?team=&player=`). 프로필·컨디션·GPS 동작(GPS는 60분 이상 뛴 경기 평균 대비 %), 주간 일정(팀+개별+보강 처방, 읽기 전용) 동작. 시간대 규칙은 아래 도메인 규칙 참고, AI는 자리만 있음
 - `ai-lab.html`: AI 실험 화면
 
@@ -84,6 +85,10 @@
 ## Supabase 규칙
 
 - 권한은 RLS와 RPC 내부 검사로 지킨다. 새 `security definer` 함수에는 호출자 검사, `revoke ... from public, anon`, 필요한 `grant`를 함께 넣는다.
+- 스태프 역할은 `team_members.staff_role`(`supabase/staff-roles.sql`): 의무 트레이너(role `medical`, `player_id` 비움), 피지컬 코치·코치·감독(role `coach`), 구단 관계자(role `official`, 열람 전용).
+  - 저장·삭제 권한은 `current_user_is_coach_of`(또는 `role='coach'`)로만 확인한다. 의무 트레이너와 구단 관계자를 여기에 넣지 않는다.
+  - `current_user_can_view_team`, `current_user_can_read_player`는 읽기 전용이다. 이 조건으로 저장을 허용하는 함수를 만들지 않는다.
+  - 진단명·의무 메모와 모든 부상 입력은 `current_user_can_manage_medical` 하나로 확인한다.
 - 관리자는 모든 팀의 coach로 `team_members`에 등록하는 방식이다 (`admin-backfill-coach.sql`, 새 팀은 `admin_create_team`이 자동 등록).
 - 관리자 판정은 `is_admin()` 외에 `rls.sql`, `schedule.sql`, `gps-trend.sql`, `team-branding.sql`, Edge Function, 화면에도 흩어져 있다. 바꿀 때 전부 찾는다.
 - 아래 함수는 두 파일에 정의돼 있어, 나중에 실행한 쪽이 적용된다. 수정 전에 운영 DB의 정의를 확인한다.

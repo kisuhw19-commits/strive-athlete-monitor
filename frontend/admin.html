@@ -261,16 +261,16 @@
       <hr style="border:0; border-top:1px solid #272B35; margin:20px 0;" />
 
       <!-- 코치 리스트 -->
-      <h3 style="font-size:13px; color:#A3A9B6; margin:0 0 10px; text-transform:uppercase;">🧑‍🏫 코치 <span id="tmCoachCount" style="color:#C6F432;">0</span></h3>
+      <h3 style="font-size:13px; color:#A3A9B6; margin:0 0 10px; text-transform:uppercase;">🧑‍🏫 스태프 <span id="tmCoachCount" style="color:#C6F432;">0</span></h3>
       <table>
-        <thead><tr><th>이메일</th><th>등록 시각</th><th>액션</th></tr></thead>
-        <tbody id="tmCoachBody"><tr><td colspan="3" class="empty">—</td></tr></tbody>
+        <thead><tr><th>이메일</th><th>역할</th><th>등록 시각</th><th>액션</th></tr></thead>
+        <tbody id="tmCoachBody"><tr><td colspan="4" class="empty">—</td></tr></tbody>
       </table>
 
       <div id="tmPendingBlock" style="margin-top:12px; display:none;">
         <h3 style="font-size:12px; color:#F5A524; margin:0 0 8px;">⏳ 승인 대기 <span id="tmPendingCount">0</span></h3>
         <table>
-          <thead><tr><th>이름</th><th>이메일</th><th>신청 시각</th><th>액션</th></tr></thead>
+          <thead><tr><th>이름</th><th>이메일</th><th>신청한 역할</th><th>신청 시각</th><th>액션</th></tr></thead>
           <tbody id="tmPendingBody"></tbody>
         </table>
       </div>
@@ -368,23 +368,24 @@
 
     <!-- 코치 초대 코드 발급 -->
     <section class="card">
-      <h2>🎟 코치 초대 코드 발급</h2>
+      <h2>🎟 스태프 초대 코드 발급</h2>
+      <div style="font-size:12px; color:var(--mute); margin-bottom:10px;">의무 트레이너, 피지컬 코치, 코치, 감독, 구단 관계자가 같은 코드로 가입합니다. 역할은 가입할 때 고르고, 관리자가 확인한 뒤 승인합니다.</div>
       <div class="form-row"><label>팀 선택</label><select id="ccTeamSelect"></select></div>
       <div class="form-row"><label>코드 (선택)</label><input id="ccCode" placeholder="비우면 자동 — COACH-XXX-XXXX" /></div>
       <div class="form-row"><label>메모</label><input id="ccLabel" placeholder="예: 2027 FC OO 수석코치" /></div>
       <div class="form-row"><label>최대 사용 수</label><input id="ccMax" type="number" value="3" min="1" /></div>
       <div class="form-row"><label></label>
-        <button class="btn btn-primary" id="ccBtn">코치 코드 발급</button>
+        <button class="btn btn-primary" id="ccBtn">스태프 코드 발급</button>
       </div>
       <div id="ccMsg"></div>
     </section>
 
     <!-- 승인 대기 코치 -->
     <section class="card full">
-      <h2>🙋 승인 대기 코치 <span class="count" id="pcCount">0</span></h2>
+      <h2>🙋 승인 대기 스태프 <span class="count" id="pcCount">0</span></h2>
       <table>
-        <thead><tr><th>신청 시각</th><th>이메일</th><th>이름</th><th>구단</th><th>액션</th></tr></thead>
-        <tbody id="pcBody"><tr><td colspan="5" class="empty">불러오는 중…</td></tr></tbody>
+        <thead><tr><th>신청 시각</th><th>이메일</th><th>이름</th><th>구단</th><th>신청한 역할</th><th>액션</th></tr></thead>
+        <tbody id="pcBody"><tr><td colspan="6" class="empty">불러오는 중…</td></tr></tbody>
       </table>
     </section>
 
@@ -399,6 +400,7 @@
   </main>
 </div>
 
+<script src="./staff-role.js?v=1"></script>
 <script>
 const SUPABASE_URL = 'https://zxmminqdsmyoafpudtqr.supabase.co';
 const SUPABASE_ANON = 'sb_publishable__KqWDcJ_3-PIhwHIm6OzHg_9R2Fb6O5';
@@ -631,6 +633,11 @@ function bindPreviewInputs() {
   }
 }
 
+// 이름·이메일은 가입한 사람이 적은 값이라 화면에 넣기 전에 반드시 거친다
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const jsArg = (v) => esc(JSON.stringify(String(v ?? '')));
+const roleSelect = (cur, attr) => `<select class="staff-role" ${attr || ''} style="padding:6px 8px; font-weight:700;">${StriveStaff.ROLES[cur] ? '' : '<option value="" selected>역할 선택</option>'}${Object.entries(StriveStaff.ROLES).map(([k, r]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${r.name}</option>`).join('')}</select>`;
+
 async function rpc(fn, body) {
   const { data, error } = await sb.rpc(fn, body || {});
   if (error) throw new Error(error.message);
@@ -781,7 +788,7 @@ qs('ccBtn').addEventListener('click', async () => {
   try {
     const r = await rpc('admin_issue_coach_code', { p_team_id: teamId, p_code: code, p_label: label, p_max_uses: max });
     const url = `${PUBLIC_BASE}/coach-join.html#code=${r.code}`;
-    showMsg(msg, `✓ 발급: <code>${r.code}</code> · 코치에게 공유: <a href="${url}" target="_blank" style="color:var(--blue);">${url}</a> <button class="btn btn-small btn-secondary" style="margin-left:6px;" onclick="navigator.clipboard.writeText('${url}'); this.textContent='✓ 복사됨';">📋 복사</button>`, 'ok');
+    showMsg(msg, `✓ 발급: <code>${r.code}</code> · 스태프에게 공유: <a href="${url}" target="_blank" style="color:var(--blue);">${url}</a> <button class="btn btn-small btn-secondary" style="margin-left:6px;" onclick="navigator.clipboard.writeText('${url}'); this.textContent='✓ 복사됨';">📋 복사</button>`, 'ok');
     qs('ccCode').value = ''; qs('ccLabel').value = '';
     loadTeams();
   } catch (e) {
@@ -834,21 +841,22 @@ async function loadPendingCoaches() {
     const data = await rpc('admin_list_pending_coaches');
     const items = data.items || [];
     qs('pcCount').textContent = items.length;
-    if (items.length === 0) { body.innerHTML = '<tr><td colspan="5" class="empty">승인 대기 없음</td></tr>'; return; }
+    if (items.length === 0) { body.innerHTML = '<tr><td colspan="6" class="empty">승인 대기 없음</td></tr>'; return; }
     body.innerHTML = items.map((i) => `
       <tr>
         <td style="color:var(--mute); font-size:11.5px;">${new Date(i.requested_at).toLocaleString('ko-KR', { hour12: false })}</td>
-        <td>${i.email}</td>
-        <td>${i.display_name || '—'}</td>
-        <td>${i.team_name || i.team_id}</td>
+        <td>${esc(i.email)}</td>
+        <td>${esc(i.display_name || '—')}</td>
+        <td>${esc(i.team_name || i.team_id)}</td>
+        <td>${roleSelect(i.staff_role)}</td>
         <td>
-          <button class="btn btn-primary btn-small" onclick="approveCoach('${i.user_id}', true)">✓ 승인</button>
+          <button class="btn btn-primary btn-small" onclick="approveCoach('${i.user_id}', true, this)">✓ 승인</button>
           <button class="btn btn-danger btn-small" onclick="approveCoach('${i.user_id}', false)">✗ 거절</button>
         </td>
       </tr>
     `).join('');
   } catch (e) {
-    body.innerHTML = `<tr><td colspan="5" class="empty" style="color:var(--red);">${e.message}</td></tr>`;
+    body.innerHTML = `<tr><td colspan="6" class="empty" style="color:var(--red);">${esc(e.message)}</td></tr>`;
   }
 }
 
@@ -905,11 +913,12 @@ async function loadTeamDetail(teamId) {
     const coaches = data.coaches || [];
     qs('tmCoachCount').textContent = coaches.length;
     qs('tmCoachBody').innerHTML = coaches.length === 0
-      ? '<tr><td colspan="3" class="empty">등록된 코치 없음</td></tr>'
+      ? '<tr><td colspan="4" class="empty">등록된 스태프 없음</td></tr>'
       : coaches.map((c) => `<tr>
-          <td>${c.email || '—'}</td>
+          <td>${esc(c.email || '—')}${c.display_name ? `<div style="color:var(--mute); font-size:11.5px;">${esc(c.display_name)}</div>` : ''}</td>
+          <td>${roleSelect(c.staff_role, `data-cur="${esc(c.staff_role)}" onchange="setStaffRole('${c.user_id}', this)"`)}</td>
           <td style="color:var(--mute); font-size:11.5px;">${c.added_at ? new Date(c.added_at).toLocaleDateString('ko-KR') : '—'}</td>
-          <td><button class="btn btn-danger btn-small" onclick="removeCoach('${c.user_id}', '${c.email}')">🗑 제거</button></td>
+          <td><button class="btn btn-danger btn-small" onclick="removeCoach('${c.user_id}', ${jsArg(c.email)})">🗑 제거</button></td>
         </tr>`).join('');
 
     const pending = data.pending_coaches || [];
@@ -917,11 +926,12 @@ async function loadTeamDetail(teamId) {
       qs('tmPendingBlock').style.display = 'block';
       qs('tmPendingCount').textContent = pending.length;
       qs('tmPendingBody').innerHTML = pending.map((p) => `<tr>
-          <td>${p.display_name || '—'}</td>
-          <td>${p.email}</td>
+          <td>${esc(p.display_name || '—')}</td>
+          <td>${esc(p.email)}</td>
+          <td>${roleSelect(p.staff_role)}</td>
           <td style="color:var(--mute); font-size:11.5px;">${new Date(p.requested_at).toLocaleString('ko-KR', { hour12: false })}</td>
           <td>
-            <button class="btn btn-primary btn-small" onclick="approveCoachFromModal('${p.user_id}', true)">✓ 승인</button>
+            <button class="btn btn-primary btn-small" onclick="approveCoachFromModal('${p.user_id}', true, this)">✓ 승인</button>
             <button class="btn btn-danger btn-small" onclick="approveCoachFromModal('${p.user_id}', false)">✗ 거절</button>
           </td>
         </tr>`).join('');
@@ -939,12 +949,12 @@ async function loadTeamDetail(teamId) {
             : '<span style="color:#34D399; font-weight:600; font-size:11px;">● 활성</span>';
           return `<tr>
             <td style="text-align:center;">${badge}</td>
-            <td><b>${p.display_name || '—'}</b></td>
-            <td style="text-align:right;">${p.jersey ? '#' + p.jersey : '—'}</td>
-            <td style="text-align:center;">${p.position || '—'}</td>
-            <td style="color:var(--sub); font-size:11.5px;">${p.origin_team || '—'}</td>
-            <td style="color:var(--mute); font-size:11.5px;">${p.user_email || '—'}</td>
-            <td><button class="btn btn-danger btn-small" onclick="deletePlayer('${p.player_id}', '${(p.display_name || '').replace(/'/g, '\\\'')}')">🗑 삭제</button></td>
+            <td><b>${esc(p.display_name || '—')}</b></td>
+            <td style="text-align:right;">${p.jersey ? '#' + esc(p.jersey) : '—'}</td>
+            <td style="text-align:center;">${esc(p.position || '—')}</td>
+            <td style="color:var(--sub); font-size:11.5px;">${esc(p.origin_team || '—')}</td>
+            <td style="color:var(--mute); font-size:11.5px;">${esc(p.user_email || '—')}</td>
+            <td><button class="btn btn-danger btn-small" onclick="deletePlayer(${jsArg(p.player_id)}, ${jsArg(p.display_name)})">🗑 삭제</button></td>
           </tr>`;
         }).join('');
   } catch (e) {
@@ -994,7 +1004,7 @@ function _currentTeamId() {
 window.removeCoach = async (userId, email) => {
   const tid = _currentTeamId();
   if (!tid) { alert('teamId 를 찾을 수 없습니다.'); return; }
-  if (!confirm(`"${email}" 코치를 이 팀에서 제거할까요?\n(계정 자체는 유지되고 team_members 매핑만 삭제)`)) return;
+  if (!confirm(`"${email}" 스태프를 이 팀에서 제거할까요?\n(계정 자체는 유지되고 team_members 매핑만 삭제)`)) return;
   try {
     await rpc('admin_remove_coach', { p_user_id: userId, p_team_id: tid });
     await loadTeamDetail(tid);
@@ -1012,10 +1022,27 @@ window.deletePlayer = async (playerId, name) => {
   } catch (e) { alert('실패: ' + e.message); }
 };
 
-window.approveCoachFromModal = async (userId, approve) => {
+// 승인된 스태프의 역할 변경. 화면은 새로고침하면 바로 바뀐 권한으로 열린다
+window.setStaffRole = async (userId, sel) => {
+  const tid = _currentTeamId(), to = sel.value;
+  if (!confirm(`이 스태프의 역할을 "${StriveStaff.name(to)}"(으)로 바꿀까요?\n${StriveStaff.ROLES[to].desc}`)) { sel.value = sel.dataset.cur; return; }
+  try { await rpc('admin_set_staff_role', { p_user_id: userId, p_team_id: tid, p_staff_role: to }); }
+  catch (e) { alert('실패: ' + e.message); }
+  await loadTeamDetail(tid);
+};
+// 승인 버튼과 같은 줄에서 관리자가 확인한 역할. 고르지 않았으면 멈춘다
+function rowRole(btn) {
+  const role = btn.closest('tr').querySelector('.staff-role').value;
+  if (!role) alert('역할을 먼저 골라 주세요');
+  return role;
+}
+
+window.approveCoachFromModal = async (userId, approve, btn) => {
+  const role = approve ? rowRole(btn) : null;
+  if (approve && !role) return;
   const tid = _currentTeamId();
   try {
-    await rpc('admin_approve_coach', { p_user_id: userId, p_approve: approve });
+    await rpc('admin_approve_coach', { p_user_id: userId, p_approve: approve, p_staff_role: role });
     if (tid) await loadTeamDetail(tid);
     loadTeams();
     loadPendingCoaches();
@@ -1034,10 +1061,12 @@ window.deleteTeam = async (teamId, teamName, playerCount) => {
   } catch (e) { alert('실패: ' + e.message); }
 };
 
-window.approveCoach = async (userId, approve) => {
+window.approveCoach = async (userId, approve, btn) => {
+  const role = approve ? rowRole(btn) : null;
+  if (approve && !role) return;
   if (!approve && !confirm('거절하시겠습니까? (승인 대기 큐에서 제거)')) return;
   try {
-    await rpc('admin_approve_coach', { p_user_id: userId, p_approve: approve });
+    await rpc('admin_approve_coach', { p_user_id: userId, p_approve: approve, p_staff_role: role });
     loadPendingCoaches();
     loadTeams();
   } catch (e) { alert('실패: ' + e.message); }

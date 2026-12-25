@@ -25,10 +25,10 @@ begin
   if p_team_id is null then
     select exists(
       select 1 from public.team_members
-       where user_id = v_uid and role = 'coach'
+       where user_id = v_uid and role in ('coach', 'official')
     ) or public.current_user_is_coach_of(null) into v_is_coach;
   else
-    v_is_coach := public.current_user_is_coach_of(p_team_id);
+    v_is_coach := public.current_user_can_view_team(p_team_id);
   end if;
 
   if not coalesce(v_is_coach, false) then
@@ -50,7 +50,7 @@ begin
         'jersey',       pc.config->>'jersey',
         'origin_team',  pc.config->>'origin_team',
         'name_english', pc.config->>'name_english',
-        'user_email',   u.email,
+        'user_email',   case when public.current_user_is_coach_of(p.team_id) then u.email end, -- 구단 관계자에게는 로그인 이메일을 주지 않는다
         'registered_at', pc.config->>'self_registered_at'
       ) order by coalesce(p.pending_approval, false) desc, p.team_id, p.display_name
     ), '[]'::jsonb)
@@ -61,7 +61,7 @@ begin
   left join auth.users u on u.id = tm.user_id
   where (p_team_id is null or p.team_id = p_team_id)
     -- 미지정(null) 이어도 본인이 coach 인 팀의 선수만 반환 (타 구단 선수 노출 방지)
-    and public.current_user_is_coach_of(p.team_id);
+    and public.current_user_can_view_team(p.team_id);
 
   return v_result;
 end;

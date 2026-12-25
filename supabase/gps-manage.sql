@@ -21,7 +21,7 @@ declare
 begin
   if not exists (
     select 1 from public.team_members tm
-     where tm.team_id = p_team_id and tm.user_id = auth.uid() and tm.role = 'coach'
+     where tm.team_id = p_team_id and tm.user_id = auth.uid() and tm.role in ('coach', 'official')
   ) and (select auth.role()) != 'service_role' then
     return jsonb_build_object('ok', false, 'error', 'not_coach');
   end if;
@@ -85,7 +85,7 @@ declare
 begin
   if not exists (
     select 1 from public.team_members tm
-     where tm.team_id = p_team_id and tm.user_id = auth.uid() and tm.role = 'coach'
+     where tm.team_id = p_team_id and tm.user_id = auth.uid() and tm.role in ('coach', 'official')
   ) and (select auth.role()) != 'service_role' then
     return jsonb_build_object('ok', false, 'error', 'not_coach');
   end if;

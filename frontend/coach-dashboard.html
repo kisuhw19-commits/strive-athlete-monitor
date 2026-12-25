@@ -3229,7 +3229,8 @@
 <!-- Markdown 렌더링 (AI 응답 표시용) -->
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.11/dist/purify.min.js"></script>
-<script src="./morning-check.js?v=6"></script>
+<script src="./staff-role.js?v=1"></script>
+<script src="./morning-check.js?v=7"></script>
 <script src="./rx-days.js?v=1"></script>
 <script src="./sessions.js?v=1"></script>
 <script src="./sched-range.js?v=1"></script>
@@ -3515,9 +3516,9 @@
           <div class="sched-modal-header">
             <h3 id="schedModalDate">—</h3>
             <div style="display:flex;align-items:center;gap:8px;">
-              <button type="button" class="btn-primary" id="schedModalAddTraining" style="padding:4px 10px;font-size:12px;">+ 훈련</button>
-              <button type="button" class="btn-primary" id="schedModalAddMatch" style="padding:4px 10px;font-size:12px;background:#DC2626;">+ 경기</button>
-              <button type="button" class="btn-primary" id="schedModalAddOther" style="padding:4px 10px;font-size:12px;background:#F59E0B;">+ 기타</button>
+              <button type="button" class="btn-primary" id="schedModalAddTraining" data-write style="padding:4px 10px;font-size:12px;">+ 훈련</button>
+              <button type="button" class="btn-primary" id="schedModalAddMatch" data-write style="padding:4px 10px;font-size:12px;background:#DC2626;">+ 경기</button>
+              <button type="button" class="btn-primary" id="schedModalAddOther" data-write style="padding:4px 10px;font-size:12px;background:#F59E0B;">+ 기타</button>
               <button type="button" class="sched-modal-close" data-close>✕</button>
             </div>
           </div>
@@ -3536,8 +3537,8 @@
           <button type="button" class="gps-sub-tab" data-subtab="match">MATCH</button>
           <button type="button" class="gps-sub-tab" data-subtab="periodisation">PERIODISATION</button>
           <button type="button" class="gps-sub-tab" data-subtab="acwr">ACWR</button>
-          <button type="button" class="gps-sub-tab" data-subtab="upload">📂 UPLOAD</button>
-          <button type="button" class="gps-sub-tab" data-subtab="manage">🛠 관리</button>
+          <button type="button" class="gps-sub-tab" data-subtab="upload" data-write>📂 UPLOAD</button>
+          <button type="button" class="gps-sub-tab" data-subtab="manage" data-write>🛠 관리</button>
         </div>
       </div>
 
@@ -4160,8 +4161,8 @@
                 </div>
               </div>
               <div style="display: inline-flex; gap: 8px;">
-                <button type="button" class="extra-ai-launch-btn" id="extraAiLaunchBtn">🤖 AI 운동 처방</button>
-                <button type="button" class="extra-add-btn" id="extraAddBtn">+ 새 처방</button>
+                <button type="button" class="extra-ai-launch-btn" id="extraAiLaunchBtn" data-write>🤖 AI 운동 처방</button>
+                <button type="button" class="extra-add-btn" id="extraAddBtn" data-write>+ 새 처방</button>
               </div>
             </div>
 
@@ -4409,7 +4410,7 @@
   <section id="section-players" class="section" role="tabpanel">
     <div style="padding: 16px;">
       <!-- 🎟 팀 초대 코드 관리 (접기 섹션) -->
-      <details id="inviteCodesBlock" style="margin-bottom:14px; background:#141B2D; border:1px solid #1E293B; border-radius:10px;">
+      <details id="inviteCodesBlock" data-write style="margin-bottom:14px; background:#141B2D; border:1px solid #1E293B; border-radius:10px;">
         <summary style="padding:10px 14px; cursor:pointer; font-size:13px; font-weight:700; color:#F1F5F9;">
           🎟 팀 초대 코드 관리 <span id="inviteCodesCount" style="margin-left:6px; background:#60A5FA; color:#0F172A; padding:1px 7px; border-radius:999px; font-size:11px;">0</span>
         </summary>
@@ -4446,7 +4447,7 @@
       <div style="display:flex; align-items:center; gap:12px; margin-bottom:14px;">
         <h2 style="margin:0; font-size:16px;">👥 선수 관리</h2>
         <div style="flex:1; font-size:12px; color:var(--slate-500);" id="pmSub">
-          승인·수정·삭제·활성화 토글. 소집 기간 외엔 비활성 처리.
+          선수 명단
         </div>
         <input type="search" id="pmSearch" placeholder="이름·소속팀 검색" style="padding:6px 10px; font-size:12.5px; border-radius:8px; background:var(--bg-card, rgba(255,255,255,0.03)); color:var(--slate-900); border:1px solid var(--rule, #1E293B); width:180px;" />
         <button type="button" class="link" id="pmReload">↻ 새로고침</button>
@@ -4461,8 +4462,8 @@
           <col style="width:7%;" />
           <col style="width:17%;" />
           <col style="width:9%;" />
-          <col style="width:12%;" />
-          <col style="width:22%;" />
+          <col data-write style="width:12%;" />
+          <col data-write style="width:22%;" />
         </colgroup>
         <thead>
           <tr>
@@ -4473,8 +4474,8 @@
             <th style="text-align:center;">포지션</th>
             <th style="text-align:left;">원 소속</th>
             <th style="text-align:center;">가입일</th>
-            <th style="text-align:left;">이메일</th>
-            <th style="text-align:center;">액션</th>
+            <th data-write style="text-align:left;">이메일</th>
+            <th data-write style="text-align:center;">액션</th>
           </tr>
         </thead>
         <tbody id="pmTableBody">
@@ -4590,7 +4591,7 @@
           <div style="display:flex;align-items:center;gap:12px;">
             <span class="ss-date-label" id="ssDateLabel"></span>
             <button type="button" class="ss-notify-btn" id="ssExportBtn" title="오늘 입력 데이터 CSV 다운로드">⬇ CSV</button>
-            <button type="button" class="ss-notify-btn" id="ssNotifyBtn" title="미입력 선수에게 iOS 푸시 알림 발송">🔔 미입력 알림</button>
+            <button type="button" class="ss-notify-btn" id="ssNotifyBtn" data-write title="미입력 선수에게 iOS 푸시 알림 발송">🔔 미입력 알림</button>
           </div>
         </div>
         <div class="ss-card" id="ssCard">
@@ -4615,7 +4616,7 @@
     <!-- 승인 대기 선수 (자가 가입) — 조건부 (hidden) -->
     <div class="home-section-head" id="pendingHead" hidden>
       <h3>🙋 승인 대기 선수 <span class="pending-count" id="pendingCount"></span></h3>
-      <button type="button" class="home-link" id="btnInviteCode" style="background:none;border:none;cursor:pointer;color:var(--emerald);font-weight:600;">🎟 초대 코드 발급</button>
+      <button type="button" class="home-link" id="btnInviteCode" data-write style="background:none;border:none;cursor:pointer;color:var(--emerald);font-weight:600;">🎟 초대 코드 발급</button>
     </div>
     <div class="pending-grid" id="pendingGrid" hidden></div>
 
@@ -4629,7 +4630,7 @@
     </div><!-- /.home-main-card 훈련 부하 확인 -->
 
     <!-- AI 어시스턴트 -->
-    <section class="panel ai-panel home-ai-panel">
+    <section class="panel ai-panel home-ai-panel" data-write>
       <div class="panel-header">
         <h2>🤖 AI 어시스턴트</h2>
         <div class="meta" id="aiMeta">선택된 선수에 대해 자연어로 질문 (예: 지난 7일 이동거리 / HRV)</div>
@@ -7498,6 +7499,7 @@
   }
 
   async function loadLiveOverview(options = {}) {
+    if (StriveStaff.medicalOnly(StriveStaff.role())) return; // 의무 트레이너에게는 열지 않는 자료
     const allowFallback = options.allowFallback === true;
     const fallbackDepth = options.fallbackDepth || 0;
     if (!LIVE_SUPABASE_URL || !LIVE_ANON_KEY) {
@@ -7660,6 +7662,9 @@
   // PHYSICAL 서브탭 상태 (gps / personal / load)
   let PHYSICAL_SUB = 'gps';
   function switchSection(name) {
+    // 의무 트레이너는 MEDICAL 만 연다 (주소의 #home 같은 직접 이동 포함)
+    const allowed = StriveStaff.sections(StriveStaff.role());
+    if (allowed && !allowed.includes(name)) name = allowed[0];
     // #load 로 바로 열면 PHYSICAL 의 훈련 부하 탭
     if (name === 'load') {
       PHYSICAL_SUB = 'load';
@@ -7881,8 +7886,8 @@
         <td style="text-align:center;">${escapeHtml(p.position || '—')}</td>
         <td style="overflow:hidden; text-overflow:ellipsis;">${escapeHtml(p.origin_team || '—')}</td>
         <td style="text-align:center; font-size:11px; color:var(--slate-500);">${regDate}</td>
-        <td style="overflow:hidden; text-overflow:ellipsis; font-size:11px; color:var(--slate-500);">${escapeHtml(p.user_email || '—')}</td>
-        <td style="text-align:center; white-space:nowrap;">${actions}</td>
+        <td data-write style="overflow:hidden; text-overflow:ellipsis; font-size:11px; color:var(--slate-500);">${escapeHtml(p.user_email || '—')}</td>
+        <td data-write style="text-align:center; white-space:nowrap;">${actions}</td>
       </tr>`;
     }).join('');
 
@@ -8138,7 +8143,7 @@
       return `<div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:10px 0; border-top:1px solid var(--rule);">
         <b style="min-width:90px;">${escapeHtml(p.display_name)}</b>
         <span style="flex:1; font-size:13px; color:var(--slate-500);">${escapeHtml((p.areas || []).join(', ') || '부위 미입력')} · ${escapeHtml(p.since)} 신고 · ${days}일째</span>
-        <button type="button" class="gup-btn injury-clear" data-pid="${escapeHtml(p.player_id)}" data-name="${escapeHtml(p.display_name)}">복귀 확인</button>
+        <button type="button" class="gup-btn injury-clear" data-write data-pid="${escapeHtml(p.player_id)}" data-name="${escapeHtml(p.display_name)}">복귀 확인</button>
       </div>`;
     }).join('');
     list.querySelectorAll('.injury-clear').forEach((b) => b.addEventListener('click', async () => {
@@ -9166,6 +9171,10 @@
 
   function applyContextSelection(val) {
     if (!val) return;
+    // 팀마다 역할이 다를 수 있다. 자료를 불러오기 전에 역할부터 정한다 (staff-role.js)
+    const roleTeam = val === 'personal_all' ? 'personal' : val.split(':')[1];
+    StriveStaff.apply((window.STRIVE_COACH_CONTEXTS || []).find((c) => c.team_id === roleTeam)?.staff_role, document.getElementById('authChip'));
+    if (StriveStaff.medicalOnly(StriveStaff.role())) switchSection('medical');
     // 개인 전체 묶음 처리
     if (val === 'personal_all') {
       window.STRIVE_CURRENT_CONTEXT = { kind: 'personal_all', teamId: 'personal_all', playerId: null };
@@ -12954,7 +12963,7 @@
         <span class="extra-card-title">${escapeHtml(wkp.title)}</span>
         <span class="extra-card-period">${period}</span>
         <span class="extra-card-count">${itemCount} 운동</span>
-        <button type="button" class="extra-card-edit" data-edit title="편집">✏</button>
+        <button type="button" class="extra-card-edit" data-write data-edit title="편집">✏</button>
         <span class="extra-card-chevron">▾</span>
       </div>
       <div class="extra-card-body">
@@ -14032,7 +14041,7 @@
           ${mdTag}
         </div>
         <div class="wk-body">${bodyInner}</div>
-        <button type="button" class="wk-add-btn" data-add-date="${iso}">+ 추가</button>
+        <button type="button" class="wk-add-btn" data-write data-add-date="${iso}">+ 추가</button>
       </div>`;
     }).join('');
   }
@@ -14285,6 +14294,7 @@
   });
 
   async function openSchedEditModal({ date, kind = 'training', editingId = null, show = true }) {
+    if (StriveStaff.isReadOnly()) { openSchedModal(date); return; } // 열람 전용 계정은 내용만 본다
     let row = null, group = null;
     try {
       const k = SE_KIND[kind];
@@ -14544,7 +14554,7 @@
     const data = SCHED_STATE.data;
     if (!data) return;
     SCHED_STATE.modalDate = dateIso;  // 추가 버튼이 참조
-    const day = (data.days || []).find((d) => d.date === dateIso);
+    const day = (data.days || []).find((d) => d.date === dateIso) || (SCHED_STATE.weekDays || []).find((d) => d.date === dateIso);
     const modal = document.getElementById('schedModal');
     document.getElementById('schedModalDate').textContent = dateIso;
     const content = document.getElementById('schedModalContent');
@@ -14564,8 +14574,8 @@
             ${venue ? `<div class="sub">${venue}</div>` : ''}
             ${notes}
             <div style="position:absolute;top:8px;right:8px;display:flex;gap:4px;">
-              <button class="btn-ghost" data-modal-edit-match="${m.id}" style="padding:3px 8px;font-size:11px;">수정</button>
-              <button class="btn-danger" data-modal-del-match="${m.id}" style="padding:3px 8px;font-size:11px;">삭제</button>
+              <button class="btn-ghost" data-modal-edit-match="${m.id}" data-write style="padding:3px 8px;font-size:11px;">수정</button>
+              <button class="btn-danger" data-modal-del-match="${m.id}" data-write style="padding:3px 8px;font-size:11px;">삭제</button>
             </div>
           </div>
         `);
@@ -14584,8 +14594,8 @@
             <div class="sub">${time}${sessionTypeKrShort(t)}${dur}${rpe}</div>
             ${desc}
             <div style="position:absolute;top:8px;right:8px;display:flex;gap:4px;">
-              <button class="btn-ghost" data-modal-edit-plan="${p.id}" style="padding:3px 8px;font-size:11px;">수정</button>
-              <button class="btn-danger" data-modal-del-plan="${p.id}" style="padding:3px 8px;font-size:11px;">삭제</button>
+              <button class="btn-ghost" data-modal-edit-plan="${p.id}" data-write style="padding:3px 8px;font-size:11px;">수정</button>
+              <button class="btn-danger" data-modal-del-plan="${p.id}" data-write style="padding:3px 8px;font-size:11px;">삭제</button>
             </div>
           </div>
         `);
@@ -14600,8 +14610,8 @@
           </div>
         `);
     }
-    if (rx.length) parts.push('<div class="sub" style="font-size:12px;color:var(--slate-500);">처방 수정·삭제: PHYSICAL → PERSONAL DATA → EXTRA WORKOUT</div>');
-    if (!parts.length) parts.push('<div class="sched-empty">이 날은 일정 없음 — 상단 + 버튼으로 추가</div>');
+    if (rx.length && !StriveStaff.isReadOnly()) parts.push('<div class="sub" style="font-size:12px;color:var(--slate-500);">처방 수정·삭제: PHYSICAL → PERSONAL DATA → EXTRA WORKOUT</div>');
+    if (!parts.length) parts.push(`<div class="sched-empty">이 날은 일정 없음${StriveStaff.isReadOnly() ? '' : ' — 상단 + 버튼으로 추가'}</div>`);
     content.innerHTML = parts.join('');
     modal.hidden = false;
   }
@@ -14782,8 +14792,8 @@
           </h2>
           <p style="color:#A3A9B6; font-size:13.5px; line-height:1.7; margin:0 0 20px;">
             ${isPending
-              ? `<b style="color:#C6F432;">${teamLabel}</b> 코치로 가입 신청 완료.<br/>관리자 승인 후 대시보드에 접속할 수 있습니다.`
-              : '이 계정은 코치로 등록되어 있지 않습니다.<br/>관리자에게 코치 초대 코드를 요청하세요.'}
+              ? `<b style="color:#C6F432;">${teamLabel}</b> ${StriveStaff.name(statusJson?.staff_role) || '스태프'} 역할로 신청했습니다.<br/>관리자 승인 후 대시보드에 접속할 수 있습니다.`
+              : '이 계정은 스태프로 등록되어 있지 않습니다.<br/>관리자에게 스태프 초대 코드를 요청하세요.'}
           </p>
           <div style="background:#1C1F27; padding:12px; border-radius:8px; font-size:12px; color:#A3A9B6; margin-bottom:16px;">
             <div style="display:flex; justify-content:space-between;">

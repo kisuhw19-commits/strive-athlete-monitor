@@ -55,6 +55,11 @@ returns boolean language sql security definer stable as $$
           where user_id = auth.uid() and player_id = _player_id
             and role in ('parent', 'medical')
         )
+        -- 구단 관계자 (열람 전용). 이 함수로 저장·삭제를 허용하지 않는다. 의무 트레이너는 넣지 않는다
+        or exists(
+          select 1 from public.team_members
+          where user_id = auth.uid() and team_id = p.team_id and role = 'official'
+        )
       )
     );
 $$;
@@ -68,6 +73,7 @@ begin
       left join public.players p on p.id = tm.player_id
      where tm.user_id = auth.uid() and tm.team_id = _team_id
        and (tm.role <> 'player' or coalesce(p.pending_approval, false) = false)
+       and not (tm.role = 'medical' and tm.player_id is null) -- 의무 트레이너는 MEDICAL 전용 함수로만 읽는다
   );
 end;
 $$;

@@ -4,11 +4,11 @@
 -- 적용: Supabase SQL Editor 에서 1회 실행
 -- (admin_create_team 함수 수정으로 신규 팀은 자동 등록됨 — 이건 기존 팀 backfill)
 
-insert into public.team_members (user_id, team_id, role)
+insert into public.team_members (user_id, team_id, role, staff_role)
 select
   u.id,
   t.team_id,
-  'coach'
+  'coach', 'physical_coach'
 from public.teams t
 cross join auth.users u
 where lower(u.email) = 'kisuhw19@gmail.com'

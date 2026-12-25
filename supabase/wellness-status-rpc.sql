@@ -22,7 +22,7 @@ begin
 
   select exists(
     select 1 from public.team_members
-     where user_id = v_uid and team_id = p_team_id and role = 'coach'
+     where user_id = v_uid and team_id = p_team_id and role in ('coach', 'official')
   ) or coalesce(auth.role() = 'service_role', false)
   into v_coach;
 

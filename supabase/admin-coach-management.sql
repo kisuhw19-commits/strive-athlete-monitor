@@ -94,10 +94,12 @@ grant execute on function public.resolve_coach_code(text) to anon, authenticated
 -- 4) coach_self_register — 코치 자가가입 (가입 코드 검증 + pending 저장)
 -- =========================================================================
 drop function if exists public.coach_self_register(text, text);
+drop function if exists public.coach_self_register(text, text, text);
 
 create function public.coach_self_register(
   p_code         text,
-  p_display_name text
+  p_display_name text,
+  p_staff_role   text
 )
 returns jsonb
 language plpgsql
@@ -111,6 +113,11 @@ declare
 begin
   if v_uid is null then
     return jsonb_build_object('ok', false, 'error', 'not_authenticated');
+  end if;
+
+  -- 역할은 신청일 뿐이다. 관리자가 확인하고 승인해야 권한이 생긴다
+  if public.staff_role_to_role(p_staff_role) is null then
+    return jsonb_build_object('ok', false, 'error', 'staff_role_required');
   end if;
 
   select * into v_row
@@ -130,9 +137,10 @@ begin
   end if;
 
   -- 승인 대기 큐에 추가
-  insert into public.coach_members_pending (user_id, team_id, display_name)
-  values (v_uid, v_row.team_id, p_display_name)
-  on conflict (user_id) do update set team_id = excluded.team_id, display_name = excluded.display_name;
+  insert into public.coach_members_pending (user_id, team_id, display_name, staff_role)
+  values (v_uid, v_row.team_id, p_display_name, p_staff_role)
+  on conflict (user_id) do update set team_id = excluded.team_id, display_name = excluded.display_name,
+    staff_role = excluded.staff_role, requested_at = now(), approved_at = null, approved_by = null;
 
   -- 코드 사용 횟수 증가
   update public.team_invite_codes
@@ -142,7 +150,8 @@ begin
   return jsonb_build_object('ok', true, 'team_id', v_row.team_id);
 end;
 $$;
-grant execute on function public.coach_self_register(text, text) to authenticated;
+revoke all on function public.coach_self_register(text, text, text) from public, anon;
+grant execute on function public.coach_self_register(text, text, text) to authenticated;
 
 -- =========================================================================
 -- 5) admin_list_pending_coaches — 관리자용 승인 대기 목록
@@ -169,6 +178,7 @@ begin
         'user_id', p.user_id,
         'email', u.email,
         'display_name', p.display_name,
+        'staff_role', p.staff_role,
         'team_id', p.team_id,
         'team_name', t.team_name,
         'requested_at', p.requested_at
@@ -189,40 +199,79 @@ grant execute on function public.admin_list_pending_coaches() to authenticated;
 -- 6) admin_approve_coach — 승인 → team_members 에 coach role 추가
 -- =========================================================================
 drop function if exists public.admin_approve_coach(uuid, boolean);
+drop function if exists public.admin_approve_coach(uuid, boolean, text);
 
-create function public.admin_approve_coach(p_user_id uuid, p_approve boolean default true)
+-- p_staff_role: 관리자가 확인한 역할. 비우면 신청한 역할
+create function public.admin_approve_coach(p_user_id uuid, p_approve boolean default true, p_staff_role text default null)
 returns jsonb
 language plpgsql
 security definer
 set search_path = public
 volatile
 as $$
-declare v_team text;
+declare v_team text; v_role text;
 begin
   if not public.is_admin() then
     return jsonb_build_object('ok', false, 'error', 'forbidden');
   end if;
 
-  select team_id into v_team from public.coach_members_pending where user_id = p_user_id;
+  select team_id, coalesce(p_staff_role, staff_role) into v_team, v_role
+    from public.coach_members_pending where user_id = p_user_id and approved_at is null;
   if v_team is null then
     return jsonb_build_object('ok', false, 'error', 'not_pending');
   end if;
 
   if p_approve then
-    insert into public.team_members (user_id, team_id, role)
-    values (p_user_id, v_team, 'coach')
-    on conflict do nothing;
+    if public.staff_role_to_role(v_role) is null then
+      return jsonb_build_object('ok', false, 'error', 'staff_role_required');
+    end if;
+    perform public.set_staff_member(p_user_id, v_team, v_role);
     update public.coach_members_pending
        set approved_at = now(), approved_by = auth.uid()
      where user_id = p_user_id;
-    return jsonb_build_object('ok', true, 'approved', true, 'team_id', v_team);
+    return jsonb_build_object('ok', true, 'approved', true, 'team_id', v_team, 'staff_role', v_role);
   else
     delete from public.coach_members_pending where user_id = p_user_id;
     return jsonb_build_object('ok', true, 'approved', false);
   end if;
 end;
 $$;
-grant execute on function public.admin_approve_coach(uuid, boolean) to authenticated;
+revoke all on function public.admin_approve_coach(uuid, boolean, text) from public, anon;
+grant execute on function public.admin_approve_coach(uuid, boolean, text) to authenticated;
+
+-- 스태프 1명의 역할을 정한다. role 이 기본 키라 옛 줄을 지우고 새 줄을 넣는다. 관리자 함수 안에서만 부른다
+create or replace function public.set_staff_member(p_user_id uuid, p_team_id text, p_staff_role text)
+returns void language plpgsql security definer set search_path = public volatile as $$
+begin
+  delete from public.team_members
+   where user_id = p_user_id and team_id = p_team_id
+     and (role in ('coach', 'official') or (role = 'medical' and player_id is null));
+  insert into public.team_members (user_id, team_id, role, staff_role)
+  values (p_user_id, p_team_id, public.staff_role_to_role(p_staff_role), p_staff_role);
+end;
+$$;
+revoke all on function public.set_staff_member(uuid, text, text) from public, anon, authenticated;
+
+-- 6b) admin_set_staff_role — 승인된 스태프의 역할 변경 (관리자)
+create or replace function public.admin_set_staff_role(p_user_id uuid, p_team_id text, p_staff_role text)
+returns jsonb language plpgsql security definer set search_path = public volatile as $$
+begin
+  if not public.is_admin() then
+    return jsonb_build_object('ok', false, 'error', 'forbidden');
+  end if;
+  if public.staff_role_to_role(p_staff_role) is null then
+    return jsonb_build_object('ok', false, 'error', 'staff_role_required');
+  end if;
+  if not exists (select 1 from public.team_members where user_id = p_user_id and team_id = p_team_id
+                  and (role in ('coach', 'official') or (role = 'medical' and player_id is null))) then
+    return jsonb_build_object('ok', false, 'error', 'not_staff');
+  end if;
+  perform public.set_staff_member(p_user_id, p_team_id, p_staff_role);
+  return jsonb_build_object('ok', true, 'staff_role', p_staff_role);
+end;
+$$;
+revoke all on function public.admin_set_staff_role(uuid, text, text) from public, anon;
+grant execute on function public.admin_set_staff_role(uuid, text, text) to authenticated;
 
 -- =========================================================================
 -- 7) admin_list_teams — 전체 구단 리스트 (운영 상태 포함)
@@ -258,7 +307,7 @@ begin
         ),
         'coach_count', (
           select count(*) from public.team_members tm
-           where tm.team_id = t.team_id and tm.role = 'coach'
+           where tm.team_id = t.team_id and (tm.role in ('coach', 'official') or (tm.role = 'medical' and tm.player_id is null))
         ),
         'player_code_count', (
           select count(*) from public.team_invite_codes c
@@ -325,8 +374,8 @@ begin
     theme            = coalesce(excluded.theme, teams.theme);
 
   -- 관리자(kisuhw19)를 자동으로 team coach 로 등록 — 모든 RPC team_members 체크 자동 통과
-  insert into public.team_members (user_id, team_id, role)
-  select u.id, lower(trim(p_team_id)), 'coach'
+  insert into public.team_members (user_id, team_id, role, staff_role)
+  select u.id, lower(trim(p_team_id)), 'coach', 'physical_coach'
     from auth.users u where lower(u.email) = 'kisuhw19@gmail.com'
   on conflict do nothing;
 
@@ -398,6 +447,7 @@ as $$
 declare
   v_uid uuid := auth.uid();
   v_team text;
+  v_role text;
   v_team_name text;
   v_brand text;
   v_email text;
@@ -412,29 +462,30 @@ begin
     return jsonb_build_object('ok', true, 'status', 'approved', 'is_admin', true);
   end if;
 
-  -- 1) 이미 승인된 coach
-  select tm.team_id into v_team
+  -- 1) 이미 승인된 스태프 (코치·감독·피지컬 코치·의무 트레이너·구단 관계자)
+  select tm.team_id, coalesce(tm.staff_role, tm.role) into v_team, v_role
     from public.team_members tm
-   where tm.user_id = v_uid and tm.role = 'coach'
+   where tm.user_id = v_uid and (tm.role in ('coach', 'official') or (tm.role = 'medical' and tm.player_id is null))
+   order by case tm.role when 'coach' then 0 else 1 end
    limit 1;
   if v_team is not null then
     select team_name, brand_name into v_team_name, v_brand
       from public.teams where team_id = v_team;
     return jsonb_build_object(
-      'ok', true, 'status', 'approved',
+      'ok', true, 'status', 'approved', 'staff_role', v_role,
       'team_id', v_team, 'team_name', v_team_name, 'brand_name', v_brand
     );
   end if;
 
   -- 2) 승인 대기 중
-  select p.team_id into v_team
+  select p.team_id, p.staff_role into v_team, v_role
     from public.coach_members_pending p
    where p.user_id = v_uid and p.approved_at is null;
   if v_team is not null then
     select team_name, brand_name into v_team_name, v_brand
       from public.teams where team_id = v_team;
     return jsonb_build_object(
-      'ok', true, 'status', 'pending',
+      'ok', true, 'status', 'pending', 'staff_role', v_role,
       'team_id', v_team, 'team_name', v_team_name, 'brand_name', v_brand
     );
   end if;
@@ -561,17 +612,20 @@ begin
       select jsonb_agg(jsonb_build_object(
         'user_id', tm.user_id,
         'email', u.email,
+        'staff_role', coalesce(tm.staff_role, tm.role),
+        'display_name', (select cp.display_name from public.coach_members_pending cp where cp.user_id = tm.user_id and cp.team_id = tm.team_id),
         'added_at', tm.created_at
       ) order by tm.created_at)
       from public.team_members tm
       join auth.users u on u.id = tm.user_id
-      where tm.team_id = p_team_id and tm.role = 'coach'
+      where tm.team_id = p_team_id and (tm.role in ('coach', 'official') or (tm.role = 'medical' and tm.player_id is null))
     ), '[]'::jsonb),
     'pending_coaches', coalesce((
       select jsonb_agg(jsonb_build_object(
         'user_id', p.user_id,
         'email', u.email,
         'display_name', p.display_name,
+        'staff_role', p.staff_role,
         'requested_at', p.requested_at
       ) order by p.requested_at)
       from public.coach_members_pending p
@@ -656,7 +710,8 @@ begin
     return jsonb_build_object('ok', false, 'error', 'forbidden');
   end if;
   delete from public.team_members
-   where user_id = p_user_id and team_id = p_team_id and role = 'coach';
+   where user_id = p_user_id and team_id = p_team_id
+     and (role in ('coach', 'official') or (role = 'medical' and player_id is null));
   delete from public.coach_members_pending
    where user_id = p_user_id and team_id = p_team_id;
   return jsonb_build_object('ok', true);
@@ -691,9 +746,9 @@ alter function public.admin_delete_player(text) owner to postgres;
 -- 11) 함수 owner → postgres (RLS bypass)
 -- =========================================================================
 alter function public.is_admin()                                           owner to postgres;
-alter function public.coach_self_register(text, text)                      owner to postgres;
+alter function public.coach_self_register(text, text, text)                owner to postgres;
 alter function public.admin_list_pending_coaches()                         owner to postgres;
-alter function public.admin_approve_coach(uuid, boolean)                   owner to postgres;
+alter function public.admin_approve_coach(uuid, boolean, text)             owner to postgres;
 alter function public.admin_list_teams()                                   owner to postgres;
 alter function public.admin_create_team(text, text, text, text, text, text, text, jsonb, boolean) owner to postgres;
 alter function public.admin_issue_coach_code(text, text, text, int)        owner to postgres;

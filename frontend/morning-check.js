@@ -287,7 +287,7 @@
       <span class="mc-name">${esc(p.name)}</span>
       <span class="mc-why">${p.why ? `<b>${esc(p.why)}</b>` : ''}${facts.length ? `<em>${facts.map((x) => `<span>${esc(x)}</span>`).join('')}</em>` : ''}
         <i>${esc(p.info.join(' · '))}</i>${p.note ? `<i>메모: ${esc(p.note)}</i>` : ''}${p.ask ? `<u>→ ${esc(p.ask)}</u>` : ''}</span>
-      <span class="mc-tags">${tags(p)}</span></a>${p.proxy ? `<button type="button" class="mc-edit" data-proxy="${esc(p.id)}">코치 대신 입력 · 수정</button>` : ''}${!p.answered ? `<button type="button" class="mc-edit" data-proxy="${esc(p.id)}">대신 입력</button>` : ''}</div>`;
+      <span class="mc-tags">${tags(p)}</span></a>${p.proxy ? `<button type="button" class="mc-edit" data-write data-proxy="${esc(p.id)}">코치 대신 입력 · 수정</button>` : ''}${!p.answered ? `<button type="button" class="mc-edit" data-write data-proxy="${esc(p.id)}">대신 입력</button>` : ''}</div>`;
   };
   const sec = (cls, title, items) => (items.length ? `<div class="mc-sec ${cls}"><h4>${title} <span>${items.length}명</span></h4>${items.map(row).join('')}</div>` : '');
   const fold = (cls, title, items, inner) => (items.length ? `<details class="mc-sec ${cls}" data-fold="${cls}"${ST.open[cls] ? ' open' : ''}><summary>${title} <span>${items.length}명</span></summary>${inner}</details>` : '');
@@ -304,7 +304,7 @@
     const at = new Intl.DateTimeFormat('ko-KR', { timeZone: SEOUL, month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
     document.getElementById('mcMeta').textContent = `${at} 기준`;
     if (!d.all.length) { body.innerHTML = '<div class="mc-empty">등록된 선수가 없습니다.</div>'; return; }
-    const miss = d.missing.map((p) => `<span class="mc-chip"><a href="./player-detail.html?team=${encodeURIComponent(p.team)}&player=${encodeURIComponent(p.id)}">${esc(p.name)}${p.device?.received ? `<i>${esc(p.device.label)} 있음</i>` : ''}</a><button type="button" data-proxy="${esc(p.id)}" aria-label="${esc(p.name)} 대신 입력">대신 입력</button></span>`).join('');
+    const miss = d.missing.map((p) => `<span class="mc-chip"><a href="./player-detail.html?team=${encodeURIComponent(p.team)}&player=${encodeURIComponent(p.id)}">${esc(p.name)}${p.device?.received ? `<i>${esc(p.device.label)} 있음</i>` : ''}</a><button type="button" data-write data-proxy="${esc(p.id)}" aria-label="${esc(p.name)} 대신 입력">대신 입력</button></span>`).join('');
     body.innerHTML = `
       <p class="mc-lead">${headline(d)} <span>응답 ${d.answered}/${d.all.length}명</span></p>
       ${sec('first', '먼저 확인', d.first)}

@@ -136,6 +136,7 @@
   }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.46.1/dist/umd/supabase.min.js"></script>
+<script src="./staff-role.js?v=1"></script>
 <script src="./rx-days.js?v=1"></script>
 <script src="./sessions.js?v=1"></script>
 </head>
@@ -171,8 +172,8 @@
         <div><dt>생년월일</dt><dd id="pfBirth">—</dd></div>
         <div><dt>소속팀</dt><dd id="pfTeam">—</dd></div>
         <div><dt>원 소속</dt><dd id="pfOrigin">—</dd></div>
-        <div><dt><label for="pfTz">활동 지역 (시간대)</label></dt><dd><select id="pfTz" class="pf-select"></select></dd></div>
-        <div><dt><label for="pfLoad">훈련량 기준 (AI 보강 처방)</label></dt><dd><select id="pfLoad" class="pf-select"></select></dd></div>
+        <div><dt><label for="pfTz">활동 지역 (시간대)</label></dt><dd><select id="pfTz" class="pf-select" data-readonly></select></dd></div>
+        <div><dt><label for="pfLoad">훈련량 기준 (AI 보강 처방)</label></dt><dd><select id="pfLoad" class="pf-select" data-readonly></select></dd></div>
       </dl>
       <p class="cond-foot" id="pfTzMsg" role="status" hidden></p>
     </div>
@@ -790,6 +791,11 @@ function setupLoadGroup(conf, birthdate) {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) { location.href = './admin.html'; return; }
   document.getElementById('authChip').textContent = session.user.email || '—';
+  // 의무 트레이너는 MEDICAL 화면만, 구단 관계자는 열람만 (staff-role.js)
+  const { data: teams } = await sb.rpc('get_coach_contexts');
+  const mine = (teams || []).find((t) => t.team_id === new URLSearchParams(location.search).get('team')) || (teams || []).find((t) => (t.players || []).some((p) => p.player_id === playerId));
+  StriveStaff.apply(mine?.staff_role, document.getElementById('authChip'));
+  if (StriveStaff.medicalOnly(mine?.staff_role)) { location.replace(`./coach-dashboard.html?team=${encodeURIComponent(mine.team_id)}#medical`); return; }
 
   try {
     // players 테이블에서 기본 정보 조회 (RLS 는 current_user_is_coach_of 등으로 통과)

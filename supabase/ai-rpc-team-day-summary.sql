@@ -27,7 +27,7 @@ begin
   else
     if not (
       coalesce(auth.role() = 'service_role', false)
-      or public.current_user_is_coach_of(p_team_id)
+      or public.current_user_can_view_team(p_team_id)
     ) then
       raise exception 'unauthorized: % not coach of team %', auth.uid(), p_team_id;
     end if;

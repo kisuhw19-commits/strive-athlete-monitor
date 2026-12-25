@@ -252,6 +252,10 @@ Deno.serve(async (req) => {
     return json({ ok: false, error: "context_fetch_failed", message: String(e) }, 500, cors);
   }
 
+  // 열람 전용 계정(구단 관계자)도 기록은 읽을 수 있다. 처방은 그 팀의 코치만 만든다
+  const isCoach = await fetchRpc(supabaseUrl, jwt, anonKey, "current_user_is_coach_of", { _team_id: me?.team_id ?? "" }).catch(() => false);
+  if (isCoach !== true) return json({ ok: false, error: "not_coach", message: "코치만 처방을 만들 수 있습니다." }, 403, cors);
+
   const timing = toTiming(body.timing);
   if (preseason) {
     // 팀 공통 루틴이라 지난 코스는 선수 한 명이 아니라 팀 기록에서 본다

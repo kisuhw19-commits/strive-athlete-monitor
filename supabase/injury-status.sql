@@ -92,7 +92,7 @@ declare
   -- 한국보다 빠른 지역 선수는 날짜가 먼저 바뀌므로 하루 뒤까지 본다
   v_today date := (now() at time zone public.app_timezone())::date;
 begin
-  if not public.current_user_is_coach_of(p_team_id) then
+  if not public.current_user_can_view_team(p_team_id) then
     return jsonb_build_object('ok', false, 'error', 'not_coach');
   end if;
   return jsonb_build_object('ok', true, 'today', v_today, 'players', coalesce((

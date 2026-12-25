@@ -4,6 +4,7 @@ import { EdgeSupabaseStore } from "./store.ts";
 import { runAiQuery } from "./agent-loop.ts";
 import { SEMANTIC_TOOLS, TEXT_TO_SQL_TOOL } from "./tools.ts";
 import { logQuery } from "./log.ts";
+import { isAdminCaller } from "./admin-auth.ts";
 
 // Supabase Edge Runtime — fire-and-forget 비동기 태스크 지원.
 // `EdgeRuntime.waitUntil(promise)` 는 응답 전송 후에도 promise 완료까지 워커 유지.
@@ -172,6 +173,12 @@ export async function handleAiQuery(request: Request, env: HandlerEnv): Promise<
     anonKey: env.SUPABASE_ANON_KEY,
     jwt,
   });
+
+  // 구단 관계자(열람 전용)와 의무 트레이너에게는 AI 질문을 열지 않는다. 확인하지 못하면 막는다
+  const staff = await store.getStaffAccess(body.teamId).catch(() => null);
+  if (!staff || !staff.allowed) {
+    return json({ ok: false, error: "not_allowed", message: "이 계정은 AI 질문을 쓸 수 없습니다." }, 403, cors);
+  }
 
   // queryId — 클라이언트가 pre-generate 했으면 그대로, 아니면 서버 생성.
   // 로그 row.id 와 응답 queryId 가 일치 → 피드백 업데이트 참조.
@@ -368,6 +375,10 @@ export async function handleAiHistory(request: Request, env: HandlerEnv): Promis
   }
   if (!env.SUPABASE_SERVICE_ROLE_KEY) {
     return json({ ok: false, error: "no_service_role" }, 500, cors);
+  }
+  // 서버 키로 모든 사용자의 질문을 읽는 곳이라 관리자만 연다
+  if (!await isAdminCaller(request, "kisuhw19@gmail.com", { url: env.SUPABASE_URL, anonKey: env.SUPABASE_ANON_KEY })) {
+    return json({ ok: false, error: "forbidden", message: "관리자만 볼 수 있습니다." }, 403, cors);
   }
   const url = new URL(request.url);
   const limit = Math.min(parseInt(url.searchParams.get("limit") ?? "20", 10) || 20, 100);

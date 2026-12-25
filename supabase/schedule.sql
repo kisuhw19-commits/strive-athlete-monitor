@@ -166,7 +166,7 @@ begin
     -- personal_all 은 코치만 접근 가능 (관리자 bypass)
     if not exists (
       select 1 from public.team_members tm
-       where tm.user_id = auth.uid() and tm.role = 'coach'
+       where tm.user_id = auth.uid() and tm.team_id = 'personal' and tm.role in ('coach', 'official')
     ) and (select auth.role()) != 'service_role'
       and not exists (
         select 1 from auth.users u

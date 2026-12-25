@@ -55,7 +55,7 @@ begin
     union
     select distinct tm.team_id
       from public.team_members tm
-     where tm.user_id = v_uid and tm.role = 'coach'
+     where tm.user_id = v_uid and (tm.role in ('coach', 'official') or (tm.role = 'medical' and tm.player_id is null))
   ),
   team_rows as (
     select
@@ -68,6 +68,11 @@ begin
       t.background_color,
       t.topbar_color,
       t.theme,
+      -- 화면이 역할에 맞는 탭과 버튼만 보이게 하는 값. 실제 권한은 서버 함수가 따로 확인한다
+      case when public.is_admin() then 'physical_coach' else (
+        select coalesce(tm.staff_role, tm.role) from public.team_members tm
+         where tm.user_id = v_uid and tm.team_id = t.team_id and (tm.role in ('coach', 'official') or (tm.role = 'medical' and tm.player_id is null))
+         order by case tm.role when 'coach' then 0 when 'official' then 1 else 2 end limit 1) end as staff_role,
       (
         select coalesce(jsonb_agg(
           jsonb_build_object(
@@ -100,6 +105,7 @@ begin
       'background_color', background_color,
       'topbar_color',     topbar_color,
       'theme',            theme,
+      'staff_role',       staff_role,
       'player_count',     player_count,
       'players',          players
     ) order by is_personal, team_id

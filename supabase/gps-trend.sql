@@ -35,7 +35,7 @@ begin
       select 1 from public.team_members tm
        where tm.team_id = p_team_id and tm.user_id = auth.uid()
     )
-    or public.current_user_is_coach_of(p_team_id)
+    or public.current_user_can_view_team(p_team_id)
   ) then
     return jsonb_build_object('ok', false, 'error', 'forbidden_team',
       'message', '팀 멤버만 조회 가능');
