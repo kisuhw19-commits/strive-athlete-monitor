@@ -39,11 +39,11 @@ fun MainTabScreen(app: StriveSyncApp) {
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             when (selectedTab) {
-                0 -> MyStatsScreen(app)
+                0 -> MyStatsScreen(app, onInput = { selectedTab = 1 })
                 1 -> SessionInputScreen(app)
                 2 -> BodyCompositionScreen(app)
                 3 -> SyncScreen(app)
-                else -> MyStatsScreen(app)
+                else -> MyStatsScreen(app, onInput = { selectedTab = 1 })
             }
         }
     }

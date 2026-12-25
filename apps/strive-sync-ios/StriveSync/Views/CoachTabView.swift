@@ -35,7 +35,7 @@ struct CoachSettingsView: View {
                         Text("코치")
                             .foregroundStyle(.secondary)
                     }
-                    if let team = roleService.teamId {
+                    if let team = roleService.teamName {
                         LabeledContent("팀") {
                             Text(team)
                                 .foregroundStyle(.secondary)
@@ -43,8 +43,8 @@ struct CoachSettingsView: View {
                     }
                 }
 
-                Section("About") {
-                    LabeledContent("버전") { Text("1.0 (alpha)") }
+                Section("앱 정보") {
+                    LabeledContent("버전") { Text(UserText.version) }
                     Text("코치 전용 모바일 앱. 훈련장에서 GPS CSV 를 바로 업로드하여 팀 데이터에 반영합니다.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -52,9 +52,7 @@ struct CoachSettingsView: View {
 
                 Section {
                     NavigationLink("비밀번호 변경") { PasswordChangeView() }
-                    Button("로그아웃", role: .destructive) {
-                        auth.signOut()
-                    }
+                    LogoutButton { auth.signOut() }
                 }
             }
             .navigationTitle("설정")

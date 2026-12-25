@@ -25,9 +25,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sitng13.strivesync.StriveSyncApp
+import com.sitng13.strivesync.net.UserText
 import com.sitng13.strivesync.stats.InjuryEntry
 import com.sitng13.strivesync.stats.PlayerInfo
 import com.sitng13.strivesync.stats.PlayerStats
+import com.sitng13.strivesync.stats.TodayInput
 
 /**
  * 선수 본인 '내 상태' — get_my_stats() RPC 결과 시각화.
@@ -35,7 +37,8 @@ import com.sitng13.strivesync.stats.PlayerStats
  * §6.2 Q8: 처방 노출 X (Tier/raw/추세만).
  */
 @Composable
-fun MyStatsScreen(app: StriveSyncApp) {
+fun MyStatsScreen(app: StriveSyncApp, onInput: () -> Unit = {}, loadStats: suspend () -> PlayerStats = { app.stats.fetch() }) {
+    val teamName by app.role.teamName.collectAsState()
     var stats by remember { mutableStateOf<PlayerStats?>(null) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -46,11 +49,13 @@ fun MyStatsScreen(app: StriveSyncApp) {
         isLoading = true
         errorMessage = null
         try {
-            val r = app.stats.fetch()
+            val r = loadStats()
             stats = r
-            if (!r.ok) errorMessage = r.error ?: "알 수 없는 오류"
+            if (!r.ok) errorMessage = UserText.clean(r.error, UserText.LOAD)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
-            errorMessage = e.localizedMessage ?: "오류"
+            errorMessage = UserText.clean(e.message, UserText.LOAD)
         } finally {
             isLoading = false
         }
@@ -83,7 +88,7 @@ fun MyStatsScreen(app: StriveSyncApp) {
                 val days = s.last_7d ?: emptyList()
                 val today = s.today_iso ?: java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul")).toString()
 
-                ProfileHeader(s.player)
+                ProfileHeader(s.player, teamName)
                 WeekScheduleSection(app, reloadTick)
 
                 AccordionSection(
@@ -120,9 +125,9 @@ fun MyStatsScreen(app: StriveSyncApp) {
                 }
 
                 InjuriesCard(s.injuries_30d ?: emptyList())
-                HintCard(s)
+                HintCard(s, onInput)
             }
-            else -> ErrorCard(stats?.error ?: "데이터 없음") { reloadTick++ }
+            else -> ErrorCard(UserText.clean(stats?.error, UserText.LOAD)) { reloadTick++ }
         }
     }
 }
@@ -222,7 +227,7 @@ private fun ErrorCard(message: String, onRetry: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Warning, contentDescription = null, tint = colorOrange)
             Spacer(Modifier.width(6.dp))
-            Text("데이터 불러오기 실패", fontWeight = FontWeight.SemiBold)
+            Text("기록을 불러오지 못했어요", fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.height(4.dp))
         Text(message, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -236,7 +241,7 @@ private fun ErrorCard(message: String, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun ProfileHeader(player: PlayerInfo?) {
+private fun ProfileHeader(player: PlayerInfo?, teamName: String?) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -259,7 +264,7 @@ private fun ProfileHeader(player: PlayerInfo?) {
         }
         Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(player?.display_name ?: player?.id ?: "선수", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(player?.display_name ?: "선수", fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (!player?.position.isNullOrEmpty()) {
                     Text(
@@ -272,8 +277,8 @@ private fun ProfileHeader(player: PlayerInfo?) {
                     )
                     Spacer(Modifier.width(6.dp))
                 }
-                if (!player?.team_id.isNullOrEmpty()) {
-                    Text(player?.team_id ?: "", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (teamName != null) {
+                    Text(teamName, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -325,8 +330,8 @@ private fun InjuriesCard(injuries: List<InjuryEntry>) {
 }
 
 @Composable
-private fun HintCard(stats: PlayerStats) {
-    val (title, body, icon, color) = selfHint(stats)
+private fun HintCard(stats: PlayerStats, onInput: () -> Unit) {
+    val (title, body, icon, color, needsInput) = selfHint(stats.today)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -341,44 +346,45 @@ private fun HintCard(stats: PlayerStats) {
             Text(title, fontWeight = FontWeight.SemiBold)
         }
         Text(body, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (needsInput) Button(onClick = onInput, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("컨디션 입력하기", fontWeight = FontWeight.SemiBold) }
     }
 }
 
-private fun selfHint(
-    stats: PlayerStats
-): HintData {
-    val t = stats.today
+/** 오늘 답이 없으면 상태를 말하지 않는다. 미입력은 "이상 없음"이 아니라 정보 없음이다. iPhone selfHint 와 같은 규칙. */
+internal fun selfHint(t: TodayInput?): HintData {
     return when {
-        t?.injury_reported == true -> HintData(
+        t?.wellness_fatigue == null && t?.wellness_soreness == null -> HintData(
+            "아직 오늘 컨디션을 입력하지 않았어요",
+            "피로도, 근육통, 통증 세 가지만 답하면 됩니다.",
+            Icons.Filled.Edit,
+            colorBlue,
+            needsInput = true
+        )
+        t.injury_reported == true -> HintData(
             "통증 기록 있음",
             "오늘 통증 부위를 코치에게 공유했는지 확인해주세요.",
             Icons.Filled.Warning,
             colorOrange
         )
-        (t?.displayHRV ?: 999.0) < 25.0 -> HintData(
-            "회복 상태 확인",
-            "오늘 HRV 가 평소보다 낮게 측정됐을 수 있어요. 수면·수분 섭취·가벼운 몸풀기를 신경써보세요.",
-            Icons.Filled.Favorite,
-            colorPink
-        )
-        (t?.displaySleep ?: 99.0) < 6.0 -> HintData(
+        (t.displaySleep ?: 99.0) < 6.0 -> HintData(
             "수면 부족",
             "오늘 수면이 6시간 미만이에요. 저녁 일찍 잠자리에 드는 것을 고려해보세요.",
             Icons.Filled.NightsStay,
             colorIndigo
         )
         else -> HintData(
-            "좋은 하루",
-            "컨디션 지표에 특이 신호 없음. 평소 루틴 유지!",
-            Icons.Filled.Star,
+            "오늘 입력 완료",
+            "코치가 오늘 컨디션을 확인할 수 있어요.",
+            Icons.Filled.CheckCircle,
             colorGreen
         )
     }
 }
 
-private data class HintData(
+internal data class HintData(
     val title: String,
     val body: String,
     val icon: androidx.compose.ui.graphics.vector.ImageVector,
     val color: Color,
+    val needsInput: Boolean = false,
 )

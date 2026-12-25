@@ -19,12 +19,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sitng13.strivesync.StriveSyncApp
+import com.sitng13.strivesync.net.UserText
 import com.sitng13.strivesync.schedule.DayData
 import com.sitng13.strivesync.schedule.ScheduleInput
 import com.sitng13.strivesync.schedule.ScheduleKind
@@ -57,11 +60,11 @@ fun WeekScheduleSection(app: StriveSyncApp, refreshToken: Int) {
             if (w.ok) {
                 if (w.week_start != week?.week_start) selected = w.days.firstOrNull { it.date == w.today }?.date
                 week = w
-            } else { week = null; error = w.error ?: "일정을 불러오지 못했습니다." }
+            } else { week = null; error = UserText.clean(w.error, UserText.LOAD) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            week = null; error = e.message ?: "일정을 불러오지 못했습니다."
+            week = null; error = UserText.clean(e.message, UserText.LOAD)
         }
     }
 
@@ -95,11 +98,15 @@ fun WeekScheduleSection(app: StriveSyncApp, refreshToken: Int) {
             }
             w == null -> Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             else -> {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    w.days.forEach { d ->
-                        DayCard(d, d.date == w.today, d.date == selected, Modifier.weight(1f)) {
-                            selected = if (selected == d.date) null else d.date
-                            addOn = null
+                // 한 줄에 7칸이라 휴대폰 글자를 크게 해도 여기는 1.15배까지만 키운다. 더 크면 날짜가 잘린다
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.15f))) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        w.days.forEach { d ->
+                            DayCard(d, d.date == w.today, d.date == selected, Modifier.weight(1f)) {
+                                selected = if (selected == d.date) null else d.date
+                                addOn = null
+                            }
                         }
                     }
                 }
@@ -126,14 +133,18 @@ private fun DayCard(d: DayData, today: Boolean, selected: Boolean, modifier: Mod
             .clickable(onClick = onClick).padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(d.dowLabel, fontSize = 11.sp, color = when (d.dow) {
+        Text(d.dowLabel, fontSize = 12.sp, color = when (d.dow) {
             "sun" -> colorRed; "sat" -> colorBlue; else -> MaterialTheme.colorScheme.onSurfaceVariant
         })
         Box(
             Modifier.size(26.dp).clip(CircleShape).background(if (today) MaterialTheme.colorScheme.primary else Color.Transparent),
             contentAlignment = Alignment.Center
-        ) { Text(d.date.takeLast(2), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (today) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface) }
-        Text(d.typeLabel, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = color)
+        ) { Text(d.date.takeLast(2), fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, color = if (today) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface) }
+        // 색은 배경으로만 쓰고 글자는 기본 글자색 (대비 4.5 이상)
+        Text(
+            d.typeLabel, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false,
+            modifier = Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.18f)).padding(horizontal = 5.dp, vertical = 1.dp)
+        )
     }
 }
 
@@ -159,13 +170,13 @@ private fun SessionRow(app: StriveSyncApp, s: SessionItem, date: String) {
             val name = s.title?.takeIf { it.isNotEmpty() } ?: s.opponent?.let { "vs $it" }
             Text(
                 listOfNotNull(s.timeLabel(date), name, if (s.is_individual == true) "[개별]" else null).joinToString("  "),
-                fontSize = 13.sp, fontWeight = FontWeight.SemiBold
+                fontSize = 14.sp, fontWeight = FontWeight.SemiBold
             )
             s.venue?.takeIf { it.isNotEmpty() }?.let { Text("장소: $it", fontSize = 12.sp, color = muted) }
             s.duration_min?.takeIf { it > 0 }?.let { min ->
                 Text("${min.toInt()}분" + (s.planned_rpe?.let { " · 계획 RPE ${it.toInt()}" } ?: ""), fontSize = 12.sp, color = muted)
             }
-            s.description?.takeIf { it.isNotEmpty() }?.let { Text(it, fontSize = 12.sp, color = muted) }
+            s.description?.takeIf { it.isNotEmpty() }?.let { Text(it, fontSize = 14.sp) }
             s.log_paths?.takeIf { it.isNotEmpty() }?.let { TrainingLogButton(app, it, s.title?.ifEmpty { null } ?: "훈련일지") }
         }
     }
@@ -241,7 +252,7 @@ private fun AddScheduleForm(app: StriveSyncApp, day: LocalDate, onClose: () -> U
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
-                            error = e.message ?: "저장하지 못했습니다."
+                            error = UserText.clean(e.message, UserText.SAVE)
                         } finally { saving = false }
                     }
                 }

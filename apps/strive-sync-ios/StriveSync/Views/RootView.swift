@@ -2,7 +2,7 @@
 // 1. 로그인 X → LoginView
 // 2. 로그인 O + role=coach → CoachTabView
 // 3. 로그인 O + role=player → MainTabView (기존)
-// 4. 그 외 (parent/medical/unknown) → 안내 화면
+// 4. 의무 트레이너·구단 관계자 → 웹 화면 안내, 그 외 → 안내 화면
 
 import SwiftUI
 
@@ -27,11 +27,13 @@ struct RootView: View {
                         CoachTabView()
                     case .player:
                         MainTabView()
-                    case .parent, .medical:
-                        RoleUnsupportedView(role: roleService.role.rawValue)
+                    case .medical, .official:
+                        RoleUnsupportedView(title: "컴퓨터에서 사용해 주세요", message: "이 계정은 컴퓨터 웹 화면에서 사용합니다.", showsWeb: true)
+                    case .parent:
+                        RoleUnsupportedView(title: "앱을 사용할 수 없는 계정입니다", message: "담당 코치에게 문의하거나 다른 계정으로 로그인해 주세요.", showsWeb: false)
                     case .unknown:
                         if roleService.isLoading || roleService.info == nil {
-                            ProgressView("역할 확인 중…")
+                            ProgressView("계정 확인 중…")
                                 .task { await roleService.reload() }
                         } else {
                             RoleUnmappedView(onLogout: { auth.signOut() })
@@ -95,7 +97,7 @@ struct PendingApprovalView: View {
             .padding(.top, 10)
             .disabled(isChecking)
 
-            Button("로그아웃", role: .destructive) { onLogout() }
+            LogoutButton(action: onLogout)
                 .buttonStyle(.bordered)
         }
         .padding()
@@ -105,28 +107,34 @@ struct PendingApprovalView: View {
 /// 3탭 구조 (선수) — HOME (일정 + 내 데이터) + 세션 입력 + 동기화
 struct MainTabView: View {
     @Environment(\.scenePhase) private var scenePhase
+    @State private var tab = 0
+    @State private var inputMode: ConditionMode = .wellness
 
     var body: some View {
-        TabView {
-            MyStatsView()
+        TabView(selection: $tab) {
+            MyStatsView(onInput: { inputMode = .wellness; tab = 1 })
                 .tabItem {
                     Label("HOME", systemImage: "house.fill")
                 }
+                .tag(0)
 
-            SessionInputView()
+            SessionInputView(mode: $inputMode)
                 .tabItem {
                     Label("컨디션 입력", systemImage: "square.and.pencil")
                 }
+                .tag(1)
 
             BodyCompositionView()
                 .tabItem {
                     Label("신체", systemImage: "figure.stand")
                 }
+                .tag(2)
 
             MainView()
                 .tabItem {
                     Label("동기화", systemImage: "arrow.triangle.2.circlepath")
                 }
+                .tag(3)
         }
         // 선수가 앱을 열거나 다시 돌아올 때 오늘 워치 데이터를 자동으로 보낸다 (5분 간격 제한)
         .task { await AutoSync.shared.run() }
@@ -145,14 +153,14 @@ struct RoleUnmappedView: View {
             Image(systemName: "person.crop.circle.badge.questionmark")
                 .font(.system(size: 60))
                 .foregroundStyle(.orange)
-            Text("팀 매핑이 없습니다")
+            Text("팀에 등록되지 않은 계정입니다")
                 .font(.title2).fontWeight(.bold)
             Text("이 계정은 아직 팀에 등록되지 않았어요.\n코치에게 등록을 요청하거나 다른 계정으로 로그인하세요.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
-            Button("로그아웃", role: .destructive) { onLogout() }
+            LogoutButton(action: onLogout)
                 .buttonStyle(.bordered)
                 .padding(.top, 10)
         }
@@ -160,28 +168,103 @@ struct RoleUnmappedView: View {
     }
 }
 
-/// 현재 지원하지 않는 역할 (parent/medical)
+/// 앱에 화면이 없는 역할. 의무 트레이너와 구단 관계자는 웹 주소를 함께 보여준다
 struct RoleUnsupportedView: View {
-    let role: String
+    let title: String
+    let message: String
+    let showsWeb: Bool
     @EnvironmentObject var auth: SupabaseAuth
 
     var body: some View {
         VStack(spacing: 20) {
-            Image(systemName: "hourglass")
+            Image(systemName: showsWeb ? "desktopcomputer" : "person.crop.circle.badge.exclamationmark")
                 .font(.system(size: 60))
-                .foregroundStyle(.blue)
-            Text("아직 지원되지 않는 역할")
+                .foregroundStyle(.secondary)
+            Text(title)
                 .font(.title2).fontWeight(.bold)
-            Text("\(role) 역할 UI 는 추후 지원 예정입니다.\n코치/선수 계정으로 로그인하세요.")
+                .multilineTextAlignment(.center)
+            Text(message)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
-            Button("로그아웃", role: .destructive) { auth.signOut() }
+            if showsWeb, let url = URL(string: Config.webURL) {
+                Link(Config.webURL.replacingOccurrences(of: "https://", with: ""), destination: url)
+                    .font(.footnote)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 24)
+                ShareLink("주소 보내기", item: url)
+                    .buttonStyle(.bordered)
+            }
+            LogoutButton { auth.signOut() }
                 .buttonStyle(.bordered)
                 .padding(.top, 10)
         }
         .padding()
+    }
+}
+
+// MARK: - 로그아웃 (누르면 한 번 더 묻는다)
+
+struct LogoutButton: View {
+    let action: () -> Void
+    @State private var asking = false
+
+    init(action: @escaping () -> Void) { self.action = action }
+
+    var body: some View {
+        Button("로그아웃", role: .destructive) { asking = true }
+            .confirmationDialog("로그아웃할까요?", isPresented: $asking, titleVisibility: .visible) {
+                Button("로그아웃", role: .destructive) { action() }
+                Button("취소", role: .cancel) { }
+            } message: {
+                Text("다시 쓰려면 이메일과 비밀번호를 입력해야 합니다.")
+            }
+    }
+}
+
+// MARK: - 화면에 보이는 문구 (안드로이드 net/UserText.kt 와 같은 규칙)
+
+/// 서버의 영어 오류나 내부 코드를 그대로 보이지 않는다. 한국어 안내문이 있으면 그것을, 없으면 다음 행동을 알려준다.
+enum UserText {
+    static let save = "저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요."
+    static let load = "불러오지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요."
+    static let send = "보내지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요."
+
+    static func failure(_ error: Error, _ fallback: String) -> String {
+        if error is URLError || error is DecodingError { return fallback }
+        return clean(error.localizedDescription, fallback)
+    }
+
+    static func clean(_ raw: String?, _ fallback: String) -> String {
+        guard var s = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !s.isEmpty,
+              !s.hasPrefix("네트워크 오류"), !s.hasPrefix("응답 해석") else { return fallback }
+        if let r = s.range(of: "\"message\"\\s*:\\s*\"[^\"]+\"", options: .regularExpression) {
+            let parts = s[r].components(separatedBy: "\"")
+            if parts.count >= 4 { s = parts[3] }
+        }
+        s = s.replacingOccurrences(of: "^서버 오류:\\s*", with: "", options: .regularExpression)
+        s = s.replacingOccurrences(of: "^[A-Za-z0-9_]+:\\s*", with: "", options: .regularExpression)
+        let korean = s.range(of: "[가-힣]", options: .regularExpression) != nil
+        let technical = s.range(of: "[A-Za-z]+_[A-Za-z]+|status \\d|오류 -?\\d|com\\.apple|[{}]", options: .regularExpression) != nil
+        return korean && !technical ? s : fallback
+    }
+
+    /// 로그인·가입 서버는 영어로 답한다
+    static func auth(_ raw: String?, _ fallback: String) -> String {
+        let m = (raw ?? "").lowercased()
+        if m.contains("invalid login") { return "이메일 또는 비밀번호가 맞지 않아요." }
+        if m.contains("already") { return "이미 가입된 이메일이에요. 로그인해 주세요." }
+        if m.contains("rate limit") || m.contains("too many") { return "요청이 많아요. 잠시 뒤 다시 시도해 주세요." }
+        if m.contains("email") && (m.contains("invalid") || m.contains("validate")) { return "이메일 주소를 확인해 주세요." }
+        if m.contains("password") { return "비밀번호를 확인해 주세요. 8자 이상이어야 합니다." }
+        return clean(raw, fallback)
+    }
+
+    /// "1.0 (47)"
+    static var version: String {
+        let i = Bundle.main.infoDictionary
+        return "\(i?["CFBundleShortVersionString"] as? String ?? "1.0") (\(i?["CFBundleVersion"] as? String ?? "-"))"
     }
 }
 

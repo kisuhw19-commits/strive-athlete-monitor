@@ -1,5 +1,5 @@
 // RoleService.swift — 로그인 후 team_members 역할 조회.
-// get_my_role() RPC → coach/player/parent/medical 결정.
+// get_my_role() RPC → coach/player/parent/medical/official 결정.
 // RootView 가 역할에 따라 UI 분기.
 
 import Foundation
@@ -9,7 +9,8 @@ enum UserRole: String, Codable {
     case coach
     case player
     case parent
-    case medical
+    case medical    // 의무 트레이너
+    case official   // 구단 관계자
     case unknown
 }
 
@@ -39,6 +40,7 @@ final class RoleService: ObservableObject {
     static let shared = RoleService()
 
     @Published var info: RoleInfo?
+    @Published var teamName: String?      // 화면에는 팀 ID 대신 이름을 쓴다
     @Published var isLoading = false
     @Published var errorMessage: String?
 
@@ -55,6 +57,7 @@ final class RoleService: ObservableObject {
             let r = try await fetch()
             info = r
             if !r.ok { errorMessage = r.error ?? "역할 조회 실패" }
+            if let team = r.team_id, let name = await fetchTeamName(team) { teamName = name }
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -62,7 +65,26 @@ final class RoleService: ObservableObject {
 
     func clear() {
         info = nil
+        teamName = nil
         errorMessage = nil
+    }
+
+    /// 자기 팀의 이름. 못 읽으면 nil (화면에서는 비워 둔다)
+    private func fetchTeamName(_ teamId: String) async -> String? {
+        guard let token = await SupabaseAuth.shared.validAccessToken(),
+              var parts = URLComponents(string: "\(Config.supabaseURL)/rest/v1/teams") else { return nil }
+        parts.queryItems = [
+            URLQueryItem(name: "select", value: "team_name,brand_name"),
+            URLQueryItem(name: "team_id", value: "eq.\(teamId)"),
+        ]
+        guard let url = parts.url else { return nil }
+        var req = URLRequest(url: url)
+        req.setValue(Config.anonKey, forHTTPHeaderField: "apikey")
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        struct Row: Codable { let team_name: String?; let brand_name: String? }
+        guard let (data, _) = try? await URLSession.shared.data(for: req),
+              let row = (try? JSONDecoder().decode([Row].self, from: data))?.first else { return nil }
+        return [row.brand_name, row.team_name].compactMap { $0 }.first { !$0.isEmpty }
     }
 
     private func fetch() async throws -> RoleInfo {

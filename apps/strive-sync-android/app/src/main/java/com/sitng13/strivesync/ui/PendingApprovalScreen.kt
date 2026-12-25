@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 fun PendingApprovalScreen(app: StriveSyncApp) {
     val scope = rememberCoroutineScope()
     val session by app.auth.session.collectAsState()
-    val role by app.role.info.collectAsState()
+    val teamName by app.role.teamName.collectAsState()
     var isReloading by remember { mutableStateOf(false) }
 
     Column(
@@ -56,8 +56,7 @@ fun PendingApprovalScreen(app: StriveSyncApp) {
         ) {
             val email = session?.email ?: "—"
             Text("이메일: $email", fontSize = 13.sp)
-            Text("역할: ${role?.role ?: "(아직 매핑 확인 중)"}", fontSize = 13.sp)
-            role?.player_id?.let { Text("선수 ID: $it", fontSize = 13.sp) }
+            teamName?.let { Text("팀: $it", fontSize = 13.sp) }
         }
 
         Spacer(Modifier.height(24.dp))
@@ -80,13 +79,6 @@ fun PendingApprovalScreen(app: StriveSyncApp) {
         }
 
         Spacer(Modifier.height(8.dp))
-        OutlinedButton(
-            onClick = {
-                scope.launch { app.auth.signOut(); app.role.clear() }
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("로그아웃")
-        }
+        LogoutButton(Modifier.fillMaxWidth()) { app.auth.signOut(); app.role.clear() }
     }
 }

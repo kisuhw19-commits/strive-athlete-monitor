@@ -47,7 +47,7 @@ final class PlayerGpsService {
             case .networkError(let m):return "네트워크 오류: \(m)"
             case .apiError(let m):    return "서버 오류: \(m)"
             case .storageError(let m):return "이미지 업로드 실패: \(m)"
-            case .invalidImage:       return "이미지를 처리할 수 없습니다."
+            case .invalidImage:       return "이미지를 쓸 수 없어요. 다른 이미지를 골라 주세요."
             }
         }
     }

@@ -20,6 +20,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sitng13.strivesync.StriveSyncApp
+import com.sitng13.strivesync.net.UserText
 import com.sitng13.strivesync.body.BodyCompositionEntry
 import kotlinx.coroutines.launch
 
@@ -121,10 +122,10 @@ fun BodyCompositionScreen(app: StriveSyncApp) {
                             resultMsg = "✓ 저장됨"
                             showSuccess = true
                         } else {
-                            resultMsg = "❌ ${resp.error ?: "실패"}: ${resp.message ?: ""}"
+                            resultMsg = "❌ ${UserText.clean(resp.message, UserText.SAVE)}"
                         }
                     } catch (e: Exception) {
-                        resultMsg = "❌ ${e.localizedMessage}"
+                        resultMsg = "❌ ${UserText.SAVE}"
                     } finally {
                         isSubmitting = false
                     }

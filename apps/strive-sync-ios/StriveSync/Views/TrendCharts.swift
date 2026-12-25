@@ -37,10 +37,11 @@ struct TrendMetric: Identifiable {
         .init(title: "훈련 부하 (sRPE)", unit: "AU", color: Color(red: 20/255, green: 184/255, blue: 166/255), style: .bar) { $0.srpe_au },
     ]
 
-    // 서버가 모든 웰니스 항목을 "높을수록 좋음"으로 바꿔 보낸다 (get_my_stats)
+    // 서버는 모든 웰니스 항목을 "높을수록 좋음"으로 바꿔 보낸다 (get_my_stats).
+    // 피로도·근육통은 선수가 답한 숫자 그대로 보이게 되돌린다 (2026-12-26, 소유자). 코치 웹은 서버 값을 쓴다
     static let wellness: [TrendMetric] = [
-        .init(title: "피로 점수", note: "높을수록 좋음", unit: "/10", color: Color(red: 249/255, green: 115/255, blue: 22/255), style: .bar, fixedMax: 10) { $0.wellness_fatigue },
-        .init(title: "근육통 점수", note: "높을수록 좋음", unit: "/10", color: Color(red: 239/255, green: 68/255, blue: 68/255), style: .bar, fixedMax: 10) { $0.wellness_soreness },
+        .init(title: "피로도", note: "10이 매우 피곤", unit: "/10", color: Color(red: 249/255, green: 115/255, blue: 22/255), style: .bar, fixedMax: 10) { $0.wellness_fatigue.map { 11 - $0 } },
+        .init(title: "근육통", note: "10이 심함", unit: "/10", color: Color(red: 239/255, green: 68/255, blue: 68/255), style: .bar, fixedMax: 10) { $0.wellness_soreness.map { 11 - $0 } },
         .init(title: "수면 점수", note: "높을수록 좋음", unit: "/10", color: Color(red: 99/255, green: 102/255, blue: 241/255), style: .bar, fixedMax: 10) { $0.wellness_sleep },
         .init(title: "스트레스 점수", note: "높을수록 좋음", unit: "/10", color: Color(red: 236/255, green: 72/255, blue: 153/255), style: .bar, fixedMax: 10) { $0.wellness_stress },
         .init(title: "기분 점수", note: "높을수록 좋음", unit: "/10", color: Color(red: 34/255, green: 197/255, blue: 94/255), style: .bar, fixedMax: 10) { $0.wellness_mood },

@@ -26,6 +26,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.health.connect.client.PermissionController
 import com.sitng13.strivesync.StriveSyncApp
+import com.sitng13.strivesync.net.UserText
 import com.sitng13.strivesync.health.HealthConnectService
 import com.sitng13.strivesync.session.WellnessInput
 import com.sitng13.strivesync.sync.AutoSync
@@ -137,12 +138,12 @@ fun WellnessForm(app: StriveSyncApp, s: WellnessFormState) {
                             // 앱을 연 뒤에 워치 수면이 도착했을 수 있어 한 번 더 보낸다
                             scope.launch { app.autoSync.run(force = true) }
                         } else {
-                            error = "❌ ${resp.message ?: resp.error ?: "저장하지 못했습니다."}"
+                            error = "❌ ${UserText.clean(resp.message, UserText.SAVE)}"
                         }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        error = "❌ 저장하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요."
+                        error = "❌ ${UserText.SAVE}"
                     } finally { saving = false }
                 }
             },
@@ -235,7 +236,7 @@ private fun Choice(label: String, on: Boolean, color: Color, modifier: Modifier 
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center
-    ) { Text(label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (on) Color.White else MaterialTheme.colorScheme.onSurface) }
+    ) { Text(label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (on) Color.Black else MaterialTheme.colorScheme.onSurface) }
 }
 
 /** 체중·메모 — 필요할 때만 연다 */
@@ -320,9 +321,9 @@ private fun Pills(title: String, value: Int, color: Color, onChange: (Int) -> Un
                     Box(
                         Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
                             .background(if (on) color else color.copy(alpha = 0.15f))
-                            .clickable { onChange(n) }.padding(vertical = 12.dp),
+                            .clickable { onChange(n) }.heightIn(min = 46.dp),
                         contentAlignment = Alignment.Center
-                    ) { Text("$n", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = if (on) Color.White else color) }
+                    ) { Text("$n", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = if (on) Color.Black else MaterialTheme.colorScheme.onSurface) }
                 }
             }
         }

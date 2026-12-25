@@ -28,7 +28,7 @@ open class SupabaseRpc(private val auth: SupabaseAuth) {
     /** DB 함수 호출 */
     open suspend fun rpc(name: String, body: JsonObject = JsonObject(emptyMap())): String {
         val (status, text) = post("rest/v1/rpc/$name", body)
-        if (status != 200) throw RpcException("서버 오류 ($status): ${text.take(160)}")
+        if (status != 200) throw RpcException(UserText.clean(text, "처리하지 못했어요. 잠시 뒤 다시 시도해 주세요."))
         return text
     }
 
@@ -37,13 +37,13 @@ open class SupabaseRpc(private val auth: SupabaseAuth) {
 
     /** 비공개 저장 공간의 파일 받기 */
     open suspend fun file(bucket: String, path: String): ByteArray {
-        val token = auth.validAccessToken() ?: throw RpcException("로그인이 필요합니다.")
+        val token = auth.validAccessToken() ?: throw RpcException(UserText.EXPIRED)
         try {
             val resp = client.get("${Config.SUPABASE_URL}/storage/v1/object/authenticated/$bucket/${path.encodeURLPath()}") {
                 header("apikey", Config.SUPABASE_ANON_KEY)
                 header("Authorization", "Bearer $token")
             }
-            if (resp.status.value != 200) throw RpcException("파일을 불러오지 못했습니다 (${resp.status.value}).")
+            if (resp.status.value != 200) throw RpcException("파일을 불러오지 못했습니다.")
             return resp.readBytes()
         } catch (e: CancellationException) {
             throw e
@@ -55,7 +55,7 @@ open class SupabaseRpc(private val auth: SupabaseAuth) {
     }
 
     private suspend fun post(path: String, body: JsonObject): Pair<Int, String> {
-        val token = auth.validAccessToken() ?: throw RpcException("로그인이 필요합니다.")
+        val token = auth.validAccessToken() ?: throw RpcException(UserText.EXPIRED)
         try {
             val resp = client.post("${Config.SUPABASE_URL}/$path") {
                 header("apikey", Config.SUPABASE_ANON_KEY)

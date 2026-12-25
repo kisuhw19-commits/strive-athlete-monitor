@@ -25,9 +25,10 @@ struct LoginView: View {
                         .foregroundStyle(.blue)
                 }
 
-                Text("KFA_MU16")
-                    .font(.largeTitle).bold()
-                Text("U16 소집 선수 모니터")
+                Text("SH PERFORMANCE LAB")
+                    .font(.title).bold()
+                    .multilineTextAlignment(.center)
+                Text("매일의 컨디션과 훈련을 기록하세요")
                     .foregroundStyle(.secondary)
                     .font(.subheadline)
             }
@@ -136,7 +137,7 @@ struct PasswordChangeView: View {
                 }
                 .disabled(saving || new.isEmpty || confirm.isEmpty || (!forced && current.isEmpty))
                 if forced {
-                    Button("로그아웃", role: .destructive) { auth.signOut() }.disabled(saving)
+                    LogoutButton { auth.signOut() }.disabled(saving)
                 }
             }
         }

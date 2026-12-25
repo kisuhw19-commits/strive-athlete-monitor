@@ -43,18 +43,17 @@ final class SupabaseAuth: ObservableObject {
         do {
             let (data, resp) = try await URLSession.shared.data(for: req)
             guard let http = resp as? HTTPURLResponse else {
-                errorMessage = "응답 없음"
+                errorMessage = "인터넷 연결을 확인하고 다시 시도해 주세요."
                 return
             }
             if http.statusCode != 200 {
-                let msg = (try? JSONDecoder().decode(ErrorResponse.self, from: data))?.error_description
-                    ?? "로그인 실패 (\(http.statusCode))"
-                errorMessage = msg
+                let e = try? JSONDecoder().decode(ErrorResponse.self, from: data)
+                errorMessage = UserText.auth(e?.error_description ?? e?.msg ?? e?.message, "로그인하지 못했어요. 잠시 뒤 다시 시도해 주세요.")
                 return
             }
             let tr = try JSONDecoder().decode(TokenResponse.self, from: data)
             guard let access = tr.access_token, let refresh = tr.refresh_token else {
-                errorMessage = "로그인 토큰 없음"
+                errorMessage = "로그인하지 못했어요. 다시 시도해 주세요."
                 return
             }
             let session = AuthSession(
@@ -68,7 +67,7 @@ final class SupabaseAuth: ObservableObject {
             self.session = session
             saveSessionToKeychain(session)
         } catch {
-            errorMessage = "네트워크 오류: \(error.localizedDescription)"
+            errorMessage = "인터넷 연결을 확인하고 다시 시도해 주세요."
         }
     }
 
@@ -97,14 +96,12 @@ final class SupabaseAuth: ObservableObject {
         do {
             let (data, resp) = try await URLSession.shared.data(for: req)
             guard let http = resp as? HTTPURLResponse else {
-                errorMessage = "응답 없음"
+                errorMessage = "인터넷 연결을 확인하고 다시 시도해 주세요."
                 return false
             }
             if http.statusCode != 200 {
-                let msg = (try? JSONDecoder().decode(ErrorResponse.self, from: data))?.error_description
-                    ?? (try? JSONDecoder().decode(ErrorResponse.self, from: data))?.msg
-                    ?? "가입 실패 (\(http.statusCode))"
-                errorMessage = msg
+                let e = try? JSONDecoder().decode(ErrorResponse.self, from: data)
+                errorMessage = UserText.auth(e?.error_description ?? e?.msg ?? e?.message, "가입하지 못했어요. 잠시 뒤 다시 시도해 주세요.")
                 return false
             }
             // signUp 응답은 TokenResponse 와 비슷 — access_token 있으면 즉시 로그인됨
@@ -125,7 +122,7 @@ final class SupabaseAuth: ObservableObject {
             await signIn(email: email, password: password)
             return self.session != nil
         } catch {
-            errorMessage = "네트워크 오류: \(error.localizedDescription)"
+            errorMessage = "인터넷 연결을 확인하고 다시 시도해 주세요."
             return false
         }
     }

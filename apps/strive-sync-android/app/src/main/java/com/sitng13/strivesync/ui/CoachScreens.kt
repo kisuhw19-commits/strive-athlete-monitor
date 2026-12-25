@@ -56,7 +56,7 @@ private fun CoachSettingsScreen(app: StriveSyncApp) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val session by app.auth.session.collectAsState()
-    val role by app.role.info.collectAsState()
+    val teamName by app.role.teamName.collectAsState()
     var showPassword by remember { mutableStateOf(false) }
     if (showPassword) {
         PasswordChangeScreen(app, forced = false, onClose = { showPassword = false })
@@ -68,13 +68,11 @@ private fun CoachSettingsScreen(app: StriveSyncApp) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Line("이메일", session?.email ?: "—")
                 Line("역할", "코치")
-                role?.team_id?.let { Line("팀", it) }
+                teamName?.let { Line("팀", it) }
             }
         }
         OutlinedButton(onClick = { showPassword = true }, modifier = Modifier.fillMaxWidth()) { Text("비밀번호 변경") }
-        OutlinedButton(onClick = { scope.launch { SyncScheduler.cancel(context); app.auth.signOut() } }, modifier = Modifier.fillMaxWidth()) {
-            Text("로그아웃", color = MaterialTheme.colorScheme.error)
-        }
+        LogoutButton(Modifier.fillMaxWidth()) { SyncScheduler.cancel(context); app.auth.signOut() }
     }
 }
 

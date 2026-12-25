@@ -211,10 +211,10 @@ struct BodyCompositionView: View {
                 resultMsg = "✓ 저장됨"
                 showSuccess = true
             } else {
-                resultMsg = "❌ \(resp.error ?? "실패"): \(resp.message ?? "")"
+                resultMsg = "❌ \(UserText.clean(resp.message, UserText.save))"
             }
         } catch {
-            resultMsg = "❌ \(error.localizedDescription)"
+            resultMsg = "❌ \(UserText.failure(error, UserText.save))"
         }
     }
 

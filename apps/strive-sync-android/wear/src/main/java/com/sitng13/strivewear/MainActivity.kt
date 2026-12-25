@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
                 ) {
                     item {
                         Text(
-                            "KFA_MU16", fontSize = 14.sp,
+                            "SH PERFORMANCE LAB", fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF3B82F6)
                         )

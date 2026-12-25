@@ -1,5 +1,5 @@
 // MainView.swift — 메인 화면.
-// HealthKit 권한 · 최신 지표 · 수동 동기화 · 자동 동기화 토글 · WHOOP 연결 · 로그아웃.
+// 건강 앱 권한 · 최신 지표 · 수동 동기화 · 자동 동기화 토글 · WHOOP 연결 · 로그아웃.
 
 import SwiftUI
 import AuthenticationServices
@@ -9,6 +9,7 @@ struct MainView: View {
     @State private var whoopStatus: WhoopConnectionStatus?
     @State private var whoopLoading = false
     @State private var whoopError: String?
+    @State private var askWhoopOff = false
 
     @State private var isSyncing = false
     @State private var lastResult: String?
@@ -122,7 +123,7 @@ struct MainView: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         } else {
-                            Text("Apple Watch 저장된 과거 30일의 HRV·안정시 심박·수면을 Supabase 로 전송합니다.")
+                            Text("Apple Watch 저장된 과거 30일의 HRV·안정시 심박·수면을 코치에게 보냅니다.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -142,7 +143,7 @@ struct MainView: View {
                     Button("최근 7일만") { Task { await runBackfill(days: 7) } }
                     Button("취소", role: .cancel) { }
                 } message: {
-                    Text("Apple Watch 에 저장된 과거 데이터를 날짜별로 Supabase 에 저장합니다. 몇 분 걸릴 수 있어요.")
+                    Text("Apple Watch 에 저장된 과거 데이터를 날짜별로 저장합니다. 몇 분 걸릴 수 있어요.")
                 }
 
                 Section("⌚ WHOOP 연결 (선택)") {
@@ -158,16 +159,22 @@ struct MainView: View {
                             }
                         }
                         if let e = s.last_pull_error, !e.isEmpty {
-                            Text("⚠ \(e)").font(.caption).foregroundStyle(.orange).lineLimit(2)
+                            Text("⚠ \(UserText.clean(e, "WHOOP 기록을 가져오지 못했어요. 계속 안 되면 연결을 해제하고 다시 연결해 주세요."))").font(.caption).foregroundStyle(.orange)
                         }
-                        Button("WHOOP 연결 해제", role: .destructive) {
-                            Task {
-                                _ = await WhoopService.shared.disconnect()
-                                whoopStatus = await WhoopService.shared.fetchStatus()
+                        Button("WHOOP 연결 해제", role: .destructive) { askWhoopOff = true }
+                            .confirmationDialog("WHOOP 연결을 해제할까요?", isPresented: $askWhoopOff, titleVisibility: .visible) {
+                                Button("연결 해제", role: .destructive) {
+                                    Task {
+                                        _ = await WhoopService.shared.disconnect()
+                                        whoopStatus = await WhoopService.shared.fetchStatus()
+                                    }
+                                }
+                                Button("취소", role: .cancel) { }
+                            } message: {
+                                Text("매일 아침 수면·회복 기록을 더 이상 가져오지 않습니다. 이미 저장된 기록은 남습니다.")
                             }
-                        }
                     } else {
-                        Text("WHOOP 밴드/마우스피스 사용 시 연결하면 매일 아침 자동으로 Recovery/Strain/수면 데이터를 가져옵니다.")
+                        Text("WHOOP 밴드를 쓰면 연결해 주세요. 매일 아침 회복·부하·수면 데이터를 자동으로 가져옵니다.")
                             .font(.caption).foregroundStyle(.secondary)
                         Button {
                             Task { await startWhoopOAuth() }
@@ -185,19 +192,17 @@ struct MainView: View {
 
                 Section {
                     NavigationLink("비밀번호 변경") { PasswordChangeView() }
-                    Button("로그아웃", role: .destructive) {
-                        auth.signOut()
-                    }
+                    LogoutButton { auth.signOut() }
                 }
 
-                Section("About") {
-                    LabeledContent("버전") { Text("1.0 (alpha)") }
-                    Text("코치가 팀에 선수로 등록해준 계정으로 로그인하세요. HealthKit 데이터는 1일 1회 서버에 전송됩니다.")
+                Section("앱 정보") {
+                    LabeledContent("버전") { Text(UserText.version) }
+                    Text("건강 앱의 수면·심박 기록은 앱을 열 때와 하루 한 번 자동으로 전송됩니다.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
             }
-            .navigationTitle("KFA_MU16")
+            .navigationTitle("동기화")
             .task {
                 await refreshHealth()
                 lastSyncDate = UserDefaults.standard.object(forKey: "lastSyncDate") as? Date
@@ -213,7 +218,7 @@ struct MainView: View {
             await refreshHealth()
             await AutoSync.shared.run(force: true)
         } catch {
-            lastResult = "❌ Health 권한 요청 실패: \(error.localizedDescription)"
+            lastResult = "❌ 건강 앱 권한을 확인하지 못했어요. 다시 눌러 주세요."
         }
     }
 
@@ -231,14 +236,14 @@ struct MainView: View {
             let response = try await SyncService.shared.syncNow()
             await refreshHealth()
             if response.ok {
-                lastResult = "✓ 전송됨 (\(response.player_id ?? "?") · \(response.date ?? "오늘"))"
+                lastResult = "✓ 전송했어요 (\(response.date.map(TrendMath.monthDay) ?? "오늘"))"
                 lastSyncDate = Date()
                 UserDefaults.standard.set(lastSyncDate, forKey: "lastSyncDate")
             } else {
-                lastResult = "❌ \(response.error ?? "실패"): \(response.message ?? "")"
+                lastResult = "❌ \(UserText.clean(response.message, UserText.send))"
             }
         } catch {
-            lastResult = "❌ \(error.localizedDescription)"
+            lastResult = "❌ \(UserText.failure(error, UserText.send))"
         }
     }
 
@@ -261,11 +266,10 @@ struct MainView: View {
             if result.failed == 0 {
                 backfillResult = "✓ 완료 — 저장 \(result.succeeded)건, 측정 없음 \(result.noData)건"
             } else {
-                let firstErr = result.errors.first ?? ""
-                backfillResult = "⚠ 저장 \(result.succeeded)건 · 실패 \(result.failed)건 · 예: \(firstErr.prefix(80))"
+                backfillResult = "⚠ 저장 \(result.succeeded)건 · 실패 \(result.failed)건. 인터넷 연결을 확인하고 다시 가져와 주세요."
             }
         } catch {
-            backfillResult = "❌ \(error.localizedDescription)"
+            backfillResult = "❌ \(UserText.failure(error, UserText.load))"
         }
     }
 
@@ -276,11 +280,11 @@ struct MainView: View {
         whoopLoading = true
         defer { whoopLoading = false }
         guard let token = await SupabaseAuth.shared.validAccessToken() else {
-            whoopError = "로그인 필요"
+            whoopError = "로그인이 만료됐어요. 다시 로그인해 주세요."
             return
         }
         guard let url = WhoopService.shared.authorizeURL(userJwt: token, clientId: Config.whoopClientId) else {
-            whoopError = "URL 조립 실패"
+            whoopError = "WHOOP 연결 화면을 열지 못했어요. 다시 눌러 주세요."
             return
         }
         do {
@@ -289,10 +293,10 @@ struct MainView: View {
             try? await Task.sleep(nanoseconds: 1_500_000_000)
             whoopStatus = await WhoopService.shared.fetchStatus()
             if whoopStatus?.connected != true {
-                whoopError = "연결 미확인 — 다시 시도해주세요"
+                whoopError = "연결을 확인하지 못했어요. 다시 시도해 주세요."
             }
         } catch {
-            whoopError = error.localizedDescription
+            whoopError = "연결을 마치지 못했어요. 다시 시도해 주세요."
         }
     }
 

@@ -29,12 +29,12 @@ fun LoginScreen(app: StriveSyncApp, onSignupClick: () -> Unit = {}) {
         verticalArrangement = Arrangement.Center
     ) {
         Text(
-            "KFA_MU16",
+            "SH PERFORMANCE LAB",
             fontSize = 28.sp, fontWeight = FontWeight.Bold
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            "선수 계정으로 로그인",
+            "매일의 컨디션과 훈련을 기록하세요",
             fontSize = 14.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

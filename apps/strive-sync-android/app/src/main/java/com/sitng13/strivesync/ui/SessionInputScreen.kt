@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.sitng13.strivesync.StriveSyncApp
+import com.sitng13.strivesync.net.UserText
 import com.sitng13.strivesync.session.PlayerGpsService
 import com.sitng13.strivesync.session.SessionPeriod
 import com.sitng13.strivesync.stats.GpsPeriod
@@ -241,10 +242,10 @@ fun SessionInputScreen(app: StriveSyncApp, loadStats: suspend () -> PlayerStats 
                             gpsImageUri = null
                             statsTick++   // GPS 에 시간이 있으면 훈련 시간을 더 묻지 않는다
                         } else {
-                            gpsResult = "❌ ${resp.error ?: "실패"}: ${resp.message ?: ""}"
+                            gpsResult = "❌ ${UserText.clean(resp.message, UserText.SAVE)}"
                         }
                     } catch (e: Exception) {
-                        gpsResult = "❌ ${e.localizedMessage}"
+                        gpsResult = "❌ ${UserText.SAVE}"
                     } finally {
                         gpsUploading = false
                     }
@@ -266,10 +267,10 @@ fun SessionInputScreen(app: StriveSyncApp, loadStats: suspend () -> PlayerStats 
                                 submitResult = "✓ 저장됨"
                                 showSuccess = true
                             } else {
-                                submitResult = "❌ ${resp.error ?: "실패"}: ${resp.message ?: ""}"
+                                submitResult = "❌ ${UserText.clean(resp.message, UserText.SAVE)}"
                             }
                         } catch (e: Exception) {
-                            submitResult = "❌ ${e.localizedMessage}"
+                            submitResult = "❌ ${UserText.SAVE}"
                         } finally {
                             isSubmitting = false
                         }
@@ -406,7 +407,7 @@ private fun RpeButton(
 ) {
     val color = rpeColor(n)
     val bg = if (selected) color else color.copy(alpha = 0.15f)
-    val fg = if (selected) Color.White else color
+    val fg = if (selected) Color.Black else MaterialTheme.colorScheme.onSurface   // 색 위의 글자는 검정·기본색만
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
@@ -498,13 +499,13 @@ private fun GpsSection(
                 }
 
                 if (mode == GpsInputMode.MANUAL) {
-                    GpsMetricRow("Duration","분",    dur,    onDurChange,    KeyboardType.Decimal)
-                    GpsMetricRow("TD",     "m",    td,     onTdChange,     KeyboardType.Decimal)
-                    GpsMetricRow("HSR",    "m",    hsr,    onHsrChange,    KeyboardType.Decimal)
-                    GpsMetricRow("Sprint", "m",    sprint, onSprintChange, KeyboardType.Decimal)
-                    GpsMetricRow("ACC",    "회",   acc,    onAccChange,    KeyboardType.Number)
-                    GpsMetricRow("DEC",    "회",   dec,    onDecChange,    KeyboardType.Number)
-                    GpsMetricRow("Max.V",  "km/h", maxV,   onMaxVChange,   KeyboardType.Decimal)
+                    GpsMetricRow("시간", "분", dur,    onDurChange,    KeyboardType.Decimal)
+                    GpsMetricRow("총 거리", "m", td,     onTdChange,     KeyboardType.Decimal)
+                    GpsMetricRow("고속 주행", "m", hsr,    onHsrChange,    KeyboardType.Decimal)
+                    GpsMetricRow("스프린트", "m", sprint, onSprintChange, KeyboardType.Decimal)
+                    GpsMetricRow("가속", "회", acc,    onAccChange,    KeyboardType.Number)
+                    GpsMetricRow("감속", "회", dec,    onDecChange,    KeyboardType.Number)
+                    GpsMetricRow("최고 속도", "km/h", maxV,   onMaxVChange,   KeyboardType.Decimal)
                 } else {
                     if (imageUri != null) {
                         AsyncImage(
@@ -576,7 +577,7 @@ private fun GpsMetricRow(
     label: String, unit: String, value: String, onChange: (String) -> Unit, keyboard: KeyboardType,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(60.dp))
+        Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.widthIn(min = 72.dp))
         OutlinedTextField(
             value = value,
             onValueChange = onChange,

@@ -102,7 +102,7 @@ struct AddScheduleSheet: View {
             onSaved()
             dismiss()
         } catch {
-            errorMsg = "❌ \(error.localizedDescription)"
+            errorMsg = "❌ \(UserText.failure(error, UserText.save))"
         }
     }
 }

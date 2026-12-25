@@ -73,10 +73,11 @@ class TrendMetric(
             TrendMetric("운동 강도 (RPE)", "/10", colorGreen, bar = true, fixedMax = 10.0) { it.rpe },
             TrendMetric("훈련 부하 (sRPE)", "AU", colorMint, bar = true) { it.srpe_au },
         )
-        // 서버가 모든 웰니스 항목을 "높을수록 좋음"으로 바꿔 보낸다 (get_my_stats)
+        // 서버는 모든 웰니스 항목을 "높을수록 좋음"으로 바꿔 보낸다 (get_my_stats).
+        // 피로도·근육통은 선수가 답한 숫자 그대로 보이게 되돌린다 (2026-12-26, 소유자). 코치 웹은 서버 값을 쓴다
         val WELLNESS = listOf(
-            TrendMetric("피로 점수", "/10", colorOrange, bar = true, fixedMax = 10.0, note = GOOD) { it.wellness_fatigue },
-            TrendMetric("근육통 점수", "/10", colorRed, bar = true, fixedMax = 10.0, note = GOOD) { it.wellness_soreness },
+            TrendMetric("피로도", "/10", colorOrange, bar = true, fixedMax = 10.0, note = "10이 매우 피곤") { it.wellness_fatigue?.let { v -> 11 - v } },
+            TrendMetric("근육통", "/10", colorRed, bar = true, fixedMax = 10.0, note = "10이 심함") { it.wellness_soreness?.let { v -> 11 - v } },
             TrendMetric("수면 점수", "/10", colorIndigo, bar = true, fixedMax = 10.0, note = GOOD) { it.wellness_sleep },
             TrendMetric("스트레스 점수", "/10", colorPink, bar = true, fixedMax = 10.0, note = GOOD) { it.wellness_stress },
             TrendMetric("기분 점수", "/10", colorGreen, bar = true, fixedMax = 10.0, note = GOOD) { it.wellness_mood },

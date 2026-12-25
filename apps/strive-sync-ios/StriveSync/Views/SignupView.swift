@@ -22,7 +22,8 @@ struct SignupView: View {
     @State private var codeResolveError: String?
     @State private var jerseyText = ""
     @State private var position = "CF"
-    @State private var birthdate = Calendar.current.date(from: DateComponents(year: 2010, month: 1, day: 1))!
+    @State private var birthdate: Date?   // 직접 고를 때까지 비워 둔다. 나이로 훈련량 기준이 정해진다
+    @State private var showBirthdate = false
 
     @State private var isSubmitting = false
     @State private var errorMsg: String?
@@ -35,8 +36,9 @@ struct SignupView: View {
     ]
 
     private var canSubmit: Bool {
-        !email.isEmpty && password.count >= 6 && !displayName.isEmpty
+        !email.isEmpty && password.count >= 8 && !displayName.isEmpty
             && !originTeam.isEmpty && !teamId.isEmpty      // 코드 resolve 완료 필수
+            && birthdate != nil
             && (Int(jerseyText) ?? 0) >= 1 && (Int(jerseyText) ?? 0) <= 99
     }
 
@@ -49,13 +51,13 @@ struct SignupView: View {
                         .textContentType(.emailAddress)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                    SecureField("비밀번호 (6자 이상)", text: $password)
+                    SecureField("비밀번호 (8자 이상)", text: $password)
                         .textContentType(.newPassword)
                 }
 
                 Section("팀 초대 코드") {
                     HStack {
-                        TextField("예: MU16-2026", text: $inviteCode)
+                        TextField("예: TEAM-2026", text: $inviteCode)
                             .textInputAutocapitalization(.characters)
                             .autocorrectionDisabled()
                             .onChange(of: inviteCode) { _, _ in
@@ -83,7 +85,7 @@ struct SignupView: View {
                     TextField("이름 (한글)", text: $displayName)
                     TextField("영문 이름 (예: Minjun Kim)", text: $nameEnglish)
                         .textInputAutocapitalization(.words)
-                    TextField("원 소속팀 (예: 울산HDU18)", text: $originTeam)
+                    TextField("원 소속팀 (예: 우리FC U18)", text: $originTeam)
                     HStack {
                         Text("등번호")
                         Spacer()
@@ -97,7 +99,18 @@ struct SignupView: View {
                             Text(positionLabels[p] ?? p).tag(p)
                         }
                     }
-                    DatePicker("생년월일", selection: $birthdate, displayedComponents: .date)
+                    Button {
+                        Keyboard.dismiss()
+                        showBirthdate = true
+                    } label: {
+                        HStack {
+                            Text("생년월일").foregroundStyle(Color.primary)
+                            Spacer()
+                            Text(birthdate.map(Birthdate.label) ?? "선택해 주세요")
+                                .foregroundStyle(birthdate == nil ? Color.accentColor : Color.secondary)
+                        }
+                    }
+                    .sheet(isPresented: $showBirthdate) { BirthdateSheet(date: $birthdate) }
                 }
 
                 if let errorMsg {
@@ -151,17 +164,17 @@ struct SignupView: View {
         // 1. Auth signUp (성공 시 세션 세팅됨)
         let ok = await auth.signUp(email: email, password: password)
         if !ok || auth.session == nil {
-            errorMsg = auth.errorMessage ?? "가입 실패"
+            errorMsg = auth.errorMessage ?? "가입하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요."
             return
         }
 
         // 2. alpha_self_register RPC (p_code=nil, p_team_id 직접 지정)
         guard let token = await auth.validAccessToken() else {
-            errorMsg = "세션 획득 실패"
+            errorMsg = "로그인이 만료됐어요. 다시 로그인해 주세요."
             return
         }
         guard let url = URL(string: "\(Config.supabaseURL)/rest/v1/rpc/alpha_self_register") else {
-            errorMsg = "RPC URL 오류"
+            errorMsg = UserText.save
             return
         }
         var req = URLRequest(url: url)
@@ -170,10 +183,6 @@ struct SignupView: View {
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd"
-        let birthdateStr = formatter.string(from: birthdate)
-
         let body: [String: Any] = [
             "p_code": NSNull(),
             "p_display_name": displayName.trimmingCharacters(in: .whitespaces),
@@ -181,7 +190,7 @@ struct SignupView: View {
             "p_age_group": ageGroup,
             "p_jersey": Int(jerseyText) ?? 0,
             "p_position": position,
-            "p_birthdate": birthdateStr,
+            "p_birthdate": birthdate.map(Birthdate.iso) ?? "",
             "p_team_id": teamId,              // resolve 결과 사용 (invite code 로 결정됨)
             "p_name_english": nameEnglish.trimmingCharacters(in: .whitespaces)
         ]
@@ -190,8 +199,7 @@ struct SignupView: View {
         do {
             let (data, resp) = try await URLSession.shared.data(for: req)
             guard let http = resp as? HTTPURLResponse, http.statusCode == 200 else {
-                let bodyStr = String(data: data, encoding: .utf8) ?? "status error"
-                errorMsg = "선수 정보 저장 실패: \(bodyStr.prefix(200))"
+                errorMsg = "선수 정보를 저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요."
                 return
             }
             if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
@@ -200,17 +208,14 @@ struct SignupView: View {
                     await roleService.reload()
                     showSuccess = true
                 } else {
-                    let err = json["error"] as? String ?? "알 수 없는 오류"
-                    let hint = json["hint"] as? String ?? ""
-                    errorMsg = "가입 저장 실패: \(err) \(hint)"
+                    let known = json["error"] as? String == "already_registered" ? "이미 가입된 계정이에요. 로그인해 주세요." : nil
+                    errorMsg = known ?? UserText.clean(json["hint"] as? String, "선수 정보를 저장하지 못했어요. 입력한 내용을 확인하고 다시 눌러 주세요.")
                 }
             } else {
-                // JSON 파싱 실패 — 응답 본문 그대로 노출
-                let bodyStr = String(data: data, encoding: .utf8) ?? "(응답 없음)"
-                errorMsg = "응답 해석 실패: \(bodyStr.prefix(200))"
+                errorMsg = UserText.save
             }
         } catch {
-            errorMsg = "네트워크 오류: \(error.localizedDescription)"
+            errorMsg = UserText.save
         }
     }
 
@@ -220,7 +225,7 @@ struct SignupView: View {
         codeResolveError = nil
         defer { codeResolving = false }
         guard let url = URL(string: "\(Config.supabaseURL)/rest/v1/rpc/resolve_invite_code") else {
-            codeResolveError = "URL 오류"; return
+            codeResolveError = UserText.load; return
         }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
@@ -233,12 +238,12 @@ struct SignupView: View {
         do {
             let (data, _) = try await URLSession.shared.data(for: req)
             guard let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                codeResolveError = "응답 해석 실패"; return
+                codeResolveError = UserText.load; return
             }
             if let ok = j["ok"] as? Bool, ok {
                 teamId = (j["team_id"] as? String) ?? ""
                 ageGroup = (j["age_group"] as? String) ?? ""
-                let brand = (j["brand_name"] as? String) ?? (j["team_name"] as? String) ?? teamId
+                let brand = (j["brand_name"] as? String) ?? (j["team_name"] as? String) ?? "우리 팀"
                 teamLabel = brand
             } else {
                 let err = (j["error"] as? String) ?? "invalid_code"
@@ -248,12 +253,58 @@ struct SignupView: View {
                     case "invalid_code": return "유효하지 않은 코드입니다"
                     case "expired_code": return "만료된 코드입니다"
                     case "code_exhausted": return "사용 횟수가 초과된 코드입니다"
-                    default: return err
+                    case "coach_code_not_allowed": return "스태프용 코드입니다. 선수용 코드를 받아 주세요"
+                    default: return "코드를 확인하지 못했어요. 다시 눌러 주세요"
                     }
                 }()
             }
         } catch {
-            codeResolveError = error.localizedDescription
+            codeResolveError = UserText.load
         }
+    }
+}
+
+// MARK: - 생년월일
+
+enum Birthdate {
+    private static func format(_ pattern: String, _ d: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.calendar = Calendar(identifier: .gregorian)
+        f.dateFormat = pattern
+        return f.string(from: d)
+    }
+    static func iso(_ d: Date) -> String { format("yyyy-MM-dd", d) }
+    static func label(_ d: Date) -> String { format("yyyy년 M월 d일", d) }
+}
+
+/// 확인을 눌러야 입력된다. 돌림판의 시작 날짜는 답으로 치지 않는다.
+struct BirthdateSheet: View {
+    @Binding var date: Date?
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft: Date
+
+    init(date: Binding<Date?>) {
+        _date = date
+        _draft = State(initialValue: date.wrappedValue
+            ?? Calendar(identifier: .gregorian).date(from: DateComponents(year: 2005, month: 1, day: 1)) ?? Date())
+    }
+
+    var body: some View {
+        NavigationStack {
+            DatePicker("생년월일", selection: $draft, in: ...Date(), displayedComponents: .date)
+                .datePickerStyle(.wheel)
+                .labelsHidden()
+                .environment(\.locale, Locale(identifier: "ko_KR"))
+                .navigationTitle("생년월일")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("취소") { dismiss() } }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("확인") { date = draft; dismiss() }.fontWeight(.semibold)
+                    }
+                }
+        }
+        .presentationDetents([.height(340)])
     }
 }

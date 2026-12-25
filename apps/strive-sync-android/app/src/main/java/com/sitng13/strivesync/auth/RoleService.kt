@@ -27,7 +27,9 @@ data class RoleInfo(
 ) {
     val isPlayer: Boolean get() = role == "player"
     val isCoach: Boolean get() = role == "coach"
-    val isUnsupported: Boolean get() = role == "parent" || role == "medical"
+    /** 의무 트레이너와 구단 관계자는 컴퓨터 웹 화면을 쓴다 */
+    val usesWeb: Boolean get() = role == "medical" || role == "official"
+    val isUnsupported: Boolean get() = role == "parent"
     val isPlayerPending: Boolean get() = isPlayer && (pending_approval == true)
 }
 
@@ -46,13 +48,19 @@ class RoleService(private val auth: SupabaseAuth) {
     private val _info = MutableStateFlow<RoleInfo?>(null)
     val info: StateFlow<RoleInfo?> = _info
 
+    private val _teamName = MutableStateFlow<String?>(null)
+    /** 화면에는 팀 ID 대신 이름을 쓴다. 못 읽으면 null */
+    val teamName: StateFlow<String?> = _teamName
+
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading
 
     suspend fun reload() {
         _isLoading.value = true
         try {
-            _info.value = fetch()
+            val r = fetch()
+            _info.value = r
+            r?.team_id?.let { id -> fetchTeamName(id)?.let { _teamName.value = it } }
         } catch (_: Exception) {
             // 네트워크 오류 — info 유지
         } finally {
@@ -62,6 +70,22 @@ class RoleService(private val auth: SupabaseAuth) {
 
     fun clear() {
         _info.value = null
+        _teamName.value = null
+    }
+
+    @Serializable
+    private data class TeamRow(val team_name: String? = null, val brand_name: String? = null)
+
+    private suspend fun fetchTeamName(teamId: String): String? {
+        val token = auth.validAccessToken() ?: return null
+        val resp = client.get("${Config.SUPABASE_URL}/rest/v1/teams") {
+            parameter("select", "team_name,brand_name")
+            parameter("team_id", "eq.$teamId")
+            header("apikey", Config.SUPABASE_ANON_KEY)
+            header("Authorization", "Bearer $token")
+        }
+        val row = runCatching { resp.body<List<TeamRow>>() }.getOrNull()?.firstOrNull() ?: return null
+        return listOfNotNull(row.brand_name, row.team_name).firstOrNull { it.isNotBlank() }
     }
 
     private suspend fun fetch(): RoleInfo? {

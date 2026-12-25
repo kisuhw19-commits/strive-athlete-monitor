@@ -87,10 +87,8 @@ fun PasswordChangeScreen(app: StriveSyncApp, forced: Boolean, onClose: () -> Uni
             enabled = !saving && new.isNotEmpty() && confirm.isNotEmpty() && (forced || current.isNotEmpty()),
             modifier = Modifier.fillMaxWidth()
         ) { Text(if (saving) "변경 중…" else "변경") }
-        OutlinedButton(
-            onClick = { if (forced) scope.launch { app.auth.signOut() } else onClose() },
-            enabled = !saving, modifier = Modifier.fillMaxWidth()
-        ) { Text(if (forced) "로그아웃" else "취소") }
+        if (forced) LogoutButton(Modifier.fillMaxWidth(), enabled = !saving) { app.auth.signOut() }
+        else OutlinedButton(onClick = onClose, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text("취소") }
     }
 
     if (done) AlertDialog(

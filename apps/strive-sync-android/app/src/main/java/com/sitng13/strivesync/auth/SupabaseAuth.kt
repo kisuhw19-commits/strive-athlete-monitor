@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.sitng13.strivesync.config.Config
+import com.sitng13.strivesync.net.UserText
 import io.ktor.client.*
 import io.ktor.client.call.*
 import io.ktor.client.engine.okhttp.*
@@ -72,8 +73,7 @@ class SupabaseAuth(private val appContext: Context) {
             }
             if (resp.status != HttpStatusCode.OK) {
                 val errBody = runCatching { resp.body<SupabaseErrorResponse>() }.getOrNull()
-                _error.value = errBody?.errorDescription ?: errBody?.msg ?: errBody?.message
-                    ?: "로그인 실패 (${resp.status.value})"
+                _error.value = UserText.auth(errBody?.errorDescription ?: errBody?.msg ?: errBody?.message, "로그인하지 못했어요. 잠시 뒤 다시 시도해 주세요.")
                 return false
             }
             val token: TokenResponse = resp.body()
@@ -89,7 +89,7 @@ class SupabaseAuth(private val appContext: Context) {
             _session.value = s
             return true
         } catch (e: Exception) {
-            _error.value = "네트워크 오류: ${e.localizedMessage}"
+            _error.value = "인터넷 연결을 확인하고 다시 시도해 주세요."
             return false
         } finally {
             _isAuthenticating.value = false
@@ -111,14 +111,13 @@ class SupabaseAuth(private val appContext: Context) {
             }
             if (resp.status != HttpStatusCode.OK) {
                 val errBody = runCatching { resp.body<SupabaseErrorResponse>() }.getOrNull()
-                _error.value = errBody?.errorDescription ?: errBody?.msg ?: errBody?.message
-                    ?: "가입 실패 (${resp.status.value})"
+                _error.value = UserText.auth(errBody?.errorDescription ?: errBody?.msg ?: errBody?.message, "가입하지 못했어요. 잠시 뒤 다시 시도해 주세요.")
                 return false
             }
             val token: TokenResponse? = runCatching { resp.body<TokenResponse>() }.getOrNull()
             if (token == null || token.accessToken.isEmpty()) {
                 // email confirm ON 상태 → session 없이 가입만. iOS 와 동일 실패 처리
-                _error.value = "이메일 확인이 필요한 설정 — Supabase Dashboard 에서 Confirm email 끄세요."
+                _error.value = "가입을 마치지 못했어요. 담당 코치에게 문의해 주세요."
                 return false
             }
             val s = AuthSession(
@@ -133,7 +132,7 @@ class SupabaseAuth(private val appContext: Context) {
             _session.value = s
             return true
         } catch (e: Exception) {
-            _error.value = "네트워크 오류: ${e.localizedMessage}"
+            _error.value = "인터넷 연결을 확인하고 다시 시도해 주세요."
             return false
         } finally {
             _isAuthenticating.value = false

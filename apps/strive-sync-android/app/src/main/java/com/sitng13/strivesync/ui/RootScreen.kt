@@ -1,6 +1,8 @@
 package com.sitng13.strivesync.ui
 
 import android.Manifest
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -18,6 +20,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.sitng13.strivesync.StriveSyncApp
+import com.sitng13.strivesync.config.Config
 import com.sitng13.strivesync.sync.SyncScheduler
 import kotlinx.coroutines.launch
 
@@ -62,13 +65,15 @@ fun RootScreen(app: StriveSyncApp) {
         role?.isPlayer == true -> MainTabScreen(app)
         role == null && roleLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         role == null -> Notice(app, "계정을 확인하지 못했습니다", "인터넷 연결을 확인하고 다시 시도해 주세요.")
-        role?.isUnsupported == true -> Notice(app, "아직 지원되지 않는 역할", "코치 또는 선수 계정으로 로그인해 주세요.")
+        role?.usesWeb == true -> Notice(app, "컴퓨터에서 사용해 주세요", "이 계정은 컴퓨터 웹 화면에서 사용합니다.", web = true)
+        role?.isUnsupported == true -> Notice(app, "앱을 사용할 수 없는 계정입니다", "담당 코치에게 문의하거나 다른 계정으로 로그인해 주세요.")
         else -> Notice(app, "팀에 등록되지 않은 계정입니다", "코치에게 등록을 요청하거나 다른 계정으로 로그인해 주세요.")
     }
 }
 
 @Composable
-private fun Notice(app: StriveSyncApp, title: String, body: String) {
+internal fun Notice(app: StriveSyncApp, title: String, body: String, web: Boolean = false) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     Column(
         Modifier.fillMaxSize().padding(32.dp),
@@ -77,8 +82,16 @@ private fun Notice(app: StriveSyncApp, title: String, body: String) {
     ) {
         Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Text(body, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-        Button(onClick = { scope.launch { app.role.reload() } }) { Text("다시 확인") }
-        OutlinedButton(onClick = { scope.launch { app.auth.signOut() } }) { Text("로그아웃") }
+        if (web) {
+            TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Config.WEB_URL))) } }) {
+                Text(Config.WEB_URL.removePrefix("https://"), fontSize = 13.sp, textAlign = TextAlign.Center)
+            }
+            OutlinedButton(onClick = {
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Config.WEB_URL)
+                runCatching { context.startActivity(Intent.createChooser(send, "주소 보내기")) }
+            }) { Text("주소 보내기") }
+        } else Button(onClick = { scope.launch { app.role.reload() } }) { Text("다시 확인") }
+        LogoutButton { app.auth.signOut() }
     }
 }
 

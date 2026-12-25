@@ -43,9 +43,7 @@ struct PlayerScheduleCompactSection: View {
     @ViewBuilder
     private var weekNavigator: some View {
         HStack(spacing: 10) {
-            Button { weekOffset -= 1 } label: {
-                Image(systemName: "chevron.left").frame(width: 28, height: 28)
-            }.buttonStyle(.bordered)
+            weekArrow("chevron.left", label: "이전 주") { weekOffset -= 1 }
 
             VStack(spacing: 1) {
                 Text(weekLabel).font(.subheadline).fontWeight(.bold)
@@ -56,10 +54,22 @@ struct PlayerScheduleCompactSection: View {
             }
             .frame(maxWidth: .infinity)
 
-            Button { weekOffset += 1 } label: {
-                Image(systemName: "chevron.right").frame(width: 28, height: 28)
-            }.buttonStyle(.bordered)
+            weekArrow("chevron.right", label: "다음 주") { weekOffset += 1 }
         }
+    }
+
+    /// 보이는 크기는 그대로, 누르는 영역만 44×44
+    private func weekArrow(_ icon: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .foregroundStyle(Color.accentColor)
+                .frame(width: 36, height: 34)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color(.tertiarySystemFill)))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 
     private var weekLabel: String {
@@ -90,7 +100,7 @@ struct PlayerScheduleCompactSection: View {
         } label: {
             VStack(spacing: 4) {
                 Text(day.korDowShort)
-                    .font(.caption2)
+                    .font(.system(size: 12))
                     .foregroundStyle(day.korDowShort == "일" ? .red
                                      : day.korDowShort == "토" ? .blue
                                      : .secondary)
@@ -101,10 +111,11 @@ struct PlayerScheduleCompactSection: View {
                     .background(isToday ? Color.accentColor : Color.clear)
                     .clipShape(Circle())
                 Text(day.typeLabel)
-                    .font(.system(size: 8.5, weight: .semibold))
-                    .padding(.horizontal, 5).padding(.vertical, 1.5)
+                    .font(.system(size: 12, weight: .semibold))
+                    .lineLimit(1).fixedSize()
+                    .padding(.horizontal, 5).padding(.vertical, 2)
                     .background(day.typeColor.opacity(0.18))
-                    .foregroundStyle(day.typeColor)
+                    .foregroundStyle(.primary)
                     .clipShape(Capsule())
             }
             .frame(maxWidth: .infinity)
@@ -126,10 +137,10 @@ struct PlayerScheduleCompactSection: View {
                 Text(day.detailTitle).font(.subheadline).fontWeight(.semibold)
                 Spacer()
                 Text(day.typeLabel)
-                    .font(.caption2).fontWeight(.semibold)
+                    .font(.caption).fontWeight(.semibold)
                     .padding(.horizontal, 7).padding(.vertical, 2)
                     .background(day.typeColor.opacity(0.18))
-                    .foregroundStyle(day.typeColor)
+                    .foregroundStyle(.primary)
                     .clipShape(Capsule())
             }
             if day.sessions.isEmpty {
@@ -181,32 +192,32 @@ struct PlayerScheduleCompactSection: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     if let t = s.timeLabel(on: date) {
-                        Text(t).font(.caption).fontWeight(.bold)
+                        Text(t).font(.subheadline).fontWeight(.bold)
                     }
                     if let title = s.title, !title.isEmpty {
-                        Text(title).font(.caption)
+                        Text(title).font(.subheadline).fontWeight(.semibold)
                     } else if let opponent = s.opponent {
-                        Text("vs \(opponent)").font(.caption).fontWeight(.semibold)
+                        Text("vs \(opponent)").font(.subheadline).fontWeight(.semibold)
                     }
                     if s.isIndividual {
                         Text("개별")
-                            .font(.system(size: 9, weight: .semibold))
-                            .padding(.horizontal, 4).padding(.vertical, 1)
+                            .font(.caption).fontWeight(.semibold)
+                            .padding(.horizontal, 5).padding(.vertical, 1)
                             .background(Color.purple.opacity(0.15))
-                            .foregroundStyle(.purple)
+                            .foregroundStyle(.primary)
                             .clipShape(Capsule())
                     }
                 }
                 if let venue = s.venue, !venue.isEmpty {
                     Label(venue, systemImage: "location")
-                        .font(.caption2).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(.secondary)
                 }
                 if let dur = s.durationMin, dur > 0 {
                     Text("\(dur)분" + (s.plannedRpe.map { " · 계획 RPE \($0)" } ?? ""))
-                        .font(.caption2).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(.secondary)
                 }
                 if let desc = s.description, !desc.isEmpty {
-                    Text(desc).font(.caption2).foregroundStyle(.secondary)
+                    Text(desc).font(.subheadline).fixedSize(horizontal: false, vertical: true)
                 }
                 if !s.logPaths.isEmpty { TrainingLogButton(paths: s.logPaths, title: s.title ?? "훈련일지") }
             }
@@ -218,7 +229,7 @@ struct PlayerScheduleCompactSection: View {
     private func errorCard(_ message: String) -> some View {
         HStack {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-            Text(message).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+            Text(message).font(.caption).foregroundStyle(.secondary)
             Spacer()
             Button { Task { await reload() } } label: {
                 Image(systemName: "arrow.clockwise")
@@ -232,10 +243,10 @@ struct PlayerScheduleCompactSection: View {
         defer { isLoading = false }
 
         guard let token = await SupabaseAuth.shared.validAccessToken() else {
-            errorMessage = "로그인 필요"; return
+            errorMessage = "로그인이 만료됐어요. 다시 로그인해 주세요."; return
         }
         guard let url = URL(string: "\(Config.supabaseURL)/rest/v1/rpc/get_my_week_schedule") else {
-            errorMessage = "URL 오류"; return
+            errorMessage = UserText.load; return
         }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
@@ -265,17 +276,17 @@ struct PlayerScheduleCompactSection: View {
         do {
             let (data, resp) = try await URLSession.shared.data(for: req)
             guard let http = resp as? HTTPURLResponse, http.statusCode == 200 else {
-                errorMessage = "서버 오류"; return
+                errorMessage = UserText.load; return
             }
             let w = try JSONDecoder().decode(WeekData.self, from: data)
             if w.ok {
                 self.week = w
                 self.selectedIdx = w.days.firstIndex(where: { $0.date == w.today })
             } else {
-                errorMessage = w.error ?? "알 수 없는 오류"
+                errorMessage = UserText.clean(w.error, UserText.load)
             }
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = UserText.failure(error, UserText.load)
         }
     }
 

@@ -6,6 +6,8 @@
 import SwiftUI
 
 struct MyStatsView: View {
+    var onInput: () -> Void = {}          // "컨디션 입력" 탭으로 간다
+    @ObservedObject private var roleService = RoleService.shared
     @State private var stats: PlayerStats?
     @State private var isLoading = true
     @State private var errorMessage: String?
@@ -31,7 +33,7 @@ struct MyStatsView: View {
                         injuriesCard(stats.injuries_30d ?? [])
                         hintCard(stats)
                     } else {
-                        errorCard(stats?.error ?? "데이터 없음")
+                        errorCard(UserText.clean(stats?.error, UserText.load))
                     }
                 }
                 .padding(.horizontal, 16)
@@ -110,10 +112,10 @@ struct MyStatsView: View {
             let r = try await PlayerStatsService.shared.fetch()
             self.stats = r
             if !r.ok {
-                errorMessage = r.error ?? "알 수 없는 오류"
+                errorMessage = UserText.clean(r.error, UserText.load)
             }
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = UserText.failure(error, UserText.load)
         }
     }
 
@@ -133,7 +135,7 @@ struct MyStatsView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                Text("데이터 불러오기 실패").font(.headline)
+                Text("기록을 불러오지 못했어요").font(.headline)
             }
             Text(message).font(.caption).foregroundStyle(.secondary)
             Button { Task { await reload() } } label: {
@@ -155,7 +157,7 @@ struct MyStatsView: View {
                     .font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(player?.display_name ?? player?.id ?? "선수")
+                Text(player?.display_name ?? "선수")
                     .font(.title3).fontWeight(.bold)
                 HStack(spacing: 6) {
                     if let pos = player?.position, !pos.isEmpty {
@@ -165,7 +167,7 @@ struct MyStatsView: View {
                             .background(Color.secondary.opacity(0.15))
                             .cornerRadius(6)
                     }
-                    if let team = player?.team_id {
+                    if let team = roleService.teamName {
                         Text(team).font(.caption).foregroundStyle(.secondary)
                     }
                 }
@@ -215,7 +217,15 @@ struct MyStatsView: View {
                 Text(advice.title).font(.headline)
             }
             Text(advice.body).font(.subheadline).foregroundStyle(.secondary)
+            if advice.needsInput {
+                Button(action: onInput) {
+                    Text("컨디션 입력하기").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 32)
+                }
+                .buttonStyle(.borderedProminent)
+                .padding(.top, 6)
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
         .background(Color(.secondarySystemGroupedBackground))
         .cornerRadius(12)
@@ -227,17 +237,18 @@ struct MyStatsView: View {
         iso.count >= 10 ? String(iso.suffix(5)) : iso
     }
 
-    private func selfHint(_ stats: PlayerStats) -> (title: String, body: String, icon: String, color: Color) {
-        if stats.today?.injury_reported == true {
-            return ("통증 기록 있음", "오늘 통증 부위를 코치에게 공유했는지 확인해주세요.", "bandage.fill", .orange)
+    /// 오늘 답이 없으면 상태를 말하지 않는다. 미입력은 "이상 없음"이 아니라 정보 없음이다. 안드로이드 selfHint 와 같은 규칙.
+    private func selfHint(_ stats: PlayerStats) -> (title: String, body: String, icon: String, color: Color, needsInput: Bool) {
+        if stats.today?.wellness_fatigue == nil && stats.today?.wellness_soreness == nil {
+            return ("아직 오늘 컨디션을 입력하지 않았어요", "피로도, 근육통, 통증 세 가지만 답하면 됩니다.", "square.and.pencil", .accentColor, true)
         }
-        if let hrv = stats.today?.displayHRV, hrv < 25 {
-            return ("회복 상태 확인", "오늘 HRV 가 평소보다 낮게 측정됐을 수 있어요. 수면·수분 섭취·가벼운 몸풀기를 신경써보세요.", "heart.circle.fill", .pink)
+        if stats.today?.injury_reported == true {
+            return ("통증 기록 있음", "오늘 통증 부위를 코치에게 공유했는지 확인해주세요.", "bandage.fill", .orange, false)
         }
         if let sleep = stats.today?.displaySleep, sleep < 6 {
-            return ("수면 부족", "오늘 수면이 6시간 미만이에요. 오늘 저녁 일찍 잠자리에 드는 것을 고려해보세요.", "moon.zzz.fill", .indigo)
+            return ("수면 부족", "오늘 수면이 6시간 미만이에요. 오늘 저녁 일찍 잠자리에 드는 것을 고려해보세요.", "moon.zzz.fill", .indigo, false)
         }
-        return ("좋은 하루", "컨디션 지표에 특이 신호 없음. 평소 루틴 유지!", "sparkles", .green)
+        return ("오늘 입력 완료", "코치가 오늘 컨디션을 확인할 수 있어요.", "checkmark.circle.fill", .green, false)
     }
 }
 

@@ -61,11 +61,11 @@ class PlayerGpsService(
             ?: return SessionInputResponse(ok = false, error = "not_logged_in", message = "로그인이 필요합니다.")
 
         val playerId = fetchMyPlayerId(token)
-            ?: return SessionInputResponse(ok = false, error = "no_player_id", message = "선수 매핑 없음")
+            ?: return SessionInputResponse(ok = false, error = "no_player_id", message = "팀에 등록된 선수를 찾지 못했어요. 담당 코치에게 문의해 주세요.")
 
         // JPEG 변환 (품질 60%)
         val bitmap = contentResolverBitmap(imageUri)
-            ?: return SessionInputResponse(ok = false, error = "invalid_image", message = "이미지 로드 실패")
+            ?: return SessionInputResponse(ok = false, error = "invalid_image", message = "이미지를 쓸 수 없어요. 다른 이미지를 골라 주세요.")
         val baos = ByteArrayOutputStream()
         val resized = scaleIfLarge(bitmap, maxDim = 2000)
         resized.compress(Bitmap.CompressFormat.JPEG, 60, baos)

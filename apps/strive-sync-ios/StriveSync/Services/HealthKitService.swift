@@ -18,7 +18,7 @@ final class HealthKitService {
         guard isAvailable else {
             throw NSError(
                 domain: "HealthKit", code: -1,
-                userInfo: [NSLocalizedDescriptionKey: "이 기기는 HealthKit 을 지원하지 않습니다."]
+                userInfo: [NSLocalizedDescriptionKey: "이 기기에서는 건강 앱을 쓸 수 없습니다."]
             )
         }
         let readTypes = Set(sampleTypes())

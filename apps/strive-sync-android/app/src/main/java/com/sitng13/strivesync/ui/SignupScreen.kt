@@ -17,6 +17,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sitng13.strivesync.StriveSyncApp
+import com.sitng13.strivesync.net.UserText
 import com.sitng13.strivesync.config.Config
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -40,6 +41,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import java.time.LocalDate
 import java.util.Calendar
 import java.util.Locale
 
@@ -50,6 +52,11 @@ private data class RegisterResponse(
     val hint: String? = null,
     val message: String? = null,
 )
+
+/** 세 칸을 모두 골랐고 실제로 있는, 오늘 이전 날짜일 때만 값이 있다 */
+internal fun birthdateOf(y: Int?, m: Int?, d: Int?): LocalDate? =
+    if (y == null || m == null || d == null) null
+    else runCatching { LocalDate.of(y, m, d) }.getOrNull()?.takeIf { it.isBefore(LocalDate.now()) }
 
 /**
  * iOS SignupView 패리티 — 자가가입 폼.
@@ -70,9 +77,11 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
     var codeResolveError by remember { mutableStateOf<String?>(null) }
     var jerseyText by remember { mutableStateOf("") }
     var position by remember { mutableStateOf("CF") }
-    var birthYear by remember { mutableStateOf(2010) }
-    var birthMonth by remember { mutableStateOf(1) }
-    var birthDay by remember { mutableStateOf(1) }
+    // 직접 고를 때까지 비워 둔다. 나이로 훈련량 기준이 정해진다
+    var birthYear by remember { mutableStateOf<Int?>(null) }
+    var birthMonth by remember { mutableStateOf<Int?>(null) }
+    var birthDay by remember { mutableStateOf<Int?>(null) }
+    val birthdate = birthdateOf(birthYear, birthMonth, birthDay)
 
     var isSubmitting by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
@@ -87,8 +96,8 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
     )
 
     val jerseyInt = jerseyText.toIntOrNull() ?: 0
-    val canSubmit = email.isNotBlank() && password.length >= 6 && displayName.isNotBlank() &&
-            originTeam.isNotBlank() && teamId.isNotBlank() && jerseyInt in 1..99 && !isSubmitting
+    val canSubmit = email.isNotBlank() && password.length >= 8 && displayName.isNotBlank() &&
+            originTeam.isNotBlank() && teamId.isNotBlank() && jerseyInt in 1..99 && birthdate != null && !isSubmitting
 
     Column(
         modifier = Modifier
@@ -115,7 +124,7 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
         )
         OutlinedTextField(
             value = password, onValueChange = { password = it },
-            label = { Text("비밀번호 (6자 이상)") },
+            label = { Text("비밀번호 (8자 이상)") },
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             singleLine = true,
@@ -136,7 +145,7 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
         )
         OutlinedTextField(
             value = originTeam, onValueChange = { originTeam = it },
-            label = { Text("원 소속팀 (예: 울산HDU18)") },
+            label = { Text("원 소속팀 (예: 우리FC U18)") },
             singleLine = true, modifier = Modifier.fillMaxWidth()
         )
         // 팀 초대 코드 입력
@@ -145,7 +154,7 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
             OutlinedTextField(
                 value = inviteCode,
                 onValueChange = { inviteCode = it.uppercase(); teamId = ""; teamLabel = ""; codeResolveError = null },
-                label = { Text("예: MU16-2026") },
+                label = { Text("예: TEAM-2026") },
                 singleLine = true,
                 modifier = Modifier.weight(1f)
             )
@@ -169,18 +178,19 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
                                 teamId = root["team_id"]?.jsonPrimitive?.content ?: ""
                                 ageGroup = root["age_group"]?.jsonPrimitive?.content ?: ""
                                 teamLabel = root["brand_name"]?.jsonPrimitive?.contentOrNull
-                                    ?: root["team_name"]?.jsonPrimitive?.contentOrNull ?: teamId
+                                    ?: root["team_name"]?.jsonPrimitive?.contentOrNull ?: "우리 팀"
                             } else {
                                 codeResolveError = when (root["error"]?.jsonPrimitive?.content) {
                                     "empty_code" -> "코드를 입력하세요"
-                                    "invalid_code" -> "유효하지 않은 코드"
-                                    "expired_code" -> "만료된 코드"
-                                    "code_exhausted" -> "사용 횟수 초과"
-                                    else -> root["error"]?.jsonPrimitive?.content ?: "확인 실패"
+                                    "invalid_code" -> "유효하지 않은 코드입니다"
+                                    "expired_code" -> "만료된 코드입니다"
+                                    "code_exhausted" -> "사용 횟수가 초과된 코드입니다"
+                                    "coach_code_not_allowed" -> "스태프용 코드입니다. 선수용 코드를 받아 주세요"
+                                    else -> "코드를 확인하지 못했어요. 다시 눌러 주세요"
                                 }
                             }
                         } catch (e: Exception) {
-                            codeResolveError = e.localizedMessage
+                            codeResolveError = UserText.LOAD
                         } finally { codeResolving = false }
                     }
                 },
@@ -208,18 +218,22 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
         Text("생년월일", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DropdownField(
-                label = "년", options = (2005..Calendar.getInstance().get(Calendar.YEAR)).toList().reversed(),
-                selected = birthYear, display = { "$it" }, modifier = Modifier.weight(1.2f)
+                label = "년", options = (1960..Calendar.getInstance().get(Calendar.YEAR)).toList().reversed(),
+                selected = birthYear, display = { it?.toString() ?: "선택" }, modifier = Modifier.weight(1.2f)
             ) { birthYear = it }
             DropdownField(
                 label = "월", options = (1..12).toList(),
-                selected = birthMonth, display = { "${it}월" }, modifier = Modifier.weight(1f)
+                selected = birthMonth, display = { if (it == null) "선택" else "${it}월" }, modifier = Modifier.weight(1f)
             ) { birthMonth = it }
             DropdownField(
                 label = "일", options = (1..31).toList(),
-                selected = birthDay, display = { "${it}일" }, modifier = Modifier.weight(1f)
+                selected = birthDay, display = { if (it == null) "선택" else "${it}일" }, modifier = Modifier.weight(1f)
             ) { birthDay = it }
         }
+        if (birthdate == null) Text(
+            if (birthYear != null && birthMonth != null && birthDay != null) "생년월일을 다시 확인해 주세요." else "생년월일을 골라야 가입할 수 있어요.",
+            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
 
         errorMsg?.let {
             Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
@@ -234,13 +248,12 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
                     try {
                         val ok = app.auth.signUp(email.trim(), password)
                         if (!ok || app.auth.session.value == null) {
-                            errorMsg = app.auth.error.value ?: "가입 실패"
+                            errorMsg = app.auth.error.value ?: "가입하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요."
                             return@launch
                         }
                         val token = app.auth.validAccessToken()
-                        if (token == null) { errorMsg = "세션 획득 실패"; return@launch }
+                        if (token == null) { errorMsg = UserText.EXPIRED; return@launch }
 
-                        val birthStr = "%04d-%02d-%02d".format(birthYear, birthMonth, birthDay)
                         val body = buildJsonObject {
                             put("p_code", JsonNull)
                             put("p_display_name", displayName.trim())
@@ -248,7 +261,7 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
                             put("p_age_group", ageGroup)
                             put("p_jersey", jerseyInt)
                             put("p_position", position)
-                            put("p_birthdate", birthStr)
+                            put("p_birthdate", birthdate.toString())
                             put("p_team_id", teamId)
                             put("p_name_english", nameEnglish.trim())
                         }
@@ -262,7 +275,7 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
                             setBody(body.toString())
                         }
                         if (resp.status != HttpStatusCode.OK) {
-                            errorMsg = "선수 정보 저장 실패 (${resp.status.value})"
+                            errorMsg = "선수 정보를 저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요."
                             return@launch
                         }
                         val result: RegisterResponse? = runCatching { resp.body<RegisterResponse>() }.getOrNull()
@@ -270,10 +283,11 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
                             app.role.reload()
                             showSuccess = true
                         } else {
-                            errorMsg = "가입 저장 실패: ${result?.error ?: "알 수 없는 오류"} ${result?.hint ?: ""}"
+                            errorMsg = if (result?.error == "already_registered") "이미 가입된 계정이에요. 로그인해 주세요."
+                                else UserText.clean(result?.hint, "선수 정보를 저장하지 못했어요. 입력한 내용을 확인하고 다시 눌러 주세요.")
                         }
                     } catch (e: Exception) {
-                        errorMsg = "네트워크 오류: ${e.localizedMessage}"
+                        errorMsg = UserText.SAVE
                     } finally {
                         isSubmitting = false
                     }

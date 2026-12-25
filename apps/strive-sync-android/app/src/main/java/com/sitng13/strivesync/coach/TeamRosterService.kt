@@ -2,6 +2,7 @@ package com.sitng13.strivesync.coach
 
 import android.content.Context
 import com.sitng13.strivesync.net.SupabaseRpc
+import com.sitng13.strivesync.net.UserText
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -29,7 +30,7 @@ class TeamRosterService(context: Context, private val rpc: SupabaseRpc) {
 
     suspend fun roster(teamId: String): List<RosterPlayer> {
         val r = rpc.json.decodeFromString<Roster>(rpc.rpc("get_team_roster", buildJsonObject { put("p_team_id", teamId) }))
-        if (!r.ok) throw SupabaseRpc.RpcException(r.error ?: "명단을 불러오지 못했습니다.")
+        if (!r.ok) throw SupabaseRpc.RpcException(UserText.clean(r.error, "명단을 불러오지 못했습니다."))
         return r.players.orEmpty()
     }
 
@@ -42,6 +43,6 @@ class TeamRosterService(context: Context, private val rpc: SupabaseRpc) {
             put("p_gps", s.payload(sessionType))
             note?.let { put("p_note", it) }
         }))
-        return if (r.ok) null else r.error ?: "unknown"
+        return if (r.ok) null else UserText.clean(r.error, "저장하지 못했어요")
     }
 }

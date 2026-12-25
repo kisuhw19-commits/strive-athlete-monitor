@@ -36,13 +36,13 @@
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>46</string>
+	<string>47</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSHealthShareUsageDescription</key>
 	<string>HRV·안정시 심박·수면 데이터를 읽어 소속 팀 코치에게 자동 동기화합니다.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>KFA_MU16 은 HealthKit 에 쓰지 않습니다 (읽기 전용).</string>
+	<string>SH PERFORMANCE LAB은 건강 앱의 기록을 읽기만 하고 쓰지 않습니다.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

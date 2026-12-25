@@ -50,7 +50,9 @@ class ScreenTest {
                 return when (name) {
                     "get_my_week_schedule" -> """{"ok":true,"week_start":"2026-12-20","week_end":"2026-12-26","today":"2026-12-23","days":[
                         {"date":"2026-12-20","dow":"sun","type":"rest","sessions":[]},
-                        {"date":"2026-12-23","dow":"wed","type":"training","sessions":[{"kind":"training","time":"10:00","title":"기술 훈련","venue":"구장","duration_min":90,"planned_rpe":6,"timezone":null,"log_paths":["t/a.jpg","t/b.jpg"],"extra":1},{"kind":"training","title":"일지 없는 훈련","log_paths":[]}]}]}"""
+                        {"date":"2026-12-21","dow":"mon","type":"recovery","sessions":[]},{"date":"2026-12-22","dow":"tue","type":"rest","sessions":[]},
+                        {"date":"2026-12-23","dow":"wed","type":"training","sessions":[{"kind":"training","time":"10:00","title":"기술 훈련","venue":"구장","duration_min":90,"planned_rpe":6,"timezone":null,"log_paths":["t/a.jpg","t/b.jpg"],"extra":1},{"kind":"training","title":"일지 없는 훈련","log_paths":[]}]},
+                        {"date":"2026-12-24","dow":"thu","type":"other","sessions":[]},{"date":"2026-12-25","dow":"fri","type":"rest","sessions":[]},{"date":"2026-12-26","dow":"sat","type":"match","sessions":[]}]}"""
                     "is_my_whoop_connected" -> """{"ok":true,"connected":true,"last_pull_at":"2026-12-23T08:00:00Z"}"""
                     "get_team_roster" -> """{"ok":true,"players":[{"id":"p1","display_name":"가나다"},{"id":"p2","display_name":"라마바"}]}"""
                     else -> """{"ok":true}"""
@@ -147,6 +149,16 @@ class ScreenTest {
     @Test fun `동기화 탭과 WHOOP`() {
         ui.setContent { SyncScreen(app) }
         waitFor("WHOOP 연결됨")
+        // 해제와 로그아웃은 한 번 더 묻는다
+        ui.onNodeWithText("WHOOP 연결 해제").performScrollTo().performClick()
+        waitFor("WHOOP 연결을 해제할까요?"); ui.onNodeWithText("취소").performClick()
+        assertTrue(sent.none { "disconnect" in it.first })
+        ui.onNodeWithText("WHOOP 연결 해제").performClick(); ui.onNodeWithText("연결 해제").performClick()
+        ui.waitUntil(5_000) { sent.any { "disconnect" in it.first } }
+        ui.onNodeWithText("로그아웃").performScrollTo().performClick()
+        waitFor("로그아웃할까요?"); ui.onNodeWithText("취소").performClick()
+        ui.onNodeWithText("로그아웃할까요?").assertDoesNotExist()
+        ui.onAllNodesWithText("Supabase", substring = true).assertCountEquals(0)
         ui.onNodeWithText("비밀번호 변경").performScrollTo().performClick()
         waitFor("다른 기기에서는 로그아웃")
     }
@@ -172,6 +184,71 @@ class ScreenTest {
     @Test fun `세션 입력과 홈`() {
         ui.setContent { SessionInputScreen(app) }
         ui.onNodeWithText("🏃 세션 입력").performClick(); ui.onNodeWithText("세션 시간대").assertExists()
+    }
+
+    private fun openHome(today: TodayInput?, onInput: () -> Unit = {}) {
+        val days = listOf(DayPoint("2026-12-23", wellness_fatigue = today?.wellness_fatigue, wellness_soreness = today?.wellness_soreness))
+        ui.setContent {
+            androidx.compose.material3.MaterialTheme {
+                MyStatsScreen(app, onInput) { PlayerStats(ok = true, today_iso = "2026-12-23", player = PlayerInfo(id = "p-1", display_name = "가상선수", team_id = "t-1"), today = today, last_7d = days) }
+            }
+        }
+        waitFor("10:00  기술 훈련")
+    }
+
+    @Test fun `오늘 답이 없으면 좋은 하루라고 하지 않고 입력 화면으로 보낸다`() {
+        var moved = false
+        openHome(TodayInput(hrv = 20.0, sleep = 5.0)) { moved = true }        // 워치 기록만 있는 날
+        save("home-empty")
+        ui.onNodeWithText("컨디션 입력하기").performScrollTo(); save("home-hint")
+        ui.onNodeWithText("아직 오늘 컨디션을 입력하지 않았어요").assertExists()
+        ui.onAllNodesWithText("좋은 하루", substring = true).assertCountEquals(0)
+        ui.onAllNodesWithText("특이 신호", substring = true).assertCountEquals(0)
+        ui.onNodeWithText("컨디션 입력하기").performScrollTo().performClick(); assertTrue(moved)
+        listOf("p-1", "t-1").forEach { ui.onAllNodesWithText(it, substring = true).assertCountEquals(0) }   // 내부 번호
+    }
+
+    @Test fun `피로도 8로 답한 날은 차트에도 8`() {
+        openHome(TodayInput(wellness_fatigue = 3.0, wellness_soreness = 9.0))   // 서버 값 = 11 - 답
+        ui.onNodeWithText("오늘 입력 완료").performScrollTo().assertExists()
+        ui.onNodeWithText("웰니스 (모닝)").performScrollTo().performClick(); waitFor("10이 매우 피곤")
+        ui.onNode(hasContentDescription("피로도 차트", substring = true) and hasContentDescription("8", substring = true)).assertExists()
+        ui.onNode(hasContentDescription("근육통 차트", substring = true) and hasContentDescription("2", substring = true)).assertExists()
+        save("home-done")
+    }
+
+    @Test fun `의무 트레이너와 구단 관계자는 웹 안내`() {
+        assertTrue(com.sitng13.strivesync.auth.RoleInfo(role = "official").usesWeb && com.sitng13.strivesync.auth.RoleInfo(role = "medical").usesWeb)
+        ui.setContent { Notice(app, "컴퓨터에서 사용해 주세요", "이 계정은 컴퓨터 웹 화면에서 사용합니다.", web = true) }
+        ui.onNodeWithText("coach-dashboard.html", substring = true).assertExists(); ui.onNodeWithText("로그아웃").assertExists()
+        save("staff-web")
+    }
+
+    @Test fun `생년월일을 고르지 않으면 가입할 수 없다`() {
+        ui.setContent { SignupScreen(app) {} }
+        ui.onNodeWithText("생년월일을 골라야 가입할 수 있어요.").performScrollTo().assertExists()
+        ui.onAllNodesWithText("선택").assertCountEquals(3)
+        ui.onNodeWithText("가입 완료").performScrollTo().assertIsNotEnabled()
+        ui.onNodeWithText("비밀번호 (8자 이상)").assertExists()
+        save("signup")
+    }
+
+    @Test fun `글자를 크게 해도 일정과 점수 버튼이 보인다`() {
+        org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
+        openHome(null); save("home-large")
+        for (t in listOf("20", "23", "26", "휴식", "훈련", "경기")) {       // 7칸 안에서 잘리지 않는다
+            val layout = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            ui.onAllNodesWithText(t, useUnmergedTree = true)[0].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layout) }
+            val l = layout.single(); val end = l.getBoundingBox(t.length - 1)
+            assertTrue("$t 줄 ${l.lineCount} 칸 ${l.size} 마지막 글자 $end", l.lineCount == 1 && end.right <= l.size.width + 1 && end.bottom <= l.size.height + 1)
+        }
+    }
+
+    @Test fun `점수 버튼은 44 이상`() {
+        ui.setContent { androidx.compose.material3.MaterialTheme { Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) { WellnessForm(app, WellnessFormState().apply { fatigue = 3; soreness = 8; pain = true; painAreas = setOf("햄스트링") }) } } }
+        ui.waitForIdle(); save("wellness")
+        val px = with(ui.density) { 44.dp.toPx() }
+        listOf("1", "8", "10").forEach { n -> ui.onAllNodesWithText(n).fetchSemanticsNodes().forEach { assertTrue("$n ${it.size}", it.size.height >= px) } }
     }
 
     private fun openSession(team: String, gps: List<GpsPeriod>?) {

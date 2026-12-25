@@ -129,10 +129,10 @@ struct GpsUploadView: View {
                 let r = try GpsCsvParser.parse(fileURL: url)
                 parseResult = r
             } catch {
-                parseError = "파싱 실패: \(error.localizedDescription)"
+                parseError = "파일을 읽지 못했어요. \(UserText.failure(error, "CSV 파일이 맞는지 확인해 주세요."))"
             }
         case .failure(let error):
-            parseError = "파일 선택 실패: \(error.localizedDescription)"
+            parseError = "파일을 열지 못했어요. 다시 선택해 주세요."
         }
     }
 

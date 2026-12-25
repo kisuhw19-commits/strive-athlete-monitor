@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.sp
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import com.sitng13.strivesync.StriveSyncApp
+import com.sitng13.strivesync.net.UserText
 import com.sitng13.strivesync.health.HealthConnectService
 import com.sitng13.strivesync.sync.SyncScheduler
 import com.sitng13.strivesync.sync.SyncService
@@ -153,10 +154,10 @@ fun SyncScreen(app: StriveSyncApp) {
                                 val resp = app.sync.syncNow()
                                 if (resp.ok) app.autoSync.markSynced()
                                 lastResult = if (resp.ok)
-                                    "✓ 전송됨 (${resp.player_id ?: "?"} · ${resp.date ?: "오늘"})"
-                                else "❌ ${resp.error ?: "실패"}"
+                                    "✓ 전송했어요 (${resp.date?.let(::monthDay) ?: "오늘"})"
+                                else "❌ ${UserText.clean(resp.message, UserText.SEND)}"
                             } catch (e: Exception) {
-                                lastResult = "❌ ${e.localizedMessage}"
+                                lastResult = "❌ ${UserText.clean(e.message, UserText.SEND)}"
                             } finally { isSyncing = false }
                             refreshLatest(app) { h, r, s -> latestHrv = h; latestRhr = r; latestSleep = s }
                         }
@@ -204,7 +205,7 @@ fun SyncScreen(app: StriveSyncApp) {
                     )
                 } else {
                     Text(
-                        "Galaxy Watch / Fitbit 등에 저장된 과거 데이터를 날짜별로 Supabase 로 전송합니다.",
+                        "Galaxy Watch / Fitbit 등에 저장된 과거 데이터를 날짜별로 코치에게 보냅니다.",
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -238,18 +239,12 @@ fun SyncScreen(app: StriveSyncApp) {
         OutlinedButton(onClick = { showPassword = true }, modifier = Modifier.fillMaxWidth()) { Text("비밀번호 변경") }
 
         // 로그아웃
-        Button(
-            onClick = {
-                scope.launch {
-                    SyncScheduler.cancel(context)
-                    app.auth.signOut()
-                }
-            },
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("로그아웃", color = MaterialTheme.colorScheme.onErrorContainer) }
+        LogoutButton(Modifier.fillMaxWidth()) { SyncScheduler.cancel(context); app.auth.signOut() }
     }
 }
+
+/** "2026-12-03" → "12/3" */
+private fun monthDay(iso: String): String = iso.split("-").mapNotNull { it.toIntOrNull() }.let { if (it.size == 3) "${it[1]}/${it[2]}" else iso }
 
 @Composable
 private fun MetricRow(label: String, value: String) {
@@ -296,9 +291,9 @@ private suspend fun runBackfill(
         val msg = if (result.failed == 0)
             "✓ 완료 — 저장 ${result.succeeded}건, 측정 없음 ${result.noData}건"
         else
-            "⚠ 저장 ${result.succeeded}건 · 실패 ${result.failed}건"
+            "⚠ 저장 ${result.succeeded}건 · 실패 ${result.failed}건. 인터넷 연결을 확인하고 다시 가져와 주세요."
         onState(BackfillState(false, result.total, result.total, null, msg))
     } catch (e: Exception) {
-        onState(BackfillState(false, 0, 0, null, "❌ ${e.localizedMessage}"))
+        onState(BackfillState(false, 0, 0, null, "❌ ${UserText.clean(e.message, UserText.LOAD)}"))
     }
 }

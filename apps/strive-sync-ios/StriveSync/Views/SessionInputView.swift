@@ -14,7 +14,7 @@ enum ConditionMode: String, CaseIterable, Identifiable {
 
 struct SessionInputView: View {
     @Environment(\.scenePhase) private var scenePhase
-    @State private var mode: ConditionMode = .wellness
+    @Binding var mode: ConditionMode
 
     // 세션
     @State private var period: SessionPeriod? = nil
@@ -278,8 +278,8 @@ struct SessionInputView: View {
                         } label: {
                             Text(area)
                                 .font(.subheadline).fontWeight(.semibold)
-                                .foregroundStyle(on ? .white : .primary)
-                                .frame(maxWidth: .infinity, minHeight: 40)
+                                .foregroundStyle(on ? Color.black : Color.primary)
+                                .frame(maxWidth: .infinity, minHeight: 44)
                                 .background(RoundedRectangle(cornerRadius: 10).fill(on ? Color.red : Color(.systemGray5)))
                         }
                         .buttonStyle(.plain)
@@ -306,7 +306,7 @@ struct SessionInputView: View {
         } label: {
             Text(label)
                 .font(.headline)
-                .foregroundStyle(on ? .white : .primary)
+                .foregroundStyle(on ? Color.black : Color.primary)
                 .frame(maxWidth: .infinity, minHeight: 48)
                 .background(RoundedRectangle(cornerRadius: 10).fill(on ? color : Color(.systemGray5)))
         }
@@ -333,8 +333,8 @@ struct SessionInputView: View {
         } label: {
             Text("\(n)")
                 .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(selected ? .white : color)
-                .frame(maxWidth: .infinity, minHeight: 42)
+                .foregroundStyle(selected ? Color.black : Color.primary)   // 색 위의 글자는 검정·기본색만 (대비 4.5 이상)
+                .frame(maxWidth: .infinity, minHeight: 46)
                 .background(RoundedRectangle(cornerRadius: 10)
                     .fill(selected ? color : color.opacity(0.15)))
         }
@@ -380,10 +380,10 @@ struct SessionInputView: View {
                 // 앱을 연 뒤에 워치 수면이 도착했을 수 있어 한 번 더 보낸다
                 Task { await autoSync.run(force: true) }
             } else {
-                submitResult = "❌ \(resp.error ?? "실패"): \(resp.message ?? "")"
+                submitResult = "❌ \(UserText.clean(resp.message, UserText.save))"
             }
         } catch {
-            submitResult = "❌ \(error.localizedDescription)"
+            submitResult = "❌ \(UserText.failure(error, UserText.save))"
         }
     }
 
@@ -571,7 +571,7 @@ struct SessionInputView: View {
         } label: {
             Text("\(n)")
                 .font(.system(size: 22, weight: .bold))
-                .foregroundStyle(isSelected ? .white : color)
+                .foregroundStyle(isSelected ? Color.black : Color.primary)
                 .frame(maxWidth: .infinity, minHeight: 50)
                 .background(
                     RoundedRectangle(cornerRadius: 10)
@@ -620,10 +620,10 @@ struct SessionInputView: View {
                 submitResult = "✓ 저장됨"
                 showSuccess = true
             } else {
-                submitResult = "❌ \(resp.error ?? "실패"): \(resp.message ?? "")"
+                submitResult = "❌ \(UserText.clean(resp.message, UserText.save))"
             }
         } catch {
-            submitResult = "❌ \(error.localizedDescription)"
+            submitResult = "❌ \(UserText.failure(error, UserText.save))"
         }
     }
 
@@ -706,13 +706,13 @@ struct SessionInputView: View {
     @ViewBuilder
     private func gpsManualForm() -> some View {
         VStack(spacing: 10) {
-            gpsMetricRow(label: "Duration", unit: "분",    text: $gpsDurText,    keyboard: .decimalPad)
-            gpsMetricRow(label: "TD",       unit: "m",     text: $gpsTdText,     keyboard: .decimalPad)
-            gpsMetricRow(label: "HSR",      unit: "m",     text: $gpsHsrText,    keyboard: .decimalPad)
-            gpsMetricRow(label: "Sprint",   unit: "m",     text: $gpsSprintText, keyboard: .decimalPad)
-            gpsMetricRow(label: "ACC",      unit: "회",    text: $gpsAccText,    keyboard: .numberPad)
-            gpsMetricRow(label: "DEC",      unit: "회",    text: $gpsDecText,    keyboard: .numberPad)
-            gpsMetricRow(label: "Max.V",    unit: "km/h",  text: $gpsMaxVText,   keyboard: .decimalPad)
+            gpsMetricRow(label: "시간",      unit: "분",    text: $gpsDurText,    keyboard: .decimalPad)
+            gpsMetricRow(label: "총 거리",   unit: "m",     text: $gpsTdText,     keyboard: .decimalPad)
+            gpsMetricRow(label: "고속 주행", unit: "m",     text: $gpsHsrText,    keyboard: .decimalPad)
+            gpsMetricRow(label: "스프린트",  unit: "m",     text: $gpsSprintText, keyboard: .decimalPad)
+            gpsMetricRow(label: "가속",      unit: "회",    text: $gpsAccText,    keyboard: .numberPad)
+            gpsMetricRow(label: "감속",      unit: "회",    text: $gpsDecText,    keyboard: .numberPad)
+            gpsMetricRow(label: "최고 속도", unit: "km/h",  text: $gpsMaxVText,   keyboard: .decimalPad)
         }
     }
 
@@ -721,7 +721,7 @@ struct SessionInputView: View {
         HStack {
             Text(label)
                 .font(.subheadline).fontWeight(.semibold)
-                .frame(width: 60, alignment: .leading)
+                .frame(minWidth: 72, alignment: .leading)
             TextField("", text: text)
                 .keyboardType(keyboard)
                 .multilineTextAlignment(.trailing)
@@ -817,7 +817,7 @@ struct SessionInputView: View {
             gpsImage = nil; gpsPhotoItem = nil
             await refreshDeviceSleep()   // GPS 에 시간이 있으면 훈련 시간을 더 묻지 않는다
         } catch {
-            gpsResult = "❌ \(error.localizedDescription)"
+            gpsResult = "❌ \(UserText.failure(error, UserText.save))"
         }
     }
 }

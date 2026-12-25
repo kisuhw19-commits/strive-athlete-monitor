@@ -86,7 +86,7 @@ struct GpsMatchingView: View {
             roster = r
             autoMatch()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = UserText.failure(error, UserText.load)
         }
     }
 
@@ -244,11 +244,11 @@ struct GpsMatchingView: View {
                     successCount += 1
                     cachePairs.append((s.rawName, pid))
                 } else {
-                    uploadResults[sid] = .failed(r.error ?? "unknown")
+                    uploadResults[sid] = .failed(UserText.clean(r.error, "저장하지 못했어요"))
                     failCount += 1
                 }
             } catch {
-                uploadResults[sid] = .failed(error.localizedDescription)
+                uploadResults[sid] = .failed(UserText.failure(error, UserText.save))
                 failCount += 1
             }
             uploadCur += 1
