@@ -2704,18 +2704,16 @@
     body.has-bg-image, body.has-bg-image .app, body.has-bg-image main {
       background: transparent !important;
     }
-    /* 배경 이미지가 없는 구단 테마: 엠블럼을 옅은 워터마크로, 오른쪽이 잘리게.
-       카드 뒤 본문 배경에만 보인다. 카드는 불투명하게 둔다(2026-12-26, 소유자) */
-    body.has-bg-emblem, body.has-bg-emblem .app, body.has-bg-emblem main { background: transparent !important; }
-    body.has-bg-emblem::before {
-      --em: min(78vh, 95vw);
-      content: ''; position: fixed; z-index: -1; pointer-events: none;
-      width: var(--em); height: var(--em);
-      top: calc(58vh - var(--em) / 2); right: calc(var(--em) * -0.32);
-      background: var(--th-bg-emblem) center / contain no-repeat;
-      opacity: 0.25;
+    /* 구단 테마: 엠블럼을 탑바와 탭 줄 오른쪽 끝에 옅게 걸친다(2026-12-26, 소유자).
+       두 줄에 같은 그림을 이어 그린다 — 탑바 아래로 85px, 나머지는 위로. 2px 는 탑바 하단 띠 */
+    body.has-bg-emblem .topbar, body.has-bg-emblem .main-nav { position: relative; }
+    body.has-bg-emblem .topbar > *, body.has-bg-emblem .main-nav > * { position: relative; z-index: 1; }
+    body.has-bg-emblem .topbar::after, body.has-bg-emblem .main-nav::after {
+      content: ''; position: absolute; inset: 0; pointer-events: none;
+      background: var(--th-bg-emblem) right -50px bottom -85px / 230px 230px no-repeat;
+      opacity: 0.18;
     }
-    @media print { body.has-bg-emblem::before { display: none; } }
+    body.has-bg-emblem .main-nav::after { background-position: right -50px top -147px; } /* 230 - 85 + 2 */
     .live-banner {
       background: rgba(251,191,36,0.1); color: var(--amber); border: 1px solid rgba(251,191,36,0.2); padding: 10px 14px; border-radius: 8px;
       margin: 14px 0; font-size: 13px; display: flex; align-items: center; gap: 8px;
@@ -9209,7 +9207,7 @@
 
     // 배경 이미지 (팀 사진)
     console.log('[bg-image] theme.bg_image_url =', theme.bg_image_url);
-    const emblemBg = !!(theme.topbar_bg && ctx?.logo_url && !theme.bg_image_url);
+    const emblemBg = !!(theme.topbar_bg && ctx?.logo_url);
     if (emblemBg) root.setProperty('--th-bg-emblem', `url(${JSON.stringify(ctx.logo_url)})`);
     else root.removeProperty('--th-bg-emblem');
     document.body.classList.toggle('has-bg-emblem', emblemBg);
