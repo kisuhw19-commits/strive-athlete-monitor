@@ -72,7 +72,11 @@
     font-weight: 700;
   }
   .tp-nav { background: var(--p-card); padding: 0 12px; display: flex; gap: 4px; }
-  .tp-body { background: var(--p-bg); color: var(--p-on-page); padding: 12px; }
+  .tp-body { background: var(--p-bg); color: var(--p-on-page); padding: 12px; position: relative; overflow: hidden; }
+  .tp-body.bg-emblem::after {
+    content: ''; position: absolute; pointer-events: none; width: 150px; height: 150px; right: -48px; top: calc(50% - 75px);
+    background: var(--p-emblem) center / contain no-repeat; opacity: 0.1;
+  }
   .tp-section-head h4 {
     margin: 0 0 8px; font-size: 12.5px;
     border-left: 3px solid var(--p-section-bar);
@@ -238,7 +242,7 @@
       <div class="form-row"><label>🗂 ⑨ 카드 배경</label><input id="tmTh_card_bg" type="color" value="#14161C" /></div>
       <div class="form-row"><label>📝 ⑩ 탑바 글자</label><input id="tmTh_topbar_text" type="color" value="#F2F4F7" /></div>
       <div class="form-row"><label>✍️ ⑪ 본문/카드 글자</label><input id="tmTh_body_text" type="color" value="#F2F4F7" /></div>
-      <div class="form-row"><label>🖼 배경 이미지 URL</label><input id="tmTh_bg_image_url" type="text" placeholder="https://... (비우면 배경 이미지 없음)" /></div>
+      <div class="form-row"><label>🖼 배경 이미지 URL</label><input id="tmTh_bg_image_url" type="text" placeholder="https://... (비우면 엠블럼이 옅은 배경으로 나옴)" /></div>
       <div class="form-row"><label>🖼 또는 파일 업로드</label><input id="tmTh_bg_image_file" type="file" accept="image/*" style="padding:5px;" /></div>
       <input id="tmBgColor" type="hidden" value="#0A0B0F" />
       <input id="tmTopbarColor" type="hidden" value="#14161C" />
@@ -343,7 +347,7 @@
       <div class="form-row"><label>🗂 ⑨ 카드 배경</label><input id="ctTh_card_bg" type="color" value="#14161C" /></div>
       <div class="form-row"><label>📝 ⑩ 탑바 글자</label><input id="ctTh_topbar_text" type="color" value="#F2F4F7" /></div>
       <div class="form-row"><label>✍️ ⑪ 본문/카드 글자</label><input id="ctTh_body_text" type="color" value="#F2F4F7" /></div>
-      <div class="form-row"><label>🖼 배경 이미지 URL</label><input id="ctTh_bg_image_url" type="text" placeholder="https://... (비우면 배경 이미지 없음)" /></div>
+      <div class="form-row"><label>🖼 배경 이미지 URL</label><input id="ctTh_bg_image_url" type="text" placeholder="https://... (비우면 엠블럼이 옅은 배경으로 나옴)" /></div>
       <div class="form-row"><label>🖼 또는 파일 업로드</label><input id="ctTh_bg_image_file" type="file" accept="image/*" style="padding:5px;" /></div>
       <input id="ctBgColor" type="hidden" value="#0A0B0F" />
       <input id="ctTopbarColor" type="hidden" value="#14161C" />
@@ -460,6 +464,10 @@ function paintPreview(elId, { brand, logo, theme }) {
     bodyEl.style.background = theme.bg_image_url
       ? `linear-gradient(${veil}, ${veil}), url(${JSON.stringify(theme.bg_image_url)}) center / cover`
       : '';
+    // 배경 이미지가 없으면 대시보드처럼 엠블럼을 옅게
+    const emblem = !theme.bg_image_url && logo && !logo.endsWith('sh-logo.png');
+    if (emblem) el.style.setProperty('--p-emblem', `url(${JSON.stringify(logo)})`);
+    bodyEl.classList.toggle('bg-emblem', !!emblem);
   }
   // brand 이름 + 로고
   const brandEl = el.querySelector('.tp-brand');

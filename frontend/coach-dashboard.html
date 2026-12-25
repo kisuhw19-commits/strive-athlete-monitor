@@ -2704,6 +2704,17 @@
     body.has-bg-image, body.has-bg-image .app, body.has-bg-image main {
       background: transparent !important;
     }
+    /* 배경 이미지가 없는 구단 테마: 엠블럼을 옅은 워터마크로, 오른쪽이 잘리게.
+       카드가 화면을 거의 덮으므로 카드 위에 얹는다. 클릭은 통과하고 입력 창(모달)보다는 아래 */
+    body.has-bg-emblem::before {
+      --em: min(78vh, 95vw);
+      content: ''; position: fixed; z-index: 1; pointer-events: none;
+      width: var(--em); height: var(--em);
+      top: calc(58vh - var(--em) / 2); right: calc(var(--em) * -0.32);
+      background: var(--th-bg-emblem) center / contain no-repeat;
+      opacity: 0.1;
+    }
+    @media print { body.has-bg-emblem::before { display: none; } }
     .live-banner {
       background: rgba(251,191,36,0.1); color: var(--amber); border: 1px solid rgba(251,191,36,0.2); padding: 10px 14px; border-radius: 8px;
       margin: 14px 0; font-size: 13px; display: flex; align-items: center; gap: 8px;
@@ -9197,6 +9208,10 @@
 
     // 배경 이미지 (팀 사진)
     console.log('[bg-image] theme.bg_image_url =', theme.bg_image_url);
+    const emblemBg = !!(theme.topbar_bg && ctx?.logo_url && !theme.bg_image_url);
+    if (emblemBg) root.setProperty('--th-bg-emblem', `url(${JSON.stringify(ctx.logo_url)})`);
+    else root.removeProperty('--th-bg-emblem');
+    document.body.classList.toggle('has-bg-emblem', emblemBg);
     if (theme.bg_image_url) {
       root.setProperty('--th-bg-image', `url('${theme.bg_image_url}')`);
       document.body.classList.add('has-bg-image');
