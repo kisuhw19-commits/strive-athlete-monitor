@@ -664,7 +664,22 @@ async function rpc(fn, body) {
   return data;
 }
 
-// 🪄 자동 추출 — 홈페이지 URL 에서 로고/색상/팀명 추출
+// 홈페이지 주소 → 팀 ID. 예: www.fc-anyang.com → fc-anyang, fcseoul.co.kr → fcseoul
+// 한글 도메인이나 블로그·SNS 주소처럼 구단 이름을 알 수 없으면 빈 값
+const SHARED_HOSTS = ['naver', 'daum', 'kakao', 'tistory', 'instagram', 'facebook', 'youtube', 'x', 'twitter', 'google', 'modoo', 'wixsite', 'imweb', 'github', 'kleague'];
+function teamIdFromUrl(raw) {
+  let host;
+  try { host = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`).hostname.toLowerCase(); } catch { return ''; }
+  const parts = host.split('.');
+  if (parts.length < 2 || /^[\d.]+$/.test(host)) return '';
+  const last = parts.pop();
+  if (parts.length > 1 && last.length === 2 && /^(co|com|or|org|ne|net|go|re|pe|ac)$/.test(parts[parts.length - 1])) parts.pop();
+  const name = parts.pop() || '';
+  return name.startsWith('xn--') || SHARED_HOSTS.includes(name) ? '' : name.replace(/[^a-z0-9-]/g, '');
+}
+let autoTeamId = '';   // 자동으로 넣은 ID — 직접 고친 값은 덮어쓰지 않는다
+
+// 🪄 자동 추출 — 홈페이지 URL 에서 팀 ID/로고/색상/팀명 추출
 qs('ctAutoBtn').addEventListener('click', async () => {
   const url = qs('ctAutoUrl').value.trim();
   const msg = qs('ctMsg');
@@ -688,7 +703,13 @@ qs('ctAutoBtn').addEventListener('click', async () => {
     if (data.team_name && !qs('ctBrandName').value) qs('ctBrandName').value = data.team_name;
     if (data.logo_url) qs('ctLogoAutoUrl').value = data.logo_url;
     if (data.primary_color) qs('ctColor').value = data.primary_color;
-    showMsg(msg, `✓ 추출 완료 — 결과 확인 후 수정 가능`, 'ok');
+    const idEl = qs('ctTeamId');
+    if (!idEl.value.trim() || idEl.value === autoTeamId) idEl.value = autoTeamId = teamIdFromUrl(url);
+    updateCtPreview();
+    const id = idEl.value.trim();
+    if (!id) showMsg(msg, '✓ 추출 완료 — 이 주소로는 팀 ID 를 정할 수 없습니다. 영어로 직접 입력해 주세요.', 'ok');
+    else if (knownTeamIds.has(id)) showMsg(msg, `⚠ 추출 완료. 팀 ID "${id}" 는 이미 있습니다. 다른 ID 로 바꾸거나 아래 목록의 "📋 상세"에서 수정해 주세요.`, 'err');
+    else showMsg(msg, `✓ 추출 완료 — 팀 ID "${id}". 구단을 만든 뒤에는 바꿀 수 없으니 확인해 주세요.`, 'ok');
   } catch (e) {
     showMsg(msg, '❌ ' + e.message, 'err');
   } finally { qs('ctAutoBtn').disabled = false; }
