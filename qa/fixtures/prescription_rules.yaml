@@ -1,10 +1,10 @@
 # prescription_rules.yaml
-# sports-science-advisor v1.0.3 §6.1 (ACWR 구간) + §6.2 (다변량 플래그) + §6.0 (Tier별 활성 룰셋)
+# sports-science-advisor v1.0.9 §6.1 (ACWR 구간) + §6.2 (다변량 플래그) + §6.0 (Tier별 활성 룰셋)
 # 변경 시: spec 버전 범프 → 이 파일 갱신 → PR 머지 순서 필수
 
 meta:
-  spec_version: "sports-science-advisor@1.0.4"
-  last_updated: "2026-12-24"
+  spec_version: "sports-science-advisor@1.0.9"
+  last_updated: "2026-12-26"
   authoritative_source: "agents/sports-science-advisor.md §6 + qa/qa-strategy.md §3"
 
 # 엄격 검증 필드: state, medical_referral_banner, confidence_disclaimer_shown
@@ -157,6 +157,90 @@ rule_cases:
       confidence_disclaimer_shown: false
       load_check: spike
     notes: "HRV 3일 저하의 자동 처방은 그대로 유지 (§6.3)."
+
+  - id: R-08
+    description: "필드 재활 + 플래그 2개 → off_day 가 아니라 의무팀 계획"
+    tier: T1
+    confidence: high
+    input_state:
+      acwr_ewma: 1.1
+      flags_active: [hrv_low, sleep_low]
+      consecutive_flag_days: 0
+      injury_reported: true
+      injury_state: { kind: injury, stage: field_rehab, areas: [햄스트링], pending: false }
+      is_test_day: false
+      danger_days_in_last_7: 0
+    expected_prescription:
+      state: recovery
+      volume_adjustment_pct: -30
+      intensity_cap: low
+      medical_referral_banner: false
+      confidence_disclaimer_shown: false
+      decision_path: [rehab_stage]
+    notes: "§D-09: 1~4단계는 플래그 수와 상관없이 의무팀 계획. 볼륨 % 는 화면에 표시하지 않는다."
+
+  - id: R-09
+    description: "재활 중 + 다른 부위 통증 분류 전, 테스트 당일 → 의무팀 계획 + 상담 배너"
+    tier: T1
+    confidence: high
+    input_state:
+      acwr_ewma: 1.1
+      flags_active: []
+      consecutive_flag_days: 0
+      injury_reported: true
+      injury_state: { kind: injury, stage: partial, areas: [햄스트링, 발목], pending: true }
+      is_test_day: true
+      danger_days_in_last_7: 0
+    expected_prescription:
+      state: recovery
+      volume_adjustment_pct: -30
+      intensity_cap: low
+      medical_referral_banner: true
+      confidence_disclaimer_shown: false
+      decision_path: [rehab_stage]
+    notes: "§D-09: 테스트 당일 규칙보다 먼저. 분류 전 통증이 있으면 상담 배너."
+
+  - id: R-10
+    description: "지켜보기 → 평소 규칙 + 표시"
+    tier: T1
+    confidence: high
+    input_state:
+      acwr_ewma: 1.1
+      flags_active: []
+      consecutive_flag_days: 0
+      injury_reported: false
+      injury_state: { kind: watch, stage: null, areas: [종아리], pending: false }
+      is_test_day: false
+      danger_days_in_last_7: 0
+    expected_prescription:
+      state: regular
+      volume_adjustment_pct: 0
+      intensity_cap: high
+      medical_referral_banner: false
+      confidence_disclaimer_shown: false
+      decision_path: [default_regular, pain_watch]
+    notes: "§D-06"
+
+  - id: R-11
+    description: "전부 참가 → 평소 규칙(HRV 저하면 회복) + 복귀 확인 중"
+    tier: T1
+    confidence: high
+    input_state:
+      acwr_ewma: 1.1
+      flags_active: [hrv_low]
+      consecutive_flag_days: 0
+      injury_reported: false
+      injury_state: { kind: injury, stage: full, areas: [햄스트링], pending: false }
+      is_test_day: false
+      danger_days_in_last_7: 0
+    expected_prescription:
+      state: recovery
+      volume_adjustment_pct: -30
+      intensity_cap: low
+      medical_referral_banner: false
+      confidence_disclaimer_shown: false
+      decision_path: [hrv_low, return_check]
+    notes: "§D-09"
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 명세·구현 격차 (known_delta) — 현재 비어 있음 (2026-11-22 해소)

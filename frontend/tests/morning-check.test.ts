@@ -151,7 +151,7 @@ describe("등급 (명세 §6.2.1)", () => {
       mk("1", "하", { injury: true }), mk("2", "나", { wellness: app(6, 6), ...dev({ sleep_hours: 5 }) }), mk("3", "가", { wellness: app(6, 3), ...dev({ sleep_hours: 5 }) }),
       mk("4", "다", { wellness: app(9, 3) }), mk("5", "라", dev({ sleep_hours: 5 })), mk("6", "마", {}), mk("7", "바", null), mk("8", "사", { wellness: null, ...dev({ sleep_hours: 5 }) }),
     ];
-    const r = M.build(all.map((x) => x.p), all.flatMap((x) => x.rows), NOW, new Map([["1", { since: T, areas: [] }]]));
+    const r = M.build(all.map((x) => x.p), all.flatMap((x) => x.rows), NOW, new Map([["1", { pending: { since: T, areas: [] }, injuries: [] }]]));
     const n = (k: string) => r[k].map((x: any) => x.name);
     expect([n("first"), n("check"), n("note"), n("ok"), n("missing")]).toEqual([["하", "나", "가"], ["다"], ["라", "사"], ["마"], ["바", "사"]]);
     expect(new Set([...r.first, ...r.check, ...r.note, ...r.ok, ...r.missing]).size).toBe(all.length);
@@ -166,16 +166,29 @@ describe("통증", () => {
     expect(run([{ date: d(8), injury: true }, ok]).group).toBe("ok");
     expect(run([{ date: d(1), injury: true }]).group).toBe("pain");
   });
-  it("증상까지 보여주고, 코치가 복귀 확인하기 전에는 '없음'이라고 답해도 남는다", () => {
+  it("증상까지 보여주고, 분류하기 전에는 '없음'이라고 답해도 남는다", () => {
     const rows = [{ date: d(2), injury: true, pain: ["햄스트링"], pain_detail: "뛸 때 당김" }, { ...ok, pain: [] }];
-    const A = (open: any, rs: object[] = rows) => M.assess(P(), rs, NOW, open);
-    expect(A({ since: d(2), areas: ["햄스트링"] }).pain).toEqual(["12/21 통증 신고: 햄스트링 — 뛸 때 당김 · 복귀 확인 전 3일째"]);
-    expect(A(null).group).toBe("ok"); // 복귀 확인됨
-    const cleared = A(null, [{ ...ok, injury: true, pain: ["발목"], pain_detail: "접질림" }]); // 오늘 신고했지만 복귀 확인을 누른 경우
-    expect([cleared.group, cleared.info[0]]).toEqual(["ok", "오늘 통증 신고 · 복귀 확인됨"]);
+    const A = (open: any, rs: object[] = rows) => M.assess(P(), rs, NOW, open && { pending: open, injuries: [] });
+    expect(A({ since: d(2), areas: ["햄스트링"] }).pain).toEqual(["12/21 통증 신고: 햄스트링 — 뛸 때 당김 · 분류 전 3일째"]);
+    expect(A(null).group).toBe("ok"); // 분류함
+    const cleared = A(null, [{ ...ok, injury: true, pain: ["발목"], pain_detail: "접질림" }]); // 오늘 신고했지만 분류한 경우
+    expect([cleared.group, cleared.info[0]]).toEqual(["ok", "오늘 통증 신고 · 분류함"]);
     expect(A(undefined, [{ ...ok, injury: true, pain: ["발목"] }]).group).toBe("pain"); // 부상 상태를 못 읽었으면 그대로 보여준다
     expect(A({ since: T, areas: ["발목"] }, [{ ...ok, injury: true, pain: ["발목"] }]).pain).toEqual(["오늘 통증 신고: 발목"]);
-    expect(A({ since: d(40), areas: ["무릎"] }, [ok]).pain[0]).toContain("무릎 · 복귀 확인 전 41일째");
+    expect(A({ since: d(40), areas: ["무릎"] }, [ok]).pain[0]).toContain("무릎 · 분류 전 41일째");
+  });
+  it("재활 중이면 따로 모으고, 다른 부위 통증이나 몸 상태 신호가 있을 때만 위로 올린다", () => {
+    const inj = (stage: string) => [{ area: "햄스트링", stage, occurred_on: d(9), expected_return: "2027-01-10" }];
+    const A = (med: object, rs: object[] = [ok]) => M.assess(P(), rs, NOW, { pending: null, watch: null, ...med });
+    const r = A({ injuries: inj("field_rehab") });
+    expect([r.group, r.level, r.rehab]).toEqual(["rehab", null, { area: "햄스트링", stage: "필드 재활", days: 10, expected: "2027-01-10" }]);
+    const same = [{ ...ok, injury: true, pain: ["햄스트링"] }];
+    expect(A({ injuries: inj("treatment"), same_area: { date: T } }, same)).toMatchObject({ level: null, info: ["오늘 통증 신고: 햄스트링 · 재활 중인 부위", "햄스트링 치료", "피로 8/10", "근육통 8/10"] });
+    expect(A({ injuries: inj("partial"), pending: { since: T, areas: ["발목"] } }, [{ ...ok, injury: true, pain: ["발목"] }]).level).toBe("first");
+    expect(A({ injuries: inj("partial") }, [{ date: T, wellness: app(9, 9) }]).level).toBe("check");
+    const full = A({ injuries: inj("full") });
+    expect([full.group, full.rehab, full.info[0]]).toEqual(["ok", null, "햄스트링 전부 참가 · 복귀 확인 중"]);
+    expect(A({ injuries: [], watch: { areas: ["종아리"] } }).info[0]).toBe("통증 지켜보는 중: 종아리");
   });
   it("메모: 통증은 올리고, 없음·일반 메모는 올리지 않는다", () => {
     for (const s of ["왼쪽 종아리 뻐근", "무릎이 아파요", "통증 없는데 발목 불편", "허벅지 당김"]) expect([s, M.painNote(s)]).toEqual([s, true]);

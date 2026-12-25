@@ -3,6 +3,7 @@
 
 import { computeFullDailyReport } from "../full-report.js";
 import type {
+  InjuryState,
   FullReportInput,
   FullReportResult,
   TestFitnessComponent,
@@ -28,7 +29,8 @@ export type RunDailyPipelineOptions = {
   rhr_baseline_window_days?: number;  // 기본 14
   trimp_input?: FullReportInput["trimp_input"];
   flag_thresholds?: FullReportInput["flag_thresholds"];
-  injury_since?: string | null; // 복귀 확인 전인 이전 부상의 신고일
+  injury_since?: string | null; // 분류 전인 이전 통증의 신고일
+  injury_state?: InjuryState | null; // 지켜보기·부상 단계
 };
 
 export function runDailyPipeline(
@@ -91,6 +93,7 @@ export function runDailyPipeline(
       ...flagSignalsBase,
       resting_hr_baseline: rhr_baseline,
       injury_since: options.injury_since ?? null,
+      injury_state: options.injury_state ?? null,
     },
     flag_thresholds: options.flag_thresholds,
   };

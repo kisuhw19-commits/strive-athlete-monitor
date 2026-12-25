@@ -70,8 +70,12 @@
     return true;
   }
 
-  // open: 코치 복귀 확인 전인 부상 {since, areas} | null. undefined 면 부상 상태를 못 읽은 것 → 최근 7일 신고로 대신한다
-  function assess(player, rows, now, open) {
+  const STAGE = { treatment: '치료', indoor_rehab: '실내 재활', field_rehab: '필드 재활', partial: '일부 참가', full: '전부 참가' };
+
+  // med: get_medical_board 의 선수 한 줄 (pending 분류 전 신고, watch, stage, injuries). undefined 면 못 읽은 것 → 최근 7일 신고로 대신한다
+  function assess(player, rows, now, med) {
+    const open = med === undefined ? undefined : med?.pending || null;
+    const front = med?.injuries?.[0] || null, rehab = front && front.stage !== 'full' ? front : null;
     const today = dateIn(player.timezone, now);
     const list = rows.filter((r) => r.date <= today && gap(r.date, today) <= 35).sort((a, b) => (a.date < b.date ? -1 : 1))
       .map((r) => ({ ...r, w: wellness(r.wellness) }));
@@ -79,17 +83,19 @@
     const past = list.filter((r) => r.date < today && gap(r.date, today) <= BASE_DAYS);
     const pain = [], info = [];
 
-    // 1) 통증 — 오늘 신고 + 코치가 복귀 확인하기 전인 부상 (명세 D-06)
+    // 1) 통증 — 오늘 신고 + 분류 전인 신고 (명세 D-06). 재활 중인 부위는 매일 올리지 않는다 (D-09)
     const areasOf = (r) => (Array.isArray(r.pain) ? r.pain.filter((x) => typeof x === 'string' && x !== '없음') : []);
     const say = (r) => [areasOf(r).join(', '), String(r.pain_detail || '').trim()].filter(Boolean).join(' — ');
-    // 부상 상태를 읽었는데 열린 부상이 없으면(null) 오늘 신고도 이미 복귀 확인된 것
+    // 부상 상태를 읽었는데 분류할 신고가 없으면(null) 오늘 신고도 이미 분류했거나 재활 중인 부위
     const clearedToday = open === null && cur?.injury === true;
     const painToday = cur && !clearedToday && (cur.injury === true || areasOf(cur).length > 0);
-    if (clearedToday) info.push('오늘 통증 신고 · 복귀 확인됨');
+    if (clearedToday) info.push(rehab && med.same_area?.date === today ? `오늘 통증 신고${say(cur) ? `: ${say(cur)}` : ''} · 재활 중인 부위` : '오늘 통증 신고 · 분류함');
+    if (front) info.push(`${front.area} ${STAGE[front.stage]}${rehab ? '' : ' · 복귀 확인 중'}`);
+    if (med?.watch) info.push(`통증 지켜보는 중${med.watch.areas?.length ? `: ${med.watch.areas.join(', ')}` : ''}`);
     if (painToday) pain.push(`오늘 통증 신고${say(cur) ? `: ${say(cur)}` : ''}`);
     if (open && open.since < today) {
       const src = list.find((r) => r.date === open.since), txt = (src && say(src)) || (open.areas || []).join(', ');
-      pain.push(`${md(open.since)} 통증 신고${txt ? `: ${txt}` : ''} · 복귀 확인 전 ${gap(open.since, today) + 1}일째`);
+      pain.push(`${md(open.since)} 통증 신고${txt ? `: ${txt}` : ''} · 분류 전 ${gap(open.since, today) + 1}일째`);
     }
     const notesOf = (r) => [r.w?.note, ...(Array.isArray(r.sessions) ? r.sessions.map((s) => String(s?.note || '').trim()) : [])].filter(Boolean);
     if (open === undefined && !painToday) for (const r of [...list].reverse()) {
@@ -131,7 +137,8 @@
       note: w?.note && !painNote(w.note) ? w.note : null,
       proxy: cur?.wellness?.submitted_source === 'coach_proxy' ? { ...cur.wellness, pain_areas: areasOf(cur), pain_detail: cur.pain_detail || '' } : null,
       baseline: w && baseN < BASE_MIN ? baseN : null,
-      group: pain.length ? 'pain' : level || (w ? 'ok' : 'missing'),
+      rehab: rehab ? { area: rehab.area, stage: STAGE[rehab.stage], days: gap(rehab.occurred_on, today) + 1, expected: rehab.expected_return || null } : null,
+      group: pain.length ? 'pain' : level || (rehab ? 'rehab' : w ? 'ok' : 'missing'),
     };
   }
 
@@ -205,7 +212,7 @@
     const all = players.map((p) => assess(p, by.get(p.id) || [], now, injuries ? injuries.get(p.id) || null : undefined)).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
     const g = (k) => all.filter((x) => x.group === k), most = (a, b) => b.check.length - a.check.length; // 이름순은 위에서 정렬됨
     const at = (k) => all.filter((x) => x.level === k).sort((a, b) => (b.pain.length > 0) - (a.pain.length > 0) || most(a, b));
-    return { all, first: at('first'), check: at('check'), note: at('note'), pain: g('pain'), ok: g('ok'), missing: all.filter((x) => !x.answered), answered: all.filter((x) => x.answered).length };
+    return { all, first: at('first'), check: at('check'), note: at('note'), pain: g('pain'), ok: g('ok'), rehab: all.filter((x) => x.rehab), missing: all.filter((x) => !x.answered), answered: all.filter((x) => x.answered).length };
   }
 
   root.StriveMorning = { build, assess, wellness, painNote, hrvLow, addDays, dateIn, hm };
@@ -232,10 +239,10 @@
     return out;
   }
 
-  // 코치 복귀 확인 전인 부상. 함수가 아직 없는 DB 면 null
+  // 선수별 통증 신고와 부상 단계. 함수가 아직 없는 DB 면 null
   async function openInjuries(team) {
     try {
-      const res = await fetch(`${root.STRIVE_SUPABASE_URL}/rest/v1/rpc/get_open_injuries`, {
+      const res = await fetch(`${root.STRIVE_SUPABASE_URL}/rest/v1/rpc/get_medical_board`, {
         method: 'POST', body: JSON.stringify({ p_team_id: team }),
         headers: { apikey: root.STRIVE_SUPABASE_ANON_KEY, Authorization: `Bearer ${root.STRIVE_USER_JWT}`, 'Content-Type': 'application/json' },
       });
@@ -310,9 +317,10 @@
       ${sec('first', '먼저 확인', d.first)}
       ${sec('check', '확인', d.check)}
       ${fold('note', '참고', d.note, d.note.map(row).join(''))}
+      ${fold('rehab', '재활 중', d.rehab, `<p>의무팀 계획에 따라 재활하는 선수입니다. 다른 부위 통증이나 몸 상태 신호가 있으면 위에도 나옵니다.</p><div class="mc-chips">${d.rehab.map((p) => `<span class="mc-chip"><a href="./player-detail.html?team=${encodeURIComponent(p.team)}&player=${encodeURIComponent(p.id)}">${esc(p.name)}<i>${esc(p.rehab.area)} · ${esc(p.rehab.stage)} · ${p.rehab.days}일째</i></a></span>`).join('')}</div>`)}
       ${fold('ok', '이상 없음', d.ok, d.ok.map(row).join(''))}
       ${fold('miss', '응답 없음', d.missing, `<p>오늘 컨디션 답이 없습니다. 정상이 아니라 <b>정보 없음</b>이니 훈련 전에 직접 확인해 주세요. 물어본 답은 <b>대신 입력</b>으로 바로 넣을 수 있습니다. <button type="button" id="mcCopy">명단 복사</button></p><div class="mc-chips">${miss}</div>`)}
-      <p class="mc-foot">먼저 물어볼 순서를 정하는 명단이며, 훈련 여부는 직접 확인한 뒤 결정해 주세요. "참고"는 신호가 하나뿐인 선수입니다. 피로·근육통은 10점 만점이며 높을수록 좋고, 본인의 최근 28일(기록 14일 이상)과 비교합니다. ${ST.injuryState ? '통증 신고는 코치가 복귀 확인을 할 때까지 보여줍니다.' : '통증 신고는 7일 동안, 선수가 "없음"이라고 답할 때까지 보여줍니다.'}</p>`;
+      <p class="mc-foot">먼저 물어볼 순서를 정하는 명단이며, 훈련 여부는 직접 확인한 뒤 결정해 주세요. "참고"는 신호가 하나뿐인 선수입니다. 피로·근육통은 10점 만점이며 높을수록 좋고, 본인의 최근 28일(기록 14일 이상)과 비교합니다. ${ST.injuryState ? '통증 신고는 MEDICAL 탭에서 분류할 때까지 보여줍니다.' : '통증 신고는 7일 동안, 선수가 "없음"이라고 답할 때까지 보여줍니다.'}</p>`;
     body.querySelectorAll('details[data-fold]').forEach((x) => x.addEventListener('toggle', () => { ST.open[x.dataset.fold] = x.open; }));
     body.querySelectorAll('[data-proxy]').forEach((b) => b.addEventListener('click', () => openProxy(d.all.find((p) => p.id === b.dataset.proxy))));
     body.querySelector('#mcCopy')?.addEventListener('click', async (e) => {

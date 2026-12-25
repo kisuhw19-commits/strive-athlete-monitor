@@ -29,8 +29,12 @@ export interface Status {
   today: string;
   rows: any[]; // daily_inputs: {date, injury_reported, pain, pain_detail, wellness, sessions}
   series: any[]; // get_personal_trend 의 series
-  injury: { open?: boolean; since?: string; areas?: string[] } | null; // null = 읽지 못함
+  injury: Injury | null; // null = 읽지 못함
 }
+// get_injury_status 가 주는 요약. 진단명과 의무 메모는 들어 있지 않고, 넣지도 않는다
+export interface Injury { open?: boolean; since?: string; areas?: string[]; kind?: string | null; stage?: string | null; pending?: boolean }
+export const STAGE_KR: Record<string, string> = { treatment: "치료", indoor_rehab: "실내 재활", field_rehab: "필드 재활", partial: "일부 참가", full: "전부 참가" };
+export const inRehab = (i: Injury | null) => i?.kind === "injury" && !!i.stage && i.stage !== "full";
 
 export function statusLines({ today, rows, series, injury }: Status): string[] {
   const out: string[] = [];
@@ -42,10 +46,14 @@ export function statusLines({ today, rows, series, injury }: Status): string[] {
   else out.push(`- 오늘 선수 응답: 피로도 ${fatigue ?? "?"}/10, 근육통 ${soreness ?? "?"}/10 (1=전혀 없음, 10=매우 심함)`);
   // 2) 통증
   const areas = Array.isArray(cur?.pain) ? cur.pain.filter((x: unknown) => typeof x === "string" && x !== "없음") : [];
-  if (injury?.open) out.push(`- ⚠ 통증·부상 신고 중: ${(injury.areas ?? []).join(", ") || "부위 미입력"} (${injury.since ?? "날짜 모름"} 신고, 코치 복귀 확인 전)`);
+  const where = (injury?.areas ?? []).join(", ") || "부위 미입력";
+  if (inRehab(injury)) out.push(`- ⚠ 부상 재활 중: ${where}, ${STAGE_KR[injury!.stage!]} 단계. 의무팀 계획이 우선이며, 이 부위에 부담을 주는 운동을 넣지 말 것${injury!.pending ? " (분류 전인 다른 통증 신고도 있음)" : ""}`);
+  else if (injury?.open) out.push(`- ⚠ 통증·부상 신고 중: ${(injury.areas ?? []).join(", ") || "부위 미입력"} (${injury.since ?? "날짜 모름"} 신고, 분류 전)`);
+  else if (injury?.kind === "injury") out.push(`- 부상 복귀 확인 중: ${where}, 전부 참가 단계. 그 부위는 무리하지 말 것`);
+  else if (injury?.kind === "watch") out.push(`- 통증 지켜보는 중: ${where}. 훈련은 가능하지만 그 부위는 무리하지 말 것`);
   else if (cur?.injury_reported === true && !injury) out.push(`- ⚠ 오늘 통증 신고: ${areas.join(", ") || "부위 미입력"}`);
   else if (!injury) out.push("- 부상 상태: 읽지 못함 (없다고 판단하지 말 것)");
-  else out.push(cur?.pain && fatigue != null ? "- 통증 신고 없음 (오늘 응답 기준)" : "- 복귀 확인을 기다리는 부상 신고는 없음");
+  else out.push(cur?.pain && fatigue != null ? "- 통증 신고 없음 (오늘 응답 기준)" : "- 분류를 기다리는 통증 신고는 없음");
   // 3) 기기 값: 오늘, 어제, 직전 평균. 기기가 바뀐 날은 평균에서 뺀다 (HRV 계산 방식이 다름)
   const on = (d: string) => series.find((s) => s.date === d);
   const t = on(today), y = on(addDays(today, -1));

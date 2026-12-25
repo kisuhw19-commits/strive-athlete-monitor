@@ -18,7 +18,7 @@
   function isWrite(url, method) {
     const path = String(url).split('?')[0], m = String(method || 'GET').toUpperCase();
     const rpc = path.match(/\/rest\/v1\/rpc\/([a-z0-9_]+)$/)?.[1];
-    if (rpc) return /^(coach_(?!list_)|submit_|save_|create_|update_|delete_|alpha_|generate_|begin_|admin_)/.test(rpc);
+    if (rpc) return /^(coach_(?!list_)|submit_|save_|medical_|create_|update_|delete_|alpha_|generate_|begin_|admin_)/.test(rpc);
     if (/\/rest\/v1\//.test(path)) return m !== 'GET' && m !== 'HEAD';
     if (/\/functions\/v1\/(ai-|send-push)/.test(path)) return true;
     return /\/storage\/v1\/object/.test(path) && m !== 'GET' && m !== 'HEAD';

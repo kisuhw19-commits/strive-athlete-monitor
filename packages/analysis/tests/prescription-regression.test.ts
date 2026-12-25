@@ -15,22 +15,23 @@ function caseToInput(c: PrescriptionRuleCase): PrescriptionInput {
     acwr: c.input_state.acwr_ewma,
     active_flags: c.input_state.flags_active,
     injury_reported: c.input_state.injury_reported,
+    injury_state: c.input_state.injury_state,
     danger_days_in_last_7: c.input_state.danger_days_in_last_7,
     is_test_day: c.input_state.is_test_day,
   };
 }
 
 describe("prescription_rules.yaml meta", () => {
-  it("spec_version 일치 (1.0.4)", () => {
+  it("spec_version 일치 (1.0.9)", () => {
     expect(loadPrescriptionFixtures().meta.spec_version).toBe(
-      "sports-science-advisor@1.0.4",
+      "sports-science-advisor@1.0.9",
     );
   });
 
-  it("rule_cases 7행 로드", () => {
+  it("rule_cases 11행 로드", () => {
     const f = loadPrescriptionFixtures();
     const ids = f.rule_cases.map((r) => r.id).sort();
-    expect(ids).toEqual(["R-01", "R-02", "R-03", "R-04", "R-05", "R-06", "R-07"]);
+    expect(ids).toEqual(["R-01", "R-02", "R-03", "R-04", "R-05", "R-06", "R-07", "R-08", "R-09", "R-10", "R-11"]);
   });
 
   it("known_delta 섹션 — 해소 후 빈 배열", () => {
@@ -90,6 +91,23 @@ describe("처방 룰 regression (R-01 ~ R-07)", () => {
     expect(r.decision_path).toContain("injury_reported");
     expect(r.decision_path).toContain("injury_mild_recovery");
     expect(r.volume_adjustment_pct).toBe(-20);
+  });
+
+  // R-08~11: 부상 단계와 지켜보기 (§D-06, §D-09)
+  for (const id of ["R-08", "R-09", "R-10", "R-11"]) {
+    it(`${id}: ${getPrescriptionCase(id).description}`, () => {
+      const c = getPrescriptionCase(id), e = c.expected_prescription;
+      const r = computePrescription(caseToInput(c));
+      expect([r.state, r.volume_adjustment_pct, r.intensity_cap, r.medical_consult_recommended, r.decision_path])
+        .toEqual([e.state, e.volume_adjustment_pct, e.intensity_cap, e.medical_referral_banner, e.decision_path]);
+    });
+  }
+  it("R-08~11: 사유 문구", () => {
+    const why = (id: string) => computePrescription(caseToInput(getPrescriptionCase(id))).rationale;
+    expect(why("R-08")).toBe("필드 재활 단계 (햄스트링) — 의무팀 계획을 따르세요.");
+    expect(why("R-09")).toContain("분류하지 않은 통증 신고가 있습니다");
+    expect(why("R-10")).toContain("통증 지켜보는 중 (종아리)");
+    expect(why("R-11")).toContain("복귀 확인 중, 전부 참가 단계 (햄스트링)");
   });
 
   // R-05: medical trigger + flags ≥ 2 → off_day (분기 C-1)

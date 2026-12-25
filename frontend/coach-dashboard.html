@@ -3214,6 +3214,7 @@
     }
     .hidden { display: none !important; }
   </style>
+<link rel="stylesheet" href="./medical.css?v=1" />
 </head>
 <body>
 
@@ -3229,8 +3230,9 @@
 <!-- Markdown 렌더링 (AI 응답 표시용) -->
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.11/dist/purify.min.js"></script>
-<script src="./staff-role.js?v=1"></script>
-<script src="./morning-check.js?v=7"></script>
+<script src="./staff-role.js?v=2"></script>
+<script src="./morning-check.js?v=8"></script>
+<script src="./medical.js?v=1"></script>
 <script src="./rx-days.js?v=1"></script>
 <script src="./sessions.js?v=1"></script>
 <script src="./sched-range.js?v=1"></script>
@@ -4389,21 +4391,7 @@
 
   <!-- 🩺 MEDICAL 섹션 (placeholder — 부상·의료 노트 기능 예정) -->
   <section id="section-medical" class="section" role="tabpanel">
-    <div class="home-main-card" style="text-align:center; padding:60px 24px;">
-      <div style="font-size:48px; margin-bottom:12px;">🩺</div>
-      <h2 style="margin:0 0 10px; font-size:20px; color: var(--th-body-text, var(--slate-900));">MEDICAL</h2>
-      <p style="color: var(--slate-500); font-size:13.5px; line-height:1.7; margin:0 0 20px;">
-        부상 관리 · 의료 노트 · 재활 진행 트래킹<br/>
-        <span style="color: var(--amber); font-weight:600;">⏳ 기능 준비 중</span>
-      </p>
-      <div style="font-size:12px; color: var(--slate-500); max-width:380px; margin:0 auto;">
-        향후 추가될 기능:<br/>
-        • 선수별 부상 이력 (부상 부위/시기/정도)<br/>
-        • 재활 단계 추적 (훈련 복귀까지)<br/>
-        • 의료진 노트 공유<br/>
-        • 컨디션 이상자 자동 alert
-      </div>
-    </div>
+    <div class="md-wrap" id="mdRoot"></div><!-- medical.js -->
   </section>
 
   <!-- 👥 선수 관리 섹션 -->
@@ -4606,12 +4594,8 @@
     </div>
 
 
-    <!-- 부상 신고 후 복귀 확인 전인 선수 — 있을 때만 표시 -->
-    <div class="home-main-card" id="injuryCard" hidden>
-      <div class="home-section-head"><h3>🩹 부상 · 복귀 확인 대기 <span class="pending-count" id="injuryCount"></span></h3></div>
-      <div id="injuryList"></div>
-      <div id="injuryMsg" style="font-size:12px; color:var(--slate-500); margin-top:8px;">복귀 확인 전까지 처방은 회복으로 유지됩니다. 확인하면 5분 안팎으로 처방에 반영됩니다.</div>
-    </div>
+    <!-- 분류가 필요한 통증, 재활 중인 선수 — 있을 때만 표시. 처리는 MEDICAL 탭에서 한다 (medical.js) -->
+    <button type="button" class="home-main-card md-home" id="injuryCard" hidden></button>
 
     <!-- 승인 대기 선수 (자가 가입) — 조건부 (hidden) -->
     <div class="home-section-head" id="pendingHead" hidden>
@@ -6990,7 +6974,8 @@
     document.getElementById('detailMeta').innerHTML =
       `Tier <b>${p.tier}</b>${confStr} · ACWR <b>${p.acwr == null ? '—' : p.acwr.toFixed(2)}</b> <span class="conf-tag">(${ACWR_LABEL_KR[p.acwr_label] || '—'})</span>`;
 
-    // grid
+    // grid. 재활 1~4단계는 훈련량을 의무팀이 정하므로 볼륨 % 를 보이지 않는다 (명세 D-09)
+    const rehab = (p.decision_path || []).includes('rehab_stage');
     const grid = document.getElementById('detailGrid');
     grid.innerHTML = '';
 
@@ -7002,14 +6987,14 @@
       </div>
       <div class="detail-card">
         <h3>볼륨 조정</h3>
-        <div class="big ${p.volume_adjustment_pct < -20 ? 'danger' : p.volume_adjustment_pct < 0 ? 'caution' : 'sweet'}">${p.volume_adjustment_pct}%</div>
+        ${rehab ? '<div class="big caution" style="font-size:18px;">의무팀 계획</div>' : `<div class="big ${p.volume_adjustment_pct < -20 ? 'danger' : p.volume_adjustment_pct < 0 ? 'caution' : 'sweet'}">${p.volume_adjustment_pct}%</div>`}
         <div class="sub">활성 플래그 ${p.active_flag_count}개</div>
       </div>
 
       <div class="rx-card">
         <div class="top">
           <div class="state-chip rx-${p.load_check && p.prescription_state === 'regular' ? 'technical' : p.prescription_state}">${p.load_check && p.prescription_state === 'regular' ? '확인 필요' : p.prescription_state}</div>
-          <div class="numbers">볼륨 <b>${p.volume_adjustment_pct}%</b> · 강도 <b>${p.intensity_cap ?? '—'}</b> · 플래그 <b>${p.active_flag_count}</b></div>
+          <div class="numbers">${rehab ? '' : `볼륨 <b>${p.volume_adjustment_pct}%</b> · 강도 <b>${p.intensity_cap ?? '—'}</b> · `}플래그 <b>${p.active_flag_count}</b></div>
         </div>
         <div class="rationale">
           ${rxRationale(p)}
@@ -7202,6 +7187,8 @@
     if (p.flag_types.includes('hrv_low')) parts.push('HRV 회복 부족');
     if (p.flag_types.length >= 2) parts.push(`플래그 ${p.flag_types.length}개 복합`);
 
+    if ((p.decision_path || []).includes('rehab_stage')) return '<b>재활 중 — 의무팀 계획을 따르세요.</b><br/><span class="conf-tag">단계는 MEDICAL 탭에 있습니다.</span>';
+
     const rxMsg = {
       regular: '정규 훈련 — 주기화 모델이 지정한 요일 세션 진행.',
       technical: '기술·전술 중심 — 볼륨 15% 감소, 고강도 피함.',
@@ -7239,6 +7226,21 @@
       label: '통증·부상 입력 → 회복 세션 + 코치 의료진 상담 권고',
       icon: '🩹', severity: 'critical',
       spec: '§6.2 Q8 · §D-02',
+    },
+    rehab_stage: {
+      label: '부상 재활 단계 → 의무팀 계획을 따름',
+      icon: '🩺', severity: 'warn',
+      spec: '§D-09',
+    },
+    pain_watch: {
+      label: '통증 지켜보는 중 → 평소 규칙',
+      icon: '👀', severity: 'info',
+      spec: '§D-06',
+    },
+    return_check: {
+      label: '전부 참가 단계, 복귀 확인 중 → 평소 규칙',
+      icon: '🔁', severity: 'info',
+      spec: '§D-09',
     },
     injury_mild_recovery: {
       label: '부상 단독 + ACWR 양호 + 플래그 없음 → 완만한 회복 −20%',
@@ -7731,6 +7733,8 @@
           } else if (typeof loadPersonalTrend === 'function') {
             loadPersonalTrend();
           }
+        } else if (name === 'medical') {
+          StriveMedical.load();
         } else if (name === 'players') {
           if (typeof loadPlayersManage === 'function') loadPlayersManage();
           if (typeof loadInviteCodes === 'function') loadInviteCodes();
@@ -8120,42 +8124,6 @@
     switchSection(start);
   })();
 
-  // ───── 부상 · 복귀 확인 (HOME) ─────
-  async function loadInjuries() {
-    const card = document.getElementById('injuryCard');
-    const ctx = window.STRIVE_CURRENT_CONTEXT;
-    if (!card || !ctx?.teamId || !window.STRIVE_USER_JWT) return;
-    let data;
-    try {
-      data = await liveRpc('get_open_injuries', { p_team_id: ctx.teamId === 'personal_all' ? 'personal' : ctx.teamId });
-    } catch (e) {
-      card.hidden = true;
-      console.warn('[injuries]', e.message);
-      return;
-    }
-    if (window.STRIVE_CURRENT_CONTEXT !== ctx) return; // 불러오는 사이 팀을 바꾼 경우
-    const players = data.players || [];
-    card.hidden = players.length === 0;
-    document.getElementById('injuryCount').textContent = `${players.length}명`;
-    const list = document.getElementById('injuryList');
-    list.innerHTML = players.map((p) => {
-      const days = isoDiff(data.today, p.since) + 1;
-      return `<div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:10px 0; border-top:1px solid var(--rule);">
-        <b style="min-width:90px;">${escapeHtml(p.display_name)}</b>
-        <span style="flex:1; font-size:13px; color:var(--slate-500);">${escapeHtml((p.areas || []).join(', ') || '부위 미입력')} · ${escapeHtml(p.since)} 신고 · ${days}일째</span>
-        <button type="button" class="gup-btn injury-clear" data-write data-pid="${escapeHtml(p.player_id)}" data-name="${escapeHtml(p.display_name)}">복귀 확인</button>
-      </div>`;
-    }).join('');
-    list.querySelectorAll('.injury-clear').forEach((b) => b.addEventListener('click', async () => {
-      if (!confirm(`${b.dataset.name} 선수의 복귀를 확인할까요?\n\n의무팀 확인 후 눌러 주세요. 부상 표시가 해제되고 처방이 정상 규칙으로 돌아갑니다.`)) return;
-      b.disabled = true;
-      try { await liveRpc('coach_clear_injury', { p_player_id: b.dataset.pid }); }
-      catch (e) { alert('복귀 확인 실패: ' + e.message); }
-      loadInjuries();
-      if (typeof loadMorningCheck === 'function') loadMorningCheck({ silent: true });
-    }));
-  }
-
   // ───── HOME 주간 미니 뷰 ─────
   // MD 기준 경기 고르기: 가장 가까운 경기. 단 MD+3 이후는 다가오는 경기(MD-4 이내)를 우선한다.
   // 토-토 주기의 화요일이 MD+3 이 아니라 MD-4 로 나오게 하기 위함. SQL(gps-trend 등)과 같은 규칙.
@@ -8167,7 +8135,7 @@
     const jwt = window.STRIVE_USER_JWT;
     const ctx = window.STRIVE_CURRENT_CONTEXT;
     if (!ctx || !url || !key || !jwt) return;
-    loadInjuries();
+    StriveMedical.loadHome();
     loadHomeLoad();
     const todayIso = todayIsoKr();
     const anchor = mondayOf(todayIso);
@@ -9187,6 +9155,7 @@
       }
       if (document.getElementById('section-players')?.classList.contains('active')) { loadPlayersManage(); loadInviteCodes(); }
       if (document.getElementById('section-load')?.classList.contains('active')) loadTeamLoad();
+    if (document.getElementById('section-medical')?.classList.contains('active')) StriveMedical.load();
       return;
     }
     const [kind, teamId, playerId] = val.split(':');
@@ -9255,6 +9224,7 @@
       if (typeof loadInviteCodes === 'function') loadInviteCodes();
     }
     if (document.getElementById('section-load')?.classList.contains('active')) loadTeamLoad();
+    if (document.getElementById('section-medical')?.classList.contains('active')) StriveMedical.load();
   }
 
   function onContextChange(e) {

@@ -2,7 +2,7 @@
 // 운동을 바꿀 때: 명세 §6.6 → qa/fixtures/preseason-routine.yaml → 여기
 // 시험: bun test supabase/functions/tests/preseason.test.ts
 // deno-lint-ignore-file no-explicit-any
-import { matchYesterday, type Timing } from "./context.ts";
+import { inRehab, type Injury, matchYesterday, STAGE_KR, type Timing } from "./context.ts";
 
 export interface Item { name: string; sets: number; reps: number | null; duration_s: number | null; sides: "both"; load_type: "bodyweight"; intensity: string; notes: string }
 const reps = (name: string, sets: number, n: number, notes: string, intensity = "맨몸"): Item => ({ name, sets, reps: n, duration_s: null, sides: "both", load_type: "bodyweight", intensity, notes });
@@ -85,14 +85,15 @@ export interface Plan {
 export interface PlanInput {
   day: string; main: string; timing: Timing; doubleDay: boolean; past: { title: string; from_date: string }[];
   gpsRows: any[]; rows: any[]; matches: { match_date: string }[];
-  injury: { open?: boolean; areas?: string[] } | null; // null = 읽지 못함
+  injury: Injury | null; // null = 읽지 못함
 }
 
 export function preseasonPlan(x: PlanInput): Plan {
   const m = MAIN[x.main], basis: string[] = [];
   if (x.main === "friendly") return { kind: "skip", title: "", note: "", items: [], basis: ["연습경기 날입니다. 보강 없이 평소 워밍업만 하세요."], hold: null };
   const reported = x.rows.find((r) => r.date === x.day)?.injury_reported === true;
-  const hold = x.injury?.open ? `통증·부상 신고 중(${(x.injury.areas ?? []).join(", ") || "부위 미입력"})`
+  const hold = inRehab(x.injury) ? `부상 재활 중(${(x.injury!.areas ?? []).join(", ")}, ${STAGE_KR[x.injury!.stage!]} 단계). 의무팀 계획이 우선`
+    : x.injury?.open ? `통증·부상 신고 중(${(x.injury.areas ?? []).join(", ") || "부위 미입력"})`
     : !x.injury ? (reported ? "오늘 통증 신고" : "부상 상태를 읽지 못함") : null;
   if (hold) basis.push(`⚠ 통증 부위 확인 먼저: ${hold}. 그 부위 운동을 빼고 저장해 주세요.`);
 

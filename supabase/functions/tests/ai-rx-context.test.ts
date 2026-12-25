@@ -30,6 +30,12 @@ describe("AI 처방에 넘기는 선수 상태", () => {
     expect(text({ rows })).toContain("통증 신고 없음 (오늘 응답 기준)");
     expect(text({ rows, injury: { open: true, since: "2030-03-12", areas: ["햄스트링"] } })).toContain("햄스트링 (2030-03-12 신고");
     expect(text({ injury: null })).toContain("읽지 못함");
+    // 부상 단계와 지켜보기 (명세 D-06, D-09)
+    const rehab = text({ injury: { open: true, kind: "injury", stage: "field_rehab", areas: ["햄스트링", "발목"], pending: true } });
+    expect(rehab).toContain("부상 재활 중: 햄스트링, 발목, 필드 재활 단계. 의무팀 계획이 우선");
+    expect(rehab).toContain("분류 전인 다른 통증 신고도 있음");
+    expect(text({ injury: { open: false, kind: "injury", stage: "full", areas: ["햄스트링"] } })).toContain("복귀 확인 중: 햄스트링");
+    expect(text({ injury: { open: false, kind: "watch", areas: ["종아리"] } })).toContain("통증 지켜보는 중: 종아리");
   });
   it("기기가 바뀌면 어제 값과 비교하지 않는다", () => {
     const s = [day("2030-03-13", { hrv_source: "apple_health", hrv_ms: 40 }), day(T)];

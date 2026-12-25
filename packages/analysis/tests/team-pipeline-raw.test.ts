@@ -222,9 +222,10 @@ describe("TeamPipelineRunner — 실제 저장 형식", () => {
 });
 
 describe("TeamPipelineRunner — 부상 유지(D-06)와 HRV 3일 연속(§6.2)", () => {
-  type Status = { open: boolean; since: string | null; cleared_on: string | null };
+  type Status = import("../src/db/pipeline-team-runner.js").InjuryStatus;
+  const END = D;
   // 하루씩 순서대로 분석하며 저장된 리포트를 다음 날이 참조한다 (실제 파이프라인과 같은 방식)
-  async function run(hrv: (i: number) => number, injuryDay: number | null, status: (date: string) => Status | null) {
+  async function run(hrv: (i: number) => number, injuryDay: number | null, status: (date: string) => Status | null, D = END) {
     const rows: RawDailyInputRow[] = Array.from({ length: 30 }, (_, k) => {
       const i = 29 - k;
       return {
@@ -263,6 +264,26 @@ describe("TeamPipelineRunner — 부상 유지(D-06)와 HRV 3일 연속(§6.2)",
       d >= cleared ? { open: false, since: null, cleared_on: cleared } : { open: d >= since, since: d >= since ? since : null, cleared_on: null });
     expect([2, 1, 0].map((i) => at(i).state)).toEqual(["recovery", "regular", "regular"]);
     expect(at(0).medical_consult_recommended).toBe(false);
+  });
+  it("새 상태 함수: 지켜보기·재활·전부 참가 (§D-06, §D-09)", async () => {
+    const now = "2027-01-10"; // 규칙 도입(2026-12-23) 뒤의 날짜
+    const day = (i: number) => shiftDate(now, -i);
+    // 5일 전 통증 신고 → 4일 전 지켜보기 → 3일 전 실내 재활 → 1일 전 전부 참가
+    const at = await run(steady, 5, (d) => {
+      if (d < day(5)) return { open: false, since: null, cleared_on: null, kind: null };
+      if (d < day(4)) return { open: true, since: day(5), cleared_on: null, kind: "pain", pending: true, areas: ["종아리"] };
+      if (d < day(3)) return { open: false, since: day(5), cleared_on: day(4), kind: "watch", areas: ["종아리"] };
+      if (d < day(1)) return { open: true, since: day(3), cleared_on: day(4), kind: "injury", stage: "indoor_rehab", areas: ["종아리"] };
+      return { open: false, since: day(3), cleared_on: day(1), kind: "injury", stage: "full", areas: ["종아리"] };
+    }, now);
+    expect([6, 5, 4, 3, 2, 1, 0].map((i) => at(i).state)).toEqual(["regular", "recovery", "regular", "recovery", "recovery", "regular", "regular"]);
+    expect(at(2).decision_path).toContain("rehab_stage");
+    expect(at(4).decision_path).toContain("pain_watch");
+    expect([at(0).medical_consult_recommended, at(0).decision_path.includes("return_check")]).toEqual([false, true]);
+  });
+  it("오늘 신고했지만 분류가 끝난 선수는 분류한 날짜와 상관없이 평소 처방", async () => {
+    const at = await run(steady, 0, (d) => ({ open: false, since: null, cleared_on: shiftDate(d, -1), kind: null }), "2027-01-10");
+    expect(at(0).state).toBe("regular");
   });
   it("상태 함수가 없는 DB(null)에서는 신고 당일만 회복", async () => {
     const at = await run(steady, 5, () => null);

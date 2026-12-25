@@ -12,7 +12,7 @@
 //   await runner.runForDate(null, "2026-12-22");             // 전체 선수
 //   await runner.runForDate(null, "2026-12-22", { dryRun: true }); // 계산만, 저장 안 함
 
-import type { FullReportResult, HistorySeries, PlayerConfig } from "../types.js";
+import type { FullReportResult, HistorySeries, InjuryState, PlayerConfig, RehabStage } from "../types.js";
 import { restDaysFromSchedule, type ScheduleEntry } from "../acwr-series.js";
 import { diffDays, shiftDate, windowDates } from "./date-util.js";
 import { InMemoryPlayerDataStore } from "./in-memory.js";
@@ -44,8 +44,8 @@ export type TeamPipelineSummary = {
   results: PlayerRunResult[];
 };
 
-// 부상 신고는 코치의 복귀 확인 전까지 유지된다 (§5.5 D-06)
-export type InjuryStatus = { open: boolean; since: string | null; cleared_on: string | null };
+// 통증 신고는 분류할 때까지, 부상은 "전부 참가" 까지 유지된다 (§5.5 D-06, D-09). kind 이후 항목은 옛 DB 함수에는 없다
+export type InjuryStatus = { open: boolean; since: string | null; cleared_on: string | null; kind?: InjuryState["kind"]; stage?: RehabStage | null; areas?: string[]; pending?: boolean };
 
 export interface TeamPipelineStore {
   listPlayersInTeam(teamId: string | null): Promise<string[]>;
@@ -202,10 +202,14 @@ export class TeamPipelineRunner {
     }
 
     const todayInput = normalizeDailyInput(today, source);
-    // 유지 중이면 오늘 신고가 없어도 부상. 오늘 신고했더라도 이미 복귀 확인됐으면 부상 아님.
+    // 유지 중이면 오늘 신고가 없어도 부상. 오늘 신고했더라도 이미 분류했으면 부상 아님.
+    // 새 DB 함수(kind 있음)는 오늘 신고까지 계산해 돌려주므로 그대로 따른다. 규칙 도입 전 날짜는 신고 그대로
+    const byServer = injury?.kind !== undefined && date >= "2026-12-23";
     if (injury != null) {
-      todayInput.injury_reported = injury.open || (todayInput.injury_reported === true && clearedOn !== date);
+      todayInput.injury_reported = injury.open || (!byServer && todayInput.injury_reported === true && clearedOn !== date);
     }
+    const injuryState: InjuryState | null = injury?.kind != null
+      ? { kind: injury.kind, stage: injury.stage ?? null, areas: injury.areas ?? [], pending: injury.pending === true } : null;
     const injurySince = injury?.open === true && injury.since != null && injury.since < date ? injury.since : null;
 
     const report = runDailyPipeline(
@@ -213,7 +217,7 @@ export class TeamPipelineRunner {
       playerId,
       date,
       todayInput,
-      { ...pipelineOptions, injury_since: injurySince },
+      { ...pipelineOptions, injury_since: injurySince, injury_state: injuryState },
     );
     if (report.tier === "T0") {
       return { player_id: playerId, status: "skipped", reason: "insufficient_data" };

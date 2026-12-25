@@ -91,6 +91,7 @@ export function computeFullDailyReport(
     active_flags: tierFiltered,
     injury_reported: flagResult.injury_reported,
     injury_since: sig.injury_since,
+    injury_state: sig.injury_state,
     danger_days_in_last_7: flagResult.danger_days_in_last_7,
     periodization_model: input.player_config?.periodization_model,
     is_test_day: sig.is_test_day,

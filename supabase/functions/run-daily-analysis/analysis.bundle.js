@@ -1530,6 +1530,13 @@ var SIGNAL_KR = {
   nordic_imbalance: "좌우 노르딕 불균형",
   strain_high: "누적 부하 높음"
 };
+var REHAB_STAGE_KR = {
+  treatment: "치료",
+  indoor_rehab: "실내 재활",
+  field_rehab: "필드 재활",
+  partial: "일부 참가",
+  full: "전부 참가"
+};
 var PERIODIZATION_OVERLAY = {
   TP: "Tactical Periodization (Bordonau): Morphocycle 요일 특성 유지, 볼륨만 조정.",
   FP: "Football Periodisation (Verheijen): 경기 다음날 D+1 회복 세션 보호.",
@@ -1601,12 +1608,18 @@ function computePrescription(input) {
   const dangerDays = input.danger_days_in_last_7 ?? 0;
   const isTestDay = input.is_test_day === true;
   const path = [];
-  const medicalConsult = injury || dangerDays >= 3;
+  const med = input.injury_state ?? null;
+  const rehab = med?.kind === "injury" && med.stage != null && med.stage !== "full" ? med.stage : null;
+  const medicalConsult = rehab != null ? med.pending : injury || dangerDays >= 3;
   const otherFlags = flags.filter((f) => f !== "injury_reported");
   let state;
   let rationale;
   let volumeOverride = null;
-  if (isTestDay) {
+  if (rehab != null) {
+    state = "recovery";
+    rationale = `${REHAB_STAGE_KR[rehab]} 단계${med.areas.length > 0 ? ` (${med.areas.join(", ")})` : ""} — 의무팀 계획을 따르세요.` + (med.pending ? " 분류하지 않은 통증 신고가 있습니다. MEDICAL 탭에서 확인해 주세요." : "");
+    path.push("rehab_stage");
+  } else if (isTestDay) {
     state = "off_day";
     rationale = "피지컬 테스트 당일 — 전일·당일 저부하 (§6.3).";
     path.push("test_day");
@@ -1616,7 +1629,7 @@ function computePrescription(input) {
     path.push("medical_plus_flags_ge_2");
   } else if (medicalConsult) {
     state = "recovery";
-    rationale = injury ? input.injury_since != null ? `${input.injury_since} 부상 신고, 복귀 확인 전 — 회복 세션 유지, 의료진 상담 권고 (§D-06).` : "통증·부상 부위 입력 — 회복 세션 전환, 코치에게 의료진 상담 권고 (§D-02)." : `직전 7일 중 danger 플래그 ${dangerDays}일 (비연속 합계) — 의료진 상담 권고 (§D-02).`;
+    rationale = injury ? input.injury_since != null ? `${input.injury_since} 통증 신고, 분류 전 — 회복 세션 유지, 의료진 상담 권고 (§D-06).` : "통증·부상 부위 입력 — 회복 세션 전환, 코치에게 의료진 상담 권고 (§D-02)." : `직전 7일 중 danger 플래그 ${dangerDays}일 (비연속 합계) — 의료진 상담 권고 (§D-02).`;
     path.push(injury ? "injury_reported" : "danger_days_ge_3");
     const CRITICAL_FLAGS_FOR_MILD = new Set([
       "hrv_low",
@@ -1657,6 +1670,16 @@ function computePrescription(input) {
   }
   if (loadCheck != null && !path.includes(loadCheckPath))
     path.push(loadCheckPath);
+  if (rehab == null && !injury) {
+    const where = med != null && med.areas.length > 0 ? ` (${med.areas.join(", ")})` : "";
+    if (med?.kind === "watch") {
+      rationale += ` 통증 지켜보는 중${where}.`;
+      path.push("pain_watch");
+    } else if (med?.stage === "full") {
+      rationale += ` 복귀 확인 중, 전부 참가 단계${where}.`;
+      path.push("return_check");
+    }
+  }
   const defaults = stateDefaults(state);
   const finalVolume = volumeOverride != null ? volumeOverride : defaults.volume_adjustment_pct;
   return {
@@ -1757,6 +1780,7 @@ function computeFullDailyReport(input) {
     active_flags: tierFiltered,
     injury_reported: flagResult.injury_reported,
     injury_since: sig.injury_since,
+    injury_state: sig.injury_state,
     danger_days_in_last_7: flagResult.danger_days_in_last_7,
     periodization_model: input.player_config?.periodization_model,
     is_test_day: sig.is_test_day
@@ -1806,7 +1830,8 @@ function runDailyPipeline(store, playerId, date, input, options = {}) {
     flag_signals: {
       ...flagSignalsBase,
       resting_hr_baseline: rhr_baseline,
-      injury_since: options.injury_since ?? null
+      injury_since: options.injury_since ?? null,
+      injury_state: options.injury_state ?? null
     },
     flag_thresholds: options.flag_thresholds
   };
@@ -2081,11 +2106,13 @@ class TeamPipelineRunner {
       mem.upsertDailyReport(playerId, r.date, cleared ? withoutInjury(r.report) : r.report);
     }
     const todayInput = normalizeDailyInput(today, source);
+    const byServer = injury?.kind !== undefined && date >= "2026-12-23";
     if (injury != null) {
-      todayInput.injury_reported = injury.open || todayInput.injury_reported === true && clearedOn !== date;
+      todayInput.injury_reported = injury.open || !byServer && todayInput.injury_reported === true && clearedOn !== date;
     }
+    const injuryState = injury?.kind != null ? { kind: injury.kind, stage: injury.stage ?? null, areas: injury.areas ?? [], pending: injury.pending === true } : null;
     const injurySince = injury?.open === true && injury.since != null && injury.since < date ? injury.since : null;
-    const report = runDailyPipeline(mem, playerId, date, todayInput, { ...pipelineOptions, injury_since: injurySince });
+    const report = runDailyPipeline(mem, playerId, date, todayInput, { ...pipelineOptions, injury_since: injurySince, injury_state: injuryState });
     if (report.tier === "T0") {
       return { player_id: playerId, status: "skipped", reason: "insufficient_data" };
     }

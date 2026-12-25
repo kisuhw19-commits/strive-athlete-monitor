@@ -57,8 +57,11 @@ begin
              md5(v_day::text || string_agg(
                concat_ws('|', i.date, (i.payload #- '{apple_health,recorded_at}' #- '{samsung_health,recorded_at}')::text,
                          i.injury_reported, i.nordic_imbalance_pct, i.is_test_day), '~' order by i.date)
-               -- 복귀 확인을 누르면 입력이 그대로여도 다시 분석한다
-               || coalesce((select max(c.cleared_at)::text from public.injury_clearances c where c.player_id = i.player_id), '')) as hash
+               -- 통증을 분류하거나 부상 단계를 바꾸면 입력이 그대로여도 다시 분석한다
+               || coalesce((select max(c.cleared_at)::text from public.injury_clearances c where c.player_id = i.player_id), '')
+               || coalesce((select string_agg(r.id::text, ',' order by r.id) from public.pain_reviews r where r.player_id = i.player_id), '')
+               || coalesce((select string_agg(concat_ws(':', j.id, j.voided, j.closed_on, (select count(*) from public.injury_stage_log l where l.injury_id = j.id)), ',' order by j.id)
+                              from public.injuries j where j.player_id = i.player_id), '')) as hash
         from public.daily_inputs i
         join public.players p on p.id = i.player_id and not coalesce(p.pending_approval, false)
        where i.date between v_day - 1 and v_day

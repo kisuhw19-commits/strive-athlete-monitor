@@ -238,7 +238,8 @@ export type FlagAggregationResult = {
 export type FullReportFlagSignals = {
   // 당일 단발 신호
   injury_reported?: boolean;
-  injury_since?: string | null; // 이전 날짜에 신고돼 복귀 확인 전인 경우의 신고일 (§5.5 D-06)
+  injury_since?: string | null; // 이전 날짜에 신고돼 분류 전인 경우의 신고일 (§5.5 D-06)
+  injury_state?: InjuryState | null;
   nordic_imbalance_pct?: number | null;
   strain_percentile?: number | null;
   resting_hr_today?: number | null;
@@ -299,6 +300,10 @@ export type GpsCsvParseResult = {
 
 export type PrescriptionState = "regular" | "technical" | "recovery" | "off_day";
 
+// 의무 기록 요약. 진단명과 메모는 들어오지 않는다 (supabase/injury-status.sql)
+export type RehabStage = "treatment" | "indoor_rehab" | "field_rehab" | "partial" | "full";
+export type InjuryState = { kind: "pain" | "watch" | "injury" | null; stage: RehabStage | null; areas: string[]; pending: boolean };
+
 export type LoadCheck = "increase" | "spike";
 
 export type AcwrMetric = "srpe" | "total_distance" | "whoop_day_strain" | "gps_acd_load";
@@ -310,6 +315,7 @@ export type PrescriptionInput = {
   active_flags?: ReadonlyArray<string>;     // 호출 측에서 지속일 집계된 "활성" 플래그 이름들
   injury_reported?: boolean;
   injury_since?: string | null;             // 설명 문구용 (§5.5 D-06)
+  injury_state?: InjuryState | null;        // 지켜보기·부상 단계 (§5.5 D-06, D-09)
   danger_days_in_last_7?: number;           // §D-02 비연속 합계
   periodization_model?: string;             // TP | FP | Concurrent | Microdosing | None
   is_test_day?: boolean;

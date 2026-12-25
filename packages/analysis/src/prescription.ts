@@ -10,6 +10,7 @@
 //
 // 우선순위 (상위 매칭 시 하위 무시):
 //   A. tier=T0 → 처방 불가
+//   A-2. 재활 1~4단계 → recovery, 의무팀 계획을 따름 (볼륨 % 표시 안 함, §D-09)
 //   B. 테스트 당일 → off_day + 저부하
 //   C-1. medical trigger AND flags ≥ 2 → off_day + medical banner (가장 보수적)
 //   C-2. injury 또는 danger_days_in_last_7 ≥ 3 → recovery + medical_consult (§D-02)
@@ -30,6 +31,7 @@ import type {
   PrescriptionState,
   AcwrLabel,
   LoadCheck,
+  RehabStage,
 } from "./types.js";
 
 function classifyAcwr(acwr: number | null): AcwrLabel | null {
@@ -57,6 +59,14 @@ const SIGNAL_KR: Record<string, string> = {
   wellness_low: "웰니스 저하",
   nordic_imbalance: "좌우 노르딕 불균형",
   strain_high: "누적 부하 높음",
+};
+
+export const REHAB_STAGE_KR: Record<RehabStage, string> = {
+  treatment: "치료",
+  indoor_rehab: "실내 재활",
+  field_rehab: "필드 재활",
+  partial: "일부 참가",
+  full: "전부 참가",
 };
 
 const PERIODIZATION_OVERLAY: Record<string, string> = {
@@ -140,7 +150,10 @@ export function computePrescription(
   const isTestDay = input.is_test_day === true;
   const path: string[] = [];
 
-  const medicalConsult = injury || dangerDays >= 3;
+  const med = input.injury_state ?? null;
+  const rehab = med?.kind === "injury" && med.stage != null && med.stage !== "full" ? med.stage : null;
+  // 재활 중에는 의무팀이 이미 보고 있다. 분류 전인 다른 통증이 있을 때만 상담을 권한다
+  const medicalConsult = rehab != null ? med!.pending : injury || dangerDays >= 3;
   // injury_reported 는 medicalConsult 트리거로 이미 처리 → flag count 중복 방지
   const otherFlags = flags.filter((f) => f !== "injury_reported");
 
@@ -149,8 +162,15 @@ export function computePrescription(
   // injury 단독 완만한 recovery(-20%) override — R-04 명세
   let volumeOverride: number | null = null;
 
+  // A-2. 재활 1~4단계 → 의무팀 계획 (§D-09)
+  if (rehab != null) {
+    state = "recovery";
+    rationale = `${REHAB_STAGE_KR[rehab]} 단계${med!.areas.length > 0 ? ` (${med!.areas.join(", ")})` : ""} — 의무팀 계획을 따르세요.` +
+      (med!.pending ? " 분류하지 않은 통증 신고가 있습니다. MEDICAL 탭에서 확인해 주세요." : "");
+    path.push("rehab_stage");
+  }
   // B. 테스트 당일 → off_day (전·당일 저부하 §6.3)
-  if (isTestDay) {
+  else if (isTestDay) {
     state = "off_day";
     rationale = "피지컬 테스트 당일 — 전일·당일 저부하 (§6.3).";
     path.push("test_day");
@@ -167,7 +187,7 @@ export function computePrescription(
     state = "recovery";
     rationale = injury
       ? input.injury_since != null
-        ? `${input.injury_since} 부상 신고, 복귀 확인 전 — 회복 세션 유지, 의료진 상담 권고 (§D-06).`
+        ? `${input.injury_since} 통증 신고, 분류 전 — 회복 세션 유지, 의료진 상담 권고 (§D-06).`
         : "통증·부상 부위 입력 — 회복 세션 전환, 코치에게 의료진 상담 권고 (§D-02)."
       : `직전 7일 중 danger 플래그 ${dangerDays}일 (비연속 합계) — 의료진 상담 권고 (§D-02).`;
     path.push(injury ? "injury_reported" : "danger_days_ge_3");
@@ -239,6 +259,18 @@ export function computePrescription(
 
   // 다른 이유로 결정된 날에도 부하 증가는 함께 알린다
   if (loadCheck != null && !path.includes(loadCheckPath)) path.push(loadCheckPath);
+
+  // 평소 규칙대로 처방하되 상태를 함께 알린다 (§D-06, §D-09)
+  if (rehab == null && !injury) {
+    const where = med != null && med.areas.length > 0 ? ` (${med.areas.join(", ")})` : "";
+    if (med?.kind === "watch") {
+      rationale += ` 통증 지켜보는 중${where}.`;
+      path.push("pain_watch");
+    } else if (med?.stage === "full") {
+      rationale += ` 복귀 확인 중, 전부 참가 단계${where}.`;
+      path.push("return_check");
+    }
+  }
 
   // Tier 별 하한 (§6.0)
   // T4 는 Monotony/Strain 만 활성화 — hrv_low 등 전달되어도 Tier 상 비활성이므로 호출 측에서 걸러주는 걸 전제.

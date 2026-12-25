@@ -69,6 +69,13 @@ begin
       'message', 'system schemas/functions 접근 금지'
     );
   end if;
+  -- 진단명과 의무 메모는 AI 에 전달하지 않는다
+  if v_normalized ~* '(injury_private|injury_notes|get_player_medical)' then
+    return jsonb_build_object(
+      'error', 'forbidden_schema',
+      'message', '진단명과 의무 메모는 조회할 수 없습니다'
+    );
+  end if;
   if v_normalized ~* '\mauth\.' then
     return jsonb_build_object(
       'error', 'forbidden_schema',

@@ -33,6 +33,8 @@ describe("동계훈련 루틴 (명세 §6.6)", () => {
     expect(plan().hold).toBeNull();
     expect(plan({ injury: { open: true, areas: ["왼쪽 햄스트링"] } }).hold).toContain("왼쪽 햄스트링");
     expect(plan({ injury: null }).hold).not.toBeNull();
+    expect(plan({ injury: { open: true, kind: "injury", stage: "indoor_rehab", areas: ["무릎"] } }).hold).toBe("부상 재활 중(무릎, 실내 재활 단계). 의무팀 계획이 우선");
+    expect(plan({ injury: { open: false, kind: "watch", areas: ["무릎"] } }).hold).toBeNull();
     expect(plan({ timing: "after", injury: { open: true } }).hold).not.toBeNull();
   });
   it("Football T&T 는 A 와 C 를 번갈아, 같은 날에는 팀이 같은 코스", () => {

@@ -21,6 +21,7 @@ export type PrescriptionRuleCase = {
     flags_active: string[];
     consecutive_flag_days: number;
     injury_reported: boolean;
+    injury_state?: import("../src/index.js").PrescriptionInput["injury_state"];
     is_test_day: boolean;
     danger_days_in_last_7: number;
   };
@@ -31,6 +32,7 @@ export type PrescriptionRuleCase = {
     medical_referral_banner: boolean;
     confidence_disclaimer_shown: boolean;
     load_check?: "increase" | "spike";
+    decision_path?: string[];
   };
   notes?: string;
 };
