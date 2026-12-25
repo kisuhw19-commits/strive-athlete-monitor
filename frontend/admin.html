@@ -135,7 +135,8 @@
   }
   .form-row input[type="color"] { padding: 3px; height: 38px; cursor: pointer; flex: 1; min-width: 0; }
   .color-pick { display: flex; align-items: center; gap: 10px; }
-  .color-pick code { width: 66px; color: var(--text); font-size: 13px; text-transform: uppercase; user-select: all; }
+  .form-row .hex-code { width: 92px; flex: none; height: 38px; font-family: ui-monospace, Menlo, monospace; text-transform: uppercase; }
+  .form-row .hex-code.bad, .form-row .hex-code.bad:focus { border-color: #FF5C5C; }
   .form-row input:focus, .form-row select:focus { outline: none; border-color: var(--volt); }
 
   .btn {
@@ -504,7 +505,14 @@ async function uploadBgImage(teamId, file) {
   const { data: pu } = sb.storage.from('team-logos').getPublicUrl(path);
   return pu.publicUrl + '?t=' + Date.now();   // 캐시 우회
 }
-// 색상 칸 옆에 색 코드 표시 — 값을 코드로 바꾸면 input 이벤트가 없어 미리보기를 그릴 때마다 함께 고친다
+// '#502762', '502762', '#abc' → '#502762' 형식. 색 코드가 아니면 null
+function toHex(text) {
+  const m = text.trim().match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (!m) return null;
+  return '#' + (m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1]).toLowerCase();
+}
+// 색상 칸 옆의 색 코드 칸 — 직접 입력할 수 있다.
+// 값을 코드로 바꾸면 input 이벤트가 없어 미리보기를 그릴 때마다 함께 고친다. 입력 중인 칸은 건드리지 않는다
 function showColorCodes() {
   document.querySelectorAll('.form-row input[type="color"]').forEach((el) => {
     let code = el.nextElementSibling;
@@ -512,11 +520,35 @@ function showColorCodes() {
       const wrap = document.createElement('div');
       wrap.className = 'color-pick';
       el.replaceWith(wrap);
-      code = document.createElement('code');
+      code = document.createElement('input');
+      code.type = 'text';
+      code.className = 'hex-code';
+      code.spellcheck = false;
+      code.autocomplete = 'off';
+      code.title = '색 코드 직접 입력. 예: #502762';
+      code.setAttribute('aria-label', `${wrap.closest('.form-row').querySelector('label').textContent} 색 코드`);
+      code.addEventListener('input', () => {
+        const hex = toHex(code.value);
+        // 세 자리(#abc)는 여섯 자리를 쓰는 중일 수 있어 칸을 벗어날 때 적용한다
+        code.classList.toggle('bad', !hex);
+        if (hex && code.value.trim().replace('#', '').length === 6) setColor(el, hex);
+      });
+      code.addEventListener('blur', () => {
+        const hex = toHex(code.value);
+        if (hex) setColor(el, hex);
+        code.classList.remove('bad');
+        code.value = el.value;   // 잘못 쓴 코드는 마지막 색으로 되돌린다
+      });
+      code.addEventListener('keydown', (e) => { if (e.key === 'Enter') code.blur(); });
       wrap.append(el, code);
     }
-    code.textContent = el.value;
+    if (document.activeElement !== code) code.value = el.value;
   });
+}
+function setColor(el, hex) {
+  if (el.value === hex) return;
+  el.value = hex;
+  el.dispatchEvent(new Event('input'));
 }
 function updateCtPreview() {
   showColorCodes();
