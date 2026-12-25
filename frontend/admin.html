@@ -72,10 +72,10 @@
     font-weight: 700;
   }
   .tp-nav { background: var(--p-card); padding: 0 12px; display: flex; gap: 4px; }
-  .tp-body { background: var(--p-bg); color: var(--p-on-page); padding: 12px; position: relative; overflow: hidden; }
+  .tp-body { background: var(--p-bg); color: var(--p-on-page); padding: 12px; position: relative; overflow: hidden; isolation: isolate; }
   .tp-body.bg-emblem::after {
-    content: ''; position: absolute; pointer-events: none; width: 150px; height: 150px; right: -48px; top: calc(50% - 75px);
-    background: var(--p-emblem) center / contain no-repeat; opacity: 0.1;
+    content: ''; position: absolute; z-index: -1; pointer-events: none; width: 150px; height: 150px; right: -48px; top: calc(50% - 75px);
+    background: var(--p-emblem) center / contain no-repeat; opacity: 0.25;
   }
   .tp-section-head h4 {
     margin: 0 0 8px; font-size: 12.5px;

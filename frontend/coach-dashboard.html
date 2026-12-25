@@ -2705,14 +2705,15 @@
       background: transparent !important;
     }
     /* 배경 이미지가 없는 구단 테마: 엠블럼을 옅은 워터마크로, 오른쪽이 잘리게.
-       카드가 화면을 거의 덮으므로 카드 위에 얹는다. 클릭은 통과하고 입력 창(모달)보다는 아래 */
+       카드 뒤 본문 배경에만 보인다. 카드는 불투명하게 둔다(2026-12-26, 소유자) */
+    body.has-bg-emblem, body.has-bg-emblem .app, body.has-bg-emblem main { background: transparent !important; }
     body.has-bg-emblem::before {
       --em: min(78vh, 95vw);
-      content: ''; position: fixed; z-index: 1; pointer-events: none;
+      content: ''; position: fixed; z-index: -1; pointer-events: none;
       width: var(--em); height: var(--em);
       top: calc(58vh - var(--em) / 2); right: calc(var(--em) * -0.32);
       background: var(--th-bg-emblem) center / contain no-repeat;
-      opacity: 0.1;
+      opacity: 0.25;
     }
     @media print { body.has-bg-emblem::before { display: none; } }
     .live-banner {
