@@ -228,6 +228,34 @@
       color: var(--slate-900); border-bottom-color: var(--blue-500);
     }
     .main-nav .tab .ic { margin-right: 4px; font-size: 11px; }
+
+    /* 탑바 — 태블릿 폭: 이름이 여러 줄로 꺾이지 않게. 휴대폰 폭: 로고·이름 / 팀 선택 / 계정 세 줄 */
+    .brand .logo { flex-shrink: 0; }
+    @media (max-width: 1000px) {
+      header.topbar { gap: 10px 16px; flex-wrap: wrap; }
+      .brand .name { white-space: nowrap; }
+      .ctx-select-label { display: none; }
+      .ctx-select-wrap { margin-left: 4px; }
+    }
+    @media (max-width: 700px) {
+      header.topbar { padding: 10px 14px; }
+      .topbar .brand { width: 100%; flex-wrap: wrap; gap: 10px; }
+      .topbar .brand > div:nth-child(2) { flex: 1; min-width: 0; }
+      .topbar .brand .name { overflow: hidden; text-overflow: ellipsis; }
+      .topbar .ctx-select-wrap { width: 100%; margin-left: 0; }
+      .topbar .ctx-select { width: 100%; min-width: 0; font-size: 16px; } /* 16px 미만이면 iPhone 이 화면을 확대한다 */
+      .topbar .live-controls, .topbar #authChip { width: 100%; min-width: 0; }
+      .topbar #authChip { display: flex; align-items: center; }
+      .topbar .staff-chip { flex-shrink: 0; }
+      .topbar .strive-auth-userchip { flex: 1; min-width: 0; flex-wrap: nowrap; }
+      .topbar .strive-auth-userchip > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .topbar .strive-auth-userchip button { padding: 6px 0; }
+      body .gps-sub-tabs { display: flex; max-width: 100%; overflow-x: auto; }
+      body .gps-sub-tabs .gps-sub-tab { flex-shrink: 0; white-space: nowrap; }
+      .main-nav { padding: 0 4px; }
+      .main-nav .tab { flex: 1 1 0; min-width: 0; padding: 8px 0; font-size: 11px; letter-spacing: 0; text-align: center; }
+      .main-nav .tab .ic { display: block; margin: 0 0 2px; }
+    }
     /* PHYSICAL 서브 네비 */
     .physical-subnav {
       display: flex; gap: 6px; padding: 8px 24px;
