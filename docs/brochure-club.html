@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Strive Monitor 구단 소개서</title>
+<!--
+  구단용 소개서. 고치는 방법은 CLAUDE.md "배포" 의 소개서 규칙을 따른다.
+  기능을 배포하면 함께 고칠 곳: ① 해당 기능 설명 ② #status 기능 현황 ③ #updates 업데이트 기록(최근 6개) ④ 표지 날짜
+  화면 사진은 모두 가상 선수다 (docs/assets/club). 실제 선수 화면을 넣지 않는다.
+-->
+<link rel="icon" href="assets/club/logo.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{--ink:#0e1015;--ink2:#1a1d25;--lime:#c8f531;--text:#16181d;--soft:#565c69;--line:#dcdfe5}
+*{box-sizing:border-box;min-width:0}
+html{color-scheme:light;-webkit-text-size-adjust:100%}
+body{margin:0;background:#fff;color:var(--text);font:16px/1.6 Pretendard,"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif;word-break:keep-all;overflow-wrap:break-word;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+h1,h2,h3,p,ul,ol,dl,dd,figure{margin:0}
+h1{font-size:clamp(34px,5.6vw,60px);line-height:1.14;font-weight:800;letter-spacing:-.025em}
+h2{font-size:clamp(26px,3.4vw,38px);line-height:1.25;font-weight:800;letter-spacing:-.02em}
+h3{font-size:18px;line-height:1.4;font-weight:700}
+img{display:block;width:100%;height:auto}
+.page{padding:clamp(48px,7vw,88px) max(5vw,20px)}
+.in{max-width:1080px;margin:auto}
+.dark{background:var(--ink);color:#fff}
+.lead{margin-top:14px;font-size:18px;color:var(--soft);max-width:38em}
+.dark .lead{color:#c3c7d0}
+.shot{border-radius:14px;overflow:hidden;background:#15171e}
+.note{margin-top:10px;font-size:13px;color:var(--soft)}
+.dark .note{color:#9aa0ad}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:28px 36px}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:24px 32px}
+.pts p{margin-top:4px;color:var(--soft)}
+.mt{margin-top:32px}
+.top{display:flex;align-items:center;gap:14px;font-weight:700}
+.top img{width:52px}
+.top small{display:block;font-weight:500;font-size:14px;color:#9aa0ad}
+.cover h1{margin-top:clamp(36px,6vw,72px)}
+.cover .shot{margin-top:40px}
+.wide{align-items:start}
+ol.flow{list-style:none;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:0}
+.flow li{padding:0 20px 0 0;border-top:4px solid var(--ink)}
+.flow b{display:inline-block;margin-top:14px;font-size:14px;background:var(--lime);padding:2px 10px;border-radius:99px}
+.flow h3{margin-top:10px}
+.flow p{color:var(--soft);font-size:15px;margin-top:4px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:11px 12px 11px 0;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+thead th{border-bottom:2px solid var(--ink)}
+.no{color:#8a909c}
+.stages{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;font-size:14px;color:#c3c7d0}
+.stages b{display:block;color:#fff;font-size:16px;border-top:5px solid var(--lime);padding-top:10px}
+.status{display:grid;grid-template-columns:3fr 2fr;gap:24px 40px}
+.status ul{list-style:none;padding:0;margin-top:8px}
+.status li{padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.status li b{display:block}
+.status li span{color:var(--soft)}
+dl.log{display:grid;grid-template-columns:110px 1fr;gap:6px 16px;font-size:15px;margin-top:10px}
+.log dt{font-weight:700}
+.steps{list-style:none;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:24px;counter-reset:s}
+.steps li::before{counter-increment:s;content:counter(s);display:block;font-size:40px;font-weight:800;line-height:1.1;color:var(--lime)}
+.steps p{color:#c3c7d0;font-size:15px;margin-top:4px}
+.cta{margin-top:44px;background:var(--lime);color:var(--ink);border-radius:16px;padding:28px 30px;display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-between;align-items:center}
+.cta h3{font-size:24px}
+.cta a{color:inherit;font-weight:700;font-size:18px}
+@media(max-width:680px){
+ .two,.three,.status{grid-template-columns:1fr}
+ ol.flow,.steps{grid-template-columns:1fr;gap:24px}
+ .stages{grid-template-columns:1fr;gap:12px}
+ .roles thead{display:none}.roles tr{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+ .roles th{grid-column:1/-1;border:0;padding:0 0 4px}.roles td{border:0;padding:2px 0}.roles td::before{content:attr(data-l) " ";color:var(--soft);display:block;font-size:13px}
+ dl.log{grid-template-columns:1fr;gap:0}.log dd{margin-bottom:10px}
+}
+@page{size:A4;margin:0}
+@media print{
+ body{font-size:14.5px}
+ .page{width:210mm;height:297mm;padding:17mm 16mm;break-after:page;overflow:hidden}
+ .page:last-child{break-after:auto}
+ h1{font-size:42px}h2{font-size:29px}h3{font-size:16.5px}.lead{font-size:16px}
+ .mt{margin-top:24px}.flow p,.steps p,table,.status li,dl.log{font-size:14px}.note{font-size:12px}
+ .wide{grid-template-columns:1fr;gap:18px}.wide img{height:72mm;object-fit:cover;object-position:top}.wide figure+figure img{height:63mm}
+ .last .in{height:100%;display:flex;flex-direction:column}.last .cta{margin-top:auto}
+ .roles th,.roles td{padding-top:15px;padding-bottom:15px}
+ .cover .shot{margin-top:34px}
+ .status li{padding:6px 0}
+}
+</style>
+</head>
+<body>
+
+<section class="page dark cover"><div class="in">
+  <div class="top"><img src="assets/club/logo.png" alt="SH PERFORMANCE LAB 로고"><div>Strive Monitor<small>SH PERFORMANCE LAB · 구단 소개서 · 2026년 12월 26일</small></div></div>
+  <h1>훈련 전에, 오늘 먼저<br>확인할 선수를 알려드립니다</h1>
+  <p class="lead">선수의 컨디션, 훈련 부하, GPS, 부상 기록을 한곳에 모읍니다. 코칭스태프와 의무팀은 같은 정보를 보고 오늘 훈련을 정할 수 있습니다.</p>
+  <figure class="shot"><img src="assets/club/morning.webp" width="1308" height="1082" alt="아침 컨디션 확인 화면. 18명 중 확인이 필요한 선수 3명을 이유와 함께 보여준다"></figure>
+  <p class="note">아침 컨디션 확인 화면. 이 소개서의 화면은 모두 실제 프로그램이며, 선수와 수치는 가상입니다.</p>
+</div></section>
+
+<section class="page"><div class="in">
+  <h2>흩어진 기록을 모아<br>하루의 흐름으로 잇습니다</h2>
+  <p class="lead">메신저로 받은 컨디션, 파일로 저장한 GPS, 따로 적은 부상 기록을 매일 사람이 맞춰 보지 않아도 됩니다.</p>
+  <ol class="flow mt">
+    <li><b>아침</b><h3>선수가 앱으로 답합니다</h3><p>피로도, 근육통, 통증 유무 3문항. 수면과 심박은 연결한 기기에서 들어옵니다.</p></li>
+    <li><b>훈련 전</b><h3>확인할 선수를 봅니다</h3><p>평소와 다른 선수를 이유와 함께 먼저 보여줍니다.</p></li>
+    <li><b>훈련 후</b><h3>실제 부하를 남깁니다</h3><p>선수는 운동 강도를, 코치는 GPS 파일을 올립니다.</p></li>
+    <li><b>다음 계획</b><h3>변화를 보고 조절합니다</h3><p>최근 부하와 경기 일정을 함께 보고 훈련량을 정합니다.</p></li>
+  </ol>
+  <h3 class="mt" style="font-size:20px">선수는 앱에서 짧게 답하고, 자기 일정을 봅니다</h3>
+  <div class="two" style="margin-top:14px;align-items:start">
+    <figure><div class="shot" style="border:1px solid var(--line)"><img src="assets/club/app-schedule.webp" width="746" height="756" alt="선수 앱의 주간 일정. 팀 훈련과 개인 보강 운동이 함께 보인다"></div><p class="note">팀 훈련과 개인 보강 운동을 한 화면에서 확인</p></figure>
+    <div>
+      <figure><div class="shot" style="border:1px solid var(--line)"><img src="assets/club/app-rpe.webp" width="822" height="426" alt="선수 앱의 운동 강도 입력. 1부터 10 중 7을 선택"></div><p class="note">훈련 후 느낀 강도를 1~10으로 입력</p></figure>
+      <div class="pts" style="margin-top:20px"><h3>기기가 없어도 시작할 수 있습니다</h3><p>WHOOP, Apple Watch, Galaxy Watch를 연결할 수 있습니다. 기기와 GPS가 없는 선수는 앱 답변만으로 사용합니다.</p></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="page"><div class="in">
+  <h2>선수마다 자기 평소와 비교합니다</h2>
+  <p class="lead">같은 HRV 54ms라도 선수에 따라 의미가 다릅니다. 각 선수의 최근 기록을 기준으로 평소에서 벗어난 신호를 찾습니다.</p>
+  <figure class="mt"><div class="shot"><img src="assets/club/condition.webp" width="1252" height="360" alt="선수 한 명의 HRV와 안정시 심박 변화. 최근 며칠 동안 평소와 크게 다르다"></div><p class="note">선수 상세: HRV와 안정시 심박이 최근 며칠 동안 평소에서 벗어난 예</p></figure>
+  <div class="three mt pts">
+    <div><h3>이유가 보입니다</h3><p>점수 하나로 합치지 않고, 수면·HRV·피로·근육통 중 무엇이 달라졌는지 적습니다.</p></div>
+    <div><h3>물어볼 말이 나옵니다</h3><p>“어제 훈련 뒤 회복이 됐는지 물어보세요”처럼 다음 행동을 제안합니다.</p></div>
+    <div><h3>답하지 않은 선수도 보입니다</h3><p>응답이 없는 것을 정상으로 처리하지 않습니다. 앱 알림을 보내거나 코치가 대신 입력할 수 있습니다.</p></div>
+  </div>
+  <h2 class="mt" style="padding-top:12px">훈련량을 경기와 비교합니다</h2>
+  <figure class="mt" style="margin-top:18px"><div class="shot"><img src="assets/club/gps.webp" width="1252" height="360" alt="선수 한 명의 총거리와 고속 주행. 훈련은 파란색, 경기는 연두색 막대"></div><p class="note">선수 상세: 어제 총거리는 이 선수 경기 평균의 47%, 고속 주행은 18%</p></figure>
+  <p style="margin-top:14px;color:var(--soft)">GPS 장비에서 내보낸 CSV 파일을 올리면 선수별로 정리됩니다. 60분 이상 뛴 경기의 평균을 기준으로 훈련량을 %로 보여줍니다.</p>
+</div></section>
+
+<section class="page"><div class="in">
+  <h2>급하게 늘어난 부하를<br>선수단 전체에서 찾습니다</h2>
+  <p class="lead">최근 7일과 28일의 부하를 비교해 많이 늘어난 선수를 색으로 표시합니다. 훈련을 줄일지는 코칭스태프가 정합니다.</p>
+  <div class="two mt wide">
+    <figure><div class="shot"><img src="assets/club/acwr.webp" width="1098" height="693" alt="선수별 최근 7일의 부하 비율 표. 선수 11의 값이 1.3을 넘어 노란색"></div><p class="note">선수별 부하 비율(ACWR). 부상을 예측하는 값이 아니라 확인할 선수를 고르는 참고 값입니다.</p></figure>
+    <figure><div class="shot"><img src="assets/club/calendar.webp" width="1314" height="760" alt="월간 일정. 경기, 훈련, 보강, 회복이 색으로 구분된다"></div><p class="note">월간 일정. 경기까지 남은 날(MD-3, MD-1 등)은 자동으로 계산합니다.</p></figure>
+  </div>
+  <div class="two mt pts">
+    <div><h3>일정은 한 번에 등록합니다</h3><p>팀 전체, 여러 명, 한 명을 골라 기간으로 등록합니다. 하루 두 번 훈련도 나눠 기록합니다.</p></div>
+    <div><h3>해외 선수도 현지 시각으로 봅니다</h3><p>코치는 한국 시각으로 입력하고, 선수 앱에는 있는 곳의 시각으로 나옵니다.</p></div>
+    <div><h3>보강 운동을 선수에게 바로 보냅니다</h3><p>요일과 하는 때(훈련 전, 후, 따로)를 정하면 선수 앱 일정에 나옵니다.</p></div>
+    <div><h3>AI가 보강 운동 초안을 만듭니다</h3><p>경기까지 남은 날, 최근 GPS, 부상 단계를 반영한 초안과 근거를 보여줍니다. 코치가 고치고 저장합니다.</p></div>
+  </div>
+</div></section>
+
+<section class="page dark"><div class="in">
+  <h2>통증 신고부터 복귀까지<br>의무팀과 함께 봅니다</h2>
+  <p class="lead">선수가 앱에서 통증을 신고하면 의무 트레이너나 피지컬 코치가 훈련 가능, 지켜보기, 부상 등록 중 하나로 분류합니다.</p>
+  <figure class="mt"><div class="shot"><img src="assets/club/medical.webp" width="1380" height="1123" alt="부상 관리 화면. 훈련 가능 15명, 일부 참가 1명, 재활 1명, 분류 필요 1명"></div></figure>
+  <div class="stages mt">
+    <div><b>치료</b>통증과 부기 조절</div><div><b>실내 재활</b>근력, 가동성, 유산소</div><div><b>필드 재활</b>러닝, 방향 전환, 볼 훈련</div><div><b>일부 참가</b>팀 훈련 일부</div><div><b>전부 참가</b>팀 훈련 전부</div>
+  </div>
+  <p class="note">단계 변경과 복귀는 스태프가 직접 결정합니다. 프로그램은 의료 진단이나 복귀 판정을 하지 않습니다.</p>
+</div></section>
+
+<section class="page"><div class="in">
+  <h2>역할에 맞는 정보만 보여줍니다</h2>
+  <p class="lead">스태프는 가입할 때 역할을 신청하고, 관리자가 승인해야 자료를 볼 수 있습니다.</p>
+  <table class="roles mt">
+    <thead><tr><th>내용</th><th>의무 트레이너</th><th>피지컬 코치</th><th>감독·코치</th><th>구단 관계자</th></tr></thead>
+    <tbody>
+      <tr><th>부상 부위, 복귀 단계, 예상 복귀일</th><td>보기·입력</td><td>보기·입력</td><td>보기</td><td>보기</td></tr>
+      <tr><th>진단명, 의무 메모</th><td>보기·입력</td><td>보기·입력</td><td class="no">볼 수 없음</td><td class="no">볼 수 없음</td></tr>
+      <tr><th>컨디션 답변, 수면, 심박, 체중</th><td class="no">볼 수 없음</td><td>보기·대신 입력</td><td>보기·대신 입력</td><td>보기</td></tr>
+      <tr><th>일정, GPS, 보강 운동</th><td class="no">볼 수 없음</td><td>보기·입력</td><td>보기·입력</td><td>보기</td></tr>
+    </tbody>
+  </table>
+  <p class="note">대신 입력은 선수가 답하지 않은 피로도, 근육통, 통증에만 할 수 있습니다.</p>
+  <div class="two mt pts">
+    <div><h3>다른 구단의 자료는 볼 수 없습니다</h3><p>화면에서 숨기는 데 그치지 않고 서버에서 소속과 역할을 확인합니다.</p></div>
+    <div><h3>자료는 서울에 있는 서버에 저장합니다</h3><p>Supabase 서울 지역의 데이터베이스를 사용합니다.</p></div>
+    <div><h3>진단명은 AI에 전달하지 않습니다</h3><p>진단명과 의무 메모는 별도로 보관하고 AI 기능에서 조회를 막습니다.</p></div>
+    <div><h3>선수 동의를 먼저 받습니다</h3><p>건강 정보는 선수 동의를 받은 뒤 수집합니다. 데이터의 소유와 보관 기간은 시작 전에 구단과 문서로 정합니다.</p></div>
+  </div>
+  <h3 class="mt" style="font-size:20px">우리 구단의 화면으로 사용합니다</h3>
+  <p style="color:var(--soft);margin-top:4px">구단 로고와 색을 대시보드에 적용합니다. 연령별 팀은 따로 만들고, 맡은 사람은 화면에서 팀을 바꿔 볼 수 있습니다.</p>
+</div></section>
+
+<section class="page"><div class="in">
+  <h2>지금 되는 것과 준비 중인 것</h2>
+  <p class="lead">현재 시범 운영 단계이며, 현장 의견을 받아 계속 개발하고 있습니다.</p>
+  <div class="status mt" id="status">
+    <div><h3>사용할 수 있는 기능</h3><ul>
+      <li><b>아침 컨디션 확인</b><span>앱 3문항, 기기 값, 미응답 알림</span></li>
+      <li><b>훈련 부하와 GPS</b><span>CSV 업로드, 경기 대비 %, 7일·28일 비교</span></li>
+      <li><b>일정</b><span>팀·개인 일정, 기간 등록, 하루 두 번 훈련, 현지 시각</span></li>
+      <li><b>부상 관리</b><span>통증 분류, 복귀 5단계, 부상 이력</span></li>
+      <li><b>보강 운동</b><span>선수 앱 전달, AI 초안</span></li>
+      <li><b>AI 질문</b><span>기록에 대해 문장으로 질문</span></li>
+      <li><b>스태프 역할 5가지</b><span>역할별 열람과 입력 권한</span></li>
+      <li><b>구단 전용 화면</b><span>로고와 색 적용</span></li>
+    </ul></div>
+    <div><h3>준비 중</h3><ul>
+      <li><b>선수 동의 화면</b><span>건강 정보 동의와 열람 범위 안내</span></li>
+      <li><b>앱스토어 정식 등록</b><span>지금은 초대 링크로 설치</span></li>
+      <li><b>부상 전 기록과 비교</b><span>복귀 과정에서 GPS·근력 비교</span></li>
+      <li><b>AI 아침 브리핑</b><span>컨디션과 경기 주기를 요약</span></li>
+    </ul></div>
+  </div>
+  <div class="mt" id="updates"><h3>최근 업데이트</h3>
+    <dl class="log">
+      <dt>12월 26일</dt><dd>부상 관리 화면, 재활 단계를 반영한 훈련 권고</dd>
+      <dt>12월 25일</dt><dd>스태프 역할 5가지, 여러 명·기간 일정 등록, 하루 두 번 훈련 표시</dd>
+      <dt>12월 24일</dt><dd>보강 운동 선수 앱 전달, 훈련 부하 화면, 구단 색 적용</dd>
+      <dt>12월 23일</dt><dd>아침 컨디션 확인, 앱 3문항, 해외 선수 현지 시각</dd>
+    </dl>
+  </div>
+</div></section>
+
+<section class="page dark last"><div class="in">
+  <h2>작게 써 보고 결정하세요</h2>
+  <p class="lead">한 팀에서 먼저 사용하고, 실제 입력률과 도움이 된 정도를 함께 확인한 뒤 도입을 정합니다.</p>
+  <ol class="steps mt">
+    <li><h3>협의</h3><p>사용 중인 GPS와 웨어러블, 기록 방식, 필요한 화면을 확인합니다.</p></li>
+    <li><h3>준비</h3><p>구단 화면을 만들고 스태프와 선수를 등록합니다. 선수 동의를 받습니다.</p></li>
+    <li><h3>시범 운영</h3><p>실제 훈련에서 사용하며 불편한 점을 고칩니다.</p></li>
+    <li><h3>결정</h3><p>결과를 함께 보고 정식 도입 여부와 조건을 정합니다.</p></li>
+  </ol>
+  <div class="mt" style="padding-top:20px"><h2>현장의 피지컬 코치가 만듭니다</h2>
+    <p class="lead">프로팀과 유소년팀을 지도한 피지컬 코치가 직접 필요했던 화면을 개발합니다. 훈련 부하와 회복 기준은 스포츠과학 연구를 참고해 문서로 관리하고, 기준이 부족한 곳에서는 판정하지 않고 코치에게 맡깁니다.</p></div>
+  <div class="cta"><div><h3>시범 운영 문의</h3><p>구단 이름과 팀 규모를 알려주세요.</p></div><a href="mailto:kisuhw19@gmail.com">kisuhw19@gmail.com</a></div>
+</div></section>
+
+<script>for(const r of document.querySelectorAll('.roles tbody tr'))[...r.cells].forEach((c,i)=>{if(i)c.dataset.l=document.querySelector('.roles thead tr').cells[i].textContent})</script>
+</body>
+</html>

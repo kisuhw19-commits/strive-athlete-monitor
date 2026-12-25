@@ -135,7 +135,11 @@ cd apps/strive-sync-ios && xcodegen generate
 - `main`에 푸시하면 GitHub Pages 화면에 반영된다. Vercel(`strive-player`) 주소도 함께 쓰이며, 자동으로 갱신되지 않아 옛 화면이 떠 있다(2026-12-24 확인). 공유 링크는 GitHub Pages 주소를 쓴다.
 - Edge Function: `supabase functions deploy <이름>`. JWT 설정은 `supabase/config.toml`.
 - SQL: Supabase SQL Editor에서 해당 파일 실행.
-- 기능을 추가하면 `docs/brochure.html`과 `docs/brochure.md` 갱신 여부를 묻는다.
+- 구단용 소개서 `docs/brochure-club.html`: 구단에 보일 만한 기능을 배포하면 **묻지 않고 같은 작업에서 함께 고친다**(2026-12-26, 소유자).
+  - 고칠 곳: 기능 설명, `#status`(사용할 수 있는 기능 / 준비 중), `#updates`(최근 6개까지, 쉬운 말), 표지 날짜. 배포된 것만 "사용할 수 있는 기능"에 적는다.
+  - 화면 사진(`docs/assets/club`)은 가상 선수로만 찍는다. 요금, 실제 선수·구단 이름, 확인하지 않은 성과, "부상 위험·예측" 표현은 넣지 않는다.
+  - 인쇄하면 구역 하나가 A4 한 쪽이다. 고친 뒤 PDF로 뽑아 8쪽이 넘치지 않는지 확인한다.
+- 선수·학부모용 `docs/brochure.html`과 `docs/brochure.md`는 갱신 여부를 묻는다.
 
 ## 완료 기준
 
