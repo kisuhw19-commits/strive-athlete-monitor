@@ -133,6 +133,9 @@
     width: 100%; padding: 8px 10px; background: var(--bg-elev); color: var(--text);
     border: 1px solid var(--border); border-radius: 6px; font-size: 13px;
   }
+  .form-row input[type="color"] { padding: 3px; height: 38px; cursor: pointer; flex: 1; min-width: 0; }
+  .color-pick { display: flex; align-items: center; gap: 10px; }
+  .color-pick code { width: 66px; color: var(--text); font-size: 13px; text-transform: uppercase; user-select: all; }
   .form-row input:focus, .form-row select:focus { outline: none; border-color: var(--volt); }
 
   .btn {
@@ -501,7 +504,22 @@ async function uploadBgImage(teamId, file) {
   const { data: pu } = sb.storage.from('team-logos').getPublicUrl(path);
   return pu.publicUrl + '?t=' + Date.now();   // 캐시 우회
 }
+// 색상 칸 옆에 색 코드 표시 — 값을 코드로 바꾸면 input 이벤트가 없어 미리보기를 그릴 때마다 함께 고친다
+function showColorCodes() {
+  document.querySelectorAll('.form-row input[type="color"]').forEach((el) => {
+    let code = el.nextElementSibling;
+    if (!code) {
+      const wrap = document.createElement('div');
+      wrap.className = 'color-pick';
+      el.replaceWith(wrap);
+      code = document.createElement('code');
+      wrap.append(el, code);
+    }
+    code.textContent = el.value;
+  });
+}
 function updateCtPreview() {
+  showColorCodes();
   const file = qs('ctLogoFile').files[0];
   const brand = qs('ctBrandName').value.trim() || qs('ctTeamName').value.trim() || 'FC 이름';
   const theme = _previewTheme('ctTh');
@@ -515,6 +533,7 @@ function updateCtPreview() {
   }
 }
 function updateTmPreview() {
+  showColorCodes();
   const file = qs('tmLogoFile').files[0];
   const brand = qs('tmBrandName').value.trim() || qs('tmTeamName').value.trim() || '구단';
   const theme = _previewTheme('tmTh');
