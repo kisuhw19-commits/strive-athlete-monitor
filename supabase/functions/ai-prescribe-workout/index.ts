@@ -9,6 +9,7 @@
 //   → { ok, title, description, items, reasoning } 반환
 
 import { birthUnsure, conflicts, loadContext, loadGroup, type LoadResult, mdOf, ruleLines, statusLines, type Timing, todayKr, toTiming } from "./context.ts";
+import { maxFocus, parsePick, personalItems, PERSONAL, PICK_SYSTEM, preseasonPlan, toMain } from "./preseason.ts";
 
 function corsHeaders(origin: string | null): Record<string, string> {
   const allowed = Deno.env.get("AI_ALLOWED_ORIGINS") ?? "*";
@@ -195,7 +196,6 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ ok: false, error: "method_not_allowed" }, 405, cors);
 
   const anthropicKey = Deno.env.get("ANTHROPIC_API_KEY");
-  if (!anthropicKey) return json({ ok: false, error: "no_anthropic_key" }, 500, cors);
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
   const anonKey     = Deno.env.get("SUPABASE_ANON_KEY")!;
   const model       = Deno.env.get("ANTHROPIC_MODEL") ?? "claude-sonnet-4-6";
@@ -213,6 +213,9 @@ Deno.serve(async (req) => {
     weekdays?: number[];       // [1,3,5] (월=1 ~ 일=7)
     start_date?: string;       // 'YYYY-MM-DD'
     timing?: string;           // before | after | separate (팀 훈련 기준)
+    phase?: string;            // preseason = 동계훈련 (명세 §6.6). 없으면 시즌
+    main_type?: string;        // 동계훈련의 오늘 메인 세션
+    double_day?: boolean;      // 동계훈련, 오늘 두 번 훈련
   };
   try { body = await req.json(); } catch { return json({ ok: false, error: "bad_json" }, 400, cors); }
   const playerId = body.player_id;
@@ -222,6 +225,11 @@ Deno.serve(async (req) => {
   const startDate = body.start_date || todayKr();
   const multiSession = durationWeeks >= 1 && weekdays.length >= 1;
   if (!playerId) return json({ ok: false, error: "missing_player_id" }, 400, cors);
+  const preseason = body.phase === "preseason", mainType = toMain(body.main_type);
+  if (preseason && durationWeeks >= 1) return json({ ok: false, error: "preseason_single_day", message: "동계훈련은 하루 단위로 만들어 주세요." }, 400, cors);
+  if (preseason && !mainType) return json({ ok: false, error: "missing_main_type", message: "오늘 메인 세션을 골라 주세요." }, 400, cors);
+  // 동계훈련은 AI 를 못 써도 공통 루틴을 만든다
+  if (!anthropicKey && !preseason) return json({ ok: false, error: "no_anthropic_key" }, 500, cors);
 
   // Context 수집. 하나라도 못 읽으면 처방하지 않는다 — 빠진 값을 "이상 없음"으로 읽고 처방하는 것을 막는다
   const today = todayKr(), id = encodeURIComponent(playerId);
@@ -245,6 +253,40 @@ Deno.serve(async (req) => {
   }
 
   const timing = toTiming(body.timing);
+  if (preseason) {
+    // 팀 공통 루틴이라 지난 코스는 선수 한 명이 아니라 팀 기록에서 본다
+    let past: any[] = [];
+    if (mainType === "tt") {
+      try {
+        past = await fetchRows(supabaseUrl, jwt, anonKey, `workout_prescriptions?select=title,from_date,players!inner(team_id)&players.team_id=eq.${encodeURIComponent(me?.team_id ?? "")}&title=like.${encodeURIComponent("*Football T&T*")}&from_date=lte.${encodeURIComponent(startDate)}&order=from_date.desc,created_at.desc&limit=20`);
+      } catch (e) { return json({ ok: false, error: "context_fetch_failed", message: String(e) }, 500, cors); }
+    }
+    const plan = preseasonPlan({ day: startDate, main: mainType!, timing, doubleDay: body.double_day === true, past, gpsRows, rows, matches, injury });
+    let extra: any[] = [], reason = "";
+    if (plan.kind === "routine") {
+      const hasTests = (testsData?.tests ?? []).some((t: any) => t.history?.length);
+      if (plan.hold) reason = "통증 확인이 먼저라 개인 보완은 넣지 않았습니다.";
+      else {
+        // 테스트도 코치 요청도 없으면 고를 근거가 없다
+        const pick = !hasTests && !userPrompt ? { focus: ["none"], reason: "최근 테스트가 없어 가동성 2개를 넣었습니다." }
+          : anthropicKey ? await pickPersonal(anthropicKey, model, maxFocus(mainType!), [
+            `[코치 요청]\n${userPrompt || "없음"}`, `[선수 상태]\n${statusLines({ today, rows, series: trendData?.series ?? [], injury }).join("\n")}`,
+            `[최근 피지컬 테스트 — 180일]\n${testLines(testsData).join("\n")}`, `항목은 최대 ${maxFocus(mainType!)}개.`,
+          ].join("\n\n")) : null;
+        if (pick) {
+          extra = personalItems(pick.focus, plan.items).map((i) => ({ ...i, notes: `[개인] ${i.notes}` }));
+          reason = pick.reason;
+          plan.basis.push(`개인 보완: ${pick.focus.map((f) => PERSONAL[f].label).join(", ")}`);
+        } else plan.basis.push("⚠ 개인 보완을 고르지 못했습니다. 직접 추가해 주세요.");
+      }
+    }
+    return json({
+      ok: true, phase: "preseason", kind: plan.kind, title: plan.title, player_note: plan.note, items: [...plan.items, ...extra],
+      description: [plan.hold ? `통증 부위 확인 먼저: ${plan.hold}` : "", reason].filter(Boolean).join(" "), reasoning: reason,
+      load_mode: plan.kind === "recovery" ? "recovery" : "normal", load_basis: plan.basis, load_conflicts: [], hold: plan.hold,
+      personal_missing: plan.kind === "routine" && !plan.hold && !extra.length,
+    }, 200, cors);
+  }
   // player_configs 는 선수당 한 줄이지만 PostgREST 설정에 따라 배열로 올 수 있다
   const conf = (Array.isArray(me?.player_configs) ? me.player_configs[0] : me?.player_configs)?.config;
   const group = loadGroup(startDate, me?.birthdate, conf?.load_standard);
@@ -261,7 +303,7 @@ Deno.serve(async (req) => {
     claudeRes = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
-        "x-api-key": anthropicKey,
+        "x-api-key": anthropicKey!,
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
       },
@@ -290,6 +332,45 @@ Deno.serve(async (req) => {
     load_group: group, load_mode: load.mode, load_basis: load.basis, load_conflicts: conflicts(parsed.items ?? [], load.mode),
   }, 200, cors);
 });
+
+/** 개인 보완 항목 고르기. 실패하면 null (공통 루틴은 그대로 돌려준다) */
+async function pickPersonal(key: string, model: string, max: number, content: string) {
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST", signal: AbortSignal.timeout(20_000),
+      headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model, max_tokens: 400, system: PICK_SYSTEM, messages: [{ role: "user", content }] }),
+    });
+    if (!res.ok) return null;
+    return parsePick((await res.json())?.content?.[0]?.text ?? "", max);
+  } catch { return null; }
+}
+
+function testLines(tests: any): string[] {
+  const lines: string[] = [];
+  const t = tests?.tests ?? [];
+  if (t.length === 0) {
+    lines.push("- 기록 없음");
+  } else {
+    for (const test of t) {
+      const meta = test.meta;
+      const history = test.history ?? [];
+      if (history.length === 0) continue;
+      const latest = history[0];
+      const prev = history[1];
+      const summary = (meta.metrics ?? []).map((m: any) => {
+        const cur = latest.raw_data?.[m.key];
+        const prv = prev?.raw_data?.[m.key];
+        const delta = (cur != null && prv != null && prv !== 0)
+          ? ` (${cur > prv ? '+' : ''}${(((cur - prv) / prv) * 100).toFixed(1)}%)`
+          : "";
+        return `${m.label} ${cur}${m.unit}${delta}`;
+      }).join(" / ");
+      lines.push(`- ${meta.name} (${latest.date}): ${summary}`);
+    }
+  }
+  return lines;
+}
 
 function buildUserPrompt(
   playerId: string,
@@ -362,27 +443,7 @@ function buildUserPrompt(
 
   // 테스트 — 최신값 + 추세 + 비대칭
   lines.push("[최근 피지컬 테스트 — 180일]");
-  const t = tests?.tests ?? [];
-  if (t.length === 0) {
-    lines.push("- 기록 없음");
-  } else {
-    for (const test of t) {
-      const meta = test.meta;
-      const history = test.history ?? [];
-      if (history.length === 0) continue;
-      const latest = history[0];
-      const prev = history[1];
-      const summary = (meta.metrics ?? []).map((m: any) => {
-        const cur = latest.raw_data?.[m.key];
-        const prv = prev?.raw_data?.[m.key];
-        const delta = (cur != null && prv != null && prv !== 0)
-          ? ` (${cur > prv ? '+' : ''}${(((cur - prv) / prv) * 100).toFixed(1)}%)`
-          : "";
-        return `${m.label} ${cur}${m.unit}${delta}`;
-      }).join(" / ");
-      lines.push(`- ${meta.name} (${latest.date}): ${summary}`);
-    }
-  }
+  lines.push(...testLines(tests));
   lines.push("");
 
   // 웨어러블 + 세션 — 최근 10일 요약

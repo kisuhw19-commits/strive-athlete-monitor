@@ -1,0 +1,15 @@
+# 동계훈련 공통 루틴 (명세 §6.6). 운동을 바꾸면 여기와 preseason.ts 를 함께 고친다
+# 형식: "이름 세트x횟수" 또는 "이름 세트x초s", 거리는 메모에 적어 "이름 세트"
+mobility: ["Knee to Wall Ankle Mobilization 1x8", "90/90 Hip Switch 1x6", "World's Greatest Stretch 1x4", "Quadruped Thoracic Rotation 1x6"]
+routines:
+  extensive: ["Dead Bug 2x6", "Front Plank 2x20s", "Lateral Band Walk 2x10", "Single Leg Glute Bridge 2x6", "Single Leg Calf Raise 1x10", "A March 2"]
+  intensive: ["Side Plank 2x20s", "Bird Dog 2x6", "Adductor Ball Squeeze 3x10s", "Long Lever Glute Bridge Hold 2x20s", "Single Leg Balance Reach 1x5", "Snap Down 2x3"]
+  gym: ["Band Pallof Press 2x8", "Bear Hold 2x20s", "Bodyweight Squat 1x8", "Dowel Hip Hinge 1x8", "Bodyweight Split Squat 1x5", "Band Pull Apart 1x12"]
+  tt: ["Dead Bug 2x6", "Front Plank 2x20s", "Short Lever Copenhagen Plank 2x10s", "Bodyweight Single Leg RDL 1x6", "Lateral Shuffle to Stop 1x3"]
+  low: ["Dead Bug 1x6", "Front Plank 1x20s", "Side Plank 1x20s", "Bird Dog 1x6", "Band Pallof Press 1x8", "Bear Hold 1x20s"]
+personal:
+  hamstring: ["Long Lever Glute Bridge Hold 2x20s", "Hamstring Walkout 2x4"]
+  adductor: ["Adductor Ball Squeeze 4x10s", "Short Lever Copenhagen Plank 2x10s"]
+  hip_outer: ["Lateral Band Walk 2x10", "Clamshell 2x10"]
+  ankle_calf: ["Knee to Wall Ankle Mobilization 1x8", "Single Leg Calf Raise 2x10", "Single Leg Balance 2x20s"]
+  landing: ["Snap Down 2x3", "Low Single Leg Landing 1x3"]

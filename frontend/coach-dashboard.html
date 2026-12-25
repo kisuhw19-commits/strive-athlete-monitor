@@ -4133,7 +4133,27 @@
                       <div id="aiPlayerChips" class="ai-player-chips"></div>
                     </div>
                     <div class="form-row">
-                      <label>주제 / 목표 *</label>
+                      <label>시기</label>
+                      <select name="phase" id="aicPhase">
+                        <option value="season">시즌</option>
+                        <option value="preseason">동계훈련</option>
+                      </select>
+                    </div>
+                    <div class="form-row" id="aicPreRow" hidden>
+                      <label>오늘 메인 세션 *</label>
+                      <select name="main_type" id="aicMain">
+                        <option value="">골라 주세요</option>
+                        <option value="extensive">Extensive (러닝 부하)</option>
+                        <option value="intensive">Intensive (기계적 부하)</option>
+                        <option value="gym">웨이트</option>
+                        <option value="tt">Football T&amp;T</option>
+                        <option value="low">저강도일</option>
+                        <option value="friendly">연습경기</option>
+                      </select>
+                      <label style="display:flex; align-items:center; gap:8px; margin-top:10px;"><input type="checkbox" name="double_day" style="width:auto;" /> 오늘 두 번 훈련</label>
+                    </div>
+                    <div class="form-row">
+                      <label id="aicTopicLabel">주제 / 목표 *</label>
                       <textarea name="topic" rows="2" required
                                 placeholder="예: 햄스트링 집중 재활 / 상체 근비대 (Push/Pull/Legs 분할) / 경기 전 몸풀이 루틴"></textarea>
                     </div>
@@ -4147,7 +4167,7 @@
                       </select>
                       <div id="aicTimingHint" style="font-size:11px; color: var(--slate-500); margin-top:6px;"></div>
                     </div>
-                    <div class="form-row">
+                    <div class="form-row" id="aicDurationRow">
                       <label>기간</label>
                       <div class="aic-duration-row">
                         <label class="aic-duration-chip">
@@ -13114,7 +13134,8 @@
     populateAiPlayerChips();
     const st = f.querySelector('input[name="start_date"]');
     if (st) st.value = todayIsoKr();
-    updateAiDurationVisibility();
+    f.phase.value = savedAiPhase();
+    applyAiPhase();
     modal.hidden = false;
   });
 
@@ -13147,8 +13168,35 @@
     r.addEventListener('change', updateAiDurationVisibility);
   });
   document.getElementById('aicTiming').addEventListener('change', updateAiTimingHint);
+  // 시기(시즌/동계훈련)는 팀마다 마지막 선택을 기억한다
+  const aiPhaseKey = () => `strive_ai_phase_${new URLSearchParams(location.search).get('team') || 'default'}`;
+  function savedAiPhase() { try { return localStorage.getItem(aiPhaseKey()) === 'preseason' ? 'preseason' : 'season'; } catch (_) { return 'season'; } }
+  const isPreseason = () => document.getElementById('aicPhase').value === 'preseason';
+  const topicPlaceholder = document.querySelector('#extraAiForm [name="topic"]').placeholder;
+  function applyAiPhase() {
+    const f = document.getElementById('extraAiForm'), pre = isPreseason();
+    document.getElementById('aicPreRow').hidden = !pre;
+    document.getElementById('aicDurationRow').hidden = pre; // 동계훈련은 하루 단위
+    document.getElementById('aicTopicLabel').textContent = pre ? '개인 보완 요청 (선택)' : '주제 / 목표 *';
+    f.topic.required = !pre;
+    f.topic.placeholder = pre ? '비워 두면 최근 테스트를 보고 AI가 고릅니다. 예: 발목 가동성' : topicPlaceholder;
+    for (const o of f.timing.options) o.hidden = o.disabled = pre && !['before', 'after'].includes(o.value);
+    if (pre) { f.duration.value = 'single'; f.timing.value = 'before'; }
+    else f.timing.value = '';
+    updateAiDurationVisibility();
+  }
+  document.getElementById('aicPhase').addEventListener('change', (e) => {
+    try { localStorage.setItem(aiPhaseKey(), e.target.value); } catch (_) {}
+    applyAiPhase();
+  });
   function updateAiTimingHint() {
     const v = document.getElementById('aicTiming').value;
+    if (isPreseason()) {
+      document.getElementById('aicTimingHint').textContent = v === 'after'
+        ? '메인 세션과 관계없이 회복·이완 10~15분만 만듭니다.'
+        : '공통 루틴은 모든 선수가 같고, AI는 개인 보완만 고릅니다. 약 18분입니다. MD 기준은 쓰지 않습니다.';
+      return;
+    }
     const single = document.querySelector('#extraAiForm input[name="duration"]:checked')?.value === 'single';
     document.getElementById('aicTimingHint').textContent = !single ? '' : v === 'before'
       ? '어제·최근 훈련량과 오늘 할 양(등록된 훈련, MD 기준)을 보고 처방합니다. MD-3은 하체 고강도를 뺍니다.'
@@ -13179,13 +13227,16 @@
     const startDate = f.start_date.value || todayIsoKr();
     const isMulti = durationWeeks >= 1;
     if (isMulti && weekdays.length === 0) { alert('운동 요일을 하나 이상 선택하세요.'); return; }
+    const pre = isPreseason();
+    if (pre && !f.main_type.value) { alert('오늘 메인 세션을 골라 주세요.'); return; }
+    if (pre && f.main_type.value === 'friendly') { alert('연습경기 날은 보강 처방을 만들지 않습니다. 평소 워밍업만 하세요.'); return; }
 
     const btn = document.getElementById('extraAiSubmit');
     const origHtml = btn.innerHTML;
     btn.disabled = true;
     const total = players.length;
     let createdTotal = 0, failedTotal = 0, toRecovery = 0;
-    const toCheck = [], nameOf = (id) => AI_PLAYER_STATE.all.find((p) => p.player_id === id)?.display_name || id;
+    const toCheck = [], held = [], noPersonal = [], nameOf = (id) => AI_PLAYER_STATE.all.find((p) => p.player_id === id)?.display_name || id;
     try {
       for (let i = 0; i < players.length; i++) {
         const player = players[i];
@@ -13200,6 +13251,7 @@
             weekdays,
             start_date: isMulti ? startDate : todayIsoKr(),
             timing: f.timing.value || null,
+            ...(pre ? { phase: 'preseason', main_type: f.main_type.value, double_day: f.double_day.checked } : {}),
           }),
         });
         const data = await res.json();
@@ -13214,6 +13266,7 @@
             const form = document.getElementById('extraForm');
             form.title.value = data.title || '';
             form.description.value = data.description || '';
+            form.player_note.value = data.player_note || '';
             const today = todayIsoKr();
             form.from_date.value = today;
             form.to_date.value = today; // "하루 (단일 세션)"
@@ -13222,7 +13275,8 @@
             renderExtraItemsForm(data.items || []);
             const box = document.getElementById('extraAiReasoning');
             const body = document.getElementById('extraAiReasoningBody');
-            if (data.reasoning) { box.hidden = false; body.textContent = data.reasoning; }
+            box.hidden = !data.reasoning;
+            body.textContent = data.reasoning || ''; // 앞 선수의 설명이 남지 않게 항상 바꾼다
             // 훈련량 근거는 AI 가 쓴 글이 아니라 GPS·일정으로 계산한 값이다 (명세 §6.5)
             const loadEl = document.getElementById('extraAiLoad');
             const loadText = [...(data.load_basis || []), ...((data.load_conflicts || []).length ? [`⚠ 조건과 맞지 않는 운동이 있을 수 있습니다: ${data.load_conflicts.join(', ')}. 저장 전에 확인해 주세요.`] : [])];
@@ -13232,7 +13286,10 @@
             return;
           } else {
             // 여러 명 — 각 선수에게 바로 저장 (오늘 하루)
-            if (data.load_mode === 'recovery') toRecovery++;
+            // 통증 신고 중인 선수는 코치가 부위를 확인하기 전에 저장하지 않는다
+            if (data.hold) { held.push(nameOf(player)); continue; }
+            if (data.personal_missing) noPersonal.push(nameOf(player));
+            if (data.load_mode === 'recovery' && !(pre && f.timing.value === 'after')) toRecovery++;
             if ((data.load_conflicts || []).length) toCheck.push(nameOf(player));
             const today = todayIsoKr();
             try {
@@ -13241,7 +13298,7 @@
                 headers: { 'apikey': key, 'Authorization': `Bearer ${jwt}`, 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                   p_player: player, p_title: data.title || '처방',
-                  p_description: data.description || null,
+                  p_description: data.description || null, p_player_note: data.player_note || null,
                   p_from_date: today, p_to_date: today, p_timing: f.timing.value || null,
                   p_items: data.items || [],
                 }),
@@ -13261,6 +13318,8 @@
       document.getElementById('extraAiModal').hidden = true;
       alert(`총 ${createdTotal}개 처방 생성${failedTotal ? ` · 실패 ${failedTotal}` : ''} (선수 ${total}명)`
         + (toRecovery ? `\n회복이 먼저인 날이라 회복·이완 세션으로 받은 선수: ${toRecovery}명` : '')
+        + (held.length ? `\n⚠ 통증·부상 확인이 먼저라 저장하지 않은 선수: ${held.join(', ')}` : '')
+        + (noPersonal.length ? `\n개인 보완을 고르지 못해 공통 루틴만 저장한 선수: ${noPersonal.join(', ')}` : '')
         + (toCheck.length ? `\n조건과 맞지 않는 운동이 있을 수 있으니 확인해 주세요: ${toCheck.join(', ')}` : ''));
       loadExtraWorkout();
     } catch (e) { alert('AI 요청 실패: ' + e.message); }
