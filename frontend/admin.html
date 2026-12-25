@@ -416,6 +416,7 @@
 
 <script src="./staff-role.js?v=2"></script>
 <script src="./theme-colors.js?v=1"></script>
+<script src="./team-emblem.js?v=1"></script>
 <script>
 const SUPABASE_URL = 'https://zxmminqdsmyoafpudtqr.supabase.co';
 const SUPABASE_ANON = 'sb_publishable__KqWDcJ_3-PIhwHIm6OzHg_9R2Fb6O5';
@@ -836,15 +837,8 @@ qs('ctBtn').addEventListener('click', async () => {
   }
   qs('ctBtn').disabled = true;
   try {
-    let logoUrl = logoUrlManual || null;
-    if (file) {
-      // 파일 업로드 우선 — Storage 에 저장
-      const path = `${teamId}.${file.name.split('.').pop()}`;
-      const up = await sb.storage.from('team-logos').upload(path, file, { upsert: true });
-      if (up.error) throw new Error('로고 업로드: ' + up.error.message);
-      const { data: pu } = sb.storage.from('team-logos').getPublicUrl(path);
-      logoUrl = pu.publicUrl;
-    }
+    // 파일 우선. 앱에서도 보이게 PNG 로 바꿔 우리 저장 공간에 둔다 (team-emblem.js)
+    const { url: logoUrl, note } = await StriveEmblem.save(sb, teamId, file, logoUrlManual || null);
     const theme = _themeFromInputs('ctTh');
     const bgFile = qs('ctTh_bg_image_file').files[0];
     if (bgFile) theme.bg_image_url = await uploadBgImage(teamId, bgFile);
@@ -855,7 +849,7 @@ qs('ctBtn').addEventListener('click', async () => {
       p_theme: theme,
       p_is_personal: false,
     });
-    showMsg(msg, `✓ 생성됨: ${teamId}`, 'ok');
+    showMsg(msg, `✓ 생성됨: ${teamId}` + (note ? ` — ⚠ ${note}` : ''), 'ok');
     qs('ctAutoUrl').value = ''; qs('ctTeamId').value = ''; qs('ctTeamName').value = '';
     qs('ctBrandName').value = ''; qs('ctLogoAutoUrl').value = ''; qs('ctLogoFile').value = '';
     qs('ctBgColor').value = '#0A0B0F'; qs('ctTopbarColor').value = '#14161C';
@@ -1059,14 +1053,8 @@ window.saveTeamInfo = async () => {
   const msg = qs('tmSaveMsg');
   const file = qs('tmLogoFile').files[0];
   try {
-    let logoUrl = qs('tmLogoUrl').value.trim();
-    if (file) {
-      const path = `${teamId}.${file.name.split('.').pop()}`;
-      const up = await sb.storage.from('team-logos').upload(path, file, { upsert: true });
-      if (up.error) throw new Error('로고 업로드: ' + up.error.message);
-      const { data: pu } = sb.storage.from('team-logos').getPublicUrl(path);
-      logoUrl = pu.publicUrl + '?t=' + Date.now();   // 캐시 우회
-    }
+    // 앱에서도 보이게 PNG 로 바꿔 우리 저장 공간에 둔다 (team-emblem.js)
+    const { url: logoUrl, note } = await StriveEmblem.save(sb, teamId, file, qs('tmLogoUrl').value.trim());
     const theme = _themeFromInputs('tmTh');
     // 배경 이미지 파일 업로드 → Storage
     const bgFile = qs('tmTh_bg_image_file').files[0];
@@ -1081,8 +1069,8 @@ window.saveTeamInfo = async () => {
       p_topbar_color: qs('tmTopbarColor').value,
       p_theme: theme,
     });
-    showMsg(msg, '✓ 저장됨', 'ok');
     await loadTeamDetail(teamId);
+    showMsg(msg, '✓ 저장됨' + (note ? ` — ⚠ ${note}` : ''), 'ok');
     loadTeams();
   } catch (e) { showMsg(msg, '❌ ' + e.message, 'err'); }
 };

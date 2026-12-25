@@ -38,7 +38,8 @@
 - `morning-check.js`: HOME "아침 컨디션 확인". 신호 조합으로 먼저 확인 / 확인 / 참고 / 이상 없음 / 응답 없음을 나누며 훈련을 결정하지 않는다. HOME "훈련 부하 확인"은 `load_check`만 보여주는 별도 카드(`loadHomeLoad()`). `daily_inputs`를 직접 읽고 자동 분석을 기다리지 않는다. 기준은 명세 §6.2.1, 시험은 `bun test ./frontend/tests/morning-check.test.ts`
 - `training-log.js`: 훈련일지 사진(TRAINING 훈련 입력 창에서 최대 5장, 하루 일정에만). 비공개 버킷 `training-logs`의 `{team_id}/{uuid}.jpg`, 경로는 `training_plan.log_paths`(`supabase/training-log.sql`). 올리면 그 훈련이 보이는 선수의 앱에 바로 보인다. **공개 시점·열람 확인은 만들지 않는다**(2026-12-26, 소유자). 앱은 iPhone `Views/PlayerScheduleView.swift`와 안드로이드 `ui/TrainingLog.kt`가 같은 동작
 - `medical.js`: MEDICAL 탭(통증 분류, 부상 등록, 복귀 5단계). 시험은 `bun test ./frontend/tests/medical.test.ts`
-- `admin.html`: 구단·코치 관리
+- `admin.html`: 구단·코치 관리. 엠블럼은 저장할 때 `team-emblem.js`가 PNG 512px로 바꿔 `team-logos`에 올린다(앱은 SVG를 그리지 못함)
+- `theme-colors.js`: 구단 테마의 흐린 글자·입력칸·경계선 색 계산. 대시보드와 `admin.html` 미리보기가 함께 쓴다. 새 화면에는 색을 직접 쓰지 않고 `--bg-card`, `--slate-*`, `--th-*` 변수를 쓴다. 상태를 구분하는 색은 구단 색으로 바꾸지 않는다. 카드는 불투명, 엠블럼은 상단 오른쪽 끝에만 둔다(2026-12-26, 소유자). 고치면 두 화면의 `?v=`를 함께 올린다. 시험은 `bun test ./frontend/tests/theme-colors.test.ts`
 - `player-form.html`: 선수 입력 PWA. 선수가 모두 앱을 써서 더 개발하지 않는다(2026-12-24, 소유자). "아침 컨디션"(앱과 같은 3문항, `submit_my_wellness`)과 "훈련 후"(RPE, `submit_my_daily_input`)를 따로 저장한다. 문항은 앱과 맞춘다
 - `staff-role.js`: 스태프 역할 이름, 역할별 화면, 열람 전용 처리. **저장·수정·삭제·업로드·승인 버튼을 새로 만들면 `data-write`를 붙인다**(구단 관계자에게 자동으로 숨음)
 - `coach-join.html`: 스태프 가입(역할 필수 선택). `admin.html`에서 관리자가 역할을 확인하고 승인. `coach-approve.html`: 옛 선수 승인 화면. `join.html`: 선수용 앱 설치 안내(`?code=`), 가입은 앱에서만. 안드로이드 새 버전을 올리면 `join.html`과 `docs/u16-player-onboarding.html`의 APK 주소를 함께 바꾼다
@@ -83,6 +84,7 @@
 - 날짜는 KST 기준. `supabase/app-timezone.sql` 참고.
 - 선수 앱 HOME의 피로도·근육통은 선수가 답한 숫자 그대로 보인다(`11 - 서버 값`, 2026-12-26, 소유자). 코치 웹은 "높을수록 좋음" 점수를 쓴다. 오늘 답이 없으면 "아직 입력하지 않았어요"라고 하고 "좋은 하루"처럼 상태를 말하지 않는다.
 - 앱 화면에 서버 오류 원문, 영어 코드, 선수·팀 ID를 보이지 않는다. iPhone `RootView.swift`의 `UserText`와 안드로이드 `net/UserText.kt`를 거친다. 두 파일은 같은 규칙이다.
+- 앱 색은 구단 테마(`teams.theme`)를 따른다. 테마가 없는 팀과 개인 선수는 SH 기본(어두운 바탕 + 라임). 계산 기준은 `qa/app-theme/palette.js`이고 iPhone `Services/ThemeColors.swift`와 안드로이드 `theme/Palette.kt`가 같은 답을 내야 한다(기준표 `qa/fixtures/app-theme.json`). 고칠 때: 기준 → `bun qa/app-theme/palette.js` → 두 앱. 화면 코드에는 색을 직접 쓰지 않고 iPhone `Theme.*`, 안드로이드 `appColors.*`를 쓴다. 새 iPhone 화면에는 `.themedBar()`, 창(sheet)에는 `.themed()`를 붙인다.
 - 앱 HOME 지표 차트는 iPhone `Views/TrendCharts.swift`와 안드로이드 `ui/TrendCharts.kt`가 같은 규칙을 쓴다. 가로축은 달력 날짜(빠진 날도 칸 유지), 막대·점·날짜는 같은 칸 가운데. 한쪽을 고치면 다른 쪽도 고친다.
 - 비밀번호 변경·선수 초기화는 `account-password` 함수가 한다. 초기화 권한 확인과 기록은 `begin_player_password_reset`(`supabase/password-reset.sql`), 임시 비밀번호는 응답으로 한 번만 돌려주고 저장하지 않는다. 임시 비밀번호로 로그인한 계정은 `app_metadata.must_change_password` 가 true 이고, 세 화면(웹 `auth-client.js`, iPhone, 안드로이드) 모두 새 비밀번호를 정하기 전에는 못 쓴다.
 - 일정 시간대(`supabase/player-timezone.sql`): `match_schedule`·`training_plan`의 날짜·시각은 `timezone`(일정 장소)의 현지 시각이다. null이면 개인 일정은 선수 활동 지역, 팀 일정은 한국. 활동 지역은 `player_configs.config.timezone`이며 선수 앱이 휴대폰 시간대로 갱신하고, `timezone_source`가 `manual`이면 코치가 고정한 값을 유지한다. 코치 화면 폼은 한국 시각으로 받아 장소 시각으로 바꿔 저장한다.

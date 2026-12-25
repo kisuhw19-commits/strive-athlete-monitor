@@ -105,7 +105,7 @@ final class ThemeStore: ObservableObject {
         let nav = UINavigationBarAppearance()
         nav.configureWithOpaqueBackground()
         nav.backgroundColor = UIColor(Theme.topbar)
-        nav.shadowColor = UIColor(Color(hex: p.topbarLine))
+        nav.shadowColor = .clear
         nav.titleTextAttributes = [.foregroundColor: text]
         nav.largeTitleTextAttributes = [.foregroundColor: text]
         let button = UIBarButtonItemAppearance()
@@ -197,9 +197,14 @@ extension View {
             .preferredColorScheme(Theme.palette.isDark ? .dark : .light)
     }
 
-    /// 맨 위 시계·배터리 글자를 띠 색에 맞춘다. NavigationStack 안쪽 화면에 붙여야 적용된다
+    /// 맨 위 띠의 색, 아래 선, 시계·배터리 글자. NavigationStack 안쪽 화면에 붙여야 적용된다.
+    /// 셋을 함께 지정한다. toolbarColorScheme 만 쓰면 띠의 색이 사라진다
     func themedBar() -> some View {
-        toolbarColorScheme(Theme.palette.topbarDark ? .dark : .light, for: .navigationBar)
+        self
+            .safeAreaInset(edge: .top, spacing: 0) { Color(hex: Theme.palette.topbarLine).frame(height: 2) }
+            .toolbarBackground(Theme.topbar, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarColorScheme(Theme.palette.topbarDark ? .dark : .light, for: .navigationBar)
     }
 }
 
