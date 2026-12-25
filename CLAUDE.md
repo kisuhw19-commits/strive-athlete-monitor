@@ -36,6 +36,7 @@
 - `coach-dashboard.html`: 코치 메인 (약 14,690줄)
 - HOME 맨 위 "오늘"(`#dayCard`): 스태프 미팅용 요약. 일정·MD는 `renderHomeToday()`, 부상·통증과 컨디션 조절 검토는 `morning-check.js`의 `summary()`가 채운다. **제안만 한다. 훈련 인원 확정·참가 명단·선수 알림은 만들지 않는다**(2026-12-26, 소유자).
 - `morning-check.js`: HOME "아침 컨디션 확인". 신호 조합으로 먼저 확인 / 확인 / 참고 / 이상 없음 / 응답 없음을 나누며 훈련을 결정하지 않는다. HOME "훈련 부하 확인"은 `load_check`만 보여주는 별도 카드(`loadHomeLoad()`). `daily_inputs`를 직접 읽고 자동 분석을 기다리지 않는다. 기준은 명세 §6.2.1, 시험은 `bun test ./frontend/tests/morning-check.test.ts`
+- `training-log.js`: 훈련일지 사진(TRAINING 훈련 입력 창에서 최대 5장, 하루 일정에만). 비공개 버킷 `training-logs`의 `{team_id}/{uuid}.jpg`, 경로는 `training_plan.log_paths`(`supabase/training-log.sql`). 올리면 그 훈련이 보이는 선수의 앱에 바로 보인다. **공개 시점·열람 확인은 만들지 않는다**(2026-12-26, 소유자). 앱은 iPhone `Views/PlayerScheduleView.swift`와 안드로이드 `ui/TrainingLog.kt`가 같은 동작
 - `medical.js`: MEDICAL 탭(통증 분류, 부상 등록, 복귀 5단계). 시험은 `bun test ./frontend/tests/medical.test.ts`
 - `admin.html`: 구단·코치 관리
 - `player-form.html`: 선수 입력 PWA. 선수가 모두 앱을 써서 더 개발하지 않는다(2026-12-24, 소유자). "아침 컨디션"(앱과 같은 3문항, `submit_my_wellness`)과 "훈련 후"(RPE, `submit_my_daily_input`)를 따로 저장한다. 문항은 앱과 맞춘다

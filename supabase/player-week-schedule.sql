@@ -8,6 +8,7 @@
 --   먼저 workout-prescriptions.sql 이 적용돼 있어야 한다.
 -- 이 파일이 get_my_week_schedule 의 기준 정의다 (선수 앱 일정 탭이 사용).
 alter table public.training_plan add column if not exists session_time time;
+alter table public.training_plan add column if not exists log_paths text[] not null default '{}'; -- 훈련일지 (training-log.sql)
 
 create or replace function public.get_my_week_schedule(
   p_week_start date default null  -- NULL 이면 이번 주 일요일 자동
@@ -88,6 +89,7 @@ begin
              'planned_rpe',  planned_rpe,
              'description',  description,
              'is_individual',player_id is not null,
+             'log_paths',    to_jsonb(log_paths),
              'timezone',     timezone
            ) as item
       from public.training_plan

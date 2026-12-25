@@ -1017,6 +1017,10 @@
     .se-players input:checked + span { background: var(--blue-500); border-color: var(--blue-500); color: white; }
     .se-players input:checked + span::before { content: '✓ '; }
     .se-players input:focus-visible + span { outline: 2px solid var(--blue-500); outline-offset: 2px; }
+    .se-log { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; } .se-log:empty { display: none; }
+    .se-log figure { position: relative; margin: 0; width: 92px; height: 92px; border-radius: 8px; overflow: hidden; background: #22252E; } .se-log img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .se-log button { position: absolute; top: 2px; right: 2px; width: 32px; height: 32px; border: 0; border-radius: 8px; background: rgba(8,9,12,.8); color: #fff; font-size: 15px; cursor: pointer; }
+    #seLogAdd { min-height: 40px; } .se-hint.bad { color: #FF7A7A; }
     .se-hint { font-size: 11.5px; color: var(--slate-500); margin-top: 6px; }
     .se-fixed { font-size: 14px; font-weight: 600; color: var(--slate-900); }
     .se-link { background: none; border: 0; color: var(--blue-500); font-size: 12px; cursor: pointer; padding: 6px; }
@@ -3282,6 +3286,7 @@
 <script src="./morning-check.js?v=9"></script>
 <script src="./medical.js?v=2"></script>
 <script src="./rx-days.js?v=1"></script>
+<script src="./training-log.js?v=1"></script>
 <script src="./sessions.js?v=1"></script>
 <script src="./sched-range.js?v=1"></script>
 <script src="./acwr-table.js?v=2"></script>
@@ -3466,6 +3471,13 @@
               <div class="form-row">
                 <label>설명 (선택)</label>
                 <input type="text" name="description" placeholder="예: Pre-Gym Session · Aerobic with Ball" />
+              </div>
+              <div class="form-row" id="seLogRow">
+                <label for="seLogFile">훈련일지 사진 (선택, 최대 5장)</label>
+                <div class="se-log" id="seLogList"></div>
+                <input type="file" id="seLogFile" accept="image/*" multiple hidden />
+                <button type="button" class="btn-ghost" id="seLogAdd">사진 고르기</button>
+                <div class="se-hint" id="seLogHint" role="status"></div>
               </div>
               <div class="se-summary" role="status"></div>
               <div class="form-actions">
@@ -8227,7 +8239,7 @@
     document.getElementById('dayHead').innerHTML = `
       <h3>${Number(today.slice(5, 7))}월 ${Number(today.slice(8))}일 (${['일', '월', '화', '수', '목', '금', '토'][isoDayOfWeek(today)]})${mdText ? ` <span class="day-md">${mdText}</span>` : ''}
         ${next ? `<small>${left === 0 ? '오늘' : left === 1 ? '내일' : `${left}일 뒤`} ${schedTimeText(next.date, next.kickoff_time, tzOfEvent(next, next.owner_player_id))} ${escapeHtml(next.opponent || '경기')}${side[next.home_away] ? ` (${side[next.home_away]})` : ''}</small>` : ''}</h3>
-      ${team.length ? `<ul class="day-plan">${team.map((p) => `<li><b>${schedTimeText(today, p.session_time, tzOfEvent(p, null)) || '시각 미정'}</b> ${escapeHtml(p.title || sessionTypeKrShort(p.session_type))}<span>${[p.title && p.session_type !== 'training' ? sessionTypeKrShort(p.session_type) : '', p.duration_min ? `${p.duration_min}분` : '', p.planned_rpe ? `계획 RPE ${p.planned_rpe}` : ''].filter(Boolean).join(' · ')}</span></li>`).join('')}</ul>` : `<p class="day-none">오늘 등록된 팀 훈련이 없습니다.</p>`}
+      ${team.length ? `<ul class="day-plan">${team.map((p) => `<li><b>${schedTimeText(today, p.session_time, tzOfEvent(p, null)) || '시각 미정'}</b> ${escapeHtml(p.title || sessionTypeKrShort(p.session_type))}<span>${[p.title && p.session_type !== 'training' ? sessionTypeKrShort(p.session_type) : '', p.duration_min ? `${p.duration_min}분` : '', p.planned_rpe ? `계획 RPE ${p.planned_rpe}` : ''].filter(Boolean).join(' · ')}</span> ${StriveLog.button(p.log_paths, p.title || sessionTypeKrShort(p.session_type))}</li>`).join('')}</ul>` : `<p class="day-none">오늘 등록된 팀 훈련이 없습니다.</p>`}
       ${solo ? `<p class="day-none">개별 일정 ${solo}건</p>` : ''}`;
   }
 
@@ -14077,6 +14089,7 @@
         items.push(`<div class="wk-item ${t}" data-edit-training="${p.id}">
           <div class="wk-item-head">${kr2} ${teamOwnerHtml}</div>
           ${p.title ? `<div class="wk-item-sub">${escapeHtml(p.title)}</div>` : ''}
+          ${StriveLog.button(p.log_paths, p.title || kr2)}
         </div>`);
       }
       // 개별 선수 보강 세션 — 선수명 포함
@@ -14090,6 +14103,7 @@
           <div class="wk-item-head">${kr2} ${ownerHtml}</div>
           ${p.session_time ? `<div class="wk-item-sub">${schedTimeText(day.date, p.session_time, tzOfEvent(p, p.player_id))}</div>` : ''}
           ${p.title ? `<div class="wk-item-sub">${escapeHtml(p.title)}</div>` : ''}
+          ${StriveLog.button(p.log_paths, p.title || kr2)}
         </div>`);
       }
       // EXTRA WORKOUT 처방 — 기간 안의 고른 요일에만 표시 (rx-days.js)
@@ -14166,14 +14180,14 @@
       const q = (col) => `team_id=eq.${encodeURIComponent(data.team_id === 'personal_all' ? 'personal' : data.team_id)}&${col}=gte.${data.from_date}&${col}=lte.${data.to_date}`;
       const [ms, ps] = await Promise.all([
         pgrstRequest('GET', 'match_schedule', `?select=id,owner_player_id,timezone,group_id&${q('match_date')}`),
-        pgrstRequest('GET', 'training_plan', `?select=id,session_time,timezone,group_id&${q('plan_date')}`),
+        pgrstRequest('GET', 'training_plan', `?select=id,session_time,timezone,group_id,log_paths&${q('plan_date')}`),
         loadPlayerTimezones(),
       ]);
       const mRow = new Map(ms.map((x) => [x.id, x])), pRow = new Map(ps.map((x) => [x.id, x]));
       const names = new Map((window.STRIVE_COACH_CONTEXTS || []).flatMap((c) => c.players || []).map((p) => [p.player_id, p.display_name]));
       for (const d of data.days || []) {
         for (const m of d.matches || []) { m.owner_player_id = mRow.get(m.id)?.owner_player_id || null; m.timezone = mRow.get(m.id)?.timezone; m.group_id = mRow.get(m.id)?.group_id || null; m.owner_name = names.get(m.owner_player_id) || m.owner_player_id; }
-        for (const p of d.plans || []) { p.session_time = pRow.get(p.id)?.session_time || null; p.timezone = pRow.get(p.id)?.timezone; p.group_id = pRow.get(p.id)?.group_id || null; }
+        for (const p of d.plans || []) { p.session_time = pRow.get(p.id)?.session_time || null; p.timezone = pRow.get(p.id)?.timezone; p.group_id = pRow.get(p.id)?.group_id || null; p.log_paths = pRow.get(p.id)?.log_paths || []; }
       }
     } catch (e) { console.warn('[schedule] 대상 선수·시각 조회 실패', e); }
   }
@@ -14186,7 +14200,7 @@
     match:    { form: 'schedMatchForm',    table: 'match_schedule', date: 'match_date', time: 'kickoff_time', who: 'owner_player_id' },
     other:    { form: 'schedOtherForm',    table: 'training_plan', date: 'plan_date', time: 'session_time', who: 'player_id' },
   };
-  const SE_STATE = { kind: 'training', editingId: null, row: null, group: null, mode: 'all', ids: new Set(), busy: false, seq: 0 };
+  const SE_STATE = { kind: 'training', editingId: null, row: null, group: null, mode: 'all', ids: new Set(), busy: false, seq: 0, log: { keep: [], add: [] } };
   const seK = () => SE_KIND[SE_STATE.kind];
   const seForm = () => document.getElementById(seK().form);
   const seStart = document.getElementById('seStart'), seEnd = document.getElementById('seEnd');
@@ -14309,6 +14323,7 @@
   // 저장 전에 무엇이 몇 건 생기는지 한 줄로 보여준다
   async function seSummary() {
     const seq = ++SE_STATE.seq, ranged = seRanged();
+    sePaintLog();
     document.getElementById('seWdRow').hidden = !ranged;
     if (SE_STATE.editingId) { seSummaryEdit(); return; }
     const req = seRequest(), bad = StriveRange.problem(req);
@@ -14339,6 +14354,51 @@
     f.time_basis.addEventListener('change', () => { seToBasis(f.time_basis.value); seRefreshTz(); seSummary(); });
   }
 
+  // ── 훈련일지 사진 (training-log.js) ── keep: 이미 저장된 경로, add: 이번에 고른 사진
+  const seLogDays = () => new Set((SE_STATE.group ? seTargets(SE_STATE.group) : []).map((r) => r[seK().date])).size;
+  const seLogOk = () => StriveLog.allowed({ ranged: seRanged(), bulk: seBulk(), days: seLogDays() });
+  function sePaintLog(msg = '') {
+    const { keep, add } = SE_STATE.log, n = keep.length + add.length, ok = seLogOk(), list = document.getElementById('seLogList'), hint = document.getElementById('seLogHint');
+    document.getElementById('seLogAdd').disabled = !ok || n >= StriveLog.MAX;
+    list.innerHTML = [...keep, ...add].map((x, i) => `<figure><img alt="훈련일지 ${i + 1}" data-i="${i}"><button type="button" data-log-del="${i}" aria-label="${i + 1}번째 사진 빼기">✕</button></figure>`).join('');
+    list.querySelectorAll('img').forEach(async (img) => {
+      const x = [...keep, ...add][Number(img.dataset.i)];
+      try { img.src = x.url || (SE_STATE.log.seen[x] ||= await StriveLog.url(x)); } catch { img.alt = '불러오지 못함'; }
+    });
+    hint.classList.toggle('bad', !!msg || (!ok && add.length > 0));
+    hint.textContent = msg || (!ok ? '훈련일지는 하루 일정에만 붙일 수 있습니다. 날짜마다 따로 올려 주세요.' : '저장하면 이 훈련이 보이는 선수의 앱에 바로 보입니다.');
+  }
+  function seResetLog(paths) {
+    [...SE_STATE.log.add.map((x) => x.url), ...Object.values(SE_STATE.log.seen || {})].forEach((u) => URL.revokeObjectURL(u));
+    SE_STATE.log = { keep: [...(paths || [])], add: [], seen: {} };
+    document.getElementById('seLogFile').value = '';
+  }
+  document.getElementById('seLogAdd').addEventListener('click', () => document.getElementById('seLogFile').click());
+  document.getElementById('seLogFile').addEventListener('change', async (e) => {
+    const files = [...e.target.files], log = SE_STATE.log, bad = [];
+    e.target.value = '';
+    sePaintLog('사진을 준비하는 중…');
+    for (const f of files) {
+      if (log.keep.length + log.add.length >= StriveLog.MAX) { bad.push(`최대 ${StriveLog.MAX}장까지 올릴 수 있습니다.`); break; }
+      try { const blob = await StriveLog.shrink(f); log.add.push({ blob, url: URL.createObjectURL(blob) }); } catch (err) { bad.push(err.message); }
+    }
+    if (log === SE_STATE.log) sePaintLog(bad.join(' ')); // 준비하는 사이 창을 닫은 경우
+  });
+  document.getElementById('seLogList').addEventListener('click', (e) => {
+    const i = e.target.dataset.logDel; if (i == null) return;
+    const { keep, add } = SE_STATE.log, k = Number(i);
+    if (k < keep.length) keep.splice(k, 1); else URL.revokeObjectURL(add.splice(k - keep.length, 1)[0].url);
+    sePaintLog();
+  });
+  // 다른 일정이 쓰지 않는 사진만 지운다
+  async function seCleanLogs(paths) {
+    if (!paths.length) return;
+    try {
+      const rows = await pgrstRequest('GET', 'training_plan', `?select=log_paths&log_paths=ov.${encodeURIComponent(`{${paths.map((p) => `"${p}"`).join(',')}}`)}`);
+      await StriveLog.remove(StriveLog.orphans(paths, rows));
+    } catch (e) { console.warn('[training-log] 사진 정리', e.message); }
+  }
+
   // ── 묶음 범위 ──
   function sePaintScope() {
     const { group, row } = SE_STATE, k = seK(), wrap = document.getElementById('seScopeRow');
@@ -14359,7 +14419,7 @@
   }
   document.getElementById('seScope').addEventListener('change', () => {
     if (seBulk() && SE_STATE.openDate) seStart.value = SE_STATE.openDate; // 날짜는 바꾸지 않는다
-    seSummaryEdit();
+    seSummaryEdit(); sePaintLog();
   });
 
   async function openSchedEditModal({ date, kind = 'training', editingId = null, show = true }) {
@@ -14394,6 +14454,7 @@
       seStart.value = c.date; f[k.time].value = c.time || '';
     }
     SE_STATE.openDate = seStart.value;
+    seResetLog(row?.log_paths);
     sePickKind(kind);
     if (row) seSetPlace(tzOfEvent(row, row[k.who])); else seDefaultPlace();
     f.querySelector('.btn-danger').hidden = !editingId;
@@ -14457,7 +14518,16 @@
   }
   // 한 요청은 모두 저장되거나 모두 취소된다
   async function seSave() {
-    const k = seK(), f = seForm(), fields = seFields();
+    const { keep, add } = SE_STATE.log, before = SE_STATE.row?.log_paths || [], training = SE_STATE.kind === 'training';
+    const changed = training && (add.length > 0 || keep.length !== before.length);
+    if (changed && !seLogOk()) throw new Error('훈련일지는 하루 일정에만 붙일 수 있습니다. 사진을 빼거나 하루만 골라 주세요.');
+    if (!changed) { await seSaveRows({}); return; }
+    const up = add.length ? await StriveLog.upload(seTeamId(), add.map((x) => x.blob)) : [];
+    try { await seSaveRows({ log_paths: [...keep, ...up] }); } catch (e) { await StriveLog.remove(up); throw e; }
+    await seCleanLogs(before.filter((p) => !keep.includes(p)));
+  }
+  async function seSaveRows(extra) {
+    const k = seK(), f = seForm(), fields = { ...seFields(), ...extra };
     if (!SE_STATE.editingId) {
       const req = seRequest(), bad = StriveRange.problem(req);
       if (bad) throw new Error(bad);
@@ -14511,6 +14581,7 @@
     if (!confirm([`${StriveRange.span(dates[0], dates[dates.length - 1])} 일정 ${list.length}건을 삭제합니다. 되돌릴 수 없습니다.`,
       past ? `지난 날짜 ${past}건이 들어 있습니다. 지난 일정은 ACWR의 휴식일 판정에 쓰입니다.` : ''].filter(Boolean).join('\n\n'))) return false;
     await pgrstRequest('DELETE', k.table, scope === 'one' ? `?id=eq.${row.id}` : `?group_id=eq.${row.group_id}${scope === 'after' ? `&${k.date}=gte.${row[k.date]}` : ''}`);
+    await seCleanLogs([...new Set(list.flatMap((r) => r.log_paths || []))]);
   }
   // 날짜 창의 삭제 버튼. 묶음이면 범위를 고르도록 편집 창을 연다
   async function quickDeleteSched(type, id) {
@@ -14662,6 +14733,7 @@
             <div class="title">${escapeHtml(p.title || sessionTypeKrShort(t))} · ${escapeHtml(p.player_id ? p.player_name || p.player_id : sePersonal() ? '모든 개인 선수' : '팀')}</div>
             <div class="sub">${time}${sessionTypeKrShort(t)}${dur}${rpe}</div>
             ${desc}
+            ${p.log_paths?.length ? `<div style="margin-top:8px;">${StriveLog.button(p.log_paths, p.title || sessionTypeKrShort(t))}</div>` : ''}
             <div style="position:absolute;top:8px;right:8px;display:flex;gap:4px;">
               <button class="btn-ghost" data-modal-edit-plan="${p.id}" data-write style="padding:3px 8px;font-size:11px;">수정</button>
               <button class="btn-danger" data-modal-del-plan="${p.id}" data-write style="padding:3px 8px;font-size:11px;">삭제</button>
