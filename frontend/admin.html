@@ -56,6 +56,7 @@
     overflow: hidden; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
   }
   .tp-logo img { width: 100%; height: 100%; object-fit: contain; }
+  .tp-logo.team-emblem { background: none; border-radius: 0; overflow: visible; width: 34px; height: 34px; margin: -3px 0; } /* 대시보드와 같이 20% 크게 */
   .tp-brand {
     font-weight: 700; font-size: 13.5px;
     border-left: 3px solid var(--p-brand-bar);
@@ -464,7 +465,7 @@ function paintPreview(elId, { brand, logo, theme }) {
   const brandEl = el.querySelector('.tp-brand');
   if (brandEl) brandEl.textContent = brand || 'FC 이름';
   const logoEl = el.querySelector('.tp-logo img');
-  if (logoEl && logo) logoEl.src = logo;
+  if (logoEl && logo) { logoEl.src = logo; logoEl.parentElement.classList.toggle('team-emblem', !logo.endsWith('sh-logo.png')); }
 }
 const THEME_DEFAULTS = {
   topbar_bg: '#14161C', topbar_border: '#C6F432', brand_bar: '#C6F432',
