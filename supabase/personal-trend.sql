@@ -1,7 +1,8 @@
 -- Strive Athlete Monitor — PERSONAL DATA TREND RPC
 -- 선수 1명 N일 (기본 90) 복합 지표 시계열.
 -- GPS (TD/HSR/Sprint/Max.V/ACC/DEC) + 웨어러블 (HRV/RHR/Sleep + source 추적) + 세션 메타.
--- 적용: Supabase SQL Editor → 전체 실행 (idempotent).
+-- 하루에 두 번 넣은 날은 rpe·duration_min·training_load 를 하루 값으로 내고, 세션별 값은 rpe_sessions 에 담는다.
+-- 적용: Supabase SQL Editor → 전체 실행 (idempotent). session-loads.sql 먼저.
 
 create or replace function public.get_personal_trend(
   p_player text,
@@ -44,16 +45,17 @@ begin
              nullif(di.payload->'internal_load'->>'session_type', ''),
              nullif(di.payload->'session'->>'session_type', '')
            ) as session_type,
-           coalesce(
+           sl.list as rpe_sessions,
+           case when dl.sessions > 1 then dl.rpe else coalesce(
              nullif(di.payload->'internal_load'->>'rpe', '')::numeric,
              nullif(di.payload->'session'->>'rpe', '')::numeric
-           ) as rpe,
-           coalesce(
+           ) end as rpe,
+           case when dl.sessions > 1 then dl.duration_min else coalesce(
              nullif(di.payload->'internal_load'->>'duration_min', '')::numeric,
              nullif(di.payload->'session'->>'duration_min', '')::numeric,
              nullif(di.payload->'gps'->>'duration_min', '')::numeric
-           ) as duration_min,
-           di.srpe_au as training_load,
+           ) end as duration_min,
+           case when dl.sessions > 1 then dl.srpe else di.srpe_au end as training_load,
            -- GPS (gps_sessions 배열 → agg_gps_day 집계. 레거시 external_load.* 폴백)
            coalesce(
              (public.agg_gps_day(di.payload)->>'total_distance_m')::numeric,
@@ -131,6 +133,8 @@ begin
            di.wellness_score,
            di.injury_reported
       from public.daily_inputs di
+      cross join lateral (select public.session_loads(di.payload) as list) sl
+      cross join lateral public.session_day_load(sl.list) dl
      where di.player_id = p_player
        and di.date between v_from and v_today
   ),
@@ -172,6 +176,7 @@ begin
                       'md_offset',      md_offset,
                       'duration_min',   duration_min,
                       'rpe',            rpe,
+                      'rpe_sessions',   rpe_sessions,
                       'training_load',  training_load,
                       'td_m',           td_m,
                       'hsr_m',          hsr_m,

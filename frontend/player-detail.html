@@ -137,6 +137,7 @@
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.46.1/dist/umd/supabase.min.js"></script>
 <script src="./rx-days.js?v=1"></script>
+<script src="./sessions.js?v=1"></script>
 </head>
 <body>
 
@@ -353,7 +354,7 @@ async function loadCondition() {
     const row = (d) => { if (!map.has(d)) map.set(d, { date: d }); return map.get(d); };
     for (const s of (trendErr ? [] : trend.data?.series || [])) {
       Object.assign(row(s.date), {
-        hrv: toNum(s.hrv_ms), hrvSource: s.hrv_source || null, rhr: toNum(s.rhr_bpm), sleep: toNum(s.sleep_hours), sleepSource: s.sleep_source || null, rpe: toNum(s.rpe),
+        hrv: toNum(s.hrv_ms), hrvSource: s.hrv_source || null, rhr: toNum(s.rhr_bpm), sleep: toNum(s.sleep_hours), sleepSource: s.sleep_source || null, rpe: toNum(s.rpe), rpeList: StriveSessions.list(s.rpe_sessions),
         recovery: toNum(s.recovery_score), injury: s.injury_reported === true,
         td: toNum(s.td_m), hsr: toNum(s.hsr_m), sprint: toNum(s.sprint_m), maxv: toNum(s.max_v_kph),
         acc: toNum(s.acc_count), dec: toNum(s.dec_count), sessions: Array.isArray(s.gps_sessions) ? s.gps_sessions : [],
@@ -480,7 +481,7 @@ function renderCondition() {
   const inRange = COND.rows.filter((r) => r.date >= from && (used.some((m) => r[m.key] != null) || r.injury)).reverse();
   const table = `<details class="cond-det"><summary>날짜별 기록 보기 (${inRange.length}일)</summary><div class="cond-table-wrap"><table class="cond-table">
     <thead><tr><th>날짜</th>${used.map((m) => `<th>${m.label}${m.unit && !m.hm ? ` (${m.unit.replace('/10', '10점')})` : ''}</th>`).join('')}<th>통증 신고</th></tr></thead>
-    <tbody>${inRange.map((r) => `<tr><td>${md(r.date)}</td>${used.map((m) => `<td>${r[m.key] == null ? '—' : m.hm ? hmText(r[m.key]) : r[m.key].toFixed(m.dec)}</td>`).join('')}<td>${r.injury ? '<b class="st-bad">⚠ 있음</b>' : '—'}</td></tr>`).join('')}</tbody></table></div></details>`;
+    <tbody>${inRange.map((r) => `<tr><td>${md(r.date)}</td>${used.map((m) => `<td>${r[m.key] == null ? '—' : m.hm ? hmText(r[m.key]) : r[m.key].toFixed(m.dec)}${m.key === 'rpe' && r.rpeList?.length > 1 ? `<br/><small>${StriveSessions.short(r.rpeList)}</small>` : ''}</td>`).join('')}<td>${r.injury ? '<b class="st-bad">⚠ 있음</b>' : '—'}</td></tr>`).join('')}</tbody></table></div></details>`;
 
   body.innerHTML = `${warn}<div class="cond-grid">${tiles}</div>${well}${table}
     <p class="cond-foot">평소 = 최근 90일 평균. 평소보다 나쁜 쪽으로 크게 벗어나면 주의·나쁨으로 표시합니다. 평소와 너무 다른 값은 측정 오류일 수 있어 확인을 권합니다. 3일 넘게 지난 기록은 판정하지 않습니다. 피로·근육통 점수는 10점 만점이며 높을수록 좋습니다. 웰니스는 5문항 합계를 100점으로 환산한 값이며, 매일 3문항으로 바뀐 뒤에는 만들지 않습니다. 참고용이며 의학적 진단이 아닙니다.</p>`;
@@ -586,6 +587,8 @@ function bindTip(el, from, days = COND.days) {
     const px = 4 + step * (p.i + 0.5);
     hair.setAttribute('x1', px); hair.setAttribute('x2', px); hair.setAttribute('visibility', 'visible');
     tip.textContent = `${md(p.d)}  ${m.hm ? hmText(p.v) : `${fmtNum(p.v, m.dec)}${m.unit}`}`;
+    const two = m.key === 'rpe' ? COND.rows.find((r) => r.date === p.d)?.rpeList : null;
+    if (two?.length > 1) tip.textContent += ` (${StriveSessions.short(two)})`;
     tip.hidden = false;
     tip.style.left = `${Math.max(45, Math.min(box.width - 45, px / 300 * box.width))}px`;
   };
@@ -678,12 +681,12 @@ function renderSchedule({ from, to, today, matches, next, plans, workouts, worko
       if (w.timing === 'before') items.unshift(item); else items.push(item);
     }
     count += items.length;
-    const rpe = COND.rows.find((x) => x.date === d)?.rpe;
+    const act = COND.rows.find((x) => x.date === d), rpe = act?.rpe;
     const mdl = mdLabel(d, matchDates);
     return `<div class="sc-day${d === today ? ' today' : ''}">
       <div class="sc-dh"><span>${md(d)} (${DOW[i]})${d === today ? ' 오늘' : ''}</span>${mdl ? `<span class="md${mdl === 'MD' ? ' on' : ''}">${mdl}</span>` : ''}</div>
       ${items.map((x) => x.html).join('') || '<div class="sc-none">일정 없음</div>'}
-      ${rpe != null && d <= today ? `<div class="sc-act">실제 RPE <b>${rpe.toFixed(1)}</b></div>` : ''}
+      ${rpe != null && d <= today ? `<div class="sc-act">실제 RPE <b>${act.rpeList?.length > 1 ? StriveSessions.short(act.rpeList) : rpe.toFixed(1)}</b></div>` : ''}
     </div>`;
   }).join('');
 

@@ -1,7 +1,8 @@
 -- Strive Athlete Monitor — get_today_session_status RPC
 -- 코치 HOME 상단 "오늘 세션 입력 현황" 카드용.
 -- 팀 선수 전원의 오늘 session 블록 상태 반환.
--- 적용: Supabase SQL Editor → 전체 실행 (idempotent).
+-- 하루에 두 번 넣으면 선수마다 sessions 배열에 둘 다 담는다. rpe·note·session_period 는 옛 화면용으로 마지막 1건.
+-- 적용: Supabase SQL Editor → 전체 실행 (idempotent). session-loads.sql 먼저.
 
 create or replace function public.get_today_session_status(p_team_id text)
 returns jsonb
@@ -44,12 +45,13 @@ begin
   -- rpe_sessions 배열에서 가장 최근 submitted_at 세션 1건만 추출 (오전+오후 다건이면 최신)
   latest_session as (
     select
+      public.session_loads(di.payload) as sessions,
       di.player_id,
       di.submitted_at,
       di.injury_reported,
       (
         select s
-          from jsonb_array_elements(coalesce(di.payload->'rpe_sessions', '[]'::jsonb)) s
+          from jsonb_array_elements(public.session_loads(di.payload)) s
          order by (s->>'submitted_at')::timestamptz desc nulls last
          limit 1
       ) as sess
@@ -59,6 +61,9 @@ begin
   ),
   today_inputs as (
     select
+      ls.sessions,
+      jsonb_array_length(ls.sessions) as n_sessions,
+      exists (select 1 from jsonb_array_elements(ls.sessions) s where s->>'note' is not null) as has_note,
       ls.player_id,
       ls.sess->>'period' as session_period,
       case
@@ -70,20 +75,26 @@ begin
       ls.submitted_at,
       ls.injury_reported
     from latest_session ls
+  ),
+  -- 모든 세션 (선수 1명이 2줄일 수 있다)
+  all_sessions as (
+    select ti.player_id, s->>'period' as period, (s->>'rpe')::numeric as rpe
+      from today_inputs ti, jsonb_array_elements(ti.sessions) s
   )
   select jsonb_build_object(
     'ok', true,
     'team_id', p_team_id,
     'date', to_char(v_today, 'YYYY-MM-DD'),
     'player_count',     (select count(*) from team_players),
-    'submitted_count',  (select count(*) from today_inputs where rpe is not null),
-    'morning_count',    (select count(*) from today_inputs where session_period = 'morning' and rpe is not null),
-    'afternoon_count',  (select count(*) from today_inputs where session_period = 'afternoon' and rpe is not null),
-    'avg_rpe',          (select round(avg(rpe), 1) from today_inputs where rpe is not null),
-    'max_rpe',          (select max(rpe) from today_inputs where rpe is not null),
-    'min_rpe',          (select min(rpe) from today_inputs where rpe is not null),
-    'note_count',       (select count(*) from today_inputs where rpe is not null and note is not null and length(trim(note)) > 0),
-    'injury_count',     (select count(*) from today_inputs where rpe is not null and injury_reported = true),
+    'submitted_count',  (select count(*) from today_inputs where n_sessions > 0),
+    'two_session_count', (select count(*) from today_inputs where n_sessions > 1),
+    'morning_count',    (select count(distinct player_id) from all_sessions where period = 'morning'),
+    'afternoon_count',  (select count(distinct player_id) from all_sessions where period = 'afternoon'),
+    'avg_rpe',          (select round(avg(rpe), 1) from all_sessions),
+    'max_rpe',          (select max(rpe) from all_sessions),
+    'min_rpe',          (select min(rpe) from all_sessions),
+    'note_count',       (select count(*) from today_inputs where has_note),
+    'injury_count',     (select count(*) from today_inputs where n_sessions > 0 and injury_reported = true),
     'players', (
       select coalesce(jsonb_agg(
         jsonb_build_object(
@@ -91,7 +102,8 @@ begin
           'display_name',     tp.display_name,
           'origin_team',      tp.origin_team,
           'jersey',           tp.jersey,
-          'has_input',        ti.rpe is not null,
+          'has_input',        coalesce(ti.n_sessions, 0) > 0,
+          'sessions',         coalesce(ti.sessions, '[]'::jsonb),
           'session_period',   ti.session_period,
           'rpe',              ti.rpe,
           'note',             ti.note,
@@ -102,8 +114,8 @@ begin
           -- 특이사항/부상 있는 선수 최상단 → 미입력 → 입력완료
           case
             when ti.injury_reported then 0
-            when ti.note is not null and length(trim(ti.note)) > 0 then 1
-            when ti.rpe is null then 2
+            when ti.has_note then 1
+            when coalesce(ti.n_sessions, 0) = 0 then 2
             else 3
           end,
           tp.display_name

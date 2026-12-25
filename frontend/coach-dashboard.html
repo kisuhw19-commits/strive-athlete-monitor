@@ -554,6 +554,16 @@
       color: var(--slate-500);
     }
     .ss-player-line .ps-alert { color: #B45309; }
+    #ssPlayersGrid > .ss-collapse { grid-column: 1 / -1; min-width: 0; }
+    #ssPlayersGrid .ss-players-list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 235px), 1fr)); }
+    .ss-player-line.sess { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; align-content: start; }
+    .ss-player-line .ps.sess { grid-column: 1 / -1; flex-wrap: wrap; white-space: normal; justify-content: flex-start; gap: 2px 12px; }
+    .ss-player-line .ss-sess { white-space: nowrap; font-size: 11.5px; color: var(--slate-600); }
+    .ss-player-line .ss-note { grid-column: 1 / -1; font-size: 11.5px; color: #B45309; white-space: normal; overflow-wrap: anywhere; }
+    .ss-player-line .ss-note summary { display: block; padding: 0; font-size: inherit; color: inherit; }
+    .ss-player-line .ss-note summary::before { content: none; }
+    .ss-player-line .ss-note[open] .cut { display: none; }
+    .sess-sub { display: block; font-size: 10.5px; font-weight: 400; color: var(--slate-500); white-space: nowrap; }
     /* 모닝 웰니스: 점수·체중·주의가 함께 나와 한 줄에 안 들어가므로 이름 아래 줄에 둔다 */
     .ss-players-list.well { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
     #wsPlayersGrid > .ss-collapse { grid-column: 1 / -1; min-width: 0; }
@@ -3195,6 +3205,7 @@
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.11/dist/purify.min.js"></script>
 <script src="./morning-check.js?v=6"></script>
 <script src="./rx-days.js?v=1"></script>
+<script src="./sessions.js?v=1"></script>
 <script src="./acwr-table.js?v=1"></script>
 
 <div class="app">
@@ -8624,6 +8635,9 @@
     }
   }
 
+  // 서버가 sessions 를 주지 않으면(옛 함수) 마지막 1건만 쓴다
+  const sessionsOf = (p) => StriveSessions.list(Array.isArray(p.sessions) ? p.sessions : p.has_input ? [{ period: p.session_period, rpe: p.rpe, note: p.note }] : []);
+
   function renderSessionStatus(data) {
     LAST_SESSION_STATUS = data;
     const total = data.player_count || 0;
@@ -8641,6 +8655,7 @@
     const stats = [];
     if (data.morning_count > 0) stats.push(`<span class="ss-stat-item">🌅 오전 <b>${data.morning_count}</b></span>`);
     if (data.afternoon_count > 0) stats.push(`<span class="ss-stat-item">🌆 오후 <b>${data.afternoon_count}</b></span>`);
+    if (data.two_session_count > 0) stats.push(`<span class="ss-stat-item">두 번 훈련 <b>${data.two_session_count}</b>명</span>`);
     if (data.avg_rpe != null) stats.push(`<span class="ss-stat-item">평균 RPE <b>${data.avg_rpe}</b> <span style="color:var(--slate-500)">(${data.min_rpe || '-'}~${data.max_rpe || '-'})</span></span>`);
     if (data.note_count > 0) stats.push(`<span class="ss-stat-item alert">📝 특이사항 <b>${data.note_count}</b></span>`);
     if (data.injury_count > 0) stats.push(`<span class="ss-stat-item alert">🚨 부상 신고 <b>${data.injury_count}</b></span>`);
@@ -8656,34 +8671,27 @@
     const playerCount = players.length;
     const rows = players.map((p) => {
       const isPlayerInput = !!p.has_input;
-      const hasRealNote = isPlayerInput && p.note && p.note.trim().length > 0;
-      const hasInjury   = isPlayerInput && p.injury_reported;
-      const cls = hasInjury ? 'has-injury'
-                : hasRealNote ? 'has-note'
-                : isPlayerInput ? 'has-input'
-                : 'missing';
-      const rpeVal = p.rpe;
-      const rpeCls = rpeVal == null ? '' :
-                     rpeVal <= 3 ? 'low' :
-                     rpeVal <= 6 ? 'mid' :
-                     rpeVal <= 8 ? 'high' : 'max';
-      const periodLabel = p.session_period === 'morning' ? '🌅'
-                       : p.session_period === 'afternoon' ? '🌆' : '';
-      let statusHtml;
-      if (hasInjury) {
-        statusHtml = `<span class="ps-alert">🚨 부상</span><span class="ps-sub">RPE ${rpeVal}</span>`;
-      } else if (hasRealNote) {
-        statusHtml = `<span class="ps-alert">📝 ${escapeHtml(p.note.trim().slice(0, 30))}</span><span class="ps-sub">${periodLabel} RPE ${rpeVal}</span>`;
-      } else if (isPlayerInput) {
-        statusHtml = `<span class="ss-player-rpe ${rpeCls}">RPE ${rpeVal}</span>${periodLabel ? `<span class="ps-sub">${periodLabel}</span>` : ''}`;
-      } else {
-        statusHtml = `<span class="ss-missing-badge">미입력</span>`;
-      }
+      const sessions = sessionsOf(p);
+      const notes = sessions.filter((x) => x.note && x.note.trim());
+      const hasInjury = isPlayerInput && p.injury_reported;
+      const cls = hasInjury ? 'has-injury' : notes.length ? 'has-note' : isPlayerInput ? 'has-input' : 'missing';
+      const rpeCls = (v) => (v <= 3 ? 'low' : v <= 6 ? 'mid' : v <= 8 ? 'high' : 'max');
+      const icon = { morning: '🌅 ', afternoon: '🌆 ' };
+      const statusHtml = !isPlayerInput ? '<span class="ss-missing-badge">미입력</span>'
+        : (hasInjury ? '<span class="ps-alert">🚨 부상</span>' : '')
+          + sessions.map((x) => `<span class="ss-sess">${icon[x.period] || ''}${StriveSessions.name(x)} <span class="ss-player-rpe ${rpeCls(x.rpe)}">RPE ${x.rpe}</span>${x.duration_min ? ` · ${Math.round(x.duration_min)}분` : ''}</span>`).join('');
+      // 긴 메모는 접어 두고 누르면 전체를 보여준다
+      const noteHtml = notes.map((x) => {
+        const label = `📝 ${sessions.length > 1 && StriveSessions.name(x) ? `${StriveSessions.name(x)}: ` : ''}`, t = x.note.trim();
+        return t.length <= 30 ? `<div class="ss-note">${label}${escapeHtml(t)}</div>`
+          : `<details class="ss-note"><summary>${label}<span class="cut">${escapeHtml(t.slice(0, 30))}… 더 보기</span></summary>${escapeHtml(t)}</details>`;
+      }).join('');
       return `
-        <div class="ss-player-line ${cls}">
+        <div class="ss-player-line sess ${cls}">
           <span class="pn">${escapeHtml(p.display_name || p.player_id)}</span>
           <span class="pj">${p.jersey ? '#' + escapeHtml(p.jersey) : ''}</span>
-          <span class="ps">${statusHtml}</span>
+          <span class="ps sess">${statusHtml}</span>
+          ${noteHtml}
         </div>`;
     }).join('');
     grid.innerHTML = `
@@ -8891,18 +8899,17 @@
 
   document.getElementById('ssNotifyBtn')?.addEventListener('click', openNotifyModal);
 
-  // 세션 입력 현황 CSV 내보내기 (날짜 | 선수명 | 세션 | RPE)
+  // 세션 입력 현황 CSV 내보내기 (세션마다 한 줄: 날짜 | 선수명 | 세션 | RPE | 훈련 시간)
   document.getElementById('ssExportBtn')?.addEventListener('click', () => {
     const d = LAST_SESSION_STATUS;
     if (!d || !Array.isArray(d.players) || d.players.length === 0) {
       alert('내보낼 데이터가 없습니다.');
       return;
     }
-    const periodKr = (p) => p === 'morning' ? '오전' : p === 'afternoon' ? '오후' : '';
-    const rows = [['날짜', '선수명', '세션', 'RPE']];
+    const rows = [['날짜', '선수명', '세션', 'RPE', '훈련 시간(분)']];
     for (const p of d.players) {
       if (!p.has_input) continue;
-      rows.push([d.date, p.display_name || p.player_id || '', periodKr(p.session_period), p.rpe ?? '']);
+      for (const x of sessionsOf(p)) rows.push([d.date, p.display_name || p.player_id || '', StriveSessions.name(x), x.rpe, x.duration_min ? Math.round(x.duration_min) : '']);
     }
     if (rows.length === 1) { alert('입력된 세션이 없습니다.'); return; }
     const esc = (c) => `"${String(c).replace(/"/g, '""')}"`;
@@ -9602,6 +9609,7 @@
       if (rowsOfDay.length === 0) continue;
 
       const dayMetrics = buildMetrics(rowsOfDay);
+      const sessionsByPlayer = new Map(rowsOfDay.map((r) => [r.player_id, StriveSessions.list(r.rpe_sessions, r.gps_sessions)]));
 
       // 세션 유형 최빈값
       const typeCounts = new Map();
@@ -9631,11 +9639,15 @@
       // 레거시 폴백: payload.internal_load.rpe + payload.session.session_period (최신 1건)
       const rpeByPeriod = new Map();  // period → Map(player_id → rpe)
       for (const r of rowsOfDay) {
-        const rpeSessions = Array.isArray(r.rpe_sessions) ? r.rpe_sessions : [];
+        const rpeSessions = sessionsByPlayer.get(r.player_id);
         if (rpeSessions.length > 0) {
           for (const rs of rpeSessions) {
-            const rpe = num(rs.rpe);
-            if (rpe == null) continue;
+            const rpe = rs.rpe;
+            // GPS 없이 RPE 만 넣은 시간대도 줄을 만든다. GPS 칸은 비워 평균에 들어가지 않는다
+            if (rs.period && !(sessionBuckets.get(rs.period) || []).some((it) => it.player_id === r.player_id)) {
+              if (!sessionBuckets.has(rs.period)) sessionBuckets.set(rs.period, []);
+              sessionBuckets.get(rs.period).push({ player_id: r.player_id, rpeOnly: true, metrics: { ...sessionToMetrics({}), duration_min: rs.duration_min } });
+            }
             const period = rs.period || '__noperiod__';
             if (!rpeByPeriod.has(period)) rpeByPeriod.set(period, new Map());
             rpeByPeriod.get(period).set(r.player_id, rpe);
@@ -9648,10 +9660,9 @@
           rpeByPeriod.get(period).set(r.player_id, rpe);
         }
       }
-      // Day 레벨 RPE 재계산 — 모든 period RPE 평균 (선수별 세션들 flat 평균)
+      // 하루 RPE — 선수마다 하루 값(시간 비중 평균)을 낸 뒤 선수끼리 평균
       {
-        const allRpes = [];
-        for (const [, pm] of rpeByPeriod) for (const v of pm.values()) allRpes.push(v);
+        const allRpes = rowsOfDay.map((r) => { const l = sessionsByPlayer.get(r.player_id); return l.length ? StriveSessions.day(l).rpe : num(r.rpe); }).filter((v) => v != null);
         if (allRpes.length > 0) dayMetrics.rpe = allRpes.reduce((a,b)=>a+b,0) / allRpes.length;
       }
       const periodOrder = (p) => ({ morning: 1, afternoon: 2, evening: 3, __noperiod__: 4 }[p] ?? 9);
@@ -9666,7 +9677,11 @@
           }));
           return {
             period,
-            metrics: buildMetrics(itemsWithRpe.map((it) => it.metrics)),
+            metrics: {
+              ...buildMetrics(itemsWithRpe.map((it) => it.metrics)),
+              // 시간은 GPS 가 있는 선수끼리만 평균 낸다 (분당 거리가 틀어지지 않게)
+              ...(itemsWithRpe.some((it) => !it.rpeOnly) ? (({ duration_min, mPerMin }) => ({ duration_min, mPerMin }))(buildMetrics(itemsWithRpe.filter((it) => !it.rpeOnly).map((it) => it.metrics))) : {}),
+            },
             players: itemsWithRpe,
           };
         });
@@ -11460,12 +11475,16 @@
 
     // 2. 최근 세션 — series 마지막
     const series = (data.series || []).slice().reverse();
-    const last = series.find((r) => r.session_type != null);
+    // 앱에서 RPE 만 넣은 날은 훈련 유형이 없다
+    const last = series.find((r) => r.session_type != null || r.rpe_sessions?.length);
     if (last) {
-      const typeKr = sessionTypeKrShort(last.session_type);
+      const typeKr = last.session_type ? sessionTypeKrShort(last.session_type) : '세션';
       const srpe = last.training_load != null ? ` · sRPE ${Math.round(last.training_load)}` : '';
       recent.querySelector('.psum-value').textContent = `${last.date.slice(5)} ${typeKr}`;
-      recent.querySelector('.psum-sub').textContent = `RPE ${last.rpe ?? '—'} · ${last.duration_min ?? '—'}분${srpe}`;
+      const two = StriveSessions.list(last.rpe_sessions);
+      recent.querySelector('.psum-sub').textContent = two.length > 1
+        ? `${StriveSessions.line(two)} · ${last.training_load != null ? `하루 sRPE ${Math.round(last.training_load)}` : '훈련 시간 없음'}`
+        : `RPE ${last.rpe ?? '—'} · ${last.duration_min ?? '—'}분${srpe}`;
     } else {
       recent.querySelector('.psum-value').textContent = '—';
       recent.querySelector('.psum-sub').textContent = '기록 없음';
@@ -11841,6 +11860,8 @@
           <span class="val">${display}</span>
         </div>`;
       }
+      const two = StriveSessions.list(row?.rpe_sessions);
+      if (two.length > 1) html += two.map((x) => `<div class="tip-meta">${StriveSessions.text(x)}</div>`).join('');
       tip.innerHTML = html;
       tip.hidden = false;
       // 포지션 — svg 컨테이너 기준
@@ -12015,7 +12036,7 @@
         const v = row ? row[m.key] : null;
         const cls = d === todayIso ? 'n today-col' : 'n';
         if (v == null) return `<td class="${cls} n-null"${m.key === 'hrv_ms' && row?.hrv_hidden ? ` title="${escapeHtml(row.hrv_hidden)} 값은 계산 방식이 달라 표시하지 않음"` : ''}>—</td>`;
-        return `<td class="${cls}">${fmtCellVal(v, m)}${m.unit ? `<span style="color:var(--slate-400); font-size:10.5px; margin-left:1px;">${m.unit}</span>` : ''}</td>`;
+        return `<td class="${cls}">${fmtCellVal(v, m)}${m.unit ? `<span style="color:var(--slate-400); font-size:10.5px; margin-left:1px;">${m.unit}</span>` : ''}${m.key === 'rpe' && row.rpe_sessions?.length > 1 ? StriveSessions.list(row.rpe_sessions).map((x) => `<span class="sess-sub">${StriveSessions.short([x])}</span>`).join('') : ''}</td>`;
       }).join('');
       return `<tr>
         <td class="metric">${m.label}</td>
