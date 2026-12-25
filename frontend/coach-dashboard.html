@@ -8190,8 +8190,8 @@
     const team = plans.filter((p) => !p.player_id).sort((a, b) => (a.session_time || '99').localeCompare(b.session_time || '99')), solo = plans.length - team.length;
     document.getElementById('dayHead').innerHTML = `
       <h3>${Number(today.slice(5, 7))}월 ${Number(today.slice(8))}일 (${['일', '월', '화', '수', '목', '금', '토'][isoDayOfWeek(today)]})${mdText ? ` <span class="day-md">${mdText}</span>` : ''}
-        ${next ? `<small>${left === 0 ? '오늘' : left === 1 ? '내일' : `${left}일 뒤`} ${hm(next.kickoff_time)} ${escapeHtml(next.opponent || '경기')}${side[next.home_away] ? ` (${side[next.home_away]})` : ''}</small>` : ''}</h3>
-      ${team.length ? `<ul class="day-plan">${team.map((p) => `<li><b>${hm(p.session_time) || '시각 미정'}</b> ${escapeHtml(p.title || sessionTypeKrShort(p.session_type))}<span>${[p.title && p.session_type !== 'training' ? sessionTypeKrShort(p.session_type) : '', p.duration_min ? `${p.duration_min}분` : '', p.planned_rpe ? `계획 RPE ${p.planned_rpe}` : ''].filter(Boolean).join(' · ')}</span></li>`).join('')}</ul>` : `<p class="day-none">오늘 등록된 팀 훈련이 없습니다.</p>`}
+        ${next ? `<small>${left === 0 ? '오늘' : left === 1 ? '내일' : `${left}일 뒤`} ${schedTimeText(next.date, next.kickoff_time, tzOfEvent(next, next.owner_player_id))} ${escapeHtml(next.opponent || '경기')}${side[next.home_away] ? ` (${side[next.home_away]})` : ''}</small>` : ''}</h3>
+      ${team.length ? `<ul class="day-plan">${team.map((p) => `<li><b>${schedTimeText(today, p.session_time, tzOfEvent(p, null)) || '시각 미정'}</b> ${escapeHtml(p.title || sessionTypeKrShort(p.session_type))}<span>${[p.title && p.session_type !== 'training' ? sessionTypeKrShort(p.session_type) : '', p.duration_min ? `${p.duration_min}분` : '', p.planned_rpe ? `계획 RPE ${p.planned_rpe}` : ''].filter(Boolean).join(' · ')}</span></li>`).join('')}</ul>` : `<p class="day-none">오늘 등록된 팀 훈련이 없습니다.</p>`}
       ${solo ? `<p class="day-none">개별 일정 ${solo}건</p>` : ''}`;
   }
 
