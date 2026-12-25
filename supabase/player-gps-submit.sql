@@ -299,4 +299,4 @@ grant execute on function public.list_pending_player_gps(text)
 --   select public.submit_my_gps_session('2026-12-19', 'training', 'morning',
 --     '{"td_m": 5280, "hsr_m": 272, "sprint_m": 59, "acc_count": 18, "dec_count": 20, "max_v_kph": 27.7}'::jsonb);
 --   select public.list_pending_player_gps();
---   select public.coach_verify_player_gps('MU16-박민호', '2026-12-19', 'morning', 'player_image');
+--   select public.coach_verify_player_gps('MU16-가상선수', '2026-12-19', 'morning', 'player_image');

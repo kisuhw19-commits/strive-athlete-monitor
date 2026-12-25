@@ -268,5 +268,5 @@ grant execute on function public.coach_set_player_active(text, boolean)
 
 -- 사용 예
 --  select public.get_team_players_full('mu16');
---  select public.coach_update_player('MU16-박민호', '박민호', '10', 'CF', '수원삼성 u18');
---  select public.coach_set_player_active('MU16-박민호', false);
+--  select public.coach_update_player('MU16-가상선수', '가상선수', '10', 'CF', '가상FC U18');
+--  select public.coach_set_player_active('MU16-가상선수', false);

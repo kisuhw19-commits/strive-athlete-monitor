@@ -167,4 +167,4 @@ grant execute on function public.get_gps_trend(text, integer, text[]) to authent
 
 -- 사용 예
 --  select public.get_gps_trend('mu16', 90, null);
---  select public.get_gps_trend('mu16', 30, array['MU16-박민호']);
+--  select public.get_gps_trend('mu16', 30, array['MU16-가상선수']);

@@ -220,5 +220,5 @@ grant execute on function public.gps_sessions_from_payload(jsonb) to authenticat
 grant execute on function public.agg_gps_day(jsonb)             to authenticated, service_role, anon;
 
 -- 사용 예:
---   select public.agg_gps_day(payload) from daily_inputs where player_id = 'MU16-박민호' and date = '2026-12-09';
+--   select public.agg_gps_day(payload) from daily_inputs where player_id = 'MU16-가상선수' and date = '2026-12-09';
 --   select public.gps_sessions_from_payload(payload) from daily_inputs where ...;

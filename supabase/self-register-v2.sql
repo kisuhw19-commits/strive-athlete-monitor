@@ -15,7 +15,7 @@ drop function if exists public.alpha_self_register(text, text, text, text, integ
 
 create or replace function public.alpha_self_register(
   p_code         text,     -- 초대 코드. NULL 이면 p_team_id 로 직접 가입 (앱 내 회원가입 플로우).
-  p_display_name text,     -- "김민준" 또는 "박민호"
+  p_display_name text,     -- "김민준" 또는 "가상선수"
   p_origin_team  text,     -- "울산HDU18"
   p_age_group    text,     -- "MU16"
   p_jersey       integer,
@@ -333,11 +333,11 @@ grant execute on function public.alpha_approve_player(text, boolean) to authenti
 --   select public.generate_team_invite_code('u16-select', 30, 24, 'U16 자가가입 테스트');
 --   → { code: 'U16-SELECT-XXXXXX' }
 --
--- 선수 "박민호" (기존 FCSTRIVE-박민호 보유) 로그인 후:
+-- 선수 "가상선수" (기존 FCSTRIVE-가상선수 보유) 로그인 후:
 --   select public.alpha_self_register(
---     'U16-SELECT-XXXXXX', '박민호', '울산HDU18', 'MU16', 10, 'CF'
+--     'U16-SELECT-XXXXXX', '가상선수', '가상FC U18', 'MU16', 10, 'CF'
 --   );
---   → { ok:true, action:'reused_existing', player_id:'FCSTRIVE-박민호', pending_approval:true }
+--   → { ok:true, action:'reused_existing', player_id:'FCSTRIVE-가상선수', pending_approval:true }
 --
 -- 신규 선수 "홍길동":
 --   select public.alpha_self_register(
