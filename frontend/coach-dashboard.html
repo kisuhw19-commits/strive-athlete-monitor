@@ -957,6 +957,32 @@
     }
     .se-type-btn.active { background: var(--blue-500); color: white; border-color: var(--blue-500); }
     .se-tz-preview { font-size: 12px; margin-top: 6px; line-height: 1.5; color: var(--emerald); }
+    .se-form input[type="time"], .se-form input[type="number"] { width: 100%; padding: 8px 10px; font-size: 13px; border: 1px solid var(--slate-300); border-radius: 6px; background: var(--bg-input); color: var(--slate-900); color-scheme: dark; }
+    #schedTrainingForm .form-row-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; }
+    .se-seg { display: flex; gap: 0; border: 1px solid var(--slate-300); border-radius: 8px; overflow: hidden; }
+    .se-seg button { flex: 1; padding: 9px 6px; font-size: 13px; font-weight: 600; background: transparent; color: var(--slate-700); border: 0; cursor: pointer; }
+    .se-seg button + button { border-left: 1px solid var(--slate-300); }
+    .se-seg button[aria-pressed="true"] { background: var(--blue-500); color: white; }
+    .se-players { display: flex; flex-wrap: wrap; gap: 6px; max-height: 168px; overflow-y: auto; margin-top: 8px; }
+    .se-players label { position: relative; margin: 0; cursor: pointer; }
+    .se-players input { position: absolute; opacity: 0; pointer-events: none; }
+    .se-players span { display: block; padding: 7px 11px; border: 1px solid var(--slate-300); border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--slate-700); }
+    .se-players input:checked + span { background: var(--blue-500); border-color: var(--blue-500); color: white; }
+    .se-players input:checked + span::before { content: '✓ '; }
+    .se-players input:focus-visible + span { outline: 2px solid var(--blue-500); outline-offset: 2px; }
+    .se-hint { font-size: 11.5px; color: var(--slate-500); margin-top: 6px; }
+    .se-fixed { font-size: 14px; font-weight: 600; color: var(--slate-900); }
+    .se-link { background: none; border: 0; color: var(--blue-500); font-size: 12px; cursor: pointer; padding: 6px; }
+    #seCommon .se-check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-weight: 500; }
+    #seCommon .se-check input, .se-scope input { width: auto; }
+    #seCommon .se-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .se-scope { display: grid; gap: 8px; }
+    .se-scope label { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 13px; font-weight: 500; color: var(--slate-900); }
+    .se-summary { font-size: 13px; font-weight: 600; color: var(--slate-900); white-space: pre-line; margin: 4px 0 10px; }
+    .se-summary.bad { color: #DC2626; }
+    details.wk-item > summary { list-style: none; cursor: pointer; }
+    details.wk-item > summary::-webkit-details-marker { display: none; }
+    .wk-group-row { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--slate-200); padding: 5px 0; margin-top: 4px; font-size: 11.5px; color: var(--slate-700); cursor: pointer; }
     .se-form .form-row-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
     /* ───── GPS DATA ───── */
@@ -3206,6 +3232,7 @@
 <script src="./morning-check.js?v=6"></script>
 <script src="./rx-days.js?v=1"></script>
 <script src="./sessions.js?v=1"></script>
+<script src="./sched-range.js?v=1"></script>
 <script src="./acwr-table.js?v=2"></script>
 
 <div class="app">
@@ -3313,17 +3340,39 @@
             <button type="button" class="extra-modal-close" data-close>✕</button>
           </div>
           <div class="extra-modal-content">
-            <div class="form-row" style="display:flex; gap:8px;">
+            <div class="form-row" id="seTypeRow" style="display:flex; gap:8px;">
               <button type="button" class="se-type-btn active" data-type="training">훈련</button>
               <button type="button" class="se-type-btn" data-type="match">경기</button>
               <button type="button" class="se-type-btn" data-type="other">기타</button>
             </div>
+            <div id="seCommon">
+              <div class="form-row">
+                <label>대상 *</label>
+                <div id="seTargetNew">
+                  <div class="se-seg" id="seMode" role="group" aria-label="대상">
+                    <button type="button" data-mode="all">전체</button><button type="button" data-mode="many">여러 명</button><button type="button" data-mode="one">개인</button>
+                  </div>
+                  <div class="se-players" id="sePlayers" hidden></div>
+                  <div class="se-hint" id="seCount"></div>
+                </div>
+                <div id="seTargetFixed" class="se-fixed" hidden></div>
+              </div>
+              <div class="form-row form-row-grid se-dates">
+                <div><label id="seStartLabel">시작일 *</label><input type="date" id="seStart" /></div>
+                <div id="seEndBox"><label>종료일 *</label><input type="date" id="seEnd" /></div>
+              </div>
+              <div class="form-row" id="seWdRow" hidden>
+                <label>요일</label>
+                <div class="aic-weekdays"><label class="aic-wd-chip"><input type="checkbox" name="se_wd" value="1" checked/><span>월</span></label><label class="aic-wd-chip"><input type="checkbox" name="se_wd" value="2" checked/><span>화</span></label><label class="aic-wd-chip"><input type="checkbox" name="se_wd" value="3" checked/><span>수</span></label><label class="aic-wd-chip"><input type="checkbox" name="se_wd" value="4" checked/><span>목</span></label><label class="aic-wd-chip"><input type="checkbox" name="se_wd" value="5" checked/><span>금</span></label><label class="aic-wd-chip"><input type="checkbox" name="se_wd" value="6" checked/><span>토</span></label><label class="aic-wd-chip"><input type="checkbox" name="se_wd" value="7" checked/><span>일</span></label><button type="button" class="se-link" id="seWdAll">매일</button></div>
+                <label class="se-check"><input type="checkbox" id="seSkipMatch" /> 경기 있는 날은 빼기</label>
+              </div>
+              <div class="form-row" id="seScopeRow" hidden>
+                <label>수정·삭제할 범위</label>
+                <div class="se-scope" id="seScope"></div>
+              </div>
+            </div>
             <!-- 훈련 폼 -->
             <form id="schedTrainingForm" class="se-form">
-              <div class="form-row">
-                <label>날짜 *</label>
-                <input type="date" name="plan_date" required />
-              </div>
               <div class="form-row">
                 <label>유형 *</label>
                 <select name="session_type" required>
@@ -3334,12 +3383,6 @@
                   <option value="rest">휴식</option>
                   <option value="match_prep">경기 준비</option>
                   <option value="boost">개별 보강</option>
-                </select>
-              </div>
-              <div class="form-row">
-                <label>대상 (선택)</label>
-                <select name="player_id">
-                  <option value="">팀 전체</option>
                 </select>
               </div>
               <div class="form-row">
@@ -3373,6 +3416,7 @@
                 <label>설명 (선택)</label>
                 <input type="text" name="description" placeholder="예: Pre-Gym Session · Aerobic with Ball" />
               </div>
+              <div class="se-summary" role="status"></div>
               <div class="form-actions">
                 <button type="button" class="btn-ghost" data-close>취소</button>
                 <button type="button" class="btn-danger" id="schedDeleteBtn" hidden>삭제</button>
@@ -3381,16 +3425,6 @@
             </form>
             <!-- 경기 폼 -->
             <form id="schedMatchForm" class="se-form" hidden>
-              <div class="form-row">
-                <label>날짜 *</label>
-                <input type="date" name="match_date" required />
-              </div>
-              <div class="form-row">
-                <label>대상</label>
-                <select name="player_id">
-                  <option value="">팀 전체</option>
-                </select>
-              </div>
               <div class="form-row form-row-grid">
                 <div>
                   <label>상대 *</label>
@@ -3432,6 +3466,7 @@
                 <label>결과 (선택)</label>
                 <input type="text" name="result" placeholder="예: W 2-1" />
               </div>
+              <div class="se-summary" role="status"></div>
               <div class="form-actions">
                 <button type="button" class="btn-ghost" data-close>취소</button>
                 <button type="button" class="btn-danger" id="schedDeleteMatchBtn" hidden>삭제</button>
@@ -3441,10 +3476,6 @@
             <!-- 기타 폼 (식사·미팅·이동 등 간단 일정) -->
             <form id="schedOtherForm" class="se-form" hidden>
               <div class="form-row">
-                <label>날짜 *</label>
-                <input type="date" name="plan_date" required />
-              </div>
-              <div class="form-row">
                 <label>제목 *</label>
                 <input type="text" name="title" placeholder="예: 식사, 미팅, 이동" required />
               </div>
@@ -3452,10 +3483,21 @@
                 <label>시간 (선택)</label>
                 <input type="time" name="session_time" />
               </div>
+              <div class="form-row se-tz">
+                <label>장소 시간대</label>
+                <select name="place_tz"></select>
+              </div>
+              <div class="form-row se-basis" hidden>
+                <label>입력한 시각 기준</label>
+                <select name="time_basis"></select>
+                <div class="se-tz-preview" role="status"></div>
+              </div>
               <div class="form-row">
                 <label>내용 (선택)</label>
                 <input type="text" name="description" placeholder="예: 인천 출국, 전술 미팅" />
               </div>
+              <div class="se-hint">훈련하는 날은 훈련 일정도 넣어 주세요. 기타 일정은 훈련한 날로 세지 않습니다.</div>
+              <div class="se-summary" role="status"></div>
               <div class="form-actions">
                 <button type="button" class="btn-ghost" data-close>취소</button>
                 <button type="button" class="btn-danger" id="schedDeleteOtherBtn" hidden>삭제</button>
@@ -8128,6 +8170,7 @@
       // 달이 바뀌는 주와 MD 계산을 위해 앞뒤 한 주가 걸친 달까지 읽는다
       const yms = [...new Set([isoAddDays(anchor, -7), isoAddDays(anchor, 13)].map((d) => d.slice(0, 7)))];
       const months = await Promise.all(yms.map((ym) => fetchMonthSchedule(ctx.teamId, ym)));
+      await Promise.all(months.map(enrichSchedule)); // 경기 대상 선수를 알아야 팀 MD 를 팀 경기로만 정한다
       const data = { ...months[0], days: months.flatMap((m) => m.days || []) };
       // 처방도 로드
       const prescRes = await fetch(`${url}/rest/v1/rpc/get_team_workout_prescriptions`, {
@@ -8177,7 +8220,7 @@
       let mdTag = '';
       let nearestOffset = null;
       for (const d of (data.days || [])) {
-        if ((d.matches || []).length === 0) continue;
+        if (!StriveRange.mdMatches(d.matches, sePersonal()).length) continue;
         const off = isoDiff(iso, d.date);
         if (nearestOffset == null || mdRank(off) < mdRank(nearestOffset)) nearestOffset = off;
       }
@@ -13810,12 +13853,13 @@
       let items = '';
       if (!c.out) {
         const chips = [];
-        for (const m of (c.matches || [])) {
-          chips.push(`<div class="sched-chip match">⚽ ${escapeHtml(m.opponent || '경기')}</div>`);
+        const people = (list) => (list.length > 1 ? ` · 선수 ${list.length}명` : '');
+        for (const list of StriveRange.collapse(c.matches || [])) {
+          chips.push(`<div class="sched-chip match">⚽ ${escapeHtml(list[0].opponent || '경기')}${people(list)}</div>`);
         }
-        for (const p of (c.plans || [])) {
-          const t = p.session_type || 'training';
-          const label = p.title || sessionTypeKrShort(t);
+        for (const list of StriveRange.collapse(c.plans || [])) {
+          const p = list[0], t = p.session_type || 'training';
+          const label = (p.title || sessionTypeKrShort(t)) + people(list);
           chips.push(`<div class="sched-chip ${t}">${escapeHtml(label)}</div>`);
         }
         // EXTRA WORKOUT 처방. 세 건부터는 칸이 넘치지 않게 건수만 보여준다 (명단은 날짜를 누르면 나온다)
@@ -13839,7 +13883,7 @@
 
   function sessionTypeKrShort(t) {
     return ({ training: '훈련', match: '경기', technical: '기술', gym: '보강',
-              recovery: '회복', rest: '휴식', match_prep: '경기준비', boost: '보강운동' }[t]) || t;
+              recovery: '회복', rest: '휴식', match_prep: '경기준비', boost: '보강운동', other: '기타', travel: '이동' }[t]) || t;
   }
 
   // 상단 컨텍스트 바 (팀 vs 개인 표시)
@@ -13904,7 +13948,7 @@
       let mdTag = '';
       let nearestMatch = null, nearestOffset = null;
       for (const d of (data?.days || [])) {
-        if ((d.matches || []).length === 0) continue;
+        if (!StriveRange.mdMatches(d.matches, sePersonal()).length) continue;
         const target = d.date;
         const off = isoDiff(iso, target);
         if (nearestOffset == null || mdRank(off) < mdRank(nearestOffset)) {
@@ -13926,10 +13970,18 @@
       const isPersonal = cur?.is_personal;
       const teamOwnerHtml = `<span class="wk-item-owner team">${escapeHtml(isPersonal ? teamName : teamName)}</span>`;
 
+      // 같은 묶음을 여러 선수에게 넣은 날은 한 칸으로 보여주고, 누르면 선수별로 연다
+      const groupBox = (cls, head, title, list, attr, nameOf) => `<details class="wk-item ${cls}"><summary>
+          <div class="wk-item-head">${head} <span class="wk-item-owner personal">선수 ${list.length}명</span></div>
+          ${title ? `<div class="wk-item-sub">${escapeHtml(title)}</div>` : ''}</summary>
+          ${list.map((x) => `<button type="button" class="wk-group-row" ${attr}="${x.id}">${escapeHtml(nameOf(x))}</button>`).join('')}
+        </details>`;
       // 경기 — 상대 · 시간 · 장소만
-      for (const m of (day.matches || [])) {
+      for (const list of StriveRange.collapse(day.matches || [])) {
+        const m = list[0];
         const ha = m.home_away === 'home' ? '홈' : m.home_away === 'away' ? '원정' : '중립';
         const kick = schedTimeText(day.date, m.kickoff_time, tzOfEvent(m, m.owner_player_id));
+        if (list.length > 1) { items.push(groupBox('match', `⚽ 경기${kick ? ` · ${kick}` : ''}`, m.opponent, list, 'data-edit-match', (x) => x.owner_name || '팀')); continue; }
         const matchOwner = m.owner_player_id ? `<span class="wk-item-owner personal">${escapeHtml(m.owner_name)}</span>` : teamOwnerHtml;
         items.push(`<div class="wk-item match" data-edit-match="${m.id}">
           <div class="wk-item-head">⚽ 경기${kick ? ` · ${kick}` : ''} ${matchOwner}</div>
@@ -13950,9 +14002,11 @@
         </div>`);
       }
       // 개별 선수 보강 세션 — 선수명 포함
-      for (const p of playerPlans) {
+      for (const list of StriveRange.collapse(playerPlans)) {
+        const p = list[0];
         const t = p.session_type || 'boost';
         const kr2 = sessionTypeKrShort(t);
+        if (list.length > 1) { items.push(groupBox(t, kr2, p.title, list, 'data-edit-training', (x) => x.player_name || x.player_id)); continue; }
         const ownerHtml = `<span class="wk-item-owner personal">${escapeHtml(p.player_name || p.player_id)}</span>`;
         items.push(`<div class="wk-item ${t}" data-edit-training="${p.id}">
           <div class="wk-item-head">${kr2} ${ownerHtml}</div>
@@ -14033,191 +14087,262 @@
     try {
       const q = (col) => `team_id=eq.${encodeURIComponent(data.team_id === 'personal_all' ? 'personal' : data.team_id)}&${col}=gte.${data.from_date}&${col}=lte.${data.to_date}`;
       const [ms, ps] = await Promise.all([
-        pgrstRequest('GET', 'match_schedule', `?select=id,owner_player_id,timezone&${q('match_date')}`),
-        pgrstRequest('GET', 'training_plan', `?select=id,session_time,timezone&${q('plan_date')}`),
+        pgrstRequest('GET', 'match_schedule', `?select=id,owner_player_id,timezone,group_id&${q('match_date')}`),
+        pgrstRequest('GET', 'training_plan', `?select=id,session_time,timezone,group_id&${q('plan_date')}`),
         loadPlayerTimezones(),
       ]);
       const mRow = new Map(ms.map((x) => [x.id, x])), pRow = new Map(ps.map((x) => [x.id, x]));
       const names = new Map((window.STRIVE_COACH_CONTEXTS || []).flatMap((c) => c.players || []).map((p) => [p.player_id, p.display_name]));
       for (const d of data.days || []) {
-        for (const m of d.matches || []) { m.owner_player_id = mRow.get(m.id)?.owner_player_id || null; m.timezone = mRow.get(m.id)?.timezone; m.owner_name = names.get(m.owner_player_id) || m.owner_player_id; }
-        for (const p of d.plans || []) { p.session_time = pRow.get(p.id)?.session_time || null; p.timezone = pRow.get(p.id)?.timezone; }
+        for (const m of d.matches || []) { m.owner_player_id = mRow.get(m.id)?.owner_player_id || null; m.timezone = mRow.get(m.id)?.timezone; m.group_id = mRow.get(m.id)?.group_id || null; m.owner_name = names.get(m.owner_player_id) || m.owner_player_id; }
+        for (const p of d.plans || []) { p.session_time = pRow.get(p.id)?.session_time || null; p.timezone = pRow.get(p.id)?.timezone; p.group_id = pRow.get(p.id)?.group_id || null; }
       }
     } catch (e) { console.warn('[schedule] 대상 선수·시각 조회 실패', e); }
   }
 
-  // 입력 폼: 장소를 고르고 한국 시각(기본) 또는 현지 시각으로 받아, 저장할 때 장소의 현지 시각으로 바꾼다
-  const SE_TZ_FIELDS = { schedTrainingForm: ['plan_date', 'session_time'], schedMatchForm: ['match_date', 'kickoff_time'] };
-  const sePlayer = (f) => (f.player_id.value === '__all' ? null : f.player_id.value || null);
-  function seSetPlace(f, tz) {
-    const zones = [SEOUL_TZ, ...Object.keys(TZ_NAMES)];
+  // ───── 일정 입력 창 ─────
+  // 대상(전체/여러 명/개인)과 날짜는 세 폼이 함께 쓴다. 기간·여러 명은 하루·선수마다 1줄로 저장하고 group_id 로 묶는다 (sched-range.js)
+  // 장소를 고르고 한국 시각(기본) 또는 현지 시각으로 받아, 저장할 때 장소의 현지 시각으로 바꾼다
+  const SE_KIND = {
+    training: { form: 'schedTrainingForm', table: 'training_plan', date: 'plan_date', time: 'session_time', who: 'player_id' },
+    match:    { form: 'schedMatchForm',    table: 'match_schedule', date: 'match_date', time: 'kickoff_time', who: 'owner_player_id' },
+    other:    { form: 'schedOtherForm',    table: 'training_plan', date: 'plan_date', time: 'session_time', who: 'player_id' },
+  };
+  const SE_STATE = { kind: 'training', editingId: null, row: null, group: null, mode: 'all', ids: new Set(), busy: false, seq: 0 };
+  const seK = () => SE_KIND[SE_STATE.kind];
+  const seForm = () => document.getElementById(seK().form);
+  const seStart = document.getElementById('seStart'), seEnd = document.getElementById('seEnd');
+  const seTeamId = () => (window.STRIVE_CURRENT_CONTEXT?.teamId === 'personal_all' ? 'personal' : window.STRIVE_CURRENT_CONTEXT?.teamId);
+  const seScope = () => document.querySelector('#seScope input:checked')?.value || 'one';
+  const seBulk = () => !!SE_STATE.editingId && seScope() !== 'one'; // 여러 건 수정: 날짜·장소는 잠근다
+
+  function sePlayers() {
+    const all = window.STRIVE_COACH_CONTEXTS || [], id = window.STRIVE_CURRENT_CONTEXT?.teamId;
+    const list = id === 'personal_all' ? all.filter((c) => c.is_personal).flatMap((c) => c.players || []) : all.find((c) => c.team_id === id)?.players || [];
+    return [...new Map(list.map((p) => [p.player_id, p])).values()];
+  }
+  function sePersonal() {
+    const ctx = window.STRIVE_CURRENT_CONTEXT;
+    const cur = (window.STRIVE_COACH_CONTEXTS || []).find((c) => c.team_id === ctx?.teamId);
+    return !!cur?.is_personal || /^personal/.test(ctx?.teamId || '');
+  }
+  const seAllLabel = () => (sePersonal() ? '모든 개인 선수' : '팀 전체');
+  const seNameOf = (id) => (id ? sePlayers().find((p) => p.player_id === id)?.display_name || id : seAllLabel());
+  const seIds = () => (SE_STATE.mode === 'all' ? [null] : [...SE_STATE.ids]);
+
+  // ── 장소 시간대 ──
+  function seSetPlace(tz) {
+    const f = seForm(), zones = [SEOUL_TZ, ...Object.keys(TZ_NAMES)];
     if (!zones.includes(tz)) zones.push(tz);
     f.place_tz.innerHTML = zones.map((z) => `<option value="${escapeHtml(z)}">${escapeHtml(tzLabel(z))}</option>`).join('');
     f.place_tz.value = tz;
-    seRefreshTz(f, true);
+    seRefreshTz(true);
   }
-  function seLocalTime(f) {
-    const [df, tf] = SE_TZ_FIELDS[f.id], place = f.place_tz.value;
-    if (!f[tf].value) return { date: f[df].value, time: null };
-    return convertZone(f[df].value, f[tf].value, place === SEOUL_TZ ? SEOUL_TZ : f.time_basis.value, place);
+  const seBasis = (f) => (f.place_tz.value === SEOUL_TZ ? SEOUL_TZ : f.time_basis.value);
+  // 폼에 넣은 날짜 하나를 그 장소의 현지 날짜·시각으로
+  function seLocal(date) {
+    const f = seForm(), time = f[seK().time].value;
+    return time ? convertZone(date, time, seBasis(f), f.place_tz.value) : { date, time: null };
   }
-  function seRefreshTz(f, reset) {
-    const box = f.querySelector('.se-basis'), tz = f.place_tz.value, name = tzLabel(tz);
+  function seRefreshTz(reset) {
+    const f = seForm(), box = f.querySelector('.se-basis'), tz = f.place_tz.value, name = tzLabel(tz);
     box.hidden = tz === SEOUL_TZ;
     if (reset) {
       f.time_basis.innerHTML = `<option value="${SEOUL_TZ}">한국 시각</option><option value="${escapeHtml(tz)}">${escapeHtml(name)} 현지 시각</option>`;
       f.time_basis.dataset.prev = SEOUL_TZ;
     }
     if (box.hidden) return;
-    const [, tf] = SE_TZ_FIELDS[f.id], loc = seLocalTime(f);
-    f.querySelector('.se-tz-preview').textContent = f[tf].value && loc.date
+    const loc = seStart.value ? seLocal(seStart.value) : {};
+    const ids = seIds().filter(Boolean), mixed = !SE_STATE.editingId && ids.some((id) => tzOfPlayer(id) !== tz);
+    f.querySelector('.se-tz-preview').textContent = (loc.time
       ? `→ ${name} 시각 ${loc.date.slice(5).replace('-', '/')} ${loc.time} 으로 저장됩니다.`
-      : `시각을 넣으면 ${name} 시각으로 바꿔 보여드립니다.`;
+      : `시각을 넣으면 ${name} 시각으로 바꿔 보여드립니다.`) + (mixed ? ` 활동 지역이 다른 선수에게도 ${name} 시각이 적용됩니다.` : '');
   }
-  for (const id of Object.keys(SE_TZ_FIELDS)) {
-    const f = document.getElementById(id), [df, tf] = SE_TZ_FIELDS[id];
-    const toBasis = (to) => {
-      if (f[tf].value) { const c = convertZone(f[df].value, f[tf].value, f.time_basis.dataset.prev, to); f[df].value = c.date; f[tf].value = c.time; }
-      f.time_basis.dataset.prev = to;
-    };
-    f.addEventListener('input', (e) => { if (!['player_id', 'place_tz', 'time_basis'].includes(e.target.name)) seRefreshTz(f); });
-    // 대상을 바꾸면 그 선수가 지금 있는 곳을 기본 장소로
-    f.player_id.addEventListener('change', () => { toBasis(SEOUL_TZ); seSetPlace(f, tzOfPlayer(sePlayer(f))); });
-    f.place_tz.addEventListener('change', () => { toBasis(SEOUL_TZ); seRefreshTz(f, true); });
-    f.time_basis.addEventListener('change', () => { toBasis(f.time_basis.value); seRefreshTz(f); });
+  function seToBasis(to) {
+    const f = seForm(), t = f[seK().time];
+    if (t.value && seStart.value && !seBulk()) {
+      const from = f.time_basis.dataset.prev, a = convertZone(seStart.value, t.value, from, to), b = convertZone(seEnd.value || seStart.value, t.value, from, to);
+      seStart.value = a.date; seEnd.value = b.date; t.value = a.time;
+    } else if (t.value) t.value = convertZone(seStart.value || todayIsoKr(), t.value, f.time_basis.dataset.prev, to).time;
+    f.time_basis.dataset.prev = to;
+  }
+  // 대상을 바꾸면 그 선수가 지금 있는 곳을 기본 장소로. 여러 곳에 흩어져 있으면 한국
+  function seDefaultPlace() {
+    const zones = new Set(seIds().map((id) => (id ? tzOfPlayer(id) : SEOUL_TZ)));
+    seToBasis(SEOUL_TZ);
+    seSetPlace(zones.size === 1 ? [...zones][0] : SEOUL_TZ);
   }
 
-  // ───── SCHEDULE 입력 모달 ─────
-  const SE_STATE = { kind: 'training', editingId: null };
+  // ── 대상 ──
+  function sePaintTarget() {
+    const editing = !!SE_STATE.editingId, { mode, ids, group, row } = SE_STATE;
+    document.getElementById('seTargetNew').hidden = editing;
+    const fixed = document.getElementById('seTargetFixed');
+    fixed.hidden = !editing;
+    if (editing) {
+      const n = new Set((group || []).map((r) => r[seK().who])).size;
+      fixed.textContent = seNameOf(row[seK().who]) + (n > 1 ? ` (함께 넣은 선수 ${n}명)` : '');
+      return;
+    }
+    document.querySelectorAll('#seMode button').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+      if (b.dataset.mode === 'all') b.textContent = sePersonal() ? '모든 개인 선수' : '전체';
+    });
+    const box = document.getElementById('sePlayers');
+    box.hidden = mode === 'all';
+    box.innerHTML = mode === 'all' ? '' : sePlayers().map((p) => `<label><input type="${mode === 'one' ? 'radio' : 'checkbox'}" name="se_player" value="${escapeHtml(p.player_id)}" ${ids.has(p.player_id) ? 'checked' : ''}/><span>${escapeHtml(p.display_name)}</span></label>`).join('');
+    document.getElementById('seCount').textContent = mode === 'all' ? (sePersonal() ? '모든 개인 선수에게 보입니다.' : '팀 전원에게 보입니다. 나중에 들어온 선수도 포함됩니다.') : mode === 'many' ? `${ids.size}명 선택` : '';
+  }
+  document.getElementById('seMode').addEventListener('click', (e) => {
+    const m = e.target.closest('button')?.dataset.mode; if (!m) return;
+    SE_STATE.mode = m;
+    if (m === 'one' && SE_STATE.ids.size > 1) SE_STATE.ids.clear();
+    sePaintTarget(); seDefaultPlace(); seSummary();
+  });
+  document.getElementById('sePlayers').addEventListener('change', (e) => {
+    if (SE_STATE.mode === 'one') SE_STATE.ids = new Set([e.target.value]);
+    else if (e.target.checked) SE_STATE.ids.add(e.target.value); else SE_STATE.ids.delete(e.target.value);
+    document.getElementById('seCount').textContent = SE_STATE.mode === 'many' ? `${SE_STATE.ids.size}명 선택` : '';
+    seDefaultPlace(); seSummary();
+  });
 
-  async function openSchedEditModal({ date, kind = 'training', editingId = null, trainingItem = null, matchItem = null }) {
-    // 목록 데이터에는 빠진 값이 있어, 수정할 때는 원본 행을 다시 읽는다 (안 그러면 저장할 때 지워진다)
+  // ── 날짜 ──
+  const seWeekdays = () => [...document.querySelectorAll('input[name="se_wd"]:checked')].map((x) => Number(x.value));
+  const seRanged = () => !SE_STATE.editingId && SE_STATE.kind !== 'match' && !!seEnd.value && seEnd.value > seStart.value;
+  function seRequest() {
+    const single = SE_STATE.kind === 'match' || !!SE_STATE.editingId;
+    return { from: seStart.value, to: single ? seStart.value : seEnd.value, weekdays: seRanged() ? seWeekdays() : null, mode: SE_STATE.mode, ids: seIds() };
+  }
+  // 경기일과 이미 있는 일정을 읽는다. 경기일은 폼과 같은 기준의 날짜로 맞춘다
+  async function seContext(req) {
+    if (SE_STATE.editingId || SE_STATE.kind === 'match') return { skip: null, busy: null };
+    const team = encodeURIComponent(seTeamId()), basis = seBasis(seForm()), a = isoAddDays(req.from, -1), b = isoAddDays(req.to, 1);
+    const [ms, ps] = await Promise.all([
+      seRanged() && document.getElementById('seSkipMatch').checked
+        ? pgrstRequest('GET', 'match_schedule', `?select=match_date,kickoff_time,timezone,owner_player_id&team_id=eq.${team}&match_date=gte.${a}&match_date=lte.${b}`) : [],
+      pgrstRequest('GET', 'training_plan', `?select=plan_date,player_id&team_id=eq.${team}&plan_date=gte.${a}&plan_date=lte.${b}`),
+    ]);
+    const md = new Set(ms.map((m) => `${m.owner_player_id || ''}|${m.kickoff_time ? convertZone(m.match_date, m.kickoff_time, tzOfEvent(m, m.owner_player_id), basis).date : m.match_date}`));
+    const has = new Set(ps.map((p) => `${p.player_id || ''}|${p.plan_date}`));
+    return { skip: (d, id) => md.has(`|${d}`) || (!!id && md.has(`${id}|${d}`)), busy: (d, id) => has.has(`${id || ''}|${d}`) };
+  }
+  const sePeople = () => (SE_STATE.mode === 'all' ? seAllLabel() : SE_STATE.mode === 'one' ? seNameOf(seIds()[0]) : `선수 ${SE_STATE.ids.size}명`);
+  const seSay = (text, bad) => { const el = seForm().querySelector('.se-summary'); el.textContent = text; el.classList.toggle('bad', !!bad); };
+  // 저장 전에 무엇이 몇 건 생기는지 한 줄로 보여준다
+  async function seSummary() {
+    const seq = ++SE_STATE.seq, ranged = seRanged();
+    document.getElementById('seWdRow').hidden = !ranged;
+    if (SE_STATE.editingId) { seSummaryEdit(); return; }
+    const req = seRequest(), bad = StriveRange.problem(req);
+    if (bad) { seSay(bad, true); return; }
     try {
-      const table = kind === 'match' ? 'match_schedule' : 'training_plan';
-      const [rows] = await Promise.all([
-        editingId ? pgrstRequest('GET', table, `?select=*&id=eq.${editingId}`) : null,
-        loadPlayerTimezones(),
-      ]);
+      const c = await seContext(req);
+      if (seq !== SE_STATE.seq) return; // 읽는 사이 값을 바꾼 경우
+      const p = StriveRange.plan({ ...req, skip: c.skip });
+      if (p.problem) { seSay(p.problem + (p.skipped ? ` 경기일 ${p.skipped}일을 뺐습니다.` : ''), true); return; }
+      const dup = c.busy ? new Set(p.rows.filter((r) => c.busy(seLocal(r.day).date, r.id)).map((r) => r.day)).size : 0;
+      seSay([StriveRange.summary({ ...req, people: sePeople() }, p), p.skipped ? `경기일 ${p.skipped}일은 뺐습니다.` : '', dup ? `이미 일정이 있는 날이 ${dup}일 있습니다. 그대로 추가됩니다.` : ''].filter(Boolean).join('\n'));
+    } catch (e) { if (seq === SE_STATE.seq) seSay('다른 일정을 확인하지 못했습니다. 저장할 때 다시 확인합니다.', true); }
+  }
+  seStart.addEventListener('change', () => {
+    // 종료일은 시작일을 따라온다. 이미 기간을 정했으면 시작일이 종료일을 넘을 때만
+    if (!seEnd.value || seEnd.value < seStart.value || seEnd.value === SE_STATE.prevStart) seEnd.value = seStart.value;
+    SE_STATE.prevStart = seStart.value;
+    seRefreshTz(); seSummary();
+  });
+  seEnd.addEventListener('change', seSummary);
+  document.getElementById('seWdRow').addEventListener('change', seSummary);
+  document.getElementById('seWdAll').addEventListener('click', () => { document.querySelectorAll('input[name="se_wd"]').forEach((x) => { x.checked = true; }); seSummary(); });
+  for (const { form } of Object.values(SE_KIND)) {
+    const f = document.getElementById(form);
+    f.addEventListener('input', (e) => { if (!['place_tz', 'time_basis'].includes(e.target.name)) seRefreshTz(); });
+    f.addEventListener('change', (e) => { if (/_time$/.test(e.target.name)) seSummary(); });
+    f.place_tz.addEventListener('change', () => { seToBasis(SEOUL_TZ); seRefreshTz(true); seSummary(); });
+    f.time_basis.addEventListener('change', () => { seToBasis(f.time_basis.value); seRefreshTz(); seSummary(); });
+  }
+
+  // ── 묶음 범위 ──
+  function sePaintScope() {
+    const { group, row } = SE_STATE, k = seK(), wrap = document.getElementById('seScopeRow');
+    wrap.hidden = !group;
+    if (!group) return;
+    const days = new Set(group.map((r) => r[k.date])), dates = [...days].sort();
+    const opt = (v, text) => `<label><input type="radio" name="se_scope" value="${v}" ${v === 'one' ? 'checked' : ''}/><span>${escapeHtml(text)}</span></label>`;
+    const n = (v) => StriveRange.scoped(group, row, v, k.date).length;
+    document.getElementById('seScope').innerHTML = opt('one', days.size > 1 ? '이 일정만' : '이 선수만')
+      + (days.size > 1 ? opt('after', `이 날짜부터 뒤로 (${n('after')}건)`) : '')
+      + opt('all', `묶음 전체 (${StriveRange.span(dates[0], dates[dates.length - 1])}, ${group.length}건)`);
+  }
+  function seSummaryEdit() {
+    const f = seForm(), bulk = seBulk();
+    seStart.disabled = f.place_tz.disabled = bulk;
+    if (!SE_STATE.group) { seSay(''); return; }
+    seSay(bulk ? `저장하면 ${StriveRange.scoped(SE_STATE.group, SE_STATE.row, seScope(), seK().date).length}건을 함께 바꿉니다. 날짜·대상·장소는 그대로입니다.` : '저장하면 이 일정만 바뀌고 묶음에서 빠집니다.');
+  }
+  document.getElementById('seScope').addEventListener('change', () => {
+    if (seBulk() && SE_STATE.openDate) seStart.value = SE_STATE.openDate; // 날짜는 바꾸지 않는다
+    seSummaryEdit();
+  });
+
+  async function openSchedEditModal({ date, kind = 'training', editingId = null, show = true }) {
+    let row = null, group = null;
+    try {
+      const k = SE_KIND[kind];
+      // 목록 데이터에는 빠진 값이 있어, 수정할 때는 원본 행을 다시 읽는다 (안 그러면 저장할 때 지워진다)
+      const [rows] = await Promise.all([editingId ? pgrstRequest('GET', k.table, `?select=*&id=eq.${editingId}`) : null, loadPlayerTimezones()]);
       if (editingId) {
-        if (!rows?.[0]) throw new Error('일정을 찾을 수 없습니다');
-        if (kind === 'match') matchItem = rows[0]; else trainingItem = rows[0];
+        row = rows?.[0];
+        if (!row) throw new Error('일정을 찾을 수 없습니다');
+        if (row.group_id) {
+          const g = await pgrstRequest('GET', k.table, `?select=*&group_id=eq.${row.group_id}&order=${k.date}`);
+          if (g.length > 1) group = g;
+        }
       }
     } catch (e) { alert('일정을 열지 못했습니다: ' + e.message); return; }
-    SE_STATE.editingId = editingId;
-    SE_STATE.kind = kind;
-    const modal = document.getElementById('schedEditModal');
-    const title = document.getElementById('schedEditTitle');
-    title.textContent = editingId ? (kind === 'match' ? '경기 편집' : '훈련 편집') : '새 일정';
-    // 유형 토글 활성화
-    SE_STATE.date = date || todayIsoKr();
-    document.querySelectorAll('.se-type-btn').forEach((b) => b.classList.toggle('active', b.dataset.type === kind));
-    document.getElementById('schedTrainingForm').hidden = kind !== 'training';
-    document.getElementById('schedMatchForm').hidden    = kind !== 'match';
-    document.getElementById('schedOtherForm').hidden    = kind !== 'other';
-    // 선수 리스트 채우기
-    populateSchedPlayerSelect();
-    if (kind === 'other') {
-      const f = document.getElementById('schedOtherForm');
-      f.reset();
-      f.plan_date.value = date || todayIsoKr();
-      if (trainingItem) {
-        f.title.value        = trainingItem.title || '';
-        f.session_time.value = (trainingItem.session_time || '').slice(0, 5);
-        f.description.value  = trainingItem.description || '';
-      }
-      document.getElementById('schedDeleteOtherBtn').hidden = !editingId;
-    } else if (kind === 'training') {
-      const f = document.getElementById('schedTrainingForm');
-      f.reset();
-      f.plan_date.value = date || todayIsoKr();
-      if (trainingItem) {
-        f.session_type.value = trainingItem.session_type || 'training';
-        f.player_id.value    = trainingItem.player_id || (sePersonal() ? '__all' : '');
-        f.title.value        = trainingItem.title || '';
-        f.session_time.value = (trainingItem.session_time || '').slice(0, 5);
-        f.duration_min.value = trainingItem.duration_min || '';
-        f.planned_rpe.value  = trainingItem.planned_rpe || '';
-        f.description.value  = trainingItem.description || '';
-      }
-      seFillTime(f, trainingItem);
-      document.getElementById('schedDeleteBtn').hidden = !editingId;
-    } else {
-      const f = document.getElementById('schedMatchForm');
-      f.reset();
-      f.match_date.value = date || todayIsoKr();
-      if (matchItem) {
-        f.player_id.value   = matchItem.owner_player_id || (sePersonal() ? '__all' : '');
-        f.opponent.value    = matchItem.opponent || '';
-        f.kickoff_time.value = (matchItem.kickoff_time || '').slice(0, 5);
-        f.home_away.value   = matchItem.home_away || 'home';
-        f.competition.value = matchItem.competition || '';
-        f.venue.value       = matchItem.venue || '';
-        f.result.value      = matchItem.result || '';
-      }
-      seFillTime(f, matchItem);
-      document.getElementById('schedDeleteMatchBtn').hidden = !editingId;
+    Object.assign(SE_STATE, { editingId, kind, row, group, ids: new Set(), mode: sePersonal() ? 'one' : 'all', busy: false });
+    document.getElementById('schedEditTitle').textContent = editingId ? `${{ training: '훈련', match: '경기', other: '기타 일정' }[kind]} 편집` : '새 일정';
+    document.getElementById('seTypeRow').hidden = !!editingId;
+    for (const k of Object.values(SE_KIND)) { const f = document.getElementById(k.form); f.reset(); f.place_tz.disabled = false; }
+    document.querySelectorAll('input[name="se_wd"]').forEach((x) => { x.checked = true; });
+    seStart.disabled = false;
+    seStart.value = seEnd.value = SE_STATE.prevStart = date || todayIsoKr();
+    const f = seForm(), k = seK();
+    if (row) {
+      const set = { session_type: row.session_type || 'training', title: row.title, duration_min: row.duration_min, planned_rpe: row.planned_rpe, description: row.description, opponent: row.opponent, home_away: row.home_away || 'home', competition: row.competition, venue: row.venue, result: row.result };
+      for (const [n, v] of Object.entries(set)) if (f.elements[n]) f.elements[n].value = v ?? '';
+      // 저장된 현지 시각을 한국 시각으로 바꿔 채운다
+      const c = seKorean(row);
+      seStart.value = c.date; f[k.time].value = c.time || '';
     }
-    modal.hidden = false;
+    SE_STATE.openDate = seStart.value;
+    sePickKind(kind);
+    if (row) seSetPlace(tzOfEvent(row, row[k.who])); else seDefaultPlace();
+    f.querySelector('.btn-danger').hidden = !editingId;
+    sePaintScope();
+    seSummary();
+    document.getElementById('schedEditModal').hidden = !show;
   }
+  // 저장된 줄의 한국 날짜·시각
+  function seKorean(row) {
+    const k = seK(), time = (row[k.time] || '').slice(0, 5) || null;
+    return time ? convertZone(row[k.date], time, tzOfEvent(row, row[k.who]), SEOUL_TZ) : { date: row[k.date], time: null };
+  }
+  function sePickKind(kind) {
+    SE_STATE.kind = kind;
+    document.querySelectorAll('.se-type-btn').forEach((b) => b.classList.toggle('active', b.dataset.type === kind));
+    for (const [n, k] of Object.entries(SE_KIND)) document.getElementById(k.form).hidden = n !== kind;
+    const single = kind === 'match' || !!SE_STATE.editingId;
+    document.getElementById('seEndBox').hidden = single;
+    document.getElementById('seStartLabel').textContent = single ? '날짜 *' : '시작일 *';
+    document.getElementById('seSkipMatch').checked = kind === 'training'; // 이동·합숙은 경기일에도 이어진다
+    sePaintTarget();
+  }
+  document.querySelectorAll('.se-type-btn').forEach((btn) => btn.addEventListener('click', () => { sePickKind(btn.dataset.type); seDefaultPlace(); seSummary(); }));
 
   function closeSchedEditModal() {
     document.getElementById('schedEditModal').hidden = true;
-    SE_STATE.editingId = null;
+    SE_STATE.editingId = SE_STATE.row = SE_STATE.group = null;
   }
-
-  const sePersonal = () => {
-    const ctx = window.STRIVE_CURRENT_CONTEXT;
-    const cur = (window.STRIVE_COACH_CONTEXTS || []).find((c) => c.team_id === ctx?.teamId);
-    return !!cur?.is_personal || /^personal/.test(ctx?.teamId || '');
-  };
-  // 저장된 현지 시각을 한국 시각으로 바꿔 폼에 채운다
-  function seFillTime(f, row) {
-    seSetPlace(f, tzOfEvent(row, sePlayer(f)));
-    const [df, tf] = SE_TZ_FIELDS[f.id];
-    if (f[tf].value) {
-      const c = convertZone(f[df].value, f[tf].value, f.place_tz.value, SEOUL_TZ);
-      f[df].value = c.date; f[tf].value = c.time;
-    }
-    seRefreshTz(f, true);
-  }
-
-  function populateSchedPlayerSelect() {
-    const contexts = window.STRIVE_COACH_CONTEXTS || [];
-    const ctx = window.STRIVE_CURRENT_CONTEXT;
-    const cur = contexts.find((c) => c.team_id === ctx?.teamId);
-    const players = cur?.players || [];
-    // 개인 선수는 소속이 하나로 묶여 있어 "전체"로 넣으면 서로의 일정이 섞인다 → 대상을 꼭 고르게 한다
-    const first = sePersonal()
-      ? '<option value="" disabled selected>선수를 선택하세요</option>' : '<option value="">팀 전체</option>';
-    const last = sePersonal() ? '<option value="__all">모든 개인 선수</option>' : '';
-    document.querySelectorAll('#schedTrainingForm select[name="player_id"], #schedMatchForm select[name="player_id"]').forEach((sel) => {
-      sel.required = sePersonal();
-      sel.innerHTML = first + players.map((p) =>
-        `<option value="${escapeHtml(p.player_id)}">${escapeHtml(p.display_name)}</option>`).join('') + last;
-    });
-  }
-
-  // 유형 토글
-  document.querySelectorAll('.se-type-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const kind = btn.dataset.type;
-      SE_STATE.kind = kind;
-      document.querySelectorAll('.se-type-btn').forEach((b) => b.classList.toggle('active', b === btn));
-      document.getElementById('schedTrainingForm').hidden = kind !== 'training';
-      document.getElementById('schedMatchForm').hidden    = kind !== 'match';
-      document.getElementById('schedOtherForm').hidden    = kind !== 'other';
-      // 날짜 동기화 — 기존 폼 중 하나에 값 있으면 복사
-      const t = document.getElementById('schedTrainingForm').plan_date.value;
-      const m = document.getElementById('schedMatchForm').match_date.value;
-      const o = document.getElementById('schedOtherForm').plan_date.value;
-      const d = t || m || o || SE_STATE.date;
-      if (d) {
-        if (kind === 'training') document.getElementById('schedTrainingForm').plan_date.value = d;
-        if (kind === 'match')    document.getElementById('schedMatchForm').match_date.value = d;
-        if (kind === 'other')    document.getElementById('schedOtherForm').plan_date.value = d;
-      }
-    });
-  });
 
   // 모달 close
   document.getElementById('schedEditModal').addEventListener('click', (e) => {
@@ -14225,13 +14350,13 @@
   });
 
   // PostgREST 직접 호출 — 저장/삭제
-  async function pgrstRequest(method, table, params = '', body = null) {
+  async function pgrstRequest(method, table, params = '', body = null, prefer = '') {
     const url = window.STRIVE_SUPABASE_URL;
     const key = window.STRIVE_SUPABASE_ANON_KEY;
     const jwt = window.STRIVE_USER_JWT;
     const headers = {
       'apikey': key, 'Authorization': `Bearer ${jwt}`, 'Content-Type': 'application/json',
-      'Prefer': 'return=representation',
+      'Prefer': ['return=representation', prefer].filter(Boolean).join(','),
     };
     const res = await fetch(`${url}/rest/v1/${table}${params}`, {
       method, headers, body: body ? JSON.stringify(body) : undefined,
@@ -14244,121 +14369,86 @@
     return await res.json();
   }
 
-  // Training 저장
-  document.getElementById('schedTrainingForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const ctx = window.STRIVE_CURRENT_CONTEXT; if (!ctx) { alert('컨텍스트 없음'); return; }
-    const f = e.target;
-    const loc = seLocalTime(f); // 일정이 열리는 곳의 현지 시각
-    const payload = {
-      timezone: f.place_tz.value,
-      team_id: ctx.teamId,
-      plan_date: loc.date,
-      session_type: f.session_type.value,
-      player_id: sePlayer(f),
-      title: f.title.value.trim() || null,
-      session_time: loc.time || null,
-      duration_min: f.duration_min.value ? parseInt(f.duration_min.value, 10) : null,
-      planned_rpe: f.planned_rpe.value ? parseInt(f.planned_rpe.value, 10) : null,
-      description: f.description.value.trim() || null,
-    };
-    try {
-      if (SE_STATE.editingId) {
-        await pgrstRequest('PATCH', 'training_plan', `?id=eq.${SE_STATE.editingId}`, payload);
-      } else {
-        await pgrstRequest('POST', 'training_plan', '', payload);
-      }
-      closeSchedEditModal();
-      await loadSchedule();
-      if (SCHED_STATE.modalDate) openSchedModal(SCHED_STATE.modalDate);
-    } catch (e) { alert('저장 실패: ' + e.message); }
-  });
-  // Training 삭제
-  document.getElementById('schedDeleteBtn').addEventListener('click', async () => {
-    if (!SE_STATE.editingId) return;
-    if (!confirm('삭제하시겠습니까?')) return;
-    try {
-      await pgrstRequest('DELETE', 'training_plan', `?id=eq.${SE_STATE.editingId}`);
-      closeSchedEditModal();
-      loadSchedule();
-    } catch (e) { alert('삭제 실패: ' + e.message); }
-  });
+  // 폼에서 날짜·대상·시각을 뺀 값
+  function seFields() {
+    const f = seForm(), text = (n) => f[n].value.trim() || null, int = (n) => (f[n].value ? parseInt(f[n].value, 10) : null);
+    if (SE_STATE.kind === 'match') return { opponent: f.opponent.value.trim(), home_away: f.home_away.value, competition: text('competition'), venue: text('venue'), result: text('result') };
+    if (SE_STATE.kind === 'other') return { session_type: 'other', title: text('title'), description: text('description'), duration_min: null, planned_rpe: null };
+    return { session_type: f.session_type.value, title: text('title'), description: text('description'), duration_min: int('duration_min'), planned_rpe: int('planned_rpe') };
+  }
+  // 한 요청은 모두 저장되거나 모두 취소된다
+  async function seSave() {
+    const k = seK(), f = seForm(), fields = seFields();
+    if (!SE_STATE.editingId) {
+      const req = seRequest(), bad = StriveRange.problem(req);
+      if (bad) throw new Error(bad);
+      const c = await seContext(req), p = StriveRange.plan({ ...req, skip: c.skip });
+      if (p.problem) throw new Error(p.problem);
+      const group_id = p.rows.length > 1 ? crypto.randomUUID() : null, team_id = seTeamId();
+      await pgrstRequest('POST', k.table, '', p.rows.map(({ day, id }) => {
+        const loc = seLocal(day);
+        return { team_id, group_id, timezone: f.place_tz.value, [k.who]: id, [k.date]: loc.date, [k.time]: loc.time, ...fields };
+      }));
+      return;
+    }
+    if (!seBulk()) {
+      // 대상은 바꾸지 않는다. 묶음에서 하나만 고치면 묶음에서 뺀다
+      const loc = seLocal(seStart.value);
+      if (!loc.date) throw new Error('날짜를 넣어 주세요.');
+      const done = await pgrstRequest('PATCH', k.table, `?id=eq.${SE_STATE.editingId}`, { ...fields, timezone: f.place_tz.value, [k.date]: loc.date, [k.time]: loc.time, group_id: null });
+      if (!done.length) throw new Error('일정이 이미 지워졌거나 권한이 없습니다.');
+      return;
+    }
+    // 여러 건: 줄마다 저장된 시간대로 시각을 다시 바꾼다. 그 사이 앱에서 지운 줄은 되살리지 않는다
+    const rows = seTargets(await pgrstRequest('GET', k.table, `?select=*&group_id=eq.${SE_STATE.row.group_id}`));
+    const time = f[k.time].value, local = seBasis(f) !== SEOUL_TZ;
+    await pgrstRequest('POST', k.table, '?on_conflict=id', rows.map((r) => {
+      const tz = tzOfEvent(r, r[k.who]), day = seKorean(r).date;
+      const loc = !time ? { date: day, time: null } : local ? { date: r[k.date], time } : convertZone(day, time, SEOUL_TZ, tz);
+      return { ...r, ...fields, [k.date]: loc.date, [k.time]: loc.time };
+    }), 'resolution=merge-duplicates');
+  }
+  const seTargets = (rows) => StriveRange.scoped(rows, SE_STATE.row, seScope(), seK().date);
 
-  // Match 저장
-  document.getElementById('schedMatchForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const ctx = window.STRIVE_CURRENT_CONTEXT; if (!ctx) { alert('컨텍스트 없음'); return; }
-    const f = e.target;
-    const loc = seLocalTime(f); // 일정이 열리는 곳의 현지 시각
-    const payload = {
-      timezone: f.place_tz.value,
-      team_id: ctx.teamId,
-      match_date: loc.date,
-      owner_player_id: sePlayer(f),
-      opponent: f.opponent.value.trim(),
-      kickoff_time: loc.time || null,
-      home_away: f.home_away.value,
-      competition: f.competition.value.trim() || null,
-      venue: f.venue.value.trim() || null,
-      result: f.result.value.trim() || null,
-    };
-    try {
-      if (SE_STATE.editingId) {
-        await pgrstRequest('PATCH', 'match_schedule', `?id=eq.${SE_STATE.editingId}`, payload);
-      } else {
-        await pgrstRequest('POST', 'match_schedule', '', payload);
-      }
-      closeSchedEditModal();
-      loadSchedule();
-    } catch (e) { alert('저장 실패: ' + e.message); }
-  });
-  // Match 삭제
-  document.getElementById('schedDeleteMatchBtn').addEventListener('click', async () => {
-    if (!SE_STATE.editingId) return;
-    if (!confirm('경기를 삭제하시겠습니까?')) return;
-    try {
-      await pgrstRequest('DELETE', 'match_schedule', `?id=eq.${SE_STATE.editingId}`);
-      closeSchedEditModal();
-      loadSchedule();
-    } catch (e) { alert('삭제 실패: ' + e.message); }
-  });
-
-  // 기타 저장 (training_plan with session_type='other')
-  document.getElementById('schedOtherForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const ctx = window.STRIVE_CURRENT_CONTEXT; if (!ctx) { alert('컨텍스트 없음'); return; }
-    const f = e.target;
-    const payload = {
-      team_id: ctx.teamId,
-      plan_date: f.plan_date.value,
-      session_type: 'other',
-      player_id: null,
-      title: f.title.value.trim() || null,
-      session_time: f.session_time.value || null,
-      duration_min: null,
-      planned_rpe: null,
-      description: f.description.value.trim() || null,
-    };
-    try {
-      if (SE_STATE.editingId) {
-        await pgrstRequest('PATCH', 'training_plan', `?id=eq.${SE_STATE.editingId}`, payload);
-      } else {
-        await pgrstRequest('POST', 'training_plan', '', payload);
-      }
-      closeSchedEditModal();
-      loadSchedule();
-    } catch (e) { alert('저장 실패: ' + e.message); }
-  });
-  // 기타 삭제
-  document.getElementById('schedDeleteOtherBtn').addEventListener('click', async () => {
-    if (!SE_STATE.editingId) return;
-    if (!confirm('삭제하시겠습니까?')) return;
-    try {
-      await pgrstRequest('DELETE', 'training_plan', `?id=eq.${SE_STATE.editingId}`);
-      closeSchedEditModal();
-      loadSchedule();
-    } catch (e) { alert('삭제 실패: ' + e.message); }
-  });
+  async function seAfter() {
+    const date = SCHED_STATE.modalDate, open = !document.getElementById('schedModal').hidden;
+    closeSchedEditModal();
+    await loadSchedule();
+    if (open && date) openSchedModal(date);
+  }
+  // 저장·삭제 중에는 버튼을 잠가 두 번 눌러도 한 번만 실행한다
+  async function seRun(label, work) {
+    if (SE_STATE.busy) return;
+    SE_STATE.busy = true;
+    const btns = seForm().querySelectorAll('.form-actions button');
+    btns.forEach((b) => { b.disabled = true; });
+    try { if (await work() !== false) await seAfter(); }
+    catch (e) { alert(`${label} 실패: ${e.message}`); }
+    finally { SE_STATE.busy = false; btns.forEach((b) => { b.disabled = false; }); }
+  }
+  async function seDelete() {
+    const k = seK(), { row, group } = SE_STATE, scope = seScope(), list = group ? seTargets(group) : [row];
+    const dates = list.map((r) => r[k.date]).sort(), past = dates.filter((d) => d < todayIsoKr()).length;
+    if (!confirm([`${StriveRange.span(dates[0], dates[dates.length - 1])} 일정 ${list.length}건을 삭제합니다. 되돌릴 수 없습니다.`,
+      past ? `지난 날짜 ${past}건이 들어 있습니다. 지난 일정은 ACWR의 휴식일 판정에 쓰입니다.` : ''].filter(Boolean).join('\n\n'))) return false;
+    await pgrstRequest('DELETE', k.table, scope === 'one' ? `?id=eq.${row.id}` : `?group_id=eq.${row.group_id}${scope === 'after' ? `&${k.date}=gte.${row[k.date]}` : ''}`);
+  }
+  // 날짜 창의 삭제 버튼. 묶음이면 범위를 고르도록 편집 창을 연다
+  async function quickDeleteSched(type, id) {
+    const day = (SCHED_STATE.data?.days || []).find((d) => [...(d.plans || []), ...(d.matches || [])].some((x) => x.id === id));
+    const item = [...(day?.plans || []), ...(day?.matches || [])].find((x) => x.id === id);
+    const kind = type === 'match' ? 'match' : item?.session_type === 'other' ? 'other' : 'training';
+    await openSchedEditModal({ date: day?.date, kind, editingId: id, show: false });
+    if (SE_STATE.editingId !== id) return;
+    if (SE_STATE.group) { document.getElementById('schedModal').hidden = true; document.getElementById('schedEditModal').hidden = false; return; }
+    await seRun('삭제', seDelete);
+    if (SE_STATE.editingId === id) closeSchedEditModal(); // 취소한 경우
+  }
+  for (const { form } of Object.values(SE_KIND)) {
+    const f = document.getElementById(form);
+    f.addEventListener('submit', (e) => { e.preventDefault(); seRun('저장', seSave); });
+    f.querySelector('.btn-danger').addEventListener('click', () => { if (SE_STATE.editingId) seRun('삭제', seDelete); });
+  }
 
   // 주간 셀의 "+ 추가" 및 아이템 클릭 (delegation)
   document.addEventListener('click', (e) => {
@@ -14375,7 +14465,7 @@
         const t = (d.plans || []).find((p) => p.id === id);
         if (t) {
           const kind = t.session_type === 'other' ? 'other' : 'training';
-          openSchedEditModal({ date: d.date, kind, editingId: id, trainingItem: t });
+          openSchedEditModal({ date: d.date, kind, editingId: id });
           return;
         }
       }
@@ -14385,7 +14475,7 @@
       const id = editMatch.dataset.editMatch;
       for (const d of SCHED_STATE.weekDays) {
         const m = (d.matches || []).find((x) => x.id === id);
-        if (m) { openSchedEditModal({ date: d.date, kind: 'match', editingId: id, matchItem: m }); return; }
+        if (m) { openSchedEditModal({ date: d.date, kind: 'match', editingId: id }); return; }
       }
     }
   });
@@ -14484,13 +14574,13 @@
     if (day && day.plans && day.plans.length) {
       for (const p of day.plans) {
         const t = p.session_type || 'training';
-        const time = p.session_time ? `${p.session_time} · ` : '';
+        const time = p.session_time ? `${schedTimeText(dateIso, p.session_time, tzOfEvent(p, p.player_id))} · ` : '';
         const dur = p.duration_min ? ` · ${p.duration_min}분` : '';
         const rpe = p.planned_rpe != null ? ` · 계획 RPE ${p.planned_rpe}` : '';
         const desc = p.description ? `<div class="sub">${escapeHtml(p.description)}</div>` : '';
         parts.push(`
           <div class="sched-item ${t}" style="position:relative;">
-            <div class="title">${escapeHtml(p.title || sessionTypeKrShort(t))}</div>
+            <div class="title">${escapeHtml(p.title || sessionTypeKrShort(t))} · ${escapeHtml(p.player_id ? p.player_name || p.player_id : sePersonal() ? '모든 개인 선수' : '팀')}</div>
             <div class="sub">${time}${sessionTypeKrShort(t)}${dur}${rpe}</div>
             ${desc}
             <div style="position:absolute;top:8px;right:8px;display:flex;gap:4px;">
@@ -14543,20 +14633,14 @@
         if (t) {
           document.getElementById('schedModal').hidden = true;
           const kind = t.session_type === 'other' ? 'other' : 'training';
-          openSchedEditModal({ date: d.date, kind, editingId: id, trainingItem: t });
+          openSchedEditModal({ date: d.date, kind, editingId: id });
           return;
         }
       }
     }
     const delPlan = e.target.closest('[data-modal-del-plan]');
     if (delPlan) {
-      const id = delPlan.dataset.modalDelPlan;
-      if (!confirm('삭제하시겠습니까?')) return;
-      try {
-        await pgrstRequest('DELETE', 'training_plan', `?id=eq.${id}`);
-        await loadSchedule();
-        openSchedModal(SCHED_STATE.modalDate);  // 모달 재오픈
-      } catch (err) { alert('삭제 실패: ' + err.message); }
+      await quickDeleteSched('plan', delPlan.dataset.modalDelPlan);
       return;
     }
     const editMatch = e.target.closest('[data-modal-edit-match]');
@@ -14566,20 +14650,14 @@
         const m = (d.matches || []).find((x) => x.id === id);
         if (m) {
           document.getElementById('schedModal').hidden = true;
-          openSchedEditModal({ date: d.date, kind: 'match', editingId: id, matchItem: m });
+          openSchedEditModal({ date: d.date, kind: 'match', editingId: id });
           return;
         }
       }
     }
     const delMatch = e.target.closest('[data-modal-del-match]');
     if (delMatch) {
-      const id = delMatch.dataset.modalDelMatch;
-      if (!confirm('경기를 삭제하시겠습니까?')) return;
-      try {
-        await pgrstRequest('DELETE', 'match_schedule', `?id=eq.${id}`);
-        await loadSchedule();
-        openSchedModal(SCHED_STATE.modalDate);
-      } catch (err) { alert('삭제 실패: ' + err.message); }
+      await quickDeleteSched('match', delMatch.dataset.modalDelMatch);
     }
   });
   document.getElementById('schedModal').addEventListener('click', (e) => {
