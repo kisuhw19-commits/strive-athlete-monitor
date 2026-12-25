@@ -79,10 +79,11 @@ struct AddScheduleSheet: View {
             .themedBar()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("취소") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("취소") { dismiss() }.buttonStyle(BarButtonStyle()) }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(isSubmitting ? "저장 중…" : "저장") { Task { await save() } }
                         .disabled(isSubmitting || (kind == .match && opponent.isEmpty) || (kind != .match && kind != .rest && title.isEmpty))
+                        .buttonStyle(BarButtonStyle(strong: true))
                 }
             }
         }

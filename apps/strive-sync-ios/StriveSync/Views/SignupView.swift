@@ -143,13 +143,12 @@ struct SignupView: View {
                 }
             }
             .keyboardDismissable()
-            .onDisappear { theme.endPreview() }          // 가입하지 않고 나가면 기본 색으로
             .navigationTitle("회원가입")
             .themedBar()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("취소") { dismiss() }
+                    Button("취소") { dismiss() }.buttonStyle(BarButtonStyle())
                 }
             }
             .alert("가입 완료 ⏳", isPresented: $showSuccess) {
@@ -161,6 +160,9 @@ struct SignupView: View {
                 Text("코치 승인을 기다리세요. 승인되면 푸시 알림이 와요.")
             }
         }
+        .id(theme.version)   // 초대 코드를 확인해 색이 바뀌면 모든 칸을 새 색으로 다시 그린다. 입력한 값은 바깥에 있어 남는다
+        .themed()
+        .onDisappear { theme.endPreview() }   // 가입하지 않고 나가면 기본 색으로
     }
 
     private func submit() async {
@@ -308,9 +310,9 @@ struct BirthdateSheet: View {
                 .themedBar()
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("취소") { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) { Button("취소") { dismiss() }.buttonStyle(BarButtonStyle()) }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("확인") { date = draft; dismiss() }.fontWeight(.semibold)
+                        Button("확인") { date = draft; dismiss() }.buttonStyle(BarButtonStyle(strong: true))
                     }
                 }
         }

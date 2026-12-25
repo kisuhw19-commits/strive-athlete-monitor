@@ -60,13 +60,14 @@ struct GpsMatchingView: View {
             .themedBar()
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("취소") { dismiss() }
+                    Button("취소") { dismiss() }.buttonStyle(BarButtonStyle())
                 }
                 if !showResult && !isLoadingRoster && !isUploading {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("업로드") {
                             Task { await uploadAll() }
                         }
+                        .buttonStyle(BarButtonStyle(strong: true))
                         .fontWeight(.bold)
                         .disabled(matchedCount == 0)
                     }

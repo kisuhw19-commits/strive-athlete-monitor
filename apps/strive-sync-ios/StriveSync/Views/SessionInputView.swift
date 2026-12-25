@@ -875,13 +875,13 @@ struct SleepPickerSheet: View {
             .themedBar()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("취소") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("취소") { dismiss() }.buttonStyle(BarButtonStyle()) }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("확인") {
                         hours = Double(h) + Double(m) / 60
                         dismiss()
                     }
-                    .fontWeight(.semibold)
+                    .buttonStyle(BarButtonStyle(strong: true))
                 }
             }
         }

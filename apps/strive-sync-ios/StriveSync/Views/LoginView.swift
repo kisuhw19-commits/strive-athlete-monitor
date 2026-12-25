@@ -96,7 +96,6 @@ struct LoginView: View {
         .sheet(isPresented: $showSignup) {
             SignupView()
                 .environmentObject(auth)
-                .themed()
         }
     }
 }

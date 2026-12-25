@@ -14,6 +14,7 @@ enum Theme {
     static var text: Color { Color(hex: palette.text) }
     static var muted: Color { Color(hex: palette.muted) }
     static var topbar: Color { Color(hex: palette.topbar) }
+    static var topbarText: Color { Color(hex: palette.topbarText) }
     static var accent: Color { Color(hex: palette.accent) }
     static var onAccent: Color { Color(hex: palette.onAccent) }
     static var link: Color { Color(hex: palette.link) }
@@ -194,10 +195,12 @@ extension View {
         self
             .foregroundStyle(Theme.text, Theme.muted)
             .tint(Theme.link)
-            .preferredColorScheme(Theme.palette.isDark ? .dark : .light)
+            .environment(\.colorScheme, Theme.palette.isDark ? .dark : .light)
+            // 맨 위 시계·배터리 글자는 이 값만 따라간다. 그래서 카드가 아니라 띠 색에 맞춘다
+            .preferredColorScheme(Theme.palette.topbarDark ? .dark : .light)
     }
 
-    /// 맨 위 띠의 색, 아래 선, 시계·배터리 글자. NavigationStack 안쪽 화면에 붙여야 적용된다.
+    /// 맨 위 띠의 색, 아래 선, 제목 글자. NavigationStack 안쪽 화면에 붙여야 적용된다.
     /// 셋을 함께 지정한다. toolbarColorScheme 만 쓰면 띠의 색이 사라진다
     func themedBar() -> some View {
         self
@@ -241,6 +244,19 @@ struct ThemeButtonStyle: ButtonStyle {
             .padding(.vertical, 12).padding(.horizontal, 16)
             .background(RoundedRectangle(cornerRadius: 12).fill(enabled ? Theme.accent : Theme.input))
             .opacity(configuration.isPressed ? 0.8 : 1)
+    }
+}
+
+/// 맨 위 띠에 놓는 버튼
+struct BarButtonStyle: ButtonStyle {
+    var strong = false
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .fontWeight(strong ? .semibold : .regular)
+            .foregroundStyle(Theme.topbarText)
+            .opacity(!enabled ? 0.45 : configuration.isPressed ? 0.6 : 1)
     }
 }
 
