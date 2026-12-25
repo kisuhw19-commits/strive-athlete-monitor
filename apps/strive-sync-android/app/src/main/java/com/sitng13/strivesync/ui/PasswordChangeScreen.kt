@@ -88,13 +88,13 @@ fun PasswordChangeScreen(app: StriveSyncApp, forced: Boolean, onClose: () -> Uni
             modifier = Modifier.fillMaxWidth()
         ) { Text(if (saving) "변경 중…" else "변경") }
         if (forced) LogoutButton(Modifier.fillMaxWidth(), enabled = !saving) { app.auth.signOut() }
-        else OutlinedButton(onClick = onClose, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text("취소") }
+        else LineButton(onClick = onClose, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text("취소") }
     }
 
     if (done) AlertDialog(
         onDismissRequest = onClose,
         title = { Text("비밀번호를 바꿨습니다") },
-        confirmButton = { TextButton(onClick = onClose) { Text("확인") } }
+        confirmButton = { LinkButton(onClick = onClose) { Text("확인") } }
     )
 }
 

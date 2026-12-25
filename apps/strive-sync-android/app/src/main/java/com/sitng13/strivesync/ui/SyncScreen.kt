@@ -72,12 +72,7 @@ fun SyncScreen(app: StriveSyncApp) {
         }
     }
 
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Text("동기화", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-
+    ScreenColumn("동기화", 14.dp) {
         // 로그인 정보
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp)) {
@@ -108,7 +103,7 @@ fun SyncScreen(app: StriveSyncApp) {
                     }
                     HealthConnectClient.SDK_AVAILABLE -> {
                         if (hasPerms) {
-                            Text("✓ 권한 허용됨", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                            Text("✓ 권한 허용됨", fontSize = 12.sp, color = appColors.link)
                         } else {
                             Text("권한 필요 — HRV · 안정심박 · 수면 접근 허용", fontSize = 12.sp)
                             Spacer(Modifier.height(6.dp))
@@ -130,7 +125,7 @@ fun SyncScreen(app: StriveSyncApp) {
                 MetricRow("안정 심박", latestRhr?.let { "%.0f bpm".format(it) } ?: "—")
                 MetricRow("수면 (지난밤)", latestSleep?.let(::formatSleep) ?: "—")
                 Text("HRV는 워치를 차고 3시간 이상 자야 표시됩니다.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = {
+                LinkButton(onClick = {
                     scope.launch {
                         refreshLatest(app) { h, r, s -> latestHrv = h; latestRhr = r; latestSleep = s }
                     }
@@ -175,7 +170,7 @@ fun SyncScreen(app: StriveSyncApp) {
                     Spacer(Modifier.height(6.dp))
                     Text(lastResult ?: "", fontSize = 12.sp,
                         color = if (lastResult!!.startsWith("✓"))
-                            MaterialTheme.colorScheme.primary
+                            appColors.good
                         else MaterialTheme.colorScheme.error
                     )
                 }
@@ -211,14 +206,14 @@ fun SyncScreen(app: StriveSyncApp) {
                     )
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
+                        LineButton(
                             onClick = { scope.launch { runBackfill(app, 7) {
                                 isBackfilling = it.isRunning; backfillCur = it.cur; backfillTotal = it.total
                                 backfillLastDate = it.lastDate; backfillResult = it.result
                             } } },
                             enabled = !isBackfilling && hasPerms
                         ) { Text("최근 7일") }
-                        OutlinedButton(
+                        LineButton(
                             onClick = { scope.launch { runBackfill(app, 30) {
                                 isBackfilling = it.isRunning; backfillCur = it.cur; backfillTotal = it.total
                                 backfillLastDate = it.lastDate; backfillResult = it.result
@@ -236,7 +231,7 @@ fun SyncScreen(app: StriveSyncApp) {
 
         WhoopCard(app)
 
-        OutlinedButton(onClick = { showPassword = true }, modifier = Modifier.fillMaxWidth()) { Text("비밀번호 변경") }
+        LineButton(onClick = { showPassword = true }, modifier = Modifier.fillMaxWidth()) { Text("비밀번호 변경") }
 
         // 로그아웃
         LogoutButton(Modifier.fillMaxWidth()) { SyncScheduler.cancel(context); app.auth.signOut() }

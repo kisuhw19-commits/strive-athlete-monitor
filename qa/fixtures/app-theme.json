@@ -1,0 +1,280 @@
+[
+ {
+  "name": "테마 없음",
+  "theme": null,
+  "palette": {
+   "page": "#0a0b0f",
+   "card": "#14161c",
+   "input": "#282a30",
+   "text": "#f2f4f7",
+   "muted": "#abadb1",
+   "topbar": "#14161c",
+   "topbarText": "#f2f4f7",
+   "topbarLine": "#c6f432",
+   "accent": "#c6f432",
+   "onAccent": "#0a0b0f",
+   "link": "#c6f432",
+   "danger": "#fca5a5",
+   "warn": "#f97316",
+   "good": "#22c55e",
+   "info": "#93c5fd"
+  },
+  "chart": {
+   "#f97316": "#f97316",
+   "#ef4444": "#ef4444",
+   "#6366f1": "#6366f1",
+   "#84cc16": "#84cc16"
+  }
+ },
+ {
+  "name": "버튼색이 카드색과 같음",
+  "theme": {
+   "card_bg": "#a82b50",
+   "page_bg": "#7b1d3a",
+   "body_text": "#f2f4f7",
+   "brand_bar": "#7b1d3a",
+   "button_bg": "#a82b50",
+   "topbar_bg": "#a82b50",
+   "active_tab": "#4a90d9",
+   "topbar_text": "#ffffff",
+   "player_accent": "#4a90d9",
+   "topbar_border": "#4a90d9"
+  },
+  "palette": {
+   "page": "#7b1d3a",
+   "card": "#a82b50",
+   "input": "#8d2443",
+   "text": "#f2f4f7",
+   "muted": "#e6d4dc",
+   "topbar": "#a82b50",
+   "topbarText": "#ffffff",
+   "topbarLine": "#4a90d9",
+   "accent": "#f2f4f7",
+   "onAccent": "#7b1d3a",
+   "link": "#f2f4f7",
+   "danger": "#fecaca",
+   "warn": "#fed7aa",
+   "good": "#86efac",
+   "info": "#bfdbfe"
+  },
+  "chart": {
+   "#f97316": "#f6a770",
+   "#ef4444": "#f1aeaf",
+   "#6366f1": "#b9bbf5",
+   "#84cc16": "#84cc16"
+  }
+ },
+ {
+  "name": "흰 카드",
+  "theme": {
+   "card_bg": "#ffffff",
+   "page_bg": "#f1f5f9",
+   "body_text": "#0f172a",
+   "button_bg": "#1d4ed8",
+   "topbar_bg": "#1d4ed8",
+   "topbar_text": "#ffffff",
+   "active_tab": "#1d4ed8",
+   "player_accent": "#1d4ed8",
+   "topbar_border": "#facc15",
+   "brand_bar": "#facc15"
+  },
+  "palette": {
+   "page": "#f1f5f9",
+   "card": "#ffffff",
+   "input": "#e9eaec",
+   "text": "#0f172a",
+   "muted": "#5c616e",
+   "topbar": "#1d4ed8",
+   "topbarText": "#ffffff",
+   "topbarLine": "#facc15",
+   "accent": "#1d4ed8",
+   "onAccent": "#ffffff",
+   "link": "#1d4ed8",
+   "danger": "#b91c1c",
+   "warn": "#7c2d12",
+   "good": "#14532d",
+   "info": "#1d4ed8"
+  },
+  "chart": {
+   "#f97316": "#ca611a",
+   "#ef4444": "#ef4444",
+   "#6366f1": "#6366f1",
+   "#84cc16": "#55841e"
+  }
+ },
+ {
+  "name": "어두운 바탕에 흰 카드",
+  "theme": {
+   "card_bg": "#ffffff",
+   "page_bg": "#0b1020",
+   "body_text": "#111827",
+   "button_bg": "#dc2626",
+   "topbar_bg": "#0b1020",
+   "topbar_text": "#ffffff"
+  },
+  "palette": {
+   "page": "#f1f1f2",
+   "card": "#ffffff",
+   "input": "#eaeaec",
+   "text": "#111827",
+   "muted": "#5d626c",
+   "topbar": "#0b1020",
+   "topbarText": "#ffffff",
+   "topbarLine": "#c6f432",
+   "accent": "#dc2626",
+   "onAccent": "#ffffff",
+   "link": "#111827",
+   "danger": "#b91c1c",
+   "warn": "#7c2d12",
+   "good": "#14532d",
+   "info": "#1d4ed8"
+  },
+  "chart": {
+   "#f97316": "#cb6119",
+   "#ef4444": "#ef4444",
+   "#6366f1": "#6366f1",
+   "#84cc16": "#56841d"
+  }
+ },
+ {
+  "name": "노란 카드",
+  "theme": {
+   "card_bg": "#f5e642",
+   "page_bg": "#fffbe0",
+   "body_text": "#111111",
+   "button_bg": "#f5e642",
+   "topbar_bg": "#111111",
+   "topbar_text": "#222222",
+   "active_tab": "#ffffff",
+   "player_accent": "#ffffff",
+   "topbar_border": "#ffffff",
+   "brand_bar": "#ffffff"
+  },
+  "palette": {
+   "page": "#fffbe0",
+   "card": "#f5e642",
+   "input": "#e0d33e",
+   "text": "#111111",
+   "muted": "#5a5521",
+   "topbar": "#111111",
+   "topbarText": "#ffffff",
+   "topbarLine": "#ffffff",
+   "accent": "#111111",
+   "onAccent": "#fffbe0",
+   "link": "#111111",
+   "danger": "#7f1d1d",
+   "warn": "#7c2d12",
+   "good": "#14532d",
+   "info": "#1e3a8a"
+  },
+  "chart": {
+   "#f97316": "#9c4c14",
+   "#ef4444": "#c33a3a",
+   "#6366f1": "#5355c4",
+   "#84cc16": "#3f5c13"
+  }
+ },
+ {
+  "name": "읽을 수 없는 글자색",
+  "theme": {
+   "card_bg": "#777777",
+   "page_bg": "#777777",
+   "body_text": "#888888",
+   "topbar_bg": "#808080",
+   "topbar_text": "#8a8a8a"
+  },
+  "palette": {
+   "page": "#777777",
+   "card": "#777777",
+   "input": "#8d8d8d",
+   "text": "#000000",
+   "muted": "#050505",
+   "topbar": "#808080",
+   "topbarText": "#000000",
+   "topbarLine": "#c6f432",
+   "accent": "#000000",
+   "onAccent": "#808080",
+   "link": "#000000",
+   "danger": "#000000",
+   "warn": "#000000",
+   "good": "#000000",
+   "info": "#000000"
+  },
+  "chart": {
+   "#f97316": "#321704",
+   "#ef4444": "#300e0e",
+   "#6366f1": "#141430",
+   "#84cc16": "#1a2904"
+  }
+ },
+ {
+  "name": "색 일곱 개만 있는 옛 테마",
+  "theme": {
+   "topbar_bg": "#0b3d91",
+   "topbar_border": "#ffcc00",
+   "brand_bar": "#ffcc00",
+   "section_bar": "#ffcc00",
+   "active_tab": "#ffcc00",
+   "player_accent": "#ffcc00",
+   "button_bg": "#ffcc00"
+  },
+  "palette": {
+   "page": "#0a0b0f",
+   "card": "#14161c",
+   "input": "#282a30",
+   "text": "#f2f4f7",
+   "muted": "#abadb1",
+   "topbar": "#0b3d91",
+   "topbarText": "#f2f4f7",
+   "topbarLine": "#ffcc00",
+   "accent": "#ffcc00",
+   "onAccent": "#0a0b0f",
+   "link": "#ffcc00",
+   "danger": "#fca5a5",
+   "warn": "#f97316",
+   "good": "#22c55e",
+   "info": "#93c5fd"
+  },
+  "chart": {
+   "#f97316": "#f97316",
+   "#ef4444": "#ef4444",
+   "#6366f1": "#6366f1",
+   "#84cc16": "#84cc16"
+  }
+ },
+ {
+  "name": "잘못된 값",
+  "theme": {
+   "card_bg": "red",
+   "page_bg": "",
+   "body_text": null,
+   "button_bg": "#12",
+   "topbar_bg": 7,
+   "topbar_text": "#ABC",
+   "active_tab": "4A90D9"
+  },
+  "palette": {
+   "page": "#0a0b0f",
+   "card": "#14161c",
+   "input": "#282a30",
+   "text": "#f2f4f7",
+   "muted": "#abadb1",
+   "topbar": "#14161c",
+   "topbarText": "#aabbcc",
+   "topbarLine": "#c6f432",
+   "accent": "#c6f432",
+   "onAccent": "#0a0b0f",
+   "link": "#c6f432",
+   "danger": "#fca5a5",
+   "warn": "#f97316",
+   "good": "#22c55e",
+   "info": "#93c5fd"
+  },
+  "chart": {
+   "#f97316": "#f97316",
+   "#ef4444": "#ef4444",
+   "#6366f1": "#6366f1",
+   "#84cc16": "#84cc16"
+  }
+ }
+]

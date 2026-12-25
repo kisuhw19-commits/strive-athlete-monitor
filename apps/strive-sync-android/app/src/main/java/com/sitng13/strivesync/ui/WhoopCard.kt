@@ -33,15 +33,15 @@ fun WhoopCard(app: StriveSyncApp) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("WHOOP 연결 (선택)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
             if (status?.connected == true) {
-                Text("✓ WHOOP 연결됨", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+                Text("✓ WHOOP 연결됨", fontSize = 13.sp, color = appColors.good)
                 status?.last_pull_at?.let { Text("마지막 동기화: ${it.take(16).replace('T', ' ')}", fontSize = 12.sp, color = muted) }
                 status?.last_pull_error?.takeIf { it.isNotEmpty() }?.let {
                     Text("⚠ " + UserText.clean(it, "WHOOP 기록을 가져오지 못했어요. 계속 안 되면 연결을 해제하고 다시 연결해 주세요."), fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
                 }
-                TextButton(enabled = !busy, onClick = { askOff = true }) { Text("WHOOP 연결 해제", color = MaterialTheme.colorScheme.error) }
+                LinkButton(enabled = !busy, onClick = { askOff = true }) { Text("WHOOP 연결 해제", color = MaterialTheme.colorScheme.error) }
             } else {
                 Text("WHOOP 밴드를 쓰면 연결해 주세요. 매일 아침 회복·부하·수면 데이터를 자동으로 가져옵니다.", fontSize = 12.sp, color = muted)
-                OutlinedButton(enabled = !busy, onClick = {
+                LineButton(enabled = !busy, onClick = {
                     scope.launch {
                         busy = true; error = null
                         val uri = app.whoop.authorizeUri()

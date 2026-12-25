@@ -16,6 +16,7 @@ import com.sitng13.strivesync.stats.PlayerStatsService
 import com.sitng13.strivesync.sync.SyncService
 import com.sitng13.strivesync.sync.AutoSync
 import com.sitng13.strivesync.sync.TimezoneReporter
+import com.sitng13.strivesync.theme.ThemeStore
 import com.sitng13.strivesync.whoop.WhoopService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +30,7 @@ import kotlinx.coroutines.launch
 class StriveSyncApp : Application() {
 
     lateinit var auth: SupabaseAuth
+    lateinit var theme: ThemeStore
     lateinit var role: RoleService
     lateinit var health: HealthConnectService
     lateinit var sync: SyncService
@@ -52,7 +54,9 @@ class StriveSyncApp : Application() {
         instance = this
 
         auth = SupabaseAuth(applicationContext)
-        role = RoleService(auth)
+        theme = ThemeStore(applicationContext)
+        auth.onSignedOut = theme::reset
+        role = RoleService(auth, theme)
         health = HealthConnectService(applicationContext)
         rpc = SupabaseRpc(auth)
         timezone = TimezoneReporter(applicationContext, auth, rpc)

@@ -30,6 +30,9 @@ private val SESSION_KEY = stringPreferencesKey("session_json")
  */
 class SupabaseAuth(private val appContext: Context) {
 
+    /** 로그아웃하거나 로그인이 만료됐을 때 (구단 테마 지우기) */
+    var onSignedOut: () -> Unit = {}
+
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
     private val client = HttpClient(OkHttp) {
@@ -199,6 +202,7 @@ class SupabaseAuth(private val appContext: Context) {
     }
 
     private suspend fun clearSession() {
+        onSignedOut()
         appContext.authDataStore.edit { prefs ->
             prefs.remove(SESSION_KEY)
         }

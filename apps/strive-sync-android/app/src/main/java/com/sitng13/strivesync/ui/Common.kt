@@ -12,8 +12,8 @@ fun ConfirmDialog(title: String, body: String, confirm: String, onDismiss: () ->
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(body) },
-        confirmButton = { TextButton(onClick = { onDismiss(); onConfirm() }) { Text(confirm, color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("취소") } }
+        confirmButton = { LinkButton(onClick = { onDismiss(); onConfirm() }) { Text(confirm, color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { LinkButton(onClick = onDismiss) { Text("취소") } }
     )
 }
 
@@ -21,7 +21,7 @@ fun ConfirmDialog(title: String, body: String, confirm: String, onDismiss: () ->
 fun LogoutButton(modifier: Modifier = Modifier, enabled: Boolean = true, onLogout: suspend () -> Unit) {
     val scope = rememberCoroutineScope()
     var asking by remember { mutableStateOf(false) }
-    OutlinedButton(onClick = { asking = true }, enabled = enabled, modifier = modifier) {
+    LineButton(onClick = { asking = true }, enabled = enabled, modifier = modifier) {
         Text("로그아웃", color = MaterialTheme.colorScheme.error)
     }
     if (asking) ConfirmDialog(

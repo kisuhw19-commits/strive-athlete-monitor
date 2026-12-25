@@ -61,24 +61,11 @@ fun MyStatsScreen(app: StriveSyncApp, onInput: () -> Unit = {}, loadStats: suspe
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("HOME", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            IconButton(onClick = { reloadTick++ }, enabled = !isLoading) {
-                Icon(Icons.Filled.Refresh, contentDescription = "새로고침")
-            }
+    ScreenColumn("HOME", 12.dp, trailing = {
+        IconButton(onClick = { reloadTick++ }, enabled = !isLoading) {
+            Icon(Icons.Filled.Refresh, contentDescription = "새로고침", tint = appColors.topbarText)
         }
+    }) {
 
         when {
             isLoading && stats == null -> LoadingCard()
@@ -161,7 +148,7 @@ private fun AccordionSection(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+            .background(appColors.card)
     ) {
         Row(
             modifier = Modifier
@@ -170,7 +157,7 @@ private fun AccordionSection(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Icon(icon, contentDescription = null, tint = appColors.link)
             Spacer(Modifier.width(10.dp))
             Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
@@ -221,18 +208,18 @@ private fun ErrorCard(message: String, onRetry: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+            .background(appColors.card)
             .padding(16.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Warning, contentDescription = null, tint = colorOrange)
+            Icon(Icons.Filled.Warning, contentDescription = null, tint = appColors.warn)
             Spacer(Modifier.width(6.dp))
             Text("기록을 불러오지 못했어요", fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.height(4.dp))
         Text(message, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = onRetry) {
+        LineButton(onClick = onRetry) {
             Icon(Icons.Filled.Refresh, contentDescription = null)
             Spacer(Modifier.width(4.dp))
             Text("다시 시도")
@@ -246,7 +233,7 @@ private fun ProfileHeader(player: PlayerInfo?, teamName: String?) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+            .background(appColors.card)
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -292,11 +279,11 @@ private fun InjuriesCard(injuries: List<InjuryEntry>) {
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                .background(appColors.card)
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = colorGreen)
+            Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = appColors.good)
             Spacer(Modifier.width(6.dp))
             Text("최근 30일 통증·부상 기록 없음", fontSize = 13.sp)
         }
@@ -305,7 +292,7 @@ private fun InjuriesCard(injuries: List<InjuryEntry>) {
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                .background(appColors.card)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -336,12 +323,12 @@ private fun HintCard(stats: PlayerStats, onInput: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+            .background(appColors.card)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, tint = color)
+            Icon(icon, contentDescription = null, tint = appColors.visible(color))
             Spacer(Modifier.width(6.dp))
             Text(title, fontWeight = FontWeight.SemiBold)
         }

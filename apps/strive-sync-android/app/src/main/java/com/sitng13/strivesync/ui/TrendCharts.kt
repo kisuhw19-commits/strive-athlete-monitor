@@ -164,15 +164,16 @@ private fun TrendCard(m: TrendMetric, dates: List<LocalDate>, values: List<Doubl
     val whenText = if (at == last) "오늘" else "${TrendMath.monthDay(dates[at])} (${TrendMath.weekday(dates[at])})"
     val v = values[at]
     val measurer = rememberTextMeasurer()
+    val tone = appColors.visible(m.color)
 
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surface).padding(14.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(appColors.input).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(8.dp).clip(CircleShape).background(m.color))
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(tone))
                     Text(m.title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 7.dp))
                 }
                 m.note?.let { Text(it, fontSize = 11.sp, color = muted, modifier = Modifier.padding(start = 15.dp)) }
@@ -230,7 +231,7 @@ private fun TrendCard(m: TrendMetric, dates: List<LocalDate>, values: List<Doubl
                     val w = min(24.dp.toPx(), max(slot - 3.dp.toPx(), 3.dp.toPx()))
                     val r = CornerRadius(min(4.dp.toPx(), h))
                     val rect = Rect(Offset(x(i) - w / 2, bottom - h), Size(w, h))
-                    drawPath(Path().apply { addRoundRect(RoundRect(rect, topLeft = r, topRight = r)) }, m.color)
+                    drawPath(Path().apply { addRoundRect(RoundRect(rect, topLeft = r, topRight = r)) }, tone)
                 }
             } else {
                 val pts = values.mapIndexedNotNull { i, value -> value?.let { i to it } }
@@ -239,8 +240,8 @@ private fun TrendCard(m: TrendMetric, dates: List<LocalDate>, values: List<Doubl
                     // 3일 넘게 비면 선을 끊어 "기록 없음"을 드러낸다
                     if (k > 0 && i - pts[k - 1].first <= 3) path.lineTo(x(i), y(value)) else path.moveTo(x(i), y(value))
                 }
-                drawPath(path, m.color, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-                pts.forEach { (i, value) -> drawCircle(m.color, (if (week) 4f else 2.5f).dp.toPx(), Offset(x(i), y(value))) }
+                drawPath(path, tone, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                pts.forEach { (i, value) -> drawCircle(tone, (if (week) 4f else 2.5f).dp.toPx(), Offset(x(i), y(value))) }
             }
 
             // 값과 날짜 — 막대·점과 같은 칸 가운데

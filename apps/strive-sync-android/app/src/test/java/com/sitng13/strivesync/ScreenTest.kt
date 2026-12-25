@@ -18,9 +18,13 @@ import com.sitng13.strivesync.stats.GpsPeriod
 import com.sitng13.strivesync.stats.PlayerInfo
 import com.sitng13.strivesync.stats.PlayerStats
 import com.sitng13.strivesync.stats.TodayInput
+import com.sitng13.strivesync.theme.TeamBrand
 import com.sitng13.strivesync.ui.*
 import com.sitng13.strivesync.whoop.WhoopService
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Rule
@@ -40,6 +44,7 @@ class ScreenTest {
     private lateinit var app: StriveSyncApp
     private val sent = mutableListOf<Pair<String, JsonObject>>()
     private var failFile = false
+    private var brand = TeamBrand()
     private var passwordReply = 200 to """{"ok":true}"""
 
     @Before fun setup() {
@@ -189,7 +194,7 @@ class ScreenTest {
     private fun openHome(today: TodayInput?, onInput: () -> Unit = {}) {
         val days = listOf(DayPoint("2026-12-23", wellness_fatigue = today?.wellness_fatigue, wellness_soreness = today?.wellness_soreness))
         ui.setContent {
-            androidx.compose.material3.MaterialTheme {
+            AppTheme(brand) {
                 MyStatsScreen(app, onInput) { PlayerStats(ok = true, today_iso = "2026-12-23", player = PlayerInfo(id = "p-1", display_name = "가상선수", team_id = "t-1"), today = today, last_7d = days) }
             }
         }
@@ -219,13 +224,13 @@ class ScreenTest {
 
     @Test fun `의무 트레이너와 구단 관계자는 웹 안내`() {
         assertTrue(com.sitng13.strivesync.auth.RoleInfo(role = "official").usesWeb && com.sitng13.strivesync.auth.RoleInfo(role = "medical").usesWeb)
-        ui.setContent { Notice(app, "컴퓨터에서 사용해 주세요", "이 계정은 컴퓨터 웹 화면에서 사용합니다.", web = true) }
+        ui.setContent { AppTheme { Notice(app, "컴퓨터에서 사용해 주세요", "이 계정은 컴퓨터 웹 화면에서 사용합니다.", web = true) } }
         ui.onNodeWithText("coach-dashboard.html", substring = true).assertExists(); ui.onNodeWithText("로그아웃").assertExists()
         save("staff-web")
     }
 
     @Test fun `생년월일을 고르지 않으면 가입할 수 없다`() {
-        ui.setContent { SignupScreen(app) {} }
+        ui.setContent { AppTheme { SignupScreen(app) {} } }
         ui.onNodeWithText("생년월일을 골라야 가입할 수 있어요.").performScrollTo().assertExists()
         ui.onAllNodesWithText("선택").assertCountEquals(3)
         ui.onNodeWithText("가입 완료").performScrollTo().assertIsNotEnabled()
@@ -245,10 +250,39 @@ class ScreenTest {
     }
 
     @Test fun `점수 버튼은 44 이상`() {
-        ui.setContent { androidx.compose.material3.MaterialTheme { Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) { WellnessForm(app, WellnessFormState().apply { fatigue = 3; soreness = 8; pain = true; painAreas = setOf("햄스트링") }) } } }
+        ui.setContent { AppTheme(brand) { Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) { WellnessForm(app, WellnessFormState().apply { fatigue = 3; soreness = 8; pain = true; painAreas = setOf("햄스트링") }) } } }
         ui.waitForIdle(); save("wellness")
         val px = with(ui.density) { 44.dp.toPx() }
         listOf("1", "8", "10").forEach { n -> ui.onAllNodesWithText(n).fetchSemanticsNodes().forEach { assertTrue("$n ${it.size}", it.size.height >= px) } }
+    }
+
+    private fun theme(name: String) = kotlinx.serialization.json.Json.parseToJsonElement(java.io.File("../../../qa/fixtures/app-theme.json").readText())
+        .jsonArray.first { it.jsonObject["name"]!!.jsonPrimitive.content == name }.jsonObject["theme"]
+
+    @Test fun `구단 테마 - 버튼색과 카드색이 같은 구단`() {
+        brand = TeamBrand(brand_name = "가상FC", theme = theme("버튼색이 카드색과 같음"))
+        openHome(TodayInput(wellness_fatigue = 3.0, wellness_soreness = 9.0)); save("team-home")
+        ui.onNodeWithText("웰니스 (모닝)").performScrollTo().performClick(); waitFor("10이 심함"); save("team-chart")
+    }
+
+    @Test fun `구단 테마 - 흰 카드 구단의 입력 화면`() {
+        ui.setContent { AppTheme(TeamBrand(theme = theme("흰 카드"))) { MainTabScreen(app) } }
+        ui.onNodeWithText("컨디션 입력").performClick(); waitFor("지금 통증이 있나요?")
+        ui.onAllNodesWithText("3")[0].performClick(); save("team-input")
+        ui.onNodeWithText("동기화").performClick(); waitFor("WHOOP 연결됨"); save("team-sync")
+    }
+
+    @Test fun `로그인 화면은 기본 테마`() { ui.setContent { AppTheme { LoginScreen(app) } }; ui.onNodeWithText("SH PERFORMANCE LAB").assertExists(); save("login") }
+
+    @Test fun `테마 저장 - 다시 열면 그대로, 로그아웃하면 기본`() {
+        val a = TeamBrand(team_name = "가", theme = theme("흰 카드")); val b = TeamBrand(team_name = "나", theme = theme("노란 카드"))
+        app.theme.set(a)
+        assertEquals(a, com.sitng13.strivesync.theme.ThemeStore(app).brand.value)         // 앱을 다시 켠 것과 같다
+        app.theme.preview(b); assertEquals(b, app.theme.brand.value)
+        app.theme.endPreview(); assertEquals(a, app.theme.brand.value)
+        kotlinx.coroutines.runBlocking { app.auth.signOut() }
+        assertEquals(TeamBrand(), app.theme.brand.value); assertEquals(TeamBrand(), com.sitng13.strivesync.theme.ThemeStore(app).brand.value)
+        assertEquals(com.sitng13.strivesync.theme.Palette.SH, TeamBrand(team_name = "개인").palette)
     }
 
     private fun openSession(team: String, gps: List<GpsPeriod>?) {
@@ -292,7 +326,7 @@ class ScreenTest {
             DayPoint("2026-12-23", hrv = 77.0, sleep = 7.9, wellness_fatigue = 8.0)
         )
         ui.setContent {
-            androidx.compose.material3.MaterialTheme {
+            AppTheme {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
                     TrendSection(days, "2026-12-23", listOf(TrendMetric.WORKOUT[0], TrendMetric.WORKOUT[3], TrendMetric.WELLNESS[0], TrendMetric.WEARABLE[2], TrendMetric.WELLNESS[5]))
                 }

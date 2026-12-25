@@ -41,7 +41,7 @@ import java.time.ZoneId
 @Composable
 fun CoachTabScreen(app: StriveSyncApp) {
     var tab by remember { mutableStateOf(0) }
-    Scaffold(bottomBar = {
+    Scaffold(contentWindowInsets = WindowInsets(0), bottomBar = {
         NavigationBar {
             NavigationBarItem(tab == 0, { tab = 0 }, { Icon(Icons.Filled.UploadFile, null) }, label = { Text("GPS 업로드") })
             NavigationBarItem(tab == 1, { tab = 1 }, { Icon(Icons.Filled.Settings, null) }, label = { Text("설정") })
@@ -62,8 +62,7 @@ private fun CoachSettingsScreen(app: StriveSyncApp) {
         PasswordChangeScreen(app, forced = false, onClose = { showPassword = false })
         return
     }
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("설정", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+    ScreenColumn("설정", 14.dp) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Line("이메일", session?.email ?: "—")
@@ -71,7 +70,7 @@ private fun CoachSettingsScreen(app: StriveSyncApp) {
                 teamName?.let { Line("팀", it) }
             }
         }
-        OutlinedButton(onClick = { showPassword = true }, modifier = Modifier.fillMaxWidth()) { Text("비밀번호 변경") }
+        LineButton(onClick = { showPassword = true }, modifier = Modifier.fillMaxWidth()) { Text("비밀번호 변경") }
         LogoutButton(Modifier.fillMaxWidth()) { SyncScheduler.cancel(context); app.auth.signOut() }
     }
 }
@@ -122,16 +121,15 @@ private fun GpsUploadScreen(app: StriveSyncApp) {
         return
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("GPS 업로드", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        OutlinedButton(onClick = {
+    ScreenColumn("GPS 업로드", 12.dp) {
+        LineButton(onClick = {
             DatePickerDialog(context, { _, y, m, d -> date = LocalDate.of(y, m + 1, d) }, date.year, date.monthValue - 1, date.dayOfMonth).show()
         }, modifier = Modifier.fillMaxWidth()) { Text("날짜: $date") }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SESSION_TYPES.forEach { (k, label) -> FilterChip(selected = type == k, onClick = { type = k }, label = { Text(label) }) }
         }
         OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("메모 (선택)") }, maxLines = 4, modifier = Modifier.fillMaxWidth())
-        OutlinedButton(onClick = { pick.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) {
+        LineButton(onClick = { pick.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) {
             Text(if (result == null) "CSV 파일 선택" else "다른 파일 선택")
         }
         error?.let { Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.error) }
@@ -186,10 +184,10 @@ internal fun GpsMatchingScreen(
     val players = roster
     val done = results
     val duplicate = mapping.values.size != mapping.values.toSet().size
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(if (done != null) "업로드 완료" else "선수 매칭", fontSize = 22.sp, fontWeight = FontWeight.Bold)
         when {
-            error != null -> { Text(error!!, color = MaterialTheme.colorScheme.error); OutlinedButton(onClick = onCancel) { Text("닫기") } }
+            error != null -> { Text(error!!, color = MaterialTheme.colorScheme.error); LineButton(onClick = onCancel) { Text("닫기") } }
             players == null -> CircularProgressIndicator()
             done != null -> {
                 UploadResult(sessions, done, players, mapping, Modifier.weight(1f))
@@ -204,7 +202,7 @@ internal fun GpsMatchingScreen(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = onCancel, enabled = !uploading) { Text("취소") }
+                    LineButton(onClick = onCancel, enabled = !uploading) { Text("취소") }
                     Button(enabled = !uploading && mapping.isNotEmpty() && !duplicate, modifier = Modifier.weight(1f), onClick = {
                         scope.launch {
                             uploading = true; uploaded = 0
@@ -237,9 +235,9 @@ private fun MatchRow(s: GpsPlayerSession, roster: List<RosterPlayer>, picked: St
                 Text(summary(s), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Box {
-                TextButton(onClick = { open = true }, enabled = enabled) {
+                LinkButton(onClick = { open = true }, enabled = enabled) {
                     Text(roster.firstOrNull { it.id == picked }?.let { it.display_name ?: it.id } ?: "건너뛰기",
-                        color = if (picked == null) colorOrange else MaterialTheme.colorScheme.primary)
+                        color = if (picked == null) appColors.warn else appColors.link)
                 }
                 DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                     DropdownMenuItem(text = { Text("건너뛰기") }, onClick = { onPick(null); open = false })

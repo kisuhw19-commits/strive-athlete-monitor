@@ -16,6 +16,11 @@ import com.sitng13.strivesync.ui.birthdateOf
 import com.sitng13.strivesync.ui.selfHint
 import com.sitng13.strivesync.ui.TrendMath
 import com.sitng13.strivesync.ui.formatSleep
+import com.sitng13.strivesync.theme.Palette
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.*
 import org.junit.Test
 import java.time.Instant
@@ -134,5 +139,18 @@ class LogicTest {
         assertEquals("오늘 입력 완료", title(TodayInput(wellness_fatigue = 9.0, wellness_soreness = 9.0, hrv = 20.0)))
         assertEquals("수면 부족", title(TodayInput(wellness_fatigue = 9.0, sleep = 5.5)))
         assertEquals("통증 기록 있음", title(TodayInput(wellness_fatigue = 9.0, injury_reported = true)))
+    }
+
+    private val themes = kotlinx.serialization.json.Json.parseToJsonElement(java.io.File("../../../qa/fixtures/app-theme.json").readText()).jsonArray.map { it.jsonObject }
+
+    @Test fun `구단 테마 색은 기준표와 같다`() {
+        assertTrue(themes.size >= 8)
+        for (row in themes) {
+            val p = Palette.of(row["theme"] as? JsonObject); val name = row["name"].toString()
+            val mine = mapOf("page" to p.page, "card" to p.card, "input" to p.input, "text" to p.text, "muted" to p.muted, "topbar" to p.topbar, "topbarText" to p.topbarText,
+                "topbarLine" to p.topbarLine, "accent" to p.accent, "onAccent" to p.onAccent, "link" to p.link, "danger" to p.danger, "warn" to p.warn, "good" to p.good, "info" to p.info)
+            assertEquals(name, row["palette"]!!.jsonObject.mapValues { it.value.jsonPrimitive.content }, mine)
+            row["chart"]!!.jsonObject.forEach { (c, want) -> assertEquals("$name $c", want.jsonPrimitive.content, p.visible(c)) }
+        }
     }
 }

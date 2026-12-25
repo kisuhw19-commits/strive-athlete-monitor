@@ -1,6 +1,7 @@
 package com.sitng13.strivesync.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -24,6 +25,7 @@ fun MainTabScreen(app: StriveSyncApp) {
     var selectedTab by remember { mutableStateOf(0) }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0),   // 위쪽 여백은 각 화면의 맨 위 띠가 갖는다
         bottomBar = {
             NavigationBar {
                 tabs.forEachIndexed { idx, tab ->

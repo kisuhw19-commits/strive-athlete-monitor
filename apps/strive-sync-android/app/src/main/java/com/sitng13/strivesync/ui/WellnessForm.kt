@@ -107,7 +107,7 @@ fun WellnessForm(app: StriveSyncApp, s: WellnessFormState) {
             }
         } else {
             SectionCard("어젯밤 실제로 잔 시간은? (선택)") {
-                OutlinedButton(onClick = { focus.clearFocus(); pickSleep = true }, modifier = Modifier.fillMaxWidth()) {
+                LineButton(onClick = { focus.clearFocus(); pickSleep = true }, modifier = Modifier.fillMaxWidth()) {
                     Text(s.sleep?.let(::formatSleep) ?: "수면 시간 선택", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                     Icon(Icons.Filled.UnfoldMore, contentDescription = null)
                 }
@@ -170,7 +170,7 @@ fun WellnessForm(app: StriveSyncApp, s: WellnessFormState) {
             onDismissRequest = close,
             title = { Text("저장 완료") },
             text = { Text("오늘 웰니스가 저장됐어요.") },
-            confirmButton = { TextButton(onClick = close) { Text("확인") } }
+            confirmButton = { LinkButton(onClick = close) { Text("확인") } }
         )
     }
 }
@@ -186,16 +186,16 @@ private fun WatchStatus(app: StriveSyncApp, state: AutoSync.State) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val line: Pair<String, Color>? = when (state) {
         AutoSync.State.NEEDS_PERMISSION -> {
-            OutlinedButton(onClick = { launcher.launch(HealthConnectService.PERMISSIONS_TO_REQUEST) }, modifier = Modifier.fillMaxWidth()) {
+            LineButton(onClick = { launcher.launch(HealthConnectService.PERMISSIONS_TO_REQUEST) }, modifier = Modifier.fillMaxWidth()) {
                 Text("⌚ 워치 수면·HRV 자동 전송 켜기", fontWeight = FontWeight.SemiBold)
             }
             null
         }
         AutoSync.State.SENDING -> "워치 데이터를 보내는 중…" to muted
-        AutoSync.State.SENT -> "✓ 오늘 워치 기록을 보냈어요." to GREEN
+        AutoSync.State.SENT -> "✓ 오늘 워치 기록을 보냈어요." to appColors.good
         AutoSync.State.NO_SLEEP ->
             if (app.autoSync.hasSentSleepBefore) "오늘 워치 수면 기록이 아직 없어요. 잠시 뒤 앱을 다시 열면 보내요." to muted else null
-        AutoSync.State.FAILED -> "워치 데이터를 보내지 못했어요. 앱을 다시 열면 재시도해요." to ORANGE
+        AutoSync.State.FAILED -> "워치 데이터를 보내지 못했어요. 앱을 다시 열면 재시도해요." to appColors.warn
         AutoSync.State.IDLE -> null
     }
     line?.let { (text, color) -> Text(text, fontSize = 12.sp, color = color) }
@@ -232,7 +232,7 @@ private fun PainCard(s: WellnessFormState) {
 private fun Choice(label: String, on: Boolean, color: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
         modifier.clip(RoundedCornerShape(10.dp))
-            .background(if (on) color else MaterialTheme.colorScheme.surfaceVariant)
+            .background(if (on) color else appColors.input)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center
@@ -244,7 +244,7 @@ private fun Choice(label: String, on: Boolean, color: Color, modifier: Modifier 
 private fun MoreCard(s: WellnessFormState) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+            .background(appColors.card)
     ) {
         Row(
             Modifier.fillMaxWidth().clickable { s.showMore = !s.showMore }.padding(16.dp),
@@ -284,11 +284,11 @@ private fun SleepDialog(current: Double?, onPick: (Double?) -> Unit, onDismiss: 
                 Wheel(listOf("0분", "15분", "30분", "45분"), q) { q = it }
             }
         },
-        confirmButton = { TextButton(onClick = { onPick(h + q * 0.25) }) { Text("확인") } },
+        confirmButton = { LinkButton(onClick = { onPick(h + q * 0.25) }) { Text("확인") } },
         dismissButton = {
             Row {
-                if (current != null) TextButton(onClick = { onPick(null) }) { Text("지우기", color = MaterialTheme.colorScheme.error) }
-                TextButton(onClick = onDismiss) { Text("취소") }
+                if (current != null) LinkButton(onClick = { onPick(null) }) { Text("지우기", color = MaterialTheme.colorScheme.error) }
+                LinkButton(onClick = onDismiss) { Text("취소") }
             }
         }
     )
@@ -320,7 +320,7 @@ private fun Pills(title: String, value: Int, color: Color, onChange: (Int) -> Un
                     val on = value == n
                     Box(
                         Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                            .background(if (on) color else color.copy(alpha = 0.15f))
+                            .background(if (on) color else color.copy(alpha = 0.18f))
                             .clickable { onChange(n) }.heightIn(min = 46.dp),
                         contentAlignment = Alignment.Center
                     ) { Text("$n", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = if (on) Color.Black else MaterialTheme.colorScheme.onSurface) }

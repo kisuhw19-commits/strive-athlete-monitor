@@ -39,7 +39,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun TrainingLogButton(app: StriveSyncApp, paths: List<String>, title: String) {
     var show by remember { mutableStateOf(false) }
-    OutlinedButton(onClick = { show = true }, modifier = Modifier.padding(top = 4.dp)) {
+    LineButton(onClick = { show = true }, modifier = Modifier.padding(top = 4.dp)) {
         Text(if (paths.size > 1) "훈련일지 보기 (${paths.size}장)" else "훈련일지 보기", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
     }
     if (show) Dialog(onDismissRequest = { show = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {

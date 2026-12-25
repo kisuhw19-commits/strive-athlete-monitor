@@ -102,18 +102,9 @@ fun SessionInputScreen(app: StriveSyncApp, loadStats: suspend () -> PlayerStats 
 
     val canSubmit = period != null && rpe > 0 && (!askDuration || durationMin != null) && !isSubmitting
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
-    ) {
-        Text("컨디션 입력", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-
+    ScreenColumn("컨디션 입력", 20.dp) {
         // 상단 토글
-        TabRow(selectedTabIndex = mode.ordinal) {
+        TabRow(selectedTabIndex = mode.ordinal, containerColor = Color.Transparent, contentColor = appColors.link) {
             ConditionMode.values().forEach { m ->
                 Tab(
                     selected = mode == m,
@@ -125,7 +116,7 @@ fun SessionInputScreen(app: StriveSyncApp, loadStats: suspend () -> PlayerStats 
 
         if (mode == ConditionMode.WELLNESS) {
             WellnessForm(app, wellness)
-            return@Column   // 세션 UI 는 안 그림
+            return@ScreenColumn   // 세션 UI 는 안 그림
         }
 
         // ① 세션 시간대
@@ -296,7 +287,7 @@ fun SessionInputScreen(app: StriveSyncApp, loadStats: suspend () -> PlayerStats 
                 if (!showSuccess) {
                     Text(
                         it, fontSize = 11.sp,
-                        color = if (it.startsWith("✓")) Color(0xFF22C55E) else MaterialTheme.colorScheme.error
+                        color = if (it.startsWith("✓")) appColors.good else MaterialTheme.colorScheme.error
                     )
                 }
             }
@@ -311,7 +302,7 @@ fun SessionInputScreen(app: StriveSyncApp, loadStats: suspend () -> PlayerStats 
             title = { Text("저장 완료") },
             text = { Text("오늘 세션이 저장됐어요.") },
             confirmButton = {
-                TextButton(onClick = {
+                LinkButton(onClick = {
                     showSuccess = false
                     rpe = 0; note = ""; period = null; durationMin = null
                 }) { Text("확인") }
@@ -326,7 +317,7 @@ internal fun SectionCard(title: String, content: @Composable () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+            .background(appColors.card)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -365,7 +356,7 @@ private fun DurationButton(label: String, selected: Boolean = false, enabled: Bo
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
-            .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+            .background(if (selected) MaterialTheme.colorScheme.primary else appColors.input)
             .clickable(enabled = enabled) { onClick() }
             .heightIn(min = 44.dp),
         contentAlignment = Alignment.Center
@@ -382,7 +373,7 @@ private fun PeriodButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val bg = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
+    val bg = if (isSelected) MaterialTheme.colorScheme.primary else appColors.input
     val fg = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
     Column(
         modifier = modifier
@@ -467,7 +458,7 @@ private fun GpsSection(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+            .background(appColors.card)
     ) {
         Row(
             modifier = Modifier
@@ -488,7 +479,7 @@ private fun GpsSection(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // 세그먼트 버튼
-                TabRow(selectedTabIndex = mode.ordinal) {
+                TabRow(selectedTabIndex = mode.ordinal, containerColor = Color.Transparent, contentColor = appColors.link) {
                     GpsInputMode.values().forEach { m ->
                         Tab(
                             selected = mode == m,
@@ -516,12 +507,12 @@ private fun GpsSection(
                                 .fillMaxWidth()
                                 .heightIn(max = 220.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.surface)
+                                .background(appColors.input)
                         )
                         Row {
-                            TextButton(onClick = onClearImage) { Text("이미지 제거", fontSize = 12.sp) }
+                            LinkButton(onClick = onClearImage) { Text("이미지 제거", fontSize = 12.sp) }
                             Spacer(Modifier.weight(1f))
-                            TextButton(onClick = onPickImage) {
+                            LinkButton(onClick = onPickImage) {
                                 Icon(Icons.Filled.PhotoLibrary, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text("다시 선택", fontSize = 12.sp)
@@ -564,7 +555,7 @@ private fun GpsSection(
                 result?.let {
                     Text(
                         it, fontSize = 11.sp,
-                        color = if (it.startsWith("✓")) Color(0xFF22C55E) else MaterialTheme.colorScheme.error
+                        color = if (it.startsWith("✓")) appColors.good else MaterialTheme.colorScheme.error
                     )
                 }
             }

@@ -1,6 +1,8 @@
 package com.sitng13.strivesync.auth
 
 import com.sitng13.strivesync.config.Config
+import com.sitng13.strivesync.theme.TeamBrand
+import com.sitng13.strivesync.theme.ThemeStore
 import io.ktor.client.*
 import io.ktor.client.call.*
 import io.ktor.client.engine.okhttp.*
@@ -37,7 +39,7 @@ data class RoleInfo(
  * get_my_role() RPC — team_members 에서 현재 사용자 역할 조회.
  * RootScreen 이 role·pending_approval 에 따라 UI 분기.
  */
-class RoleService(private val auth: SupabaseAuth) {
+class RoleService(private val auth: SupabaseAuth, private val theme: ThemeStore) {
 
     private val client = HttpClient(OkHttp) {
         install(ContentNegotiation) {
@@ -59,8 +61,9 @@ class RoleService(private val auth: SupabaseAuth) {
         _isLoading.value = true
         try {
             val r = fetch()
+            // 화면을 띄우기 전에 구단 색을 먼저 정한다. 못 읽으면 저장해 둔 색을 그대로 쓴다
+            r?.team_id?.let { id -> runCatching { fetchTeam(id) }.getOrNull()?.let { _teamName.value = it.name; theme.set(it) } }
             _info.value = r
-            r?.team_id?.let { id -> fetchTeamName(id)?.let { _teamName.value = it } }
         } catch (_: Exception) {
             // 네트워크 오류 — info 유지
         } finally {
@@ -73,19 +76,16 @@ class RoleService(private val auth: SupabaseAuth) {
         _teamName.value = null
     }
 
-    @Serializable
-    private data class TeamRow(val team_name: String? = null, val brand_name: String? = null)
-
-    private suspend fun fetchTeamName(teamId: String): String? {
+    private suspend fun fetchTeam(teamId: String): TeamBrand? {
         val token = auth.validAccessToken() ?: return null
         val resp = client.get("${Config.SUPABASE_URL}/rest/v1/teams") {
-            parameter("select", "team_name,brand_name")
+            parameter("select", "team_name,brand_name,logo_url,theme")
             parameter("team_id", "eq.$teamId")
             header("apikey", Config.SUPABASE_ANON_KEY)
             header("Authorization", "Bearer $token")
         }
-        val row = runCatching { resp.body<List<TeamRow>>() }.getOrNull()?.firstOrNull() ?: return null
-        return listOfNotNull(row.brand_name, row.team_name).firstOrNull { it.isNotBlank() }
+        if (resp.status != HttpStatusCode.OK) return null
+        return runCatching { resp.body<List<TeamBrand>>() }.getOrNull()?.firstOrNull()
     }
 
     private suspend fun fetch(): RoleInfo? {

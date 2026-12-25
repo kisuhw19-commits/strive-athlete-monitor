@@ -50,26 +50,17 @@ fun BodyCompositionScreen(app: StriveSyncApp) {
     val canSubmit = (weightKg.isNotBlank() || heightCm.isNotBlank() || fatMassKg.isNotBlank()
             || fatPct.isNotBlank() || skeletalMuscleKg.isNotBlank()) && !isSubmitting
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Text("신체", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-
+    ScreenColumn("신체", 14.dp) {
         // 헤더
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                .background(appColors.card)
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Filled.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary,
+            Icon(Icons.Filled.Person, contentDescription = null, tint = appColors.link,
                 modifier = Modifier.size(28.dp))
             Spacer(Modifier.width(10.dp))
             Column {
@@ -84,7 +75,7 @@ fun BodyCompositionScreen(app: StriveSyncApp) {
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                .background(appColors.card)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -146,7 +137,7 @@ fun BodyCompositionScreen(app: StriveSyncApp) {
         }
         resultMsg?.takeIf { !showSuccess }?.let {
             Text(it, fontSize = 11.sp,
-                color = if (it.startsWith("✓")) Color(0xFF22C55E) else MaterialTheme.colorScheme.error)
+                color = if (it.startsWith("✓")) appColors.good else MaterialTheme.colorScheme.error)
         }
 
         // 이력 카드
@@ -154,7 +145,7 @@ fun BodyCompositionScreen(app: StriveSyncApp) {
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                .background(appColors.card)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -197,7 +188,7 @@ fun BodyCompositionScreen(app: StriveSyncApp) {
             title = { Text("저장 완료") },
             text = { Text("체성분이 기록됐어요.") },
             confirmButton = {
-                TextButton(onClick = {
+                LinkButton(onClick = {
                     showSuccess = false
                     weightKg = ""; heightCm = ""; fatMassKg = ""
                     fatPct = ""; skeletalMuscleKg = ""; note = ""
@@ -235,7 +226,7 @@ private fun chip(label: String, value: String) {
     Row(verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .clip(RoundedCornerShape(6.dp))
-            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+            .background(appColors.input)
             .padding(horizontal = 8.dp, vertical = 3.dp)
     ) {
         Text(label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

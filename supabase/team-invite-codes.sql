@@ -157,7 +157,7 @@ begin
     return jsonb_build_object('ok', false, 'error', 'code_exhausted');
   end if;
 
-  select team_id, team_name, is_personal, brand_name, logo_url, primary_color
+  select team_id, team_name, is_personal, brand_name, logo_url, primary_color, theme
     into v_team
     from public.teams where team_id = v_row.team_id;
 
@@ -169,7 +169,7 @@ begin
     'is_personal', coalesce(v_team.is_personal, false),
     'brand_name', v_team.brand_name,
     'logo_url', v_team.logo_url,
-    'primary_color', v_team.primary_color,
+    'primary_color', v_team.primary_color, 'theme', v_team.theme - 'bg_image_url',
     'age_group', case when coalesce(v_team.is_personal, false) then '개인' else upper(v_row.team_id) end
   );
 end;

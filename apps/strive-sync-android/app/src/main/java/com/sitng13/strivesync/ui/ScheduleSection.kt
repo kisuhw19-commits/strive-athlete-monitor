@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -70,7 +71,7 @@ fun WeekScheduleSection(app: StriveSyncApp, refreshToken: Int) {
 
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)).padding(14.dp),
+            .background(appColors.card).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -94,7 +95,7 @@ fun WeekScheduleSection(app: StriveSyncApp, refreshToken: Int) {
         when {
             error != null -> Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(error!!, fontSize = 12.sp, color = muted, modifier = Modifier.weight(1f))
-                TextButton(onClick = { tick++ }) { Text("다시 시도") }
+                LinkButton(onClick = { tick++ }) { Text("다시 시도") }
             }
             w == null -> Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             else -> {
@@ -128,13 +129,13 @@ private fun DayCard(d: DayData, today: Boolean, selected: Boolean, modifier: Mod
     val color = typeColor(d.type)
     Column(
         modifier.clip(RoundedCornerShape(8.dp))
-            .background(if (selected) color.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface)
-            .border(1.5.dp, if (selected) color else Color.Transparent, RoundedCornerShape(8.dp))
+            .background(if (selected) color.copy(alpha = 0.22f).compositeOver(appColors.input) else appColors.input)
+            .border(1.5.dp, if (selected) appColors.visible(color) else Color.Transparent, RoundedCornerShape(8.dp))
             .clickable(onClick = onClick).padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Text(d.dowLabel, fontSize = 12.sp, color = when (d.dow) {
-            "sun" -> colorRed; "sat" -> colorBlue; else -> MaterialTheme.colorScheme.onSurfaceVariant
+            "sun" -> appColors.danger; "sat" -> appColors.info; else -> MaterialTheme.colorScheme.onSurfaceVariant
         })
         Box(
             Modifier.size(26.dp).clip(CircleShape).background(if (today) MaterialTheme.colorScheme.primary else Color.Transparent),
@@ -151,13 +152,13 @@ private fun DayCard(d: DayData, today: Boolean, selected: Boolean, modifier: Mod
 @Composable
 private fun DayDetail(app: StriveSyncApp, d: DayData, adding: Boolean, onAdd: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surface).padding(14.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(appColors.input).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text("${d.date.replace('-', '.')} (${d.dowLabel})", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         if (d.sessions.isEmpty()) Text("예정된 세션 없음 — 휴식일", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         d.sessions.forEach { SessionRow(app, it, d.date) }
-        if (!adding) OutlinedButton(onClick = onAdd, modifier = Modifier.fillMaxWidth()) { Text("+ 일정 추가") }
+        if (!adding) LineButton(onClick = onAdd, modifier = Modifier.fillMaxWidth()) { Text("+ 일정 추가") }
     }
 }
 
@@ -165,7 +166,7 @@ private fun DayDetail(app: StriveSyncApp, d: DayData, adding: Boolean, onAdd: ()
 private fun SessionRow(app: StriveSyncApp, s: SessionItem, date: String) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.padding(top = 5.dp).size(8.dp).clip(CircleShape).background(typeColor(s.kind)))
+        Box(Modifier.padding(top = 5.dp).size(8.dp).clip(CircleShape).background(appColors.visible(typeColor(s.kind))))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             val name = s.title?.takeIf { it.isNotEmpty() } ?: s.opponent?.let { "vs $it" }
             Text(
@@ -197,7 +198,7 @@ private fun AddScheduleForm(app: StriveSyncApp, day: LocalDate, onClose: () -> U
     var error by remember { mutableStateOf<String?>(null) }
 
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surface).padding(14.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(appColors.input).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text("일정 추가", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -206,15 +207,15 @@ private fun AddScheduleForm(app: StriveSyncApp, day: LocalDate, onClose: () -> U
                 FilterChip(selected = kind == k, onClick = { kind = k }, label = { Text(k.label, fontSize = 12.sp) })
             }
         }
-        OutlinedButton(onClick = {
+        LineButton(onClick = {
             DatePickerDialog(context, { _, y, m, d -> date = LocalDate.of(y, m + 1, d) }, date.year, date.monthValue - 1, date.dayOfMonth).show()
         }, modifier = Modifier.fillMaxWidth()) { Text("날짜: $date") }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = {
+            LineButton(onClick = {
                 val t = time ?: LocalTime.now().withMinute(0)
                 TimePickerDialog(context, { _, h, m -> time = LocalTime.of(h, m) }, t.hour, t.minute, true).show()
             }, modifier = Modifier.weight(1f)) { Text("시작: ${time?.let { "%02d:%02d".format(it.hour, it.minute) } ?: "정하지 않음"}") }
-            if (time != null) TextButton(onClick = { time = null }) { Text("지우기") }
+            if (time != null) LinkButton(onClick = { time = null }) { Text("지우기") }
         }
         if (kind != ScheduleKind.REST) OutlinedTextField(
             value = duration, onValueChange = { duration = it.filter(Char::isDigit).take(3) }, label = { Text("소요 시간 (분)") },
@@ -228,7 +229,7 @@ private fun AddScheduleForm(app: StriveSyncApp, day: LocalDate, onClose: () -> U
         OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("메모 (선택)") }, maxLines = 4, modifier = Modifier.fillMaxWidth())
         error?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onClose, enabled = !saving) { Text("취소") }
+            LineButton(onClick = onClose, enabled = !saving) { Text("취소") }
             Button(
                 modifier = Modifier.weight(1f),
                 enabled = !saving && (kind == ScheduleKind.REST || name.isNotBlank()),

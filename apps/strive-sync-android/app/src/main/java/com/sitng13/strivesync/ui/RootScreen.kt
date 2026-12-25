@@ -83,10 +83,10 @@ internal fun Notice(app: StriveSyncApp, title: String, body: String, web: Boolea
         Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Text(body, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         if (web) {
-            TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Config.WEB_URL))) } }) {
+            LinkButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Config.WEB_URL))) } }) {
                 Text(Config.WEB_URL.removePrefix("https://"), fontSize = 13.sp, textAlign = TextAlign.Center)
             }
-            OutlinedButton(onClick = {
+            LineButton(onClick = {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Config.WEB_URL)
                 runCatching { context.startActivity(Intent.createChooser(send, "주소 보내기")) }
             }) { Text("주소 보내기") }

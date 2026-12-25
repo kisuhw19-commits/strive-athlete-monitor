@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sitng13.strivesync.StriveSyncApp
 import com.sitng13.strivesync.net.UserText
+import com.sitng13.strivesync.theme.TeamBrand
 import com.sitng13.strivesync.config.Config
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -88,6 +89,7 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
     var showSuccess by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
+    DisposableEffect(Unit) { onDispose { app.theme.endPreview() } }   // 가입하지 않고 나가면 기본 색으로
 
     val positions = listOf("GK", "CB", "FB", "MF", "WF", "CF")
     val positionLabels = mapOf(
@@ -102,12 +104,13 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onDismiss) { Text("취소") }
+            LinkButton(onClick = onDismiss) { Text("취소") }
             Spacer(Modifier.weight(1f))
             Text("회원가입", fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
@@ -153,7 +156,7 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = inviteCode,
-                onValueChange = { inviteCode = it.uppercase(); teamId = ""; teamLabel = ""; codeResolveError = null },
+                onValueChange = { inviteCode = it.uppercase(); if (teamId.isNotEmpty()) app.theme.endPreview(); teamId = ""; teamLabel = ""; codeResolveError = null },
                 label = { Text("예: TEAM-2026") },
                 singleLine = true,
                 modifier = Modifier.weight(1f)
@@ -179,6 +182,8 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
                                 ageGroup = root["age_group"]?.jsonPrimitive?.content ?: ""
                                 teamLabel = root["brand_name"]?.jsonPrimitive?.contentOrNull
                                     ?: root["team_name"]?.jsonPrimitive?.contentOrNull ?: "우리 팀"
+                                // 코드를 확인하는 순간 그 구단의 색과 엠블럼으로 바뀐다
+                                app.theme.preview(TeamBrand(logo_url = root["logo_url"]?.jsonPrimitive?.contentOrNull, theme = root["theme"]))
                             } else {
                                 codeResolveError = when (root["error"]?.jsonPrimitive?.content) {
                                     "empty_code" -> "코드를 입력하세요"
@@ -200,8 +205,9 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
                 else Text("확인")
             }
         }
-        if (teamLabel.isNotEmpty()) {
-            Text("✓ $teamLabel 로 가입됩니다", fontSize = 11.sp, color = androidx.compose.ui.graphics.Color(0xFF22C55E))
+        if (teamLabel.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Emblem(Modifier.size(32.dp))
+            Text("✓ $teamLabel 로 가입됩니다", fontSize = 13.sp, color = appColors.good)
         }
         codeResolveError?.let { Text("❌ $it", fontSize = 11.sp, color = MaterialTheme.colorScheme.error) }
         Text("코치가 공유한 팀 코드를 입력하고 '확인'을 누르세요.",
@@ -315,7 +321,7 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
             title = { Text("가입 완료 ⏳") },
             text = { Text("코치 승인을 기다리세요. 승인되면 알림을 받습니다.") },
             confirmButton = {
-                TextButton(onClick = { showSuccess = false; onDismiss() }) { Text("확인") }
+                LinkButton(onClick = { showSuccess = false; onDismiss() }) { Text("확인") }
             }
         )
     }

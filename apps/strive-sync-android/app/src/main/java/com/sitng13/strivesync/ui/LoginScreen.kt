@@ -94,7 +94,7 @@ fun LoginScreen(app: StriveSyncApp, onSignupClick: () -> Unit = {}) {
         }
 
         Spacer(Modifier.height(12.dp))
-        OutlinedButton(
+        LineButton(
             onClick = onSignupClick,
             enabled = !isAuthing,
             modifier = Modifier.fillMaxWidth()

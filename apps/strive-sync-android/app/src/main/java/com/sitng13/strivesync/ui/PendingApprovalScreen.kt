@@ -34,7 +34,7 @@ fun PendingApprovalScreen(app: StriveSyncApp) {
             Icons.Filled.HourglassEmpty,
             contentDescription = null,
             modifier = Modifier.size(64.dp),
-            tint = MaterialTheme.colorScheme.primary
+            tint = appColors.link
         )
         Spacer(Modifier.height(16.dp))
         Text("코치 승인 대기 중", fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -50,7 +50,7 @@ fun PendingApprovalScreen(app: StriveSyncApp) {
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                .background(appColors.card)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
