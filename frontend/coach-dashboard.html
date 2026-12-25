@@ -344,6 +344,18 @@
     .mc-dlg textarea { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 9px; border-radius: 9px; border: 1px solid #333845; background: #1C1F27; color: #F2F4F7; font: inherit; font-size: 16px; resize: vertical; }
     .mc-err { color: #FF7A7A; margin: 0 0 8px; } .mc-err:empty { display: none; } .mc-hint { color: #A3A9B6; font-size: 12px; margin: 10px 0 0; }
     .mc-btns { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; } .mc-dlg .save { background: #C6F432; border-color: #C6F432; color: #0A0B0F; } .mc-dlg .save:disabled { opacity: 0.4; cursor: default; }
+    #dayCard { color: var(--slate-900); word-break: keep-all; }
+    #dayCard h3 { margin: 0; color: inherit; font-size: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; } #dayCard h3 small { font-size: 14px; font-weight: 500; color: var(--slate-500); }
+    .day-md { background: #C6F432; color: #0A0B0F; border-radius: 7px; padding: 2px 10px; font-size: 16px; }
+    .day-plan { list-style: none; margin: 12px 0 0; padding: 0; font-size: 15px; } .day-plan li { padding: 4px 0; overflow-wrap: anywhere; } .day-plan b { display: inline-block; min-width: 52px; } .day-plan span { margin-left: 10px; font-size: 13px; color: var(--slate-500); }
+    .day-none, #dayPeople p { margin: 10px 0 0; font-size: 13.5px; color: var(--slate-500); } #dayPeople p.miss { color: #F5A524; }
+    #dayPeople { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 28px; margin-top: 18px; }
+    #dayPeople h4 { margin: 0; color: inherit; min-height: 40px; box-sizing: border-box; padding-bottom: 8px; border-bottom: 1px solid rgba(128,128,128,0.3); font-size: 15px; display: flex; align-items: baseline; gap: 8px; } #dayPeople h4 em { font-style: normal; font-size: 20px; } #dayPeople h4 button { margin-left: auto; font: inherit; font-size: 12px; padding: 6px 0; background: none; border: 0; color: var(--slate-500); cursor: pointer; }
+    #dayPeople ul { list-style: none; margin: 0; padding: 0; } #dayPeople li a { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; padding: 9px 0; border-bottom: 1px solid rgba(128,128,128,0.15); color: inherit; text-decoration: none; font-size: 14.5px; } #dayPeople li a:hover b { text-decoration: underline; }
+    #dayPeople b, #dayPeople i { overflow-wrap: anywhere; } #dayPeople i { display: block; font-style: normal; } #dayPeople small { color: var(--slate-500); font-size: 12.5px; white-space: nowrap; }
+    #dayPeople u { text-decoration: none; font-size: 12px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: rgba(128,128,128,0.2); } #dayPeople u.warn { background: rgba(255,92,92,0.2); color: #FF7A7A; }
+    .day-foot { margin: 14px 0 0; font-size: 12px; color: var(--slate-500); }
+    @media (max-width: 760px) { #dayPeople { grid-template-columns: minmax(0, 1fr); } }
     .mc-foot { font-size: 11.5px; color: var(--slate-500); line-height: 1.6; margin: 14px 0 0; } .mc-empty { padding: 18px; text-align: center; font-size: 13px; color: var(--slate-500); }
     @media (max-width: 640px) {
       #mcCard .home-section-head { flex-wrap: wrap; gap: 6px; } .mc-head { width: 100%; justify-content: space-between; }
@@ -3214,7 +3226,7 @@
     }
     .hidden { display: none !important; }
   </style>
-<link rel="stylesheet" href="./medical.css?v=1" />
+<link rel="stylesheet" href="./medical.css?v=2" />
 </head>
 <body>
 
@@ -3231,8 +3243,8 @@
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.11/dist/purify.min.js"></script>
 <script src="./staff-role.js?v=2"></script>
-<script src="./morning-check.js?v=8"></script>
-<script src="./medical.js?v=1"></script>
+<script src="./morning-check.js?v=9"></script>
+<script src="./medical.js?v=2"></script>
 <script src="./rx-days.js?v=1"></script>
 <script src="./sessions.js?v=1"></script>
 <script src="./sched-range.js?v=1"></script>
@@ -4512,6 +4524,13 @@
 
   <!-- HOME 주간 스케줄 미니 섹션 -->
   <div class="home-top">
+    <!-- 오늘 — 스태프 미팅용 요약. 일정은 renderHomeToday, 선수는 morning-check.js 가 채운다. 참가 여부는 정하지 않는다 -->
+    <div class="home-main-card" id="dayCard" hidden>
+      <div id="dayHead"></div>
+      <div id="dayPeople"></div>
+      <p class="day-foot">프로그램이 모은 제안입니다. 참가 여부와 훈련량은 코칭스태프가 정합니다.</p>
+    </div>
+
     <!-- 아침 컨디션 확인 (morning-check.js) -->
     <div class="home-main-card" id="mcCard" hidden>
       <div class="home-section-head">
@@ -4594,9 +4613,6 @@
       </div>
     </div>
 
-
-    <!-- 분류가 필요한 통증, 재활 중인 선수 — 있을 때만 표시. 처리는 MEDICAL 탭에서 한다 (medical.js) -->
-    <button type="button" class="home-main-card md-home" id="injuryCard" hidden></button>
 
     <!-- 승인 대기 선수 (자가 가입) — 조건부 (hidden) -->
     <div class="home-section-head" id="pendingHead" hidden>
@@ -8136,7 +8152,6 @@
     const jwt = window.STRIVE_USER_JWT;
     const ctx = window.STRIVE_CURRENT_CONTEXT;
     if (!ctx || !url || !key || !jwt) return;
-    StriveMedical.loadHome();
     loadHomeLoad();
     const todayIso = todayIsoKr();
     const anchor = mondayOf(todayIso);
@@ -8153,8 +8168,31 @@
         body: JSON.stringify({ p_team_id: rxTeamId(ctx), p_from: anchor, p_to: isoAddDays(anchor, 6) }),
       });
       const prescData = prescRes.ok ? await prescRes.json() : { items: [] };
+      renderHomeToday(data, todayIso);
       renderHomeWeek(data, anchor, todayIso, prescData.items || []);
-    } catch (e) { console.warn('[home-week]', e); }
+    } catch (e) {
+      console.warn('[home-week]', e);
+      document.getElementById('dayHead').innerHTML = '<p class="day-none">오늘 일정을 불러오지 못했습니다.</p>';
+    }
+  }
+
+  // HOME "오늘" 머리: 날짜, 주기(MD), 다음 팀 경기, 오늘 훈련
+  function renderHomeToday(data, today) {
+    const personal = sePersonal(), hm = (t) => (t ? String(t).slice(0, 5) : '');
+    const all = (data.days || []).flatMap((d) => StriveRange.mdMatches(d.matches, personal).map((m) => ({ ...m, date: d.date })));
+    let off = null;
+    for (const m of all) { const o = isoDiff(today, m.date); if (off == null || mdRank(o) < mdRank(off)) off = o; }
+    const mdText = off == null || Math.abs(off) > 7 ? '' : off === 0 ? 'MD' : off < 0 ? `MD${off}` : `MD+${off}`;
+    const next = all.filter((m) => m.date >= today).sort((a, b) => (a.date + hm(a.kickoff_time)).localeCompare(b.date + hm(b.kickoff_time)))[0];
+    const left = next ? isoDiff(next.date, today) : null;
+    const side = { home: '홈', away: '원정' };
+    const plans = (data.days || []).find((d) => d.date === today)?.plans || [];
+    const team = plans.filter((p) => !p.player_id).sort((a, b) => (a.session_time || '99').localeCompare(b.session_time || '99')), solo = plans.length - team.length;
+    document.getElementById('dayHead').innerHTML = `
+      <h3>${Number(today.slice(5, 7))}월 ${Number(today.slice(8))}일 (${['일', '월', '화', '수', '목', '금', '토'][isoDayOfWeek(today)]})${mdText ? ` <span class="day-md">${mdText}</span>` : ''}
+        ${next ? `<small>${left === 0 ? '오늘' : left === 1 ? '내일' : `${left}일 뒤`} ${hm(next.kickoff_time)} ${escapeHtml(next.opponent || '경기')}${side[next.home_away] ? ` (${side[next.home_away]})` : ''}</small>` : ''}</h3>
+      ${team.length ? `<ul class="day-plan">${team.map((p) => `<li><b>${hm(p.session_time) || '시각 미정'}</b> ${escapeHtml(p.title || sessionTypeKrShort(p.session_type))}<span>${[p.title && p.session_type !== 'training' ? sessionTypeKrShort(p.session_type) : '', p.duration_min ? `${p.duration_min}분` : '', p.planned_rpe ? `계획 RPE ${p.planned_rpe}` : ''].filter(Boolean).join(' · ')}</span></li>`).join('')}</ul>` : `<p class="day-none">오늘 등록된 팀 훈련이 없습니다.</p>`}
+      ${solo ? `<p class="day-none">개별 일정 ${solo}건</p>` : ''}`;
   }
 
   // 한 달 일정. HOME 주간과 TRAINING 이 함께 쓴다. 실패하면 오류를 던져 "일정 없음"으로 보이지 않게 한다

@@ -70,6 +70,7 @@
     return true;
   }
 
+  const SIDE = { left: '왼쪽 ', right: '오른쪽 ', both: '양쪽 ' };
   const STAGE = { treatment: '치료', indoor_rehab: '실내 재활', field_rehab: '필드 재활', partial: '일부 참가', full: '전부 참가' };
 
   // med: get_medical_board 의 선수 한 줄 (pending 분류 전 신고, watch, stage, injuries). undefined 면 못 읽은 것 → 최근 7일 신고로 대신한다
@@ -137,6 +138,9 @@
       note: w?.note && !painNote(w.note) ? w.note : null,
       proxy: cur?.wellness?.submitted_source === 'coach_proxy' ? { ...cur.wellness, pain_areas: areasOf(cur), pain_detail: cur.pain_detail || '' } : null,
       baseline: w && baseN < BASE_MIN ? baseN : null,
+      // 부상·통증 요약 (HOME "오늘"). 단계 이름만 쓰고 진단명은 읽지 않는다
+      injuries: (med?.injuries || []).map((i) => ({ area: i.area, side: SIDE[i.side] || '', stage: STAGE[i.stage], full: i.stage === 'full', expected: i.expected_return || null })),
+      watch: med?.watch ? med.watch.areas || [] : null,
       rehab: rehab ? { area: rehab.area, stage: STAGE[rehab.stage], days: gap(rehab.occurred_on, today) + 1, expected: rehab.expected_return || null } : null,
       group: pain.length ? 'pain' : level || (rehab ? 'rehab' : w ? 'ok' : 'missing'),
     };
@@ -215,7 +219,21 @@
     return { all, first: at('first'), check: at('check'), note: at('note'), pain: g('pain'), ok: g('ok'), rehab: all.filter((x) => x.rehab), missing: all.filter((x) => !x.answered), answered: all.filter((x) => x.answered).length };
   }
 
-  root.StriveMorning = { build, assess, wellness, painNote, hrvLow, addDays, dateIn, hm };
+  // HOME "오늘" 요약 — 부상·통증과 컨디션 조절 검토. 제안일 뿐 참가 여부를 정하지 않는다 (명세 §6.2.1)
+  function summary(d) {
+    const hurt = [];
+    for (const p of d.all) {
+      const out = p.injuries.filter((i) => !i.full);
+      const lines = p.injuries.map((i) => ({ text: `${i.side}${i.area}`, tag: i.full ? '전부 참가 · 복귀 확인 중' : i.stage, expected: i.full ? null : i.expected }));
+      if (p.watch) lines.push({ text: p.watch.join(', ') || '통증', tag: '지켜보기' });
+      if (p.pain.length) lines.unshift({ text: p.pain[0], tag: '확인 전' });
+      if (lines.length) hurt.push({ p, lines, rank: p.pain.length ? 0 : out.length ? 1 : 2 });
+    }
+    hurt.sort((a, b) => a.rank - b.rank); // 이름순은 build 에서 정렬됨
+    return { hurt, adjust: [...d.first, ...d.check].filter((p) => !p.pain.length), missing: d.missing.length };
+  }
+
+  root.StriveMorning = { build, summary, assess, wellness, painNote, hrvLow, addDays, dateIn, hm };
   if (typeof document === 'undefined') return;
 
   // ───── 화면 ─────
@@ -255,10 +273,12 @@
     const card = document.getElementById('mcCard'), body = document.getElementById('mcBody');
     if (!card) return;
     const ctx = root.STRIVE_CURRENT_CONTEXT;
-    if (!ctx?.teamId || !root.STRIVE_USER_JWT) { card.hidden = true; return; }
+    if (!ctx?.teamId || !root.STRIVE_USER_JWT) { card.hidden = true; const day0 = document.getElementById('dayCard'); if (day0) day0.hidden = true; return; }
     card.hidden = false;
+    const day = document.getElementById('dayCard'), people = document.getElementById('dayPeople');
+    if (day) day.hidden = false;
     const team = /^personal/.test(ctx.teamId) ? 'personal' : ctx.teamId, seq = ++ST.seq;
-    if (team !== ST.team) { ST.team = team; ST.data = null; body.innerHTML = '<div class="mc-empty">불러오는 중…</div>'; document.getElementById('mcMeta').textContent = ''; }
+    if (team !== ST.team) { ST.team = team; ST.data = null; body.innerHTML = '<div class="mc-empty">불러오는 중…</div>'; if (people) people.innerHTML = ''; document.getElementById('mcMeta').textContent = ''; }
     const t = encodeURIComponent(team), now = new Date();
     try {
       const [ps, rows, inj] = await Promise.all([
@@ -281,6 +301,7 @@
       console.warn('[morning-check]', e);
       if (opt.silent && ST.data) { document.getElementById('mcMeta').textContent = '⚠ 새로고침 실패 — 이전 내용입니다'; return; }
       body.innerHTML = `<div class="mc-empty">❌ 컨디션을 불러오지 못했습니다 (${esc(e.message)}). 위의 새로고침을 눌러 주세요.</div>`;
+      if (people) people.innerHTML = '<div class="mc-empty">부상과 컨디션을 불러오지 못했습니다. 아래 새로고침을 눌러 주세요.</div>';
     }
   }
 
@@ -306,8 +327,25 @@
     return '답한 선수 중 오늘 확인이 필요한 선수는 없습니다';
   }
 
+  function renderDay(d) {
+    const el = document.getElementById('dayPeople');
+    if (!el) return;
+    if (!d.all.length) { el.innerHTML = ''; return; }
+    const s = summary(d), link = (p) => `./player-detail.html?team=${encodeURIComponent(p.team)}&player=${encodeURIComponent(p.id)}`;
+    const li = (p, inner) => `<li><a href="${link(p)}"><b>${esc(p.name)}</b><span>${inner}</span></a></li>`;
+    el.innerHTML = `
+      <section><h4>부상·통증 <em>${s.hurt.length}명</em><button type="button" id="dayToMedical">MEDICAL에서 보기 →</button></h4>
+        ${ST.injuryState ? '' : '<p>⚠ 부상 기록을 불러오지 못했습니다. 통증 신고만 표시합니다.</p>'}
+        ${s.hurt.length ? `<ul>${s.hurt.map(({ p, lines }) => li(p, lines.map((l) => `<i><u class="${l.tag === '확인 전' ? 'warn' : ''}">${esc(l.tag)}</u> ${esc(l.text)}${l.expected ? ` <small>예상 복귀 ${md(l.expected)}</small>` : ''}</i>`).join(''))).join('')}</ul>` : ST.injuryState ? '<p>부상이나 통증 신고가 있는 선수가 없습니다.</p>' : ''}</section>
+      <section><h4>컨디션 조절 검토 <em>${s.adjust.length}명</em></h4>
+        ${s.adjust.length ? `<ul>${s.adjust.map((p) => li(p, `<i>${p.rehab ? `<u>${esc(p.rehab.stage)}</u> ` : ''}${esc(p.why)}</i>`)).join('')}</ul>` : `<p>${d.answered ? '답한 선수 중에는 없습니다.' : '아직 컨디션을 답한 선수가 없습니다.'}</p>`}
+        ${s.missing ? `<p class="miss">응답 없음 ${s.missing}명은 직접 확인해 주세요.</p>` : ''}</section>`;
+    el.querySelector('#dayToMedical').addEventListener('click', () => document.querySelector('.main-nav .tab[data-section="medical"]')?.click());
+  }
+
   function render(now) {
     const d = ST.data, body = document.getElementById('mcBody');
+    renderDay(d);
     const at = new Intl.DateTimeFormat('ko-KR', { timeZone: SEOUL, month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
     document.getElementById('mcMeta').textContent = `${at} 기준`;
     if (!d.all.length) { body.innerHTML = '<div class="mc-empty">등록된 선수가 없습니다.</div>'; return; }

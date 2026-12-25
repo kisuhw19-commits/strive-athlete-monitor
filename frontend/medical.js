@@ -124,19 +124,6 @@
     el.querySelector('#mdHist').addEventListener('toggle', (e) => { ST.histOpen = e.target.open; });
   }
 
-  // HOME: 분류 필요 / 재활 중 인원만. 누르면 MEDICAL 로
-  async function loadHome() {
-    const card = document.getElementById('injuryCard'), team = teamNow();
-    if (!card || !team || !root.STRIVE_USER_JWT) return;
-    try {
-      const d = await rpc('get_medical_board', { p_team_id: team });
-      if (team !== teamNow()) return;
-      const c = summary(d.players), re = c.partial + c.rehab;
-      card.hidden = !(c.reports || re || c.watch);
-      card.innerHTML = `<b>🩹 부상</b><span class="${c.reports ? 'warn' : ''}">분류 필요 <b>${c.reports}명</b></span><span>재활 중 <b>${re}명</b></span>${c.watch ? `<span>지켜보기 <b>${c.watch}명</b></span>` : ''}<i>MEDICAL에서 보기 →</i>`;
-    } catch (e) { card.hidden = true; console.warn('[medical home]', e.message); }
-  }
-
   // ───── 창 ─────
   function dialog(html, cls = '') {
     const dlg = document.createElement('dialog');
@@ -246,7 +233,6 @@
   }
 
   document.addEventListener('click', (e) => {
-    if (e.target.closest('#injuryCard')) { document.querySelector('.main-nav .tab[data-section="medical"]')?.click(); return; }
     const b = e.target.closest('#mdRoot [data-act]');
     if (!b) return;
     const act = b.dataset.act, p = ST.data?.players.find((x) => x.player_id === b.dataset.id);
@@ -259,5 +245,5 @@
   const visible = () => document.visibilityState === 'visible' && document.getElementById('section-medical')?.classList.contains('active');
   setInterval(() => { if (visible() && ST.data) load({ silent: true }); }, 3 * 60 * 1000);
   document.addEventListener('visibilitychange', () => { if (visible() && ST.data) load({ silent: true }); });
-  Object.assign(root.StriveMedical, { load, loadHome });
+  Object.assign(root.StriveMedical, { load });
 })(typeof window === 'undefined' ? globalThis : window);

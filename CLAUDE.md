@@ -34,8 +34,9 @@
 ### 화면 파일
 
 - `coach-dashboard.html`: 코치 메인 (약 14,690줄)
-- `morning-check.js`: HOME 맨 위 "아침 컨디션 확인". 신호 조합으로 먼저 확인 / 확인 / 참고 / 이상 없음 / 응답 없음을 나누며 훈련을 결정하지 않는다. HOME "훈련 부하 확인"은 `load_check`만 보여주는 별도 카드(`loadHomeLoad()`). `daily_inputs`를 직접 읽고 자동 분석을 기다리지 않는다. 기준은 명세 §6.2.1, 시험은 `bun test ./frontend/tests/morning-check.test.ts`
-- `medical.js`: MEDICAL 탭(통증 분류, 부상 등록, 복귀 5단계)과 HOME 부상 카드. 시험은 `bun test ./frontend/tests/medical.test.ts`
+- HOME 맨 위 "오늘"(`#dayCard`): 스태프 미팅용 요약. 일정·MD는 `renderHomeToday()`, 부상·통증과 컨디션 조절 검토는 `morning-check.js`의 `summary()`가 채운다. **제안만 한다. 훈련 인원 확정·참가 명단·선수 알림은 만들지 않는다**(2026-12-26, 소유자).
+- `morning-check.js`: HOME "아침 컨디션 확인". 신호 조합으로 먼저 확인 / 확인 / 참고 / 이상 없음 / 응답 없음을 나누며 훈련을 결정하지 않는다. HOME "훈련 부하 확인"은 `load_check`만 보여주는 별도 카드(`loadHomeLoad()`). `daily_inputs`를 직접 읽고 자동 분석을 기다리지 않는다. 기준은 명세 §6.2.1, 시험은 `bun test ./frontend/tests/morning-check.test.ts`
+- `medical.js`: MEDICAL 탭(통증 분류, 부상 등록, 복귀 5단계). 시험은 `bun test ./frontend/tests/medical.test.ts`
 - `admin.html`: 구단·코치 관리
 - `player-form.html`: 선수 입력 PWA. 선수가 모두 앱을 써서 더 개발하지 않는다(2026-12-24, 소유자). "아침 컨디션"(앱과 같은 3문항, `submit_my_wellness`)과 "훈련 후"(RPE, `submit_my_daily_input`)를 따로 저장한다. 문항은 앱과 맞춘다
 - `staff-role.js`: 스태프 역할 이름, 역할별 화면, 열람 전용 처리. **저장·수정·삭제·업로드·승인 버튼을 새로 만들면 `data-write`를 붙인다**(구단 관계자에게 자동으로 숨음)
@@ -76,7 +77,7 @@
 - 자동 분석은 `supabase/analysis-schedule.sql`(pg_cron, 5분마다)이 어제·오늘 기록이 바뀐 선수만 `run-daily-analysis`에 넘겨 다시 계산한다. GitHub 파이프라인은 예비다. `packages/analysis`·`packages/formulas`를 고치면 `bun supabase/functions/run-daily-analysis/build.ts`로 다시 묶고 함수를 배포한다(시험이 어긋남을 잡는다).
 - 보강 처방(`workout_prescriptions`)은 `training_plan`에 복사하지 않는다. 선수 앱은 `get_my_week_schedule`이, 코치 화면은 `frontend/rx-days.js`가 같은 날짜 조건으로 보여준다. 한쪽을 고치면 다른 쪽도 고친다. `description`은 코치 메모라 앱에 내보내지 않고, 선수에게는 `player_note`를 쓴다. 완료 버튼·수행률은 만들지 않는다.
 - 코치 대리 입력은 `coach_submit_wellness`(`submitted_source = coach_proxy`). 선수 답이 항상 우선한다.
-- 통증 신고는 의무 트레이너·피지컬 코치가 분류할 때까지, 부상은 "전부 참가"까지 유지된다(명세 D-06·D-09). 상태 계산은 `supabase/medical.sql`의 `medical_state` 한 곳이며 `get_injury_status`(분석·AI 처방)와 `get_medical_board`(MEDICAL·HOME·아침 컨디션)가 함께 쓴다. 단계를 자동으로 올리거나 복귀를 판정하지 않는다. 진단명·의무 메모(`injury_private`, `injury_notes`)는 `get_player_medical`로만 읽고 AI·처방·다른 화면에 넘기지 않는다. 통증을 저장하는 함수(`submit_my_wellness`, `submit_my_daily_input`, `coach_submit_wellness`)는 `injury_reported_at`과 `injury_areas`를 함께 남긴다.
+- 통증 신고는 의무 트레이너·피지컬 코치가 분류할 때까지, 부상은 "전부 참가"까지 유지된다(명세 D-06·D-09). 상태 계산은 `supabase/medical.sql`의 `medical_state` 한 곳이며 `get_injury_status`(분석·AI 처방)와 `get_medical_board`(MEDICAL·HOME "오늘"·아침 컨디션)가 함께 쓴다. 단계를 자동으로 올리거나 복귀를 판정하지 않는다. 진단명·의무 메모(`injury_private`, `injury_notes`)는 `get_player_medical`로만 읽고 AI·처방·다른 화면에 넘기지 않는다. 통증을 저장하는 함수(`submit_my_wellness`, `submit_my_daily_input`, `coach_submit_wellness`)는 `injury_reported_at`과 `injury_areas`를 함께 남긴다.
 - WHOOP은 v2 API만 쓴다(v1 지원 종료). 날짜는 선수 현지의 기상일 기준이며 규칙은 `whoop-daily-pull/whoop-days.ts`, 시험은 `bun test supabase/functions/tests`. 두 기기 이상이면 WHOOP → Apple → Galaxy 순으로 쓴다(명세 §4.5.6). HRV는 기기마다 계산 방식이 달라 한 그래프에 섞지 않는다.
 - 날짜는 KST 기준. `supabase/app-timezone.sql` 참고.
 - 앱 HOME 지표 차트는 iPhone `Views/TrendCharts.swift`와 안드로이드 `ui/TrendCharts.kt`가 같은 규칙을 쓴다. 가로축은 달력 날짜(빠진 날도 칸 유지), 막대·점·날짜는 같은 칸 가운데. 한쪽을 고치면 다른 쪽도 고친다.

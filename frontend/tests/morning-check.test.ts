@@ -211,3 +211,38 @@ describe("날짜", () => {
   });
 });
 const ok2 = { date: T, wellness: app(3, 3) };
+
+describe("오늘 요약", () => {
+  const inj = (o: object) => ({ area: "햄스트링", side: "left", stage: "field_rehab", occurred_on: d(9), expected_return: "2027-01-07", ...o });
+  const names = ["가", "나", "다", "라", "마", "바"];
+  const ps = names.map((n) => P({ id: n, name: n }));
+  const rows = [
+    { player_id: "가", date: T, wellness: app(9, 9) },                                   // 피로 + 근육통 → 조절 검토
+    { player_id: "나", date: T, wellness: app(9, 9), injury: true, pain: ["종아리"] },    // 통증 → 부상 쪽에만
+    { player_id: "다", date: T, wellness: app(3, 3) },
+    { player_id: "라", date: T, wellness: app(3, 3) },
+    { player_id: "마", date: T, wellness: app(3, 3) },
+  ];
+  const med = new Map(Object.entries({
+    나: { pending: { since: T, areas: ["종아리"] }, injuries: [] },
+    다: { pending: null, injuries: [inj({}), inj({ area: "발목", side: "none", stage: "full" })] },
+    라: { pending: null, injuries: [], watch: { areas: ["무릎"] } },
+    마: { pending: null, injuries: [inj({ stage: "full" })] },
+  }));
+  it("통증은 부상 쪽, 신호는 조절 검토 쪽에 한 번씩만 나온다", () => {
+    const s = M.summary(M.build(ps, rows, NOW, med));
+    expect(s.adjust.map((p: any) => p.name)).toEqual(["가"]);
+    expect(s.hurt.map((h: any) => h.p.name)).toEqual(["나", "다", "라", "마"]);
+    expect(s.missing).toBe(1);
+  });
+  it("부상마다 단계와 예상 복귀일, 전부 참가는 날짜 없이", () => {
+    const s = M.summary(M.build(ps, rows, NOW, med)), of = (n: string) => s.hurt.find((h: any) => h.p.name === n).lines;
+    expect(of("나")[0].tag).toBe("확인 전");
+    expect(of("다")).toEqual([{ text: "왼쪽 햄스트링", tag: "필드 재활", expected: "2027-01-07" }, { text: "발목", tag: "전부 참가 · 복귀 확인 중", expected: null }]);
+    expect(of("라")).toEqual([{ text: "무릎", tag: "지켜보기" }]);
+  });
+  it("부상 기록을 못 읽으면 통증 신고만", () => {
+    const s = M.summary(M.build(ps, rows, NOW, null));
+    expect(s.hurt.map((h: any) => h.p.name)).toEqual(["나"]);
+  });
+});
