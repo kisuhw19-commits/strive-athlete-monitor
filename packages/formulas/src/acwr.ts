@@ -1,11 +1,12 @@
 // ACWR — Rolling + EWMA + Dual cross-check
 // sports-science-advisor §5.3 + §5.5 B-02 + §5.5 D-05
 //
-// - Rolling: acute_7 / (chronic_28 ÷ 4)  (v1.0 분모 오류 수정본)
+// - Rolling: 최근 7일 유효값 평균 / 28일 유효값 평균
 // - EWMA:    EWMA_t = λ·load_t + (1−λ)·EWMA_{t−1},  λ_A = 2/8, λ_C = 2/29
 //            seed = mean(first 7 valid days), 점화는 d=8부터
 // - d<14 → null, 14≤d<28 → Rolling 부분계산 + confidence 하향 + acwr_partial_history
-// - acute 7일 결측 ≥ 3 → null
+// - 결측일은 0 으로 넣지 않고 건너뛴다. 휴식일은 호출 측이 0 으로 넘긴다 (v1.0.8)
+// - acute 7일 결측 ≥ 3 → null, 창(최대 28일)의 1/4 초과 결측 → null (28일이면 8일 이상)
 // - chronic sum/EWMA_C == 0 → null
 // 시계열은 단일 지표(§5.5 D-05) — 호출 측에서 GPS/WHOOP/sRPE 중 하나만 골라서 넘길 것.
 
@@ -14,6 +15,7 @@ import type { AcwrResult, DualAcwrResult } from "./types.js";
 const LAMBDA_A = 2 / 8;
 const LAMBDA_C = 2 / 29;
 const ACUTE_MISSING_LIMIT = 3;
+const CHRONIC_MISSING_RATIO = 1 / 4;
 const DUAL_MISMATCH_THRESHOLD_PCT = 30;
 
 export function computeAcwr(
@@ -23,6 +25,7 @@ export function computeAcwr(
 
   const emptyResult: AcwrResult = {
     d,
+    missing_7: 0,
     acute_7_sum: null,
     chronic_daily_avg: null,
     acwr_rolling: null,
@@ -43,6 +46,7 @@ export function computeAcwr(
   if (acuteMissing >= ACUTE_MISSING_LIMIT) {
     return {
       ...emptyResult,
+      missing_7: acuteMissing,
       flags: [
         {
           type: "acwr_missing_acute",
@@ -61,6 +65,21 @@ export function computeAcwr(
   // Chronic window: d ≥ 28이면 최근 28일, 아니면 전체 d일 (14 ≤ d < 28 부분계산)
   const chronicLen = Math.min(d, 28);
   const chronicSlice = loads_history.slice(d - chronicLen, d);
+  const chronicMissing = chronicSlice.filter((v) => v == null).length;
+  // 누락이 길면 쉰 것인지 잊은 것인지 알 수 없다. 건너뛰면 복귀 뒤 급증을 놓치므로 값을 내지 않는다
+  if (chronicMissing > chronicLen * CHRONIC_MISSING_RATIO) {
+    return {
+      ...emptyResult,
+      missing_7: acuteMissing,
+      flags: [
+        {
+          type: "acwr_missing_chronic",
+          severity: "warn",
+          evidence: { missing_days: chronicMissing, chronic_window_days: chronicLen },
+        },
+      ],
+    };
+  }
   const chronic_sum = chronicSlice.reduce<number>(
     (acc, v) => acc + (v ?? 0),
     0,
@@ -70,6 +89,7 @@ export function computeAcwr(
   if (chronic_sum === 0) {
     return {
       ...emptyResult,
+      missing_7: acuteMissing,
       acute_7_sum,
       chronic_daily_avg: 0,
       flags: [
@@ -82,24 +102,25 @@ export function computeAcwr(
     };
   }
 
-  const chronic_daily_avg = chronic_sum / chronicLen;
-  // acute_7_sum / 7 = 최근 7일 일평균 → chronic 일평균으로 나누면 ACWR
-  const acwr_rolling = acute_7_sum / 7 / chronic_daily_avg;
+  // 결측일은 합계와 날수에서 모두 뺀다
+  const chronic_daily_avg = chronic_sum / (chronicLen - chronicMissing);
+  const acwr_rolling = acute_7_sum / (7 - acuteMissing) / chronic_daily_avg;
 
   // --- EWMA ---
-  // 시드: 첫 7일의 유효값 평균 (결측 제외). 유효값 0개면 0.
+  // 시드: 첫 7일의 유효값 평균 (결측 제외). 모두 결측이면 그 뒤 첫 유효값.
   const seedSlice = loads_history.slice(0, 7);
   const seedValid = seedSlice.filter((v): v is number => v != null);
   const seed =
     seedValid.length > 0
       ? seedValid.reduce((a, b) => a + b, 0) / seedValid.length
-      : 0;
+      : (loads_history.find((v) => v != null) ?? 0);
 
   let ewma_a = seed;
   let ewma_c = seed;
-  // d=8부터 점화. 결측은 0으로 치환 (chronic 과소 → ACWR 과대 = 보수적).
+  // d=8부터 점화. 결측일은 건너뛰어 전날 값을 유지한다.
   for (let t = 7; t < d; t++) {
-    const load_t = loads_history[t] ?? 0;
+    const load_t = loads_history[t];
+    if (load_t == null) continue;
     ewma_a = LAMBDA_A * load_t + (1 - LAMBDA_A) * ewma_a;
     ewma_c = LAMBDA_C * load_t + (1 - LAMBDA_C) * ewma_c;
   }
@@ -120,6 +141,7 @@ export function computeAcwr(
 
   return {
     d,
+    missing_7: acuteMissing,
     acute_7_sum,
     chronic_daily_avg,
     acwr_rolling,

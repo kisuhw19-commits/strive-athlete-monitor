@@ -187,11 +187,11 @@ describe("TeamPipelineRunner — 실제 저장 형식", () => {
     expect((await run(20)).computed.acwr_rolling).toBeCloseTo(1); // 부분 계산도 실제 일수로 나눔
     expect((await run(3)).tier).toBe("T1"); // 아주 짧아도 오류 없음
   });
-  it("창 이전부터 기록이 있던 선수의 공백은 휴식으로 유지", async () => {
+  it("창 이전부터 기록이 있던 선수의 긴 공백은 휴식으로 보지 않고 값을 내지 않는다 (v1.0.8)", async () => {
     const old: RawDailyInputRow = { ...appleDays()[0]!, date: shiftDate(D, -40) };
     const { store, writes } = mockStore({ P1: [old, ...appleDays().slice(-8)] });
     await new TeamPipelineRunner(store).runForDate(null, D);
-    expect(writes[0]!.body.report.computed.acwr_rolling).toBeGreaterThan(1.5);
+    expect(writes[0]!.body.report.computed.acwr_rolling).toBeNull();
   });
   it("통증 신고가 처방에 반영되고 원본은 그대로", async () => {
     const { store, writes } = mockStore({ P1: appleDays({ injury_reported: true }) });

@@ -12,11 +12,12 @@ const range = (end: string, n: number) => Array.from({ length: n }, (_, i) => sh
 
 describe("prepareAcwrSeries — 기준 날짜 (D-08)", () => {
   const past = range(shiftDate(WED, -1), 40).map(loadOn);
-  it("수요일 아침, 오늘 기록 전 → 어제 기준 0.92 (오늘을 0 으로 세면 0.7대)", () => {
+  it("수요일 아침, 오늘 기록 전 → 어제 기준 0.92", () => {
     const s = prepareAcwrSeries([...past, null], WED);
     expect([s.as_of, s.values.length, s.days]).toEqual(["2026-12-22", 28, 28]);
     expect(computeAcwr(s.values).acwr_ewma!).toBeCloseTo(0.92, 2);
-    expect(computeAcwr([...past, null].slice(-28)).acwr_ewma!).toBeLessThan(0.8);
+    // 오늘을 결측으로 두어도 건너뛰므로 거의 같은 값이다 (0 을 넣던 때는 0.7대)
+    expect(computeAcwr([...past, null].slice(-28)).acwr_ewma!).toBeCloseTo(0.92, 1);
   });
   it("오늘 기록이 들어오면 오늘 기준", () => {
     expect(prepareAcwrSeries([...past, 600], WED).as_of).toBe(WED);
@@ -32,7 +33,7 @@ describe("prepareAcwrSeries — 기준 날짜 (D-08)", () => {
   });
   it("지표를 늦게 쓰기 시작한 선수 — 시작 전 날은 빼서 거짓 급증이 없다", () => {
     const late = [...Array(35).fill(null), 500, 500, 500, 500, 500];
-    expect(computeAcwr(late.slice(-28)).acwr_ewma!).toBeGreaterThan(1.5); // 고치기 전 방식
+    expect(computeAcwr(late.slice(-28)).acwr_ewma).toBeNull(); // 시작 전을 결측으로 두면 누락이 많아 나오지 않는다
     const s = prepareAcwrSeries(late, WED, undefined, true);
     expect([s.days, computeAcwr(s.values).acwr_ewma]).toEqual([5, null]);
     // 시작 전 휴식일도 시작일로 치지 않고, 0 뿐인 기록도 시작으로 보지 않는다
@@ -53,6 +54,14 @@ describe("restDaysFromSchedule (D-08)", () => {
   it("경기만 있는 주, 다른 주의 훈련으로는 추정하지 않는다", () => {
     expect(rest([e("2026-12-27", "match")])).toEqual([]);
     expect(rest([e("2026-12-20", "training"), e("2026-12-28", "training")])).toEqual([]);
+  });
+  it("기타·이동은 없는 일정으로 본다 (전지훈련·소집을 길게 넣어도 휴식일이 그대로)", () => {
+    const plan = [22, 23, 24, 25, 26].map((d) => e(`2026-12-${d}`, "training"));
+    for (const [type, own] of [["other", false], ["other", true], ["travel", false]] as const)
+      expect(rest([...plan, ...week.map((d) => e(d, type, own))])).toEqual(rest(plan));
+    expect(rest(plan)).toEqual(["21", "27"]);
+    expect(rest(week.map((d) => e(d, "other")))).toEqual([]);
+    expect(rest([...plan, ...week.map((d) => e(d, "rest", true))]).length).toBe(7);
   });
   it("휴식으로 등록한 날은 훈련 일정이 없는 주에도 휴식", () => {
     expect(rest([e("2026-12-23", "rest")])).toEqual(["23"]);

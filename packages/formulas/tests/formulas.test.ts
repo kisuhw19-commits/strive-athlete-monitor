@@ -238,6 +238,16 @@ describe("ACWR Rolling + EWMA (§5.3 + §5.5 B-02)", () => {
     expect(result.flags[0]!.severity).toBe("info");
   });
 
+  it.each(["acwr-skip-none", "acwr-skip-last-2", "acwr-skip-14d-ago-5", "acwr-missing-7-of-28", "acwr-missing-8-of-28"])("fixture: %s (결측은 건너뛴다)", (id) => {
+    const f = getFixtureById(id);
+    const r = computeAcwr(f.inputs.loads_history!.value as (number | null)[]);
+    const want = f.expected_output.acwr_ewma!;
+    if (want.value == null) {
+      expect([r.acwr_ewma, r.acwr_rolling]).toEqual([null, null]);
+      expect(r.flags[0]).toMatchObject(f.expected_flag as object);
+    } else withinTolerance(r.acwr_ewma!, want.value as number, want.tolerance!);
+  });
+
   it("fixture: acwr-insufficient-13d (d<14 → null)", () => {
     const f = getFixtureById("acwr-insufficient-13d");
     const result = computeAcwr(

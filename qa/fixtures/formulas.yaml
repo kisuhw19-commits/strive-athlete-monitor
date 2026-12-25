@@ -304,6 +304,104 @@ formulas:
       evidence: { missing_days: 3 }
     notes: "acute 창 결측 ≥3 → 해당일 ACWR null + acwr_missing_acute warn."
 
+  - id: acwr-skip-none
+    name: "누락 없음"
+    section: "§5.5 B-02"
+    tier_required: [T1, T2, T3, T4]
+    version: "1.0.8"
+    inputs:
+      loads_history:
+        value: [
+          500, 400, 600, 500, 300, 400, 0,
+          500, 400, 600, 500, 300, 400, 0,
+          500, 400, 600, 500, 300, 400, 0,
+          500, 400, 600, 500, 300, 400, 0,
+        ]
+        unit: AU
+    expected_output:
+      acwr_ewma: { value: 0.82, tolerance: 0.005 }
+    expected_flag: null
+    notes: "규칙을 바꾸기 전과 같은 값"
+
+  - id: acwr-skip-last-2
+    name: "최근 7일 중 2일 누락 → 건너뜀"
+    section: "§5.5 B-02"
+    tier_required: [T1, T2, T3, T4]
+    version: "1.0.8"
+    inputs:
+      loads_history:
+        value: [
+          500, 400, 600, 500, 300, 400, 0,
+          500, 400, 600, 500, 300, 400, 0,
+          500, 400, 600, 500, 300, 400, 0,
+          500, 400, null, null, 300, 400, 0,
+        ]
+        unit: AU
+    expected_output:
+      acwr_ewma: { value: 0.77, tolerance: 0.02 }
+    expected_flag: null
+    notes: "0 으로 넣으면 0.65"
+
+  - id: acwr-skip-14d-ago-5
+    name: "2주 전 5일 누락"
+    section: "§5.5 B-02"
+    tier_required: [T1, T2, T3, T4]
+    version: "1.0.8"
+    inputs:
+      loads_history:
+        value: [
+          500, 400, 600, 500, 300, 400, 0,
+          null, null, null, null, null, 400, 0,
+          500, 400, 600, 500, 300, 400, 0,
+          500, 400, 600, 500, 300, 400, 0,
+        ]
+        unit: AU
+    expected_output:
+      acwr_ewma: { value: 0.83, tolerance: 0.02 }
+    expected_flag: null
+    notes: "0 으로 넣으면 0.92"
+
+  - id: acwr-missing-7-of-28
+    name: "28일 중 7일 누락 → 계산"
+    section: "§5.5 B-02"
+    tier_required: [T1, T2, T3, T4]
+    version: "1.0.8"
+    inputs:
+      loads_history:
+        value: [
+          500, null, 600, null, 300, null, 0,
+          500, null, 600, null, 300, null, 0,
+          500, null, 600, 500, 300, 400, 0,
+          500, 400, 600, 500, 300, 400, 0,
+        ]
+        unit: AU
+    expected_output:
+      acwr_ewma: { value: 0.82, tolerance: 0.05 }
+    expected_flag: null
+    notes: "1/4 까지는 계산"
+
+  - id: acwr-missing-8-of-28
+    name: "28일 중 8일 누락 → null"
+    section: "§5.5 B-02"
+    tier_required: [T1, T2, T3, T4]
+    version: "1.0.8"
+    inputs:
+      loads_history:
+        value: [
+          500, null, 600, null, 300, null, 0,
+          500, null, 600, null, 300, null, 0,
+          500, null, 600, null, 300, 400, 0,
+          500, 400, 600, 500, 300, 400, 0,
+        ]
+        unit: AU
+    expected_output:
+      acwr_ewma: { value: null }
+    expected_flag: 
+      type: acwr_missing_chronic
+      severity: warn
+      evidence: { missing_days: 8, chronic_window_days: 28 }
+    notes: "최근 7일은 빠지지 않았어도 값을 내지 않는다"
+
   - id: acwr-chronic-zero
     name: "28일 전 구간 0 → chronic=0 → null"
     section: "§5.5 B-02 (chronic=0)"

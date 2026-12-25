@@ -49,7 +49,8 @@ describe("ACWR 표", () => {
     expect(c[13]).toMatchObject({ load: null, as_of: back(1), acwr: c[12]!.acwr });
     expect(c[10]!.load).toBeNull();
     expect(c[10]!.as_of).toBe(back(3));
-    expect(c[10]!.ewma7! / c[9]!.ewma7!).toBeCloseTo(0.75, 2); // 부하 0 으로 하루 지난 값 (28일 창이 하루 밀려 아주 조금 다르다)
+    expect(c[10]!.ewma7! / c[9]!.ewma7!).toBeCloseTo(1, 2); // 건너뛰어 전날 값을 유지한다
+    expect([c[9]!.missing, c[10]!.missing]).toEqual([0, 1]);
   });
   it("기록 14일 미만이면 값이 없고 며칠째인지 알려준다", () => {
     const c = acwrTable(full(9), [], T).total_distance;

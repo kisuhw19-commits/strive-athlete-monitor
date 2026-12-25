@@ -22,6 +22,7 @@ export type AcwrCell = {
   load: number | null; // 그날 부하. null = 기록 없음
   rest: boolean; // 일정으로 본 휴식일 (부하 0)
   as_of: string; // 계산에 쓴 마지막 날. 오늘 기록 전이면 어제
+  missing: number; // 최근 7일 중 기록이 빠진 날
   days: number; // 이 지표를 기록하기 시작한 뒤 지난 날 (최대 28). 0 = 기록 없음
 };
 
@@ -53,7 +54,7 @@ export function acwrTable(
       const s = prepareAcwrSeries(series, date, missing ? rest.map((r, i) => r || i === last) : rest, true);
       const values = missing && s.values.length > 0 ? [...s.values.slice(0, -1), null] : s.values;
       const r = computeAcwr(values);
-      out[metric].push({ date, acwr: r.acwr_ewma, ewma7: r.ewma_a, ewma28: r.ewma_c, load, rest: rest[last]!, as_of: s.as_of, days: s.days });
+      out[metric].push({ date, acwr: r.acwr_ewma, ewma7: r.ewma_a, ewma28: r.ewma_c, load, rest: rest[last]!, as_of: s.as_of, missing: r.missing_7, days: s.days });
     }
   }
   return out;

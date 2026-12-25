@@ -29,13 +29,14 @@ export type NordicImbalanceResult = {
 };
 
 export type AcwrFlag = {
-  type: "acwr_partial_history" | "acwr_missing_acute" | "acwr_chronic_zero";
+  type: "acwr_partial_history" | "acwr_missing_acute" | "acwr_missing_chronic" | "acwr_chronic_zero";
   severity: Severity;
   evidence?: Record<string, unknown>;
 };
 
 export type AcwrResult = {
   d: number;
+  missing_7: number; // 최근 7일 중 기록이 빠진 날
   acute_7_sum: number | null;
   chronic_daily_avg: number | null;
   acwr_rolling: number | null;

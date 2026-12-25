@@ -3206,7 +3206,7 @@
 <script src="./morning-check.js?v=6"></script>
 <script src="./rx-days.js?v=1"></script>
 <script src="./sessions.js?v=1"></script>
-<script src="./acwr-table.js?v=1"></script>
+<script src="./acwr-table.js?v=2"></script>
 
 <div class="app">
 
@@ -7702,7 +7702,7 @@
     if (l.acwr == null) {
       return l.load_days < LOAD_MIN_DAYS
         ? { ...row, rank: 3, status: '기준 만드는 중' }
-        : { ...row, rank: 4, status: '최근 기록 부족', why: '최근 7일 중 3일 이상 빠짐' };
+        : { ...row, rank: 4, status: '최근 기록 부족', why: '7일 중 3일 이상 또는 28일 중 8일 이상 빠짐' };
     }
     const status = ACWR_LABEL_KR[l.acwr_label] || '—';
     if (l.load_check === 'spike') return { ...row, rank: 0, cls: 'spike', status };
@@ -10080,7 +10080,7 @@
       // 고속 합계는 평소처럼 훈련해도 경기일마다 크게 올라 색을 칠하지 않는다 (명세 D-07)
       const cls = metric === 'hsr_total' ? '' : c.acwr > 1.5 ? 'spike' : c.acwr > 1.3 ? 'increase' : '';
       const mark = c.as_of !== c.date ? '어제 기준' : c.load == null ? (c.rest ? '휴식' : '기록 없음') : '';
-      return `<td class="gper-cell${t}"><span class="v ${cls}">${c.acwr.toFixed(2)}</span><span class="e"><i>7일</i>${n(c.ewma7)}</span><span class="e"><i>28일</i>${n(c.ewma28)}</span>${mark ? `<span class="m">${mark}</span>` : ''}</td>`;
+      return `<td class="gper-cell${t}"><span class="v ${cls}">${c.acwr.toFixed(2)}</span><span class="e"><i>7일</i>${n(c.ewma7)}</span><span class="e"><i>28일</i>${n(c.ewma28)}</span>${mark ? `<span class="m">${mark}</span>` : ''}${c.missing ? `<span class="m">누락 ${c.missing}일</span>` : ''}</td>`;
     };
     table.tBodies[0].innerHTML = rows.map((r) => `<tr><td>${escapeHtml(r.name)}</td>${r.table[metric].map(cell).join('')}</tr>`).join('');
     const has = rows.filter((r) => r.table[metric].some((c) => c.acwr != null)).length;
@@ -10088,7 +10088,7 @@
     const unit = metric === 'srpe' ? 'AU (RPE × 훈련 시간)' : 'm';
     document.getElementById('gacwrNote').innerHTML = `ACWR = 7일 EWMA ÷ 28일 EWMA. 아래 두 값은 최근 날에 비중을 더 둔 하루 평균이며 단위는 ${unit}입니다. `
       + (metric === 'hsr_total' ? '고속 합계(HSR + 스프린트)는 경기일마다 크게 올라 참고용이며 색을 표시하지 않습니다. ' : '1.3을 넘으면 <b style="color:#FBBF24;">노란색</b>, 1.5를 넘으면 <b style="color:#FB923C;">주황색</b>입니다. 부상을 예측하는 값은 아닙니다. ')
-      + '기록이 14일 쌓여야 나오고, 최근 7일 중 3일 이상 빠지면 "기록 부족"으로 표시합니다.';
+      + '기록이 14일 쌓여야 나오고, 최근 7일 중 3일 이상 또는 28일 중 8일 이상 빠지면 "기록 부족"으로 표시합니다. 빠진 날은 0으로 넣지 않고 건너뜁니다. 쉰 날은 TRAINING에 "휴식"으로 등록하면 부하 0으로 계산합니다.';
   }
   document.getElementById('gacwrMetricTabs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-metric]');

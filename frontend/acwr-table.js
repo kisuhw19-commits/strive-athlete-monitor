@@ -8,10 +8,12 @@ function computeSrpe(rpe, duration_min) {
 var LAMBDA_A = 2 / 8;
 var LAMBDA_C = 2 / 29;
 var ACUTE_MISSING_LIMIT = 3;
+var CHRONIC_MISSING_RATIO = 1 / 4;
 function computeAcwr(loads_history) {
   const d = loads_history.length;
   const emptyResult = {
     d,
+    missing_7: 0,
     acute_7_sum: null,
     chronic_daily_avg: null,
     acwr_rolling: null,
@@ -28,6 +30,7 @@ function computeAcwr(loads_history) {
   if (acuteMissing >= ACUTE_MISSING_LIMIT) {
     return {
       ...emptyResult,
+      missing_7: acuteMissing,
       flags: [
         {
           type: "acwr_missing_acute",
@@ -40,10 +43,25 @@ function computeAcwr(loads_history) {
   const acute_7_sum = acuteSlice.reduce((acc, v) => acc + (v ?? 0), 0);
   const chronicLen = Math.min(d, 28);
   const chronicSlice = loads_history.slice(d - chronicLen, d);
+  const chronicMissing = chronicSlice.filter((v) => v == null).length;
+  if (chronicMissing > chronicLen * CHRONIC_MISSING_RATIO) {
+    return {
+      ...emptyResult,
+      missing_7: acuteMissing,
+      flags: [
+        {
+          type: "acwr_missing_chronic",
+          severity: "warn",
+          evidence: { missing_days: chronicMissing, chronic_window_days: chronicLen }
+        }
+      ]
+    };
+  }
   const chronic_sum = chronicSlice.reduce((acc, v) => acc + (v ?? 0), 0);
   if (chronic_sum === 0) {
     return {
       ...emptyResult,
+      missing_7: acuteMissing,
       acute_7_sum,
       chronic_daily_avg: 0,
       flags: [
@@ -55,15 +73,17 @@ function computeAcwr(loads_history) {
       ]
     };
   }
-  const chronic_daily_avg = chronic_sum / chronicLen;
-  const acwr_rolling = acute_7_sum / 7 / chronic_daily_avg;
+  const chronic_daily_avg = chronic_sum / (chronicLen - chronicMissing);
+  const acwr_rolling = acute_7_sum / (7 - acuteMissing) / chronic_daily_avg;
   const seedSlice = loads_history.slice(0, 7);
   const seedValid = seedSlice.filter((v) => v != null);
-  const seed = seedValid.length > 0 ? seedValid.reduce((a, b) => a + b, 0) / seedValid.length : 0;
+  const seed = seedValid.length > 0 ? seedValid.reduce((a, b) => a + b, 0) / seedValid.length : loads_history.find((v) => v != null) ?? 0;
   let ewma_a = seed;
   let ewma_c = seed;
   for (let t = 7;t < d; t++) {
-    const load_t = loads_history[t] ?? 0;
+    const load_t = loads_history[t];
+    if (load_t == null)
+      continue;
     ewma_a = LAMBDA_A * load_t + (1 - LAMBDA_A) * ewma_a;
     ewma_c = LAMBDA_C * load_t + (1 - LAMBDA_C) * ewma_c;
   }
@@ -78,6 +98,7 @@ function computeAcwr(loads_history) {
   ] : [];
   return {
     d,
+    missing_7: acuteMissing,
     acute_7_sum,
     chronic_daily_avg,
     acwr_rolling,
@@ -191,6 +212,7 @@ function prepareAcwrSeries(series, date, restDays, trimStart = false) {
     days: first === -1 ? 0 : values.length
   };
 }
+var NOT_TRAINING = new Set(["other", "travel"]);
 var mondayOf = (d) => {
   const dow = new Date(`${d}T00:00:00Z`).getUTCDay();
   return shiftDate(d, -((dow + 6) % 7));
@@ -199,6 +221,8 @@ function restDaysFromSchedule(entries, dates) {
   const byDate = new Map;
   const plannedWeeks = new Set;
   for (const e of entries) {
+    if (NOT_TRAINING.has(e.type))
+      continue;
     byDate.set(e.date, [...byDate.get(e.date) ?? [], e]);
     if (e.type !== "rest" && e.type !== "match")
       plannedWeeks.add(mondayOf(e.date));
@@ -569,7 +593,7 @@ function acwrTable(rows, schedule, today, days = 14) {
       const s = prepareAcwrSeries(series, date, missing ? rest.map((r, i) => r || i === last) : rest, true);
       const values = missing && s.values.length > 0 ? [...s.values.slice(0, -1), null] : s.values;
       const r = computeAcwr(values);
-      out[metric].push({ date, acwr: r.acwr_ewma, ewma7: r.ewma_a, ewma28: r.ewma_c, load, rest: rest[last], as_of: s.as_of, days: s.days });
+      out[metric].push({ date, acwr: r.acwr_ewma, ewma7: r.ewma_a, ewma28: r.ewma_c, load, rest: rest[last], as_of: s.as_of, missing: r.missing_7, days: s.days });
     }
   }
   return out;

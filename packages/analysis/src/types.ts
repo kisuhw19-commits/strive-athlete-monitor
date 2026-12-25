@@ -153,6 +153,7 @@ export type AnalysisFlag = {
   type:
     | "acwr_partial_history"
     | "acwr_missing_acute"
+    | "acwr_missing_chronic"
     | "acwr_chronic_zero"
     | "dual_acwr_mismatch"
     | "monotony_high"

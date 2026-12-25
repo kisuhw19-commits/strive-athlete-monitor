@@ -41,6 +41,8 @@ export type ScheduleEntry = {
   individual: boolean; // 이 선수에게만 지정한 일정
 };
 
+const NOT_TRAINING = new Set(["other", "travel"]);
+
 const mondayOf = (d: string): string => {
   const dow = new Date(`${d}T00:00:00Z`).getUTCDay();
   return shiftDate(d, -((dow + 6) % 7));
@@ -50,6 +52,7 @@ const mondayOf = (d: string): string => {
  * 일정으로 본 휴식일 (D-08).
  *  - "휴식" 으로 등록한 날 (그 밖의 일정이 함께 있으면 휴식 아님. 단 개인 일정이 휴식뿐이면 팀 훈련이 있어도 휴식)
  *  - 훈련 일정이 하나라도 등록된 주(월~일)에서 아무 일정도 없는 날
+ * "기타"·"이동"은 훈련이 아니므로 없는 일정으로 본다. 길게 넣어도 휴식일이 결측으로 바뀌지 않는다.
  * 경기 일정만 있는 주는 훈련 일정을 등록하지 않은 것으로 보고 휴식을 추정하지 않는다.
  */
 export function restDaysFromSchedule(
@@ -59,6 +62,7 @@ export function restDaysFromSchedule(
   const byDate = new Map<string, ScheduleEntry[]>();
   const plannedWeeks = new Set<string>();
   for (const e of entries) {
+    if (NOT_TRAINING.has(e.type)) continue;
     byDate.set(e.date, [...(byDate.get(e.date) ?? []), e]);
     if (e.type !== "rest" && e.type !== "match") plannedWeeks.add(mondayOf(e.date));
   }
