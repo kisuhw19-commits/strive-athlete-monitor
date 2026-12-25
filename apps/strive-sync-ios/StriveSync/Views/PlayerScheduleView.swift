@@ -32,7 +32,7 @@ struct PlayerScheduleCompactSection: View {
             }
         }
         .padding()
-        .background(Color(.secondarySystemGroupedBackground))
+        .background(Theme.card)
         .cornerRadius(12)
         .task(id: refreshToken) { await reload() }
         .onChange(of: weekOffset) { _, _ in
@@ -49,7 +49,7 @@ struct PlayerScheduleCompactSection: View {
                 Text(weekLabel).font(.subheadline).fontWeight(.bold)
                 if let w = week {
                     Text("\(formatShort(w.weekStart)) ~ \(formatShort(w.weekEnd))")
-                        .font(.caption2).foregroundStyle(.secondary)
+                        .font(.caption2).foregroundStyle(Theme.muted)
                 }
             }
             .frame(maxWidth: .infinity)
@@ -62,9 +62,9 @@ struct PlayerScheduleCompactSection: View {
     private func weekArrow(_ icon: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(Theme.link)
                 .frame(width: 36, height: 34)
-                .background(RoundedRectangle(cornerRadius: 8).fill(Color(.tertiarySystemFill)))
+                .background(RoundedRectangle(cornerRadius: 8).fill(Theme.input))
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
@@ -101,29 +101,29 @@ struct PlayerScheduleCompactSection: View {
             VStack(spacing: 4) {
                 Text(day.korDowShort)
                     .font(.system(size: 12))
-                    .foregroundStyle(day.korDowShort == "일" ? .red
-                                     : day.korDowShort == "토" ? .blue
-                                     : .secondary)
+                    .foregroundStyle(day.korDowShort == "일" ? Theme.danger
+                                     : day.korDowShort == "토" ? Theme.info
+                                     : Theme.muted)
                 Text(day.dayOfMonth)
                     .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(isToday ? .white : Color.primary)
+                    .foregroundStyle(isToday ? Theme.onAccent : Theme.text)
                     .frame(width: 24, height: 24)
-                    .background(isToday ? Color.accentColor : Color.clear)
+                    .background(isToday ? Theme.accent : Color.clear)
                     .clipShape(Circle())
                 Text(day.typeLabel)
                     .font(.system(size: 12, weight: .semibold))
                     .lineLimit(1).fixedSize()
                     .padding(.horizontal, 5).padding(.vertical, 2)
                     .background(day.typeColor.opacity(0.18))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(Theme.text)
                     .clipShape(Capsule())
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
-            .background(isSelected ? day.typeColor.opacity(0.1) : Color(.tertiarySystemGroupedBackground))
+            .background(isSelected ? day.typeColor.opacity(0.22) : Theme.input)
             .overlay(
                 RoundedRectangle(cornerRadius: 8)
-                    .stroke(isSelected ? day.typeColor : Color.clear, lineWidth: 1.5)
+                    .stroke(isSelected ? Theme.visible(day.typeColor) : Color.clear, lineWidth: 1.5)
             )
             .cornerRadius(8)
         }
@@ -140,14 +140,14 @@ struct PlayerScheduleCompactSection: View {
                     .font(.caption).fontWeight(.semibold)
                     .padding(.horizontal, 7).padding(.vertical, 2)
                     .background(day.typeColor.opacity(0.18))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(Theme.text)
                     .clipShape(Capsule())
             }
             if day.sessions.isEmpty {
                 HStack(spacing: 6) {
                     Image(systemName: "moon.zzz").font(.caption)
                     Text("예정된 세션 없음 — 휴식일")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(Theme.muted)
                 }
             } else {
                 ForEach(Array(day.sessions.enumerated()), id: \.offset) { _, s in
@@ -165,16 +165,17 @@ struct PlayerScheduleCompactSection: View {
                     .frame(maxWidth: .infinity).padding(.vertical, 8)
             }
             .buttonStyle(.bordered)
-            .tint(.accentColor)
+            .tint(Theme.link)
             .padding(.top, 2)
         }
         .padding()
-        .background(Color(.tertiarySystemGroupedBackground))
+        .background(Theme.input)
         .cornerRadius(10)
         .sheet(isPresented: $showAddSheet) {
             AddScheduleSheet(defaultDate: addSheetDate) {
                 Task { await reload() }
             }
+            .themed()
         }
     }
 
@@ -187,7 +188,7 @@ struct PlayerScheduleCompactSection: View {
     private func sessionRow(_ s: SessionItem, date: String) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: s.kindIcon)
-                .foregroundStyle(s.kindColor)
+                .foregroundStyle(Theme.visible(s.kindColor))
                 .frame(width: 20)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -204,17 +205,17 @@ struct PlayerScheduleCompactSection: View {
                             .font(.caption).fontWeight(.semibold)
                             .padding(.horizontal, 5).padding(.vertical, 1)
                             .background(Color.purple.opacity(0.15))
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(Theme.text)
                             .clipShape(Capsule())
                     }
                 }
                 if let venue = s.venue, !venue.isEmpty {
                     Label(venue, systemImage: "location")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(Theme.muted)
                 }
                 if let dur = s.durationMin, dur > 0 {
                     Text("\(dur)분" + (s.plannedRpe.map { " · 계획 RPE \($0)" } ?? ""))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(Theme.muted)
                 }
                 if let desc = s.description, !desc.isEmpty {
                     Text(desc).font(.subheadline).fixedSize(horizontal: false, vertical: true)
@@ -228,8 +229,8 @@ struct PlayerScheduleCompactSection: View {
     @ViewBuilder
     private func errorCard(_ message: String) -> some View {
         HStack {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-            Text(message).font(.caption).foregroundStyle(.secondary)
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.warn)
+            Text(message).font(.caption).foregroundStyle(Theme.muted)
             Spacer()
             Button { Task { await reload() } } label: {
                 Image(systemName: "arrow.clockwise")
@@ -319,7 +320,7 @@ struct PlayerScheduleView: View {
                             dayDetail(week.days[idx])
                         } else {
                             Text("요일을 눌러 세션 상세 보기")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.caption).foregroundStyle(Theme.muted)
                                 .padding(.top, 8)
                         }
                     }
@@ -327,8 +328,9 @@ struct PlayerScheduleView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 20)
             }
-            .background(Color(.systemGroupedBackground))
+            .background(Theme.page)
             .navigationTitle("일정")
+            .themedBar()
             .task { await reload() }
             .refreshable { await reload() }
             .onChange(of: weekOffset) { _, _ in
@@ -354,7 +356,7 @@ struct PlayerScheduleView: View {
                     .font(.headline).fontWeight(.bold)
                 if let w = week {
                     Text("\(formatShort(w.weekStart)) ~ \(formatShort(w.weekEnd))")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(Theme.muted)
                 }
             }
             .frame(maxWidth: .infinity)
@@ -397,14 +399,14 @@ struct PlayerScheduleView: View {
             VStack(spacing: 6) {
                 Text(day.korDowShort)
                     .font(.caption2)
-                    .foregroundStyle(day.korDowShort == "일" ? .red
-                                     : day.korDowShort == "토" ? .blue
-                                     : .secondary)
+                    .foregroundStyle(day.korDowShort == "일" ? Theme.danger
+                                     : day.korDowShort == "토" ? Theme.info
+                                     : Theme.muted)
                 Text(day.dayOfMonth)
                     .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(isToday ? .white : Color.primary)
+                    .foregroundStyle(isToday ? Theme.onAccent : Theme.text)
                     .frame(width: 28, height: 28)
-                    .background(isToday ? Color.accentColor : Color.clear)
+                    .background(isToday ? Theme.accent : Color.clear)
                     .clipShape(Circle())
                 // 타입 뱃지
                 Text(day.typeLabel)
@@ -416,10 +418,10 @@ struct PlayerScheduleView: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 10)
-            .background(isSelected ? day.typeColor.opacity(0.1) : Color(.secondarySystemGroupedBackground))
+            .background(isSelected ? day.typeColor.opacity(0.22) : Theme.card)
             .overlay(
                 RoundedRectangle(cornerRadius: 10)
-                    .stroke(isSelected ? day.typeColor : Color.clear, lineWidth: 1.5)
+                    .stroke(isSelected ? Theme.visible(day.typeColor) : Color.clear, lineWidth: 1.5)
             )
             .cornerRadius(10)
         }
@@ -445,7 +447,7 @@ struct PlayerScheduleView: View {
                 HStack {
                     Image(systemName: "moon.zzz")
                     Text("예정된 세션 없음 — 휴식일")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .font(.subheadline).foregroundStyle(Theme.muted)
                 }
                 .padding(.vertical, 6)
             } else {
@@ -455,7 +457,7 @@ struct PlayerScheduleView: View {
             }
         }
         .padding()
-        .background(Color(.secondarySystemGroupedBackground))
+        .background(Theme.card)
         .cornerRadius(12)
     }
 
@@ -463,7 +465,7 @@ struct PlayerScheduleView: View {
     private func sessionRow(_ s: SessionItem, date: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: s.kindIcon)
-                .foregroundStyle(s.kindColor)
+                .foregroundStyle(Theme.visible(s.kindColor))
                 .frame(width: 24)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -479,20 +481,20 @@ struct PlayerScheduleView: View {
                         Text("개별").font(.caption2).fontWeight(.semibold)
                             .padding(.horizontal, 5).padding(.vertical, 1)
                             .background(Color.purple.opacity(0.15))
-                            .foregroundStyle(.purple)
+                            .foregroundStyle(Theme.info)
                             .clipShape(Capsule())
                     }
                 }
                 if let venue = s.venue, !venue.isEmpty {
                     Label(venue, systemImage: "location")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(Theme.muted)
                 }
                 if let dur = s.durationMin, dur > 0 {
                     Text("\(dur)분" + (s.plannedRpe.map { " · 계획 RPE \($0)" } ?? ""))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(Theme.muted)
                 }
                 if let desc = s.description, !desc.isEmpty {
-                    Text(desc).font(.caption).foregroundStyle(.secondary)
+                    Text(desc).font(.caption).foregroundStyle(Theme.muted)
                 }
                 if !s.logPaths.isEmpty { TrainingLogButton(paths: s.logPaths, title: s.title ?? "훈련일지") }
             }
@@ -505,16 +507,16 @@ struct PlayerScheduleView: View {
     private func errorCard(_ message: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Label("일정 불러오기 실패", systemImage: "exclamationmark.triangle.fill")
-                .foregroundStyle(.orange)
+                .foregroundStyle(Theme.warn)
                 .font(.headline)
-            Text(message).font(.caption).foregroundStyle(.secondary)
+            Text(message).font(.caption).foregroundStyle(Theme.muted)
             Button { Task { await reload() } } label: {
                 Label("다시 시도", systemImage: "arrow.clockwise")
             }
             .buttonStyle(.bordered)
         }
         .padding()
-        .background(Color(.secondarySystemGroupedBackground))
+        .background(Theme.card)
         .cornerRadius(12)
     }
 
@@ -726,9 +728,9 @@ struct TrainingLogButton: View {
                 .padding(.vertical, 4)
         }
         .buttonStyle(.bordered)
-        .tint(.accentColor)
+        .tint(Theme.link)
         .padding(.top, 4)
-        .fullScreenCover(isPresented: $show) { TrainingLogViewer(paths: paths, title: title) }
+        .fullScreenCover(isPresented: $show) { TrainingLogViewer(paths: paths, title: title).themed() }
     }
 }
 
@@ -748,6 +750,7 @@ struct TrainingLogViewer: View {
             .tabViewStyle(.page(indexDisplayMode: .never))
             .background(Color.black)
             .navigationTitle(paths.count > 1 ? "\(title) \(page + 1)/\(paths.count)" : title)
+            .themedBar()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) { Button("닫기") { dismiss() } }

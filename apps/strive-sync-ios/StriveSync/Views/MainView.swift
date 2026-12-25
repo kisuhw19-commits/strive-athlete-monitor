@@ -31,11 +31,11 @@ struct MainView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ThemedForm {
                 Section("내 정보") {
                     LabeledContent("이메일") {
                         Text(auth.session?.email ?? "—")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.muted)
                             .lineLimit(1)
                     }
                 }
@@ -53,7 +53,7 @@ struct MainView: View {
 
                     Text("HRV는 워치를 차고 3시간 이상 자야 표시됩니다.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
 
                     Button {
                         Task { await requestHealthAuth() }
@@ -84,14 +84,14 @@ struct MainView: View {
                     if let d = lastSyncDate {
                         LabeledContent("마지막 동기화") {
                             Text(d, style: .relative)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Theme.muted)
                         }
                     }
 
                     if let r = lastResult {
                         Text(r)
                             .font(.caption)
-                            .foregroundStyle(r.hasPrefix("✓") ? .green : .red)
+                            .foregroundStyle(r.hasPrefix("✓") ? Theme.good : Theme.danger)
                     }
                 }
 
@@ -105,7 +105,7 @@ struct MainView: View {
                             if let d = backfillLastDate {
                                 Text("최근 처리: \(d)")
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Theme.muted)
                             }
                             if backfillTotal > 0 {
                                 ProgressView(value: Double(backfillCurrent), total: Double(backfillTotal))
@@ -121,16 +121,16 @@ struct MainView: View {
                         if backfilledOnce {
                             Text("한 번 완료됨. 필요 시 재실행.")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Theme.muted)
                         } else {
                             Text("Apple Watch 저장된 과거 30일의 HRV·안정시 심박·수면을 코치에게 보냅니다.")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Theme.muted)
                         }
                         if let r = backfillResult {
                             Text(r)
                                 .font(.caption)
-                                .foregroundStyle(r.hasPrefix("✓") ? .green : .orange)
+                                .foregroundStyle(r.hasPrefix("✓") ? Theme.good : Theme.warn)
                         }
                     }
                 }
@@ -149,17 +149,17 @@ struct MainView: View {
                 Section("⌚ WHOOP 연결 (선택)") {
                     if let s = whoopStatus, s.connected == true {
                         HStack {
-                            Image(systemName: "checkmark.seal.fill").foregroundStyle(.green)
+                            Image(systemName: "checkmark.seal.fill").foregroundStyle(Theme.good)
                             Text("WHOOP 연결됨")
                         }
                         if let p = s.last_pull_at {
                             LabeledContent("마지막 동기화") {
                                 Text(p.prefix(16).replacingOccurrences(of: "T", with: " "))
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(.caption).foregroundStyle(Theme.muted)
                             }
                         }
                         if let e = s.last_pull_error, !e.isEmpty {
-                            Text("⚠ \(UserText.clean(e, "WHOOP 기록을 가져오지 못했어요. 계속 안 되면 연결을 해제하고 다시 연결해 주세요."))").font(.caption).foregroundStyle(.orange)
+                            Text("⚠ \(UserText.clean(e, "WHOOP 기록을 가져오지 못했어요. 계속 안 되면 연결을 해제하고 다시 연결해 주세요."))").font(.caption).foregroundStyle(Theme.warn)
                         }
                         Button("WHOOP 연결 해제", role: .destructive) { askWhoopOff = true }
                             .confirmationDialog("WHOOP 연결을 해제할까요?", isPresented: $askWhoopOff, titleVisibility: .visible) {
@@ -175,7 +175,7 @@ struct MainView: View {
                             }
                     } else {
                         Text("WHOOP 밴드를 쓰면 연결해 주세요. 매일 아침 회복·부하·수면 데이터를 자동으로 가져옵니다.")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).foregroundStyle(Theme.muted)
                         Button {
                             Task { await startWhoopOAuth() }
                         } label: {
@@ -186,7 +186,7 @@ struct MainView: View {
                             }
                         }
                         .disabled(whoopLoading)
-                        if let e = whoopError { Text("❌ \(e)").font(.caption).foregroundStyle(.red) }
+                        if let e = whoopError { Text("❌ \(e)").font(.caption).foregroundStyle(Theme.danger) }
                     }
                 }
 
@@ -199,10 +199,11 @@ struct MainView: View {
                     LabeledContent("버전") { Text(UserText.version) }
                     Text("건강 앱의 수면·심박 기록은 앱을 열 때와 하루 한 번 자동으로 전송됩니다.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                 }
             }
             .navigationTitle("동기화")
+            .themedBar()
             .task {
                 await refreshHealth()
                 lastSyncDate = UserDefaults.standard.object(forKey: "lastSyncDate") as? Date

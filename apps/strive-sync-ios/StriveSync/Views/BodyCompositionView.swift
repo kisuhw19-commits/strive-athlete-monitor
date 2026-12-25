@@ -35,15 +35,16 @@ struct BodyCompositionView: View {
                     submitButton
                     if let r = resultMsg, !showSuccess {
                         Text(r).font(.caption)
-                            .foregroundStyle(r.hasPrefix("✓") ? .green : .red)
+                            .foregroundStyle(r.hasPrefix("✓") ? Theme.good : Theme.danger)
                     }
                     historyCard
                 }
                 .padding(16)
             }
-            .background(Color(.systemGroupedBackground))
+            .background(Theme.page)
             .keyboardDismissable()
             .navigationTitle("신체")
+            .themedBar()
             .task { await loadHistory() }
             .refreshable { await loadHistory() }
             .alert("저장 완료", isPresented: $showSuccess) {
@@ -63,16 +64,16 @@ struct BodyCompositionView: View {
         HStack(spacing: 12) {
             Image(systemName: "figure.stand")
                 .font(.system(size: 28))
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(Theme.link)
             VStack(alignment: .leading, spacing: 2) {
                 Text("체성분 기록").font(.headline)
                 Text("Inbody 측정 후 수치만 입력. 매일 안 해도 OK.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Theme.muted)
             }
             Spacer()
         }
         .padding(16)
-        .background(Color(.secondarySystemGroupedBackground))
+        .background(Theme.card)
         .cornerRadius(14)
     }
 
@@ -88,16 +89,16 @@ struct BodyCompositionView: View {
             Divider()
             VStack(alignment: .leading, spacing: 6) {
                 Text("특이사항 (선택)")
-                    .font(.caption).foregroundStyle(.secondary)
-                TextField("", text: $note, prompt: Text("측정 시각·조건 등").foregroundStyle(.secondary.opacity(0.6)), axis: .vertical)
+                    .font(.caption).foregroundStyle(Theme.muted)
+                TextField("", text: $note, prompt: Text("측정 시각·조건 등").foregroundStyle(Theme.muted), axis: .vertical)
                     .lineLimit(2...4)
                     .padding(10)
-                    .background(RoundedRectangle(cornerRadius: 8).fill(Color(.systemGray6)))
+                    .background(RoundedRectangle(cornerRadius: 8).fill(Theme.input))
                     .focused($focused, equals: .note)
             }
         }
         .padding(16)
-        .background(Color(.secondarySystemGroupedBackground))
+        .background(Theme.card)
         .cornerRadius(14)
     }
 
@@ -111,9 +112,9 @@ struct BodyCompositionView: View {
                 .multilineTextAlignment(.trailing)
                 .frame(maxWidth: 120)
                 .padding(.vertical, 8).padding(.horizontal, 10)
-                .background(RoundedRectangle(cornerRadius: 8).fill(Color(.systemGray6)))
+                .background(RoundedRectangle(cornerRadius: 8).fill(Theme.input))
                 .focused($focused, equals: field)
-            Text(unit).font(.caption).foregroundStyle(.secondary).frame(width: 30, alignment: .leading)
+            Text(unit).font(.caption).foregroundStyle(Theme.muted).frame(width: 30, alignment: .leading)
         }
     }
 
@@ -125,17 +126,17 @@ struct BodyCompositionView: View {
         } label: {
             HStack {
                 if isSubmitting {
-                    ProgressView().tint(.white)
+                    ProgressView().tint(Theme.muted)
                     Spacer().frame(width: 6)
                 }
                 Text(isSubmitting ? "저장 중…" : "✓ 저장")
                     .font(.headline).fontWeight(.bold)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(canSubmit ? Theme.onAccent : Theme.muted)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
             .background(RoundedRectangle(cornerRadius: 12)
-                .fill(canSubmit ? Color.accentColor : Color.gray.opacity(0.4)))
+                .fill(canSubmit ? Theme.accent : Theme.input))
         }
         .disabled(!canSubmit)
     }
@@ -150,7 +151,7 @@ struct BodyCompositionView: View {
             }
             if history.isEmpty && !isLoadingHistory {
                 Text("아직 기록이 없어요")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Theme.muted)
                     .frame(maxWidth: .infinity, alignment: .center).padding(.vertical, 12)
             } else {
                 ForEach(history) { e in
@@ -160,7 +161,7 @@ struct BodyCompositionView: View {
             }
         }
         .padding(16)
-        .background(Color(.secondarySystemGroupedBackground))
+        .background(Theme.card)
         .cornerRadius(14)
     }
 
@@ -168,14 +169,14 @@ struct BodyCompositionView: View {
     private func historyRow(_ e: BodyCompositionEntry) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(e.date.suffix(5).replacingOccurrences(of: "-", with: "."))
-                .font(.caption).fontWeight(.semibold).foregroundStyle(.secondary)
+                .font(.caption).fontWeight(.semibold).foregroundStyle(Theme.muted)
             HStack(spacing: 10) {
                 if let v = e.weight_kg          { metricChip("체중", "\(String(format: "%.1f", v))kg") }
                 if let v = e.fat_pct            { metricChip("체지방", "\(String(format: "%.1f", v))%") }
                 if let v = e.skeletal_muscle_kg { metricChip("골격근", "\(String(format: "%.1f", v))kg") }
             }
             if let note = e.note, !note.isEmpty {
-                Text(note).font(.caption2).foregroundStyle(.secondary)
+                Text(note).font(.caption2).foregroundStyle(Theme.muted)
             }
         }
         .padding(.vertical, 4)
@@ -184,11 +185,11 @@ struct BodyCompositionView: View {
     @ViewBuilder
     private func metricChip(_ label: String, _ value: String) -> some View {
         HStack(spacing: 4) {
-            Text(label).font(.caption2).foregroundStyle(.secondary)
+            Text(label).font(.caption2).foregroundStyle(Theme.muted)
             Text(value).font(.caption).fontWeight(.semibold)
         }
         .padding(.horizontal, 8).padding(.vertical, 3)
-        .background(RoundedRectangle(cornerRadius: 6).fill(Color.accentColor.opacity(0.12)))
+        .background(RoundedRectangle(cornerRadius: 6).fill(Theme.input))
     }
 
     // MARK: - Actions

@@ -90,7 +90,7 @@ struct SessionInputView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 16)
             }
-            .background(Color(.systemGroupedBackground))
+            .background(Theme.page)
             .keyboardDismissable()
             .task { await refreshDeviceSleep() }
             .onChange(of: scenePhase) { _, phase in
@@ -100,6 +100,7 @@ struct SessionInputView: View {
                 if state == .sent { Task { await refreshDeviceSleep() } }
             }
             .navigationTitle("컨디션 입력")
+            .themedBar()
             .alert("저장 완료", isPresented: $showSuccess) {
                 Button("확인") {
                     if mode == .wellness {
@@ -133,11 +134,11 @@ struct SessionInputView: View {
             }
             if wFatigue == 0 || wSoreness == 0 || !painAnswered {
                 Text(missingHint)
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Theme.muted)
             }
             if let r = submitResult, !showSuccess {
                 Text(r).font(.caption)
-                    .foregroundStyle(r.hasPrefix("✓") ? .green : .red)
+                    .foregroundStyle(r.hasPrefix("✓") ? Theme.good : Theme.danger)
             }
         }
     }
@@ -153,7 +154,7 @@ struct SessionInputView: View {
         if let h = deviceSleep {
             HStack {
                 Label("어젯밤 수면 (기기 기록)", systemImage: "applewatch")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
                 Spacer()
                 Text(SleepText.format(h)).fontWeight(.semibold)
             }
@@ -169,16 +170,16 @@ struct SessionInputView: View {
                         Text(wSleep.map(SleepText.format) ?? "수면 시간 선택")
                             .fontWeight(.semibold)
                         Spacer()
-                        Image(systemName: "chevron.up.chevron.down").foregroundStyle(.secondary)
+                        Image(systemName: "chevron.up.chevron.down").foregroundStyle(Theme.muted)
                     }
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .padding(.horizontal, 12)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Color(.systemGray6)))
+                    .background(RoundedRectangle(cornerRadius: 10).fill(Theme.input))
                 }
                 .buttonStyle(.plain)
             }
             .sheet(isPresented: $showSleepPicker) {
-                SleepPickerSheet(hours: $wSleep)
+                SleepPickerSheet(hours: $wSleep).themed().presentationBackground(Theme.card)
             }
         }
     }
@@ -188,18 +189,18 @@ struct SessionInputView: View {
     private func moreCard() -> some View {
         DisclosureGroup(isExpanded: $showMore) {
             VStack(alignment: .leading, spacing: 12) {
-                Text("체중 (kg)").font(.subheadline).foregroundStyle(.secondary)
-                TextField("예: 68.5", text: $wWeight)
+                Text("체중 (kg)").font(.subheadline).foregroundStyle(Theme.muted)
+                TextField("예: 68.5", text: $wWeight, prompt: hintText("예: 68.5"))
                     .keyboardType(.decimalPad)
                     .padding(10)
-                    .background(RoundedRectangle(cornerRadius: 8).fill(Color(.systemGray6)))
-                Text("특이사항").font(.subheadline).foregroundStyle(.secondary)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(Theme.input))
+                Text("특이사항").font(.subheadline).foregroundStyle(Theme.muted)
                 TextField("", text: $wNote,
-                    prompt: Text("몸 상태에 대한 메모").foregroundStyle(.secondary.opacity(0.6)),
+                    prompt: Text("몸 상태에 대한 메모").foregroundStyle(Theme.muted),
                     axis: .vertical)
                     .lineLimit(2...5)
                     .padding(10)
-                    .background(RoundedRectangle(cornerRadius: 8).fill(Color(.systemGray6)))
+                    .background(RoundedRectangle(cornerRadius: 8).fill(Theme.input))
             }
             .padding(.top, 12)
         } label: {
@@ -209,7 +210,7 @@ struct SessionInputView: View {
                 .contentShape(Rectangle())
         }
         .padding(16)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Color(.secondarySystemGroupedBackground)))
+        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.card))
     }
 
     /// 오늘 기기 수면이 서버에 있는지 확인 (WHOOP 은 서버가 수집하므로 앱만으로는 알 수 없다)
@@ -235,13 +236,13 @@ struct SessionInputView: View {
             }
             .buttonStyle(.bordered)
         case .sending:
-            watchLine("워치 데이터를 보내는 중…", icon: "arrow.triangle.2.circlepath", color: .secondary)
+            watchLine("워치 데이터를 보내는 중…", icon: "arrow.triangle.2.circlepath", color: Theme.muted)
         case .sent:
-            watchLine("오늘 워치 기록을 보냈어요.", icon: "checkmark.circle.fill", color: .green)
+            watchLine("오늘 워치 기록을 보냈어요.", icon: "checkmark.circle.fill", color: Theme.good)
         case .noSleep where autoSync.hasSentSleepBefore:
-            watchLine("오늘 워치 수면 기록이 아직 없어요. 잠시 뒤 앱을 다시 열면 보내요.", icon: "clock", color: .secondary)
+            watchLine("오늘 워치 수면 기록이 아직 없어요. 잠시 뒤 앱을 다시 열면 보내요.", icon: "clock", color: Theme.muted)
         case .failed:
-            watchLine("워치 데이터를 보내지 못했어요. 앱을 다시 열면 재시도해요.", icon: "exclamationmark.triangle", color: .orange)
+            watchLine("워치 데이터를 보내지 못했어요. 앱을 다시 열면 재시도해요.", icon: "exclamationmark.triangle", color: Theme.warn)
         default:
             EmptyView()
         }
@@ -278,9 +279,9 @@ struct SessionInputView: View {
                         } label: {
                             Text(area)
                                 .font(.subheadline).fontWeight(.semibold)
-                                .foregroundStyle(on ? Color.black : Color.primary)
+                                .foregroundStyle(on ? Color.black : Theme.text)
                                 .frame(maxWidth: .infinity, minHeight: 44)
-                                .background(RoundedRectangle(cornerRadius: 10).fill(on ? Color.red : Color(.systemGray5)))
+                                .background(RoundedRectangle(cornerRadius: 10).fill(on ? Color.red : Theme.input))
                         }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(on ? .isSelected : [])
@@ -289,11 +290,11 @@ struct SessionInputView: View {
                 Text("어떻게 아픈가요?")
                     .font(.subheadline).fontWeight(.semibold)
                 TextField("", text: $wPainDetail,
-                    prompt: Text("예: 오른쪽, 빠르게 뛸 때 당겨요").foregroundStyle(.secondary.opacity(0.6)),
+                    prompt: Text("예: 오른쪽, 빠르게 뛸 때 당겨요").foregroundStyle(Theme.muted),
                     axis: .vertical)
                     .lineLimit(2...5)
                     .padding(10)
-                    .background(RoundedRectangle(cornerRadius: 8).fill(Color(.systemGray6)))
+                    .background(RoundedRectangle(cornerRadius: 8).fill(Theme.input))
             }
         }
     }
@@ -306,9 +307,9 @@ struct SessionInputView: View {
         } label: {
             Text(label)
                 .font(.headline)
-                .foregroundStyle(on ? Color.black : Color.primary)
+                .foregroundStyle(on ? Color.black : Theme.text)
                 .frame(maxWidth: .infinity, minHeight: 48)
-                .background(RoundedRectangle(cornerRadius: 10).fill(on ? color : Color(.systemGray5)))
+                .background(RoundedRectangle(cornerRadius: 10).fill(on ? color : Theme.input))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -333,10 +334,10 @@ struct SessionInputView: View {
         } label: {
             Text("\(n)")
                 .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(selected ? Color.black : Color.primary)   // 색 위의 글자는 검정·기본색만 (대비 4.5 이상)
+                .foregroundStyle(selected ? Color.black : Theme.text)   // 색 위의 글자는 검정·기본색만 (대비 4.5 이상)
                 .frame(maxWidth: .infinity, minHeight: 46)
                 .background(RoundedRectangle(cornerRadius: 10)
-                    .fill(selected ? color : color.opacity(0.15)))
+                    .fill(selected ? color : color.opacity(0.18)))
         }
         .buttonStyle(.plain)
     }
@@ -345,13 +346,13 @@ struct SessionInputView: View {
     private func saveButton(label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack {
-                if isSubmitting { ProgressView().tint(.white).padding(.trailing, 4) }
+                if isSubmitting { ProgressView().tint(Theme.muted).padding(.trailing, 4) }
                 Text(isSubmitting ? "저장 중…" : label)
-                    .font(.headline).fontWeight(.bold).foregroundStyle(.white)
+                    .font(.headline).fontWeight(.bold).foregroundStyle(enabled && !isSubmitting ? Theme.onAccent : Theme.muted)
             }
             .frame(maxWidth: .infinity).padding(.vertical, 14)
             .background(RoundedRectangle(cornerRadius: 12)
-                .fill(enabled && !isSubmitting ? Color.accentColor : Color.gray.opacity(0.4)))
+                .fill(enabled && !isSubmitting ? Theme.accent : Theme.input))
         }
         .disabled(!enabled || isSubmitting)
     }
@@ -413,7 +414,7 @@ struct SessionInputView: View {
                             if rpe > 0 {
                                 Text(rpeDescription(rpe))
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Theme.muted)
                                     .padding(.top, 2)
                             }
                         }
@@ -426,12 +427,12 @@ struct SessionInputView: View {
 
                     // ──────────── ④ 특이사항 ────────────
                     sectionCard(title: "특이사항 (선택)") {
-                        TextField("", text: $note, prompt: Text("통증 및 특이사항을 입력하세요").foregroundStyle(.secondary.opacity(0.6)), axis: .vertical)
+                        TextField("", text: $note, prompt: Text("통증 및 특이사항을 입력하세요").foregroundStyle(Theme.muted), axis: .vertical)
                             .lineLimit(3...6)
                             .padding(10)
                             .background(
                                 RoundedRectangle(cornerRadius: 8)
-                                    .fill(Color(.systemGray6))
+                                    .fill(Theme.input)
                             )
                             .focused($noteFocused)
                     }
@@ -447,30 +448,30 @@ struct SessionInputView: View {
                         } label: {
                             HStack {
                                 if isSubmitting {
-                                    ProgressView().tint(.white).padding(.trailing, 4)
+                                    ProgressView().tint(Theme.muted).padding(.trailing, 4)
                                 }
                                 Text(isSubmitting ? "저장 중…" : "✓ 저장")
                                     .font(.headline).fontWeight(.bold)
-                                    .foregroundStyle(.white)
+                                    .foregroundStyle(canSubmit ? Theme.onAccent : Theme.muted)
                             }
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 14)
                             .background(
                                 RoundedRectangle(cornerRadius: 12)
-                                    .fill(canSubmit ? Color.accentColor : Color.gray.opacity(0.4))
+                                    .fill(canSubmit ? Theme.accent : Theme.input)
                             )
                         }
                         .disabled(!canSubmit)
 
                         if askDuration && rpe > 0 && durationMin == nil {
                             Text("훈련 시간을 선택해 주세요.")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.caption).foregroundStyle(Theme.muted)
                         }
 
                         if let r = submitResult, !showSuccess {
                             Text(r)
                                 .font(.caption)
-                                .foregroundStyle(r.hasPrefix("✓") ? .green : .red)
+                                .foregroundStyle(r.hasPrefix("✓") ? Theme.good : Theme.danger)
                         }
                     }
         } // VStack(spacing: 24)
@@ -487,9 +488,9 @@ struct SessionInputView: View {
                     Button { durationMin = m } label: {
                         Text("\(m)분")
                             .font(.headline)
-                            .foregroundStyle(on ? .white : .primary)
+                            .foregroundStyle(on ? Theme.onAccent : Theme.text)
                             .frame(maxWidth: .infinity, minHeight: 44)
-                            .background(RoundedRectangle(cornerRadius: 10).fill(on ? Color.accentColor : Color(.systemGray5)))
+                            .background(RoundedRectangle(cornerRadius: 10).fill(on ? Theme.accent : Theme.input))
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(on ? .isSelected : [])
@@ -504,7 +505,7 @@ struct SessionInputView: View {
                 }
             }
             Text("GPS를 올리면 GPS에 기록된 시간을 써요.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(Theme.muted)
         }
     }
 
@@ -513,7 +514,7 @@ struct SessionInputView: View {
         Button { durationMin = value } label: {
             Text(label).font(.subheadline).fontWeight(.semibold)
                 .frame(width: 84).frame(minHeight: 44)
-                .background(RoundedRectangle(cornerRadius: 10).fill(Color(.systemGray5)))
+                .background(RoundedRectangle(cornerRadius: 10).fill(Theme.input))
         }
         .buttonStyle(.plain)
         .disabled(!SessionTime.range.contains(value))
@@ -526,13 +527,13 @@ struct SessionInputView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title)
                 .font(.subheadline).fontWeight(.semibold)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.muted)
             content()
         }
         .padding(16)
         .background(
             RoundedRectangle(cornerRadius: 14)
-                .fill(Color(.secondarySystemGroupedBackground))
+                .fill(Theme.card)
         )
     }
 
@@ -550,11 +551,11 @@ struct SessionInputView: View {
                 Text(p.label)
                     .font(.headline).fontWeight(.semibold)
             }
-            .foregroundStyle(isSelected ? .white : .primary)
+            .foregroundStyle(isSelected ? Theme.onAccent : Theme.text)
             .frame(maxWidth: .infinity, minHeight: 80)
             .background(
                 RoundedRectangle(cornerRadius: 12)
-                    .fill(isSelected ? Color.accentColor : Color(.systemGray5))
+                    .fill(isSelected ? Theme.accent : Theme.input)
             )
         }
         .buttonStyle(.plain)
@@ -571,11 +572,11 @@ struct SessionInputView: View {
         } label: {
             Text("\(n)")
                 .font(.system(size: 22, weight: .bold))
-                .foregroundStyle(isSelected ? Color.black : Color.primary)
+                .foregroundStyle(isSelected ? Color.black : Theme.text)
                 .frame(maxWidth: .infinity, minHeight: 50)
                 .background(
                     RoundedRectangle(cornerRadius: 10)
-                        .fill(isSelected ? color : color.opacity(0.15))
+                        .fill(isSelected ? color : color.opacity(0.18))
                 )
         }
         .buttonStyle(.plain)
@@ -641,9 +642,9 @@ struct SessionInputView: View {
                         .font(.subheadline).fontWeight(.semibold)
                     Spacer()
                     Image(systemName: gpsOpen ? "chevron.up" : "chevron.down")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(Theme.muted)
                 }
-                .foregroundStyle(.primary)
+                .foregroundStyle(Theme.text)
                 .padding(16)
             }
             .buttonStyle(.plain)
@@ -667,21 +668,21 @@ struct SessionInputView: View {
                         Task { await submitGps() }
                     } label: {
                         HStack {
-                            if gpsUploading { ProgressView().tint(.white).padding(.trailing, 4) }
+                            if gpsUploading { ProgressView().tint(Theme.muted).padding(.trailing, 4) }
                             Text(gpsUploading ? "업로드 중…" : "GPS 저장")
-                                .font(.subheadline).fontWeight(.bold).foregroundStyle(.white)
+                                .font(.subheadline).fontWeight(.bold).foregroundStyle(canSubmitGps ? Theme.onAccent : Theme.muted)
                         }
                         .frame(maxWidth: .infinity).padding(.vertical, 12)
                         .background(
                             RoundedRectangle(cornerRadius: 10)
-                                .fill(canSubmitGps ? Color.accentColor : Color.gray.opacity(0.4))
+                                .fill(canSubmitGps ? Theme.accent : Theme.input)
                         )
                     }
                     .disabled(!canSubmitGps)
 
                     if let r = gpsResult {
                         Text(r).font(.caption)
-                            .foregroundStyle(r.hasPrefix("✓") ? .green : .red)
+                            .foregroundStyle(r.hasPrefix("✓") ? Theme.good : Theme.danger)
                     }
                 }
                 .padding(.horizontal, 16).padding(.bottom, 16)
@@ -689,7 +690,7 @@ struct SessionInputView: View {
         }
         .background(
             RoundedRectangle(cornerRadius: 14)
-                .fill(Color(.secondarySystemGroupedBackground))
+                .fill(Theme.card)
         )
     }
 
@@ -726,8 +727,8 @@ struct SessionInputView: View {
                 .keyboardType(keyboard)
                 .multilineTextAlignment(.trailing)
                 .padding(.vertical, 8).padding(.horizontal, 10)
-                .background(RoundedRectangle(cornerRadius: 8).fill(Color(.systemGray6)))
-            Text(unit).font(.caption).foregroundStyle(.secondary)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Theme.input))
+            Text(unit).font(.caption).foregroundStyle(Theme.muted)
                 .frame(width: 40, alignment: .leading)
         }
     }
@@ -760,13 +761,13 @@ struct SessionInputView: View {
                         Text("GPS 결과 스크린샷 선택")
                             .font(.subheadline).fontWeight(.semibold)
                         Text("Catapult / Playertek / Apex 등")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).foregroundStyle(Theme.muted)
                     }
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
                     .frame(maxWidth: .infinity, minHeight: 140)
                     .background(
                         RoundedRectangle(cornerRadius: 10)
-                            .strokeBorder(Color.secondary.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [4]))
+                            .strokeBorder(Theme.muted.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [4]))
                     )
                 }
             }
@@ -871,6 +872,7 @@ struct SleepPickerSheet: View {
             }
             .padding(.horizontal, 16)
             .navigationTitle("실제로 잔 시간")
+            .themedBar()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("취소") { dismiss() } }

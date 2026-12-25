@@ -4,16 +4,15 @@
 import SwiftUI
 
 struct CoachTabView: View {
+    @State private var tab = 0
+
     var body: some View {
-        TabView {
-            GpsUploadView()
-                .tabItem {
-                    Label("GPS 업로드", systemImage: "arrow.up.doc.fill")
-                }
-            CoachSettingsView()
-                .tabItem {
-                    Label("설정", systemImage: "gearshape")
-                }
+        ThemedTabs(selection: $tab, entries: [
+            .init(label: "GPS 업로드", icon: "arrow.up.doc.fill"),
+            .init(label: "설정", icon: "gearshape"),
+        ]) {
+            GpsUploadView().tag(0)
+            CoachSettingsView().tag(1)
         }
     }
 }
@@ -24,21 +23,21 @@ struct CoachSettingsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ThemedForm {
                 Section("내 정보") {
                     LabeledContent("이메일") {
                         Text(auth.session?.email ?? "—")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.muted)
                             .lineLimit(1)
                     }
                     LabeledContent("역할") {
                         Text("코치")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.muted)
                     }
                     if let team = roleService.teamName {
                         LabeledContent("팀") {
                             Text(team)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Theme.muted)
                         }
                     }
                 }
@@ -47,7 +46,7 @@ struct CoachSettingsView: View {
                     LabeledContent("버전") { Text(UserText.version) }
                     Text("코치 전용 모바일 앱. 훈련장에서 GPS CSV 를 바로 업로드하여 팀 데이터에 반영합니다.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                 }
 
                 Section {
@@ -56,6 +55,7 @@ struct CoachSettingsView: View {
                 }
             }
             .navigationTitle("설정")
+            .themedBar()
         }
     }
 }

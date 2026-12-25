@@ -46,7 +46,7 @@ struct GpsMatchingView: View {
                 } else if let err = errorMessage {
                     VStack(spacing: 10) {
                         Text("오류").font(.headline)
-                        Text(err).font(.caption).foregroundStyle(.secondary)
+                        Text(err).font(.caption).foregroundStyle(Theme.muted)
                         Button("닫기") { dismiss() }
                     }
                     .padding()
@@ -57,6 +57,7 @@ struct GpsMatchingView: View {
                 }
             }
             .navigationTitle(showResult ? "업로드 완료" : "선수 매칭")
+            .themedBar()
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("취소") { dismiss() }
@@ -135,22 +136,22 @@ struct GpsMatchingView: View {
 
     @ViewBuilder
     private var matchingList: some View {
-        List {
+        ThemedList {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Image(systemName: "info.circle").foregroundStyle(.blue)
+                        Image(systemName: "info.circle").foregroundStyle(Theme.info)
                         Text("매칭: \(matchedCount)/\(sessions.count)")
                         Spacer()
                         Text("Skip: \(sessions.count - matchedCount)")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.muted)
                     }
                     let cacheHits = cachedMatchCount
                     if cacheHits > 0 {
                         HStack(spacing: 4) {
-                            Image(systemName: "bookmark.fill").font(.caption).foregroundStyle(.purple)
+                            Image(systemName: "bookmark.fill").font(.caption).foregroundStyle(Theme.info)
                             Text("\(cacheHits)명 이전 매핑에서 자동 복원")
-                                .font(.caption).foregroundStyle(.purple)
+                                .font(.caption).foregroundStyle(Theme.info)
                         }
                     }
                 }
@@ -189,13 +190,13 @@ struct GpsMatchingView: View {
                             Text(String(format: "%.0fm", dist))
                         }
                     }
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Theme.muted)
                 }
                 Spacer()
                 if mapping[s.id] ?? nil != nil {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good)
                 } else {
-                    Image(systemName: "questionmark.circle").foregroundStyle(.orange)
+                    Image(systemName: "questionmark.circle").foregroundStyle(Theme.warn)
                 }
             }
 
@@ -276,14 +277,14 @@ struct GpsMatchingView: View {
         }
         let stats = Stats(sessions: succeeded)
 
-        return List {
+        return ThemedList {
             Section {
                 VStack(spacing: 10) {
                     Image(systemName: failed.isEmpty ? "checkmark.seal.fill" : "exclamationmark.triangle")
                         .font(.system(size: 50))
-                        .foregroundStyle(failed.isEmpty ? .green : .orange)
+                        .foregroundStyle(failed.isEmpty ? Theme.good : Theme.warn)
                     Text(resultSummary).font(.headline)
-                    Text(dateLabel()).font(.caption).foregroundStyle(.secondary)
+                    Text(dateLabel()).font(.caption).foregroundStyle(Theme.muted)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 16)
@@ -339,7 +340,7 @@ struct GpsMatchingView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(s.rawName).fontWeight(.semibold)
                             if case .failed(let msg) = uploadResults[s.id] ?? .skipped {
-                                Text(msg).font(.caption).foregroundStyle(.red)
+                                Text(msg).font(.caption).foregroundStyle(Theme.danger)
                             }
                         }
                     }
@@ -359,7 +360,7 @@ struct GpsMatchingView: View {
     @ViewBuilder
     private func statLine(_ label: String, _ value: String?) -> some View {
         HStack {
-            Text(label).foregroundStyle(.secondary)
+            Text(label).foregroundStyle(Theme.muted)
             Spacer()
             Text(value ?? "—").fontWeight(.semibold)
         }
@@ -371,7 +372,7 @@ struct GpsMatchingView: View {
         HStack {
             Text(name).fontWeight(.semibold)
             Spacer()
-            Text(value ?? "—").foregroundStyle(.secondary)
+            Text(value ?? "—").foregroundStyle(Theme.muted)
         }
         .font(.subheadline)
     }

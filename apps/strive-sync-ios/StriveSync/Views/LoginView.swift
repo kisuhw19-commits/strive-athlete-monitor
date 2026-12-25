@@ -3,6 +3,7 @@
 import SwiftUI
 
 struct LoginView: View {
+    @ObservedObject private var theme = ThemeStore.shared
     @EnvironmentObject var auth: SupabaseAuth
     @State private var email = ""
     @State private var password = ""
@@ -22,42 +23,42 @@ struct LoginView: View {
                     Image(systemName: "figure.run.circle.fill")
                         .resizable()
                         .frame(width: 80, height: 80)
-                        .foregroundStyle(.blue)
+                        .foregroundStyle(Theme.info)
                 }
 
                 Text("SH PERFORMANCE LAB")
                     .font(.title).bold()
                     .multilineTextAlignment(.center)
                 Text("매일의 컨디션과 훈련을 기록하세요")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
                     .font(.subheadline)
             }
 
             VStack(spacing: 12) {
-                TextField("선수 이메일", text: $email)
+                TextField("선수 이메일", text: $email, prompt: hintText("선수 이메일"))
                     .textContentType(.emailAddress)
                     .keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .padding()
-                    .background(Color(.systemGray6))
+                    .background(Theme.input)
                     .clipShape(RoundedRectangle(cornerRadius: 10))
 
-                SecureField("비밀번호", text: $password)
+                SecureField("비밀번호", text: $password, prompt: hintText("비밀번호"))
                     .textContentType(.password)
                     .padding()
-                    .background(Color(.systemGray6))
+                    .background(Theme.input)
                     .clipShape(RoundedRectangle(cornerRadius: 10))
             }
 
             Text("비밀번호를 잊었다면 담당 코치에게 초기화를 요청해 주세요.")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.muted)
 
             if let error = auth.errorMessage {
                 Text(error)
                     .font(.caption)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Theme.danger)
                     .multilineTextAlignment(.center)
             }
 
@@ -70,8 +71,7 @@ struct LoginView: View {
                     Text("로그인").frame(maxWidth: .infinity)
                 }
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(ThemeButtonStyle())
             .disabled(email.isEmpty || password.isEmpty || auth.isAuthenticating)
 
             Button {
@@ -79,7 +79,7 @@ struct LoginView: View {
             } label: {
                 HStack(spacing: 4) {
                     Text("처음 사용하시나요?")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                     Text("회원가입")
                         .fontWeight(.semibold)
                 }
@@ -91,9 +91,12 @@ struct LoginView: View {
             Spacer()
         }
         .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.page.ignoresSafeArea())
         .sheet(isPresented: $showSignup) {
             SignupView()
                 .environmentObject(auth)
+                .themed()
         }
     }
 }
@@ -114,19 +117,19 @@ struct PasswordChangeView: View {
     @State private var done = false
 
     var body: some View {
-        Form {
+        ThemedForm {
             Section {
                 if !forced {
-                    SecureField("현재 비밀번호", text: $current).textContentType(.password)
+                    SecureField("현재 비밀번호", text: $current, prompt: hintText("현재 비밀번호")).textContentType(.password)
                 }
-                SecureField("새 비밀번호 (8자 이상)", text: $new).textContentType(.newPassword)
-                SecureField("새 비밀번호 확인", text: $confirm).textContentType(.newPassword)
+                SecureField("새 비밀번호 (8자 이상)", text: $new, prompt: hintText("새 비밀번호 (8자 이상)")).textContentType(.newPassword)
+                SecureField("새 비밀번호 확인", text: $confirm, prompt: hintText("새 비밀번호 확인")).textContentType(.newPassword)
             } footer: {
                 Text(forced ? "임시 비밀번호로 로그인했습니다. 앞으로 쓸 비밀번호를 정해 주세요."
                             : "바꾸면 다른 기기에서는 로그아웃됩니다. 현재 비밀번호를 잊었다면 담당 코치에게 초기화를 요청해 주세요.")
             }
             if let error {
-                Text(error).font(.footnote).foregroundStyle(.red)
+                Text(error).font(.footnote).foregroundStyle(Theme.danger)
             }
             Section {
                 Button {
@@ -142,6 +145,7 @@ struct PasswordChangeView: View {
             }
         }
         .navigationTitle(forced ? "새 비밀번호 정하기" : "비밀번호 변경")
+        .themedBar()
         .navigationBarTitleDisplayMode(.inline)
         .alert("비밀번호를 바꿨습니다", isPresented: $done) { Button("확인") { dismiss() } }
     }

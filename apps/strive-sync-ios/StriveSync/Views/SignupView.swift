@@ -7,6 +7,7 @@ struct SignupView: View {
     @EnvironmentObject var auth: SupabaseAuth
     @Environment(\.dismiss) private var dismiss
     private let roleService = RoleService.shared
+    @ObservedObject private var theme = ThemeStore.shared
 
     // 폼 상태
     @State private var email = ""
@@ -44,23 +45,24 @@ struct SignupView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ThemedForm {
                 Section("계정") {
-                    TextField("이메일", text: $email)
+                    TextField("이메일", text: $email, prompt: hintText("이메일"))
                         .keyboardType(.emailAddress)
                         .textContentType(.emailAddress)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                    SecureField("비밀번호 (8자 이상)", text: $password)
+                    SecureField("비밀번호 (8자 이상)", text: $password, prompt: hintText("비밀번호 (8자 이상)"))
                         .textContentType(.newPassword)
                 }
 
                 Section("팀 초대 코드") {
                     HStack {
-                        TextField("예: TEAM-2026", text: $inviteCode)
+                        TextField("예: TEAM-2026", text: $inviteCode, prompt: hintText("예: TEAM-2026"))
                             .textInputAutocapitalization(.characters)
                             .autocorrectionDisabled()
                             .onChange(of: inviteCode) { _, _ in
+                                if !teamId.isEmpty { theme.endPreview() }
                                 teamId = ""; teamLabel = ""; codeResolveError = nil
                             }
                         if codeResolving { ProgressView() }
@@ -70,26 +72,29 @@ struct SignupView: View {
                         .disabled(inviteCode.isEmpty || codeResolving)
                     }
                     if !teamLabel.isEmpty {
-                        Label("\(teamLabel) 로 가입됩니다", systemImage: "checkmark.seal.fill")
-                            .foregroundStyle(.green).font(.caption)
+                        HStack {
+                            TeamEmblem()
+                            Label("\(teamLabel) 로 가입됩니다", systemImage: "checkmark.seal.fill")
+                                .foregroundStyle(Theme.good).font(.subheadline)
+                        }
                     }
                     if let err = codeResolveError {
                         Label(err, systemImage: "xmark.octagon.fill")
-                            .foregroundStyle(.red).font(.caption)
+                            .foregroundStyle(Theme.danger).font(.caption)
                     }
                     Text("코치가 공유한 팀 코드를 입력하고 '확인'을 누르세요.")
-                        .font(.caption2).foregroundStyle(.secondary)
+                        .font(.caption2).foregroundStyle(Theme.muted)
                 }
 
                 Section("선수 정보") {
-                    TextField("이름 (한글)", text: $displayName)
-                    TextField("영문 이름 (예: Minjun Kim)", text: $nameEnglish)
+                    TextField("이름 (한글)", text: $displayName, prompt: hintText("이름 (한글)"))
+                    TextField("영문 이름 (예: Minjun Kim)", text: $nameEnglish, prompt: hintText("영문 이름 (예: Minjun Kim)"))
                         .textInputAutocapitalization(.words)
-                    TextField("원 소속팀 (예: 우리FC U18)", text: $originTeam)
+                    TextField("원 소속팀 (예: 우리FC U18)", text: $originTeam, prompt: hintText("원 소속팀 (예: 우리FC U18)"))
                     HStack {
                         Text("등번호")
                         Spacer()
-                        TextField("1~99", text: $jerseyText)
+                        TextField("1~99", text: $jerseyText, prompt: hintText("1~99"))
                             .keyboardType(.numberPad)
                             .multilineTextAlignment(.trailing)
                             .frame(width: 80)
@@ -104,20 +109,20 @@ struct SignupView: View {
                         showBirthdate = true
                     } label: {
                         HStack {
-                            Text("생년월일").foregroundStyle(Color.primary)
+                            Text("생년월일").foregroundStyle(Theme.text)
                             Spacer()
                             Text(birthdate.map(Birthdate.label) ?? "선택해 주세요")
-                                .foregroundStyle(birthdate == nil ? Color.accentColor : Color.secondary)
+                                .foregroundStyle(birthdate == nil ? Theme.link : Theme.muted)
                         }
                     }
-                    .sheet(isPresented: $showBirthdate) { BirthdateSheet(date: $birthdate) }
+                    .sheet(isPresented: $showBirthdate) { BirthdateSheet(date: $birthdate).themed().presentationBackground(Theme.card) }
                 }
 
                 if let errorMsg {
                     Section {
                         Text(errorMsg)
                             .font(.caption)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Theme.danger)
                     }
                 }
 
@@ -138,7 +143,9 @@ struct SignupView: View {
                 }
             }
             .keyboardDismissable()
+            .onDisappear { theme.endPreview() }          // 가입하지 않고 나가면 기본 색으로
             .navigationTitle("회원가입")
+            .themedBar()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -245,6 +252,7 @@ struct SignupView: View {
                 ageGroup = (j["age_group"] as? String) ?? ""
                 let brand = (j["brand_name"] as? String) ?? (j["team_name"] as? String) ?? "우리 팀"
                 teamLabel = brand
+                theme.preview(TeamBrand(json: j))   // 코드를 확인하는 순간 그 구단의 색과 엠블럼으로 바뀐다
             } else {
                 let err = (j["error"] as? String) ?? "invalid_code"
                 codeResolveError = {
@@ -297,6 +305,7 @@ struct BirthdateSheet: View {
                 .labelsHidden()
                 .environment(\.locale, Locale(identifier: "ko_KR"))
                 .navigationTitle("생년월일")
+                .themedBar()
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("취소") { dismiss() } }

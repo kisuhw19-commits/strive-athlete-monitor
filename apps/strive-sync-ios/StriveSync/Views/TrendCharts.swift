@@ -130,7 +130,7 @@ struct TrendSection: View {
             }
             if !empty.isEmpty {
                 Text("최근 \(range)일 기록 없음: \(empty.joined(separator: ", "))")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Theme.muted)
             }
         }
     }
@@ -143,6 +143,7 @@ struct TrendCard: View {
     let dates: [String]
     let values: [Double?]
     @State private var selected: Int?
+    private var tone: Color { Theme.visible(metric.color) }
 
     private var isWeek: Bool { dates.count <= 7 }
     private var shown: Int { selected ?? values.lastIndex { $0 != nil } ?? dates.count - 1 }
@@ -152,23 +153,23 @@ struct TrendCard: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 7) {
-                        Circle().fill(metric.color).frame(width: 8, height: 8)
+                        Circle().fill(tone).frame(width: 8, height: 8)
                         Text(metric.title).font(.subheadline).fontWeight(.semibold)
                     }
                     if let note = metric.note {
-                        Text(note).font(.caption2).foregroundStyle(.secondary).padding(.leading, 15)
+                        Text(note).font(.caption2).foregroundStyle(Theme.muted).padding(.leading, 15)
                     }
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 1) {
                     headline
-                    Text(when(shown)).font(.caption2).foregroundStyle(.secondary)
+                    Text(when(shown)).font(.caption2).foregroundStyle(Theme.muted)
                 }
             }
             plot.frame(height: isWeek ? 140 : 128)
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color.secondary.opacity(0.09)))
+        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.input))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(metric.title), \(when(shown)), \(values[shown].map { metric.short($0) + metric.unit } ?? "기록 없음")")
     }
@@ -177,10 +178,10 @@ struct TrendCard: View {
         if let v = values[shown] {
             HStack(alignment: .firstTextBaseline, spacing: 2) {
                 Text(metric.isDuration ? SleepText.format(v) : metric.short(v)).font(.title3).fontWeight(.bold)
-                if !metric.unit.isEmpty { Text(metric.unit).font(.caption).foregroundStyle(.secondary) }
+                if !metric.unit.isEmpty { Text(metric.unit).font(.caption).foregroundStyle(Theme.muted) }
             }
         } else {
-            Text("기록 없음").font(.subheadline).foregroundStyle(.secondary)
+            Text("기록 없음").font(.subheadline).foregroundStyle(Theme.muted)
         }
     }
 
@@ -202,15 +203,15 @@ struct TrendCard: View {
             ZStack(alignment: .topLeading) {
                 // 고른 날
                 if let s = selected {
-                    RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.14))
+                    RoundedRectangle(cornerRadius: 6).fill(Theme.muted.opacity(0.14))
                         .frame(width: max(slot - 2, 6), height: geo.size.height).position(x: x(s), y: geo.size.height / 2)
                 }
                 // 눈금선
                 ForEach(ticks, id: \.self) { t in
-                    Rectangle().fill(Color.secondary.opacity(t == lo ? 0.35 : 0.14))
+                    Rectangle().fill(Theme.muted.opacity(t == lo ? 0.35 : 0.14))
                         .frame(width: geo.size.width - gutter, height: 1).position(x: (geo.size.width - gutter) / 2, y: y(t))
                     if !isWeek {
-                        Text(metric.short(t)).font(.system(size: 10)).foregroundStyle(.secondary)
+                        Text(metric.short(t)).font(.system(size: 10)).foregroundStyle(Theme.muted)
                             .lineLimit(1).minimumScaleFactor(0.7)
                             .frame(width: gutter - 6, alignment: .leading)
                             .position(x: geo.size.width - gutter / 2 + 3, y: y(t))
@@ -248,7 +249,7 @@ struct TrendCard: View {
             if let v = values[i] {
                 let h = max(bottom - y(v), 2)
                 UnevenRoundedRectangle(topLeadingRadius: min(4, h), topTrailingRadius: min(4, h))
-                    .fill(metric.color)
+                    .fill(tone)
                     .frame(width: min(24, max(slot - 3, 3)), height: h)
                     .position(x: x(i), y: bottom - h / 2)
             }
@@ -265,9 +266,9 @@ struct TrendCard: View {
                 if k > 0 && pt.i - points[k - 1].i <= 3 { p.addLine(to: at) } else { p.move(to: at) }
             }
         }
-        .stroke(metric.color, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+        .stroke(tone, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
         ForEach(points, id: \.i) { pt in
-            Circle().fill(metric.color).frame(width: isWeek ? 8 : 5, height: isWeek ? 8 : 5).position(x: x(pt.i), y: y(pt.v))
+            Circle().fill(tone).frame(width: isWeek ? 8 : 5, height: isWeek ? 8 : 5).position(x: x(pt.i), y: y(pt.v))
         }
     }
 
@@ -279,12 +280,12 @@ struct TrendCard: View {
                 Text(isToday ? "오늘" : TrendMath.weekday(dates[i])).font(.system(size: 11, weight: isToday ? .bold : .regular))
                 Text(TrendMath.monthDay(dates[i])).font(.system(size: 10))
             }
-            .foregroundStyle(isToday ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+            .foregroundStyle(isToday ? AnyShapeStyle(Theme.text) : AnyShapeStyle(Theme.muted))
             .lineLimit(1).fixedSize()
         } else if (dates.count - 1 - i) % 7 == 0 {
             Text(isToday ? "오늘" : TrendMath.monthDay(dates[i]))
                 .font(.system(size: 10, weight: isToday ? .bold : .regular))
-                .foregroundStyle(isToday ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+                .foregroundStyle(isToday ? AnyShapeStyle(Theme.text) : AnyShapeStyle(Theme.muted))
                 .lineLimit(1).fixedSize()
         }
     }

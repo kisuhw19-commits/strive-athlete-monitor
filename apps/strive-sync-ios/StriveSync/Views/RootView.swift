@@ -9,8 +9,15 @@ import SwiftUI
 struct RootView: View {
     @EnvironmentObject var auth: SupabaseAuth
     @StateObject private var roleService = RoleService.shared
+    @ObservedObject private var theme = ThemeStore.shared
 
     var body: some View {
+        content
+            .themed()
+            .background(Theme.page.ignoresSafeArea())
+    }
+
+    @ViewBuilder private var content: some View {
         if auth.isLoggedIn && auth.mustChangePassword {
             NavigationStack { PasswordChangeView(forced: true) }
         } else if auth.isLoggedIn {
@@ -41,6 +48,8 @@ struct RootView: View {
                     }
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .id(theme.version)      // 색이 바뀌면 띠와 탭까지 새 색으로 다시 그린다
             .environmentObject(roleService)
             .onChange(of: auth.isLoggedIn) { _, loggedIn in
                 if loggedIn {
@@ -68,17 +77,17 @@ struct PendingApprovalView: View {
         VStack(spacing: 20) {
             Image(systemName: "clock.badge.checkmark")
                 .font(.system(size: 60))
-                .foregroundStyle(.orange)
+                .foregroundStyle(Theme.warn)
             Text("코치 승인 대기 중")
                 .font(.title2).fontWeight(.bold)
             Text("가입이 접수됐어요.\n코치가 승인하면 앱에 자동으로 푸시 알림이 와요.\n조금만 기다려주세요.")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.muted)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
             if !email.isEmpty {
                 Text(email)
-                    .font(.caption).foregroundStyle(.tertiary)
+                    .font(.caption).foregroundStyle(Theme.muted)
             }
             Button {
                 Task {
@@ -93,7 +102,7 @@ struct PendingApprovalView: View {
                     Label("승인 상태 새로고침", systemImage: "arrow.clockwise")
                 }
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(ThemeButtonStyle())
             .padding(.top, 10)
             .disabled(isChecking)
 
@@ -111,30 +120,16 @@ struct MainTabView: View {
     @State private var inputMode: ConditionMode = .wellness
 
     var body: some View {
-        TabView(selection: $tab) {
-            MyStatsView(onInput: { inputMode = .wellness; tab = 1 })
-                .tabItem {
-                    Label("HOME", systemImage: "house.fill")
-                }
-                .tag(0)
-
-            SessionInputView(mode: $inputMode)
-                .tabItem {
-                    Label("컨디션 입력", systemImage: "square.and.pencil")
-                }
-                .tag(1)
-
-            BodyCompositionView()
-                .tabItem {
-                    Label("신체", systemImage: "figure.stand")
-                }
-                .tag(2)
-
-            MainView()
-                .tabItem {
-                    Label("동기화", systemImage: "arrow.triangle.2.circlepath")
-                }
-                .tag(3)
+        ThemedTabs(selection: $tab, entries: [
+            .init(label: "HOME", icon: "house.fill"),
+            .init(label: "컨디션 입력", icon: "square.and.pencil"),
+            .init(label: "신체", icon: "figure.stand"),
+            .init(label: "동기화", icon: "arrow.triangle.2.circlepath"),
+        ]) {
+            MyStatsView(onInput: { inputMode = .wellness; tab = 1 }).tag(0)
+            SessionInputView(mode: $inputMode).tag(1)
+            BodyCompositionView().tag(2)
+            MainView().tag(3)
         }
         // 선수가 앱을 열거나 다시 돌아올 때 오늘 워치 데이터를 자동으로 보낸다 (5분 간격 제한)
         .task { await AutoSync.shared.run() }
@@ -152,12 +147,12 @@ struct RoleUnmappedView: View {
         VStack(spacing: 20) {
             Image(systemName: "person.crop.circle.badge.questionmark")
                 .font(.system(size: 60))
-                .foregroundStyle(.orange)
+                .foregroundStyle(Theme.warn)
             Text("팀에 등록되지 않은 계정입니다")
                 .font(.title2).fontWeight(.bold)
             Text("이 계정은 아직 팀에 등록되지 않았어요.\n코치에게 등록을 요청하거나 다른 계정으로 로그인하세요.")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.muted)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
             LogoutButton(action: onLogout)
@@ -179,13 +174,13 @@ struct RoleUnsupportedView: View {
         VStack(spacing: 20) {
             Image(systemName: showsWeb ? "desktopcomputer" : "person.crop.circle.badge.exclamationmark")
                 .font(.system(size: 60))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.muted)
             Text(title)
                 .font(.title2).fontWeight(.bold)
                 .multilineTextAlignment(.center)
             Text(message)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.muted)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
             if showsWeb, let url = URL(string: Config.webURL) {

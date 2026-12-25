@@ -38,7 +38,7 @@ struct GpsUploadView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ThemedForm {
                 Section("세션 정보") {
                     DatePicker("날짜", selection: $sessionDate, displayedComponents: .date)
                     Picker("유형", selection: $sessionType) {
@@ -46,7 +46,7 @@ struct GpsUploadView: View {
                             Text(t.label).tag(t)
                         }
                     }
-                    TextField("메모 (선택)", text: $note, axis: .vertical)
+                    TextField("메모 (선택)", text: $note, prompt: hintText("메모 (선택)"), axis: .vertical)
                         .lineLimit(2...4)
                 }
 
@@ -66,7 +66,7 @@ struct GpsUploadView: View {
                     if let err = parseError {
                         Text(err)
                             .font(.caption)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Theme.danger)
                     }
                 }
 
@@ -86,6 +86,7 @@ struct GpsUploadView: View {
                 }
             }
             .navigationTitle("GPS 업로드")
+            .themedBar()
             .fileImporter(
                 isPresented: $showFilePicker,
                 allowedContentTypes: [.commaSeparatedText, UTType(filenameExtension: "csv") ?? .plainText],
@@ -109,6 +110,7 @@ struct GpsUploadView: View {
                             note = ""
                         }
                     )
+                    .themed()
                 }
             }
         }
@@ -142,13 +144,13 @@ struct GpsUploadView: View {
     private func parseResultCard(_ result: GpsParseResult) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good)
                 Text("파싱 완료").fontWeight(.semibold)
                 Spacer()
                 Text(result.vendor.rawValue)
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Theme.muted)
                     .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(Color.accentColor.opacity(0.15))
+                    .background(Theme.input)
                     .cornerRadius(6)
             }
             Divider()
@@ -162,7 +164,7 @@ struct GpsUploadView: View {
             Divider()
             // 상위 5명 미리보기
             Text("상위 5명 (총 거리순)")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(Theme.muted)
             let top5 = result.sessions
                 .sorted { ($0.totalDistanceM ?? 0) > ($1.totalDistanceM ?? 0) }
                 .prefix(5)
@@ -171,7 +173,7 @@ struct GpsUploadView: View {
                     Text(s.rawName).lineLimit(1)
                     Spacer()
                     if let dur = s.durationMin {
-                        Text("\(Int(dur))분").font(.caption).foregroundStyle(.secondary)
+                        Text("\(Int(dur))분").font(.caption).foregroundStyle(Theme.muted)
                     }
                     if let dist = s.totalDistanceM {
                         Text(String(format: "%.0fm", dist))
@@ -187,7 +189,7 @@ struct GpsUploadView: View {
     @ViewBuilder
     private func statItem(label: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(label).font(.caption).foregroundStyle(Theme.muted)
             Text(value).fontWeight(.semibold)
         }
     }

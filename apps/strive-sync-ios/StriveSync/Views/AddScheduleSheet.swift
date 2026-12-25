@@ -29,7 +29,7 @@ struct AddScheduleSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ThemedForm {
                 Section("종류") {
                     Picker("", selection: $kind) {
                         ForEach(ScheduleKind.allCases) { k in
@@ -49,7 +49,7 @@ struct AddScheduleSheet: View {
                         HStack {
                             Text("소요 시간 (분)")
                             Spacer()
-                            TextField("예: 90", text: $durationText)
+                            TextField("예: 90", text: $durationText, prompt: hintText("예: 90"))
                                 .keyboardType(.numberPad)
                                 .multilineTextAlignment(.trailing)
                                 .frame(width: 100)
@@ -59,11 +59,11 @@ struct AddScheduleSheet: View {
 
                 Section(kind == .match ? "경기 정보" : "제목 / 장소") {
                     if kind == .match {
-                        TextField("상대팀", text: $opponent)
+                        TextField("상대팀", text: $opponent, prompt: hintText("상대팀"))
                     } else {
-                        TextField("제목 (예: 웨이트, 러닝)", text: $title)
+                        TextField("제목 (예: 웨이트, 러닝)", text: $title, prompt: hintText("제목 (예: 웨이트, 러닝)"))
                     }
-                    TextField("장소 (선택)", text: $location)
+                    TextField("장소 (선택)", text: $location, prompt: hintText("장소 (선택)"))
                 }
 
                 Section("메모 (선택)") {
@@ -71,11 +71,12 @@ struct AddScheduleSheet: View {
                 }
 
                 if let errorMsg {
-                    Section { Text(errorMsg).font(.caption).foregroundStyle(.red) }
+                    Section { Text(errorMsg).font(.caption).foregroundStyle(Theme.danger) }
                 }
             }
             .keyboardDismissable()
             .navigationTitle("일정 추가")
+            .themedBar()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("취소") { dismiss() } }

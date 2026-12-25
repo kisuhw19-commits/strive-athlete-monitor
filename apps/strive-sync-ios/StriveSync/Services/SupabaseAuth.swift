@@ -162,6 +162,7 @@ final class SupabaseAuth: ObservableObject {
     func signOut() {
         session = nil
         deleteSessionFromKeychain()
+        ThemeStore.shared.reset()   // 다음 사람에게 이전 구단 색이 남지 않게
     }
 
     // MARK: - Valid access token (refreshes if expiring soon)
