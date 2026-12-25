@@ -151,7 +151,14 @@
     }
     ::placeholder { color: var(--slate-500); opacity: 1; }
     /* 스크롤바 다크 */
-    html { overflow-y: scroll; } /* 내용이 짧은 탭에서도 스크롤 막대 자리를 둬서 탭을 바꿀 때 화면이 옆으로 밀리지 않게 */
+    /* 페이지 스크롤 막대는 자리를 차지하지 않게 화면 위에 띄운다(#pageBar). 탭마다 폭이 달라져 상단이 밀리던 것을 막는다 */
+    html { scrollbar-width: none; }
+    html::-webkit-scrollbar { display: none; }
+    #pageBar { position: fixed; top: 0; right: 2px; width: 7px; z-index: 900; border-radius: 4px; background: var(--slate-500); opacity: 0.45; touch-action: none; }
+    #pageBar:hover, #pageBar.drag { opacity: 0.8; }
+    #pageBar::before { content: ''; position: absolute; inset: 0 -2px 0 -7px; } /* 잡기 쉽게 */
+    @media (pointer: coarse) { #pageBar { width: 4px; pointer-events: none; } }
+    @media print { #pageBar { display: none; } }
     ::-webkit-scrollbar { width: 10px; height: 10px; }
     ::-webkit-scrollbar-track { background: var(--bg-page); }
     ::-webkit-scrollbar-thumb { background: var(--slate-300); border-radius: 5px; }
@@ -3302,6 +3309,29 @@
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.11/dist/purify.min.js"></script>
 <script src="./staff-role.js?v=2"></script>
 <script src="./theme-colors.js?v=1"></script>
+<div id="pageBar" aria-hidden="true" hidden></div>
+<script>
+  // 화면 위에 떠 있는 페이지 스크롤 막대 (끌어서 이동 가능)
+  (() => {
+    const bar = document.getElementById('pageBar'), root = document.documentElement;
+    let h = 0, grab = null;
+    const draw = () => {
+      const view = root.clientHeight, all = root.scrollHeight;
+      bar.hidden = all <= view + 1;
+      if (bar.hidden) return;
+      h = Math.max(36, (view * view) / all);
+      bar.style.height = `${h}px`;
+      bar.style.transform = `translateY(${(root.scrollTop / (all - view)) * (view - h)}px)`;
+    };
+    addEventListener('scroll', draw, { passive: true });
+    addEventListener('resize', draw);
+    new ResizeObserver(draw).observe(document.body);
+    bar.addEventListener('pointerdown', (e) => { grab = { y: e.clientY, top: root.scrollTop }; bar.setPointerCapture(e.pointerId); bar.classList.add('drag'); e.preventDefault(); });
+    bar.addEventListener('pointermove', (e) => { if (grab) root.scrollTop = grab.top + (e.clientY - grab.y) * (root.scrollHeight - root.clientHeight) / (root.clientHeight - h); });
+    const drop = () => { grab = null; bar.classList.remove('drag'); };
+    bar.addEventListener('pointerup', drop); bar.addEventListener('pointercancel', drop);
+  })();
+</script>
 <script src="./morning-check.js?v=9"></script>
 <script src="./medical.js?v=2"></script>
 <script src="./rx-days.js?v=1"></script>
