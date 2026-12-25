@@ -4077,6 +4077,7 @@
               <div class="combo-tooltip" id="personalComboTip" hidden></div>
             </div>
             <div class="combo-legend" id="personalComboLegend"></div>
+            <div class="combo-mode-hint">RPE는 0~10, 다른 지표는 최근 10일 범위 대비 %</div>
             <div class="combo-mode-hint" id="personalHrvNote" hidden></div>
           </div>
         </div>
@@ -11695,7 +11696,7 @@
       (data.series || []).filter((r) => r.md_offset === 0 || r.session_type === 'match').map((r) => r.date)
     );
 
-    // 각 지표 min/max 정규화 (10일 윈도우 내)
+    // 각 지표 min/max 정규화 (10일 윈도우 내). RPE 는 0~10 고정 — 늘려 그리면 6과 7이 바닥과 꼭대기로 보인다
     const normMap = new Map();
     for (const m of PERSONAL_METRICS) {
       const vals = dates.map((d) => {
@@ -11703,8 +11704,9 @@
         return v == null ? null : Number(v);
       });
       const nonNull = vals.filter((v) => v != null);
-      const min = nonNull.length ? Math.min(...nonNull) : 0;
-      const max = nonNull.length ? Math.max(...nonNull) : 1;
+      const fixed = m.key === 'rpe';
+      const min = fixed ? 0 : nonNull.length ? Math.min(...nonNull) : 0;
+      const max = fixed ? 10 : nonNull.length ? Math.max(...nonNull) : 1;
       // RHR (lower_better) 는 두 모드 모두 반전 — 회복 지표 일관성
       const invert = m.direction === 'lower_better';
       normMap.set(m.key, { min, max, values: vals, invert });
@@ -11729,7 +11731,10 @@
     // SVG 폭을 실제 컨테이너 폭에 맞춤 (왜곡 없이 좌우 꽉 채움)
     const containerW = svg.parentElement.getBoundingClientRect().width || 900;
     const W = Math.max(containerW, 280), narrow = W < 520;
-    const H = 340, padL = narrow ? 40 : 48, padR = narrow ? 16 : 20, padT = 24, padB = 44;
+    const H = 340, padL = narrow ? 40 : 48, padT = 24, padB = 44;
+    const rpeMeta = PERSONAL_METRICS.find((m) => m.key === 'rpe');
+    const rpeAxis = PERSONAL_STATE.metricsOn.has('rpe') && normMap.get('rpe').values.some((v) => v != null);
+    const padR = rpeAxis ? 38 : narrow ? 16 : 20; // RPE 눈금이 마지막 날짜의 점과 겹치지 않게
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     const innerW = W - padL - padR, innerH = H - padT - padB;
     const n = Math.max(dates.length - 1, 1);
@@ -11747,6 +11752,17 @@
     }
     parts.push(`<line class="axis" x1="${padL}" x2="${W - padR}" y1="${padT + innerH}" y2="${padT + innerH}" />`);
     parts.push(`<line class="axis" x1="${padL}" x2="${padL}" y1="${padT}" y2="${padT + innerH}" />`);
+
+    // 오른쪽 RPE 눈금 (0~10)
+    if (rpeAxis) {
+      const color = effColorOf(rpeMeta), ax = W - padR + 9;
+      for (let v = 0; v <= 10; v += 2) {
+        const y = yOfNorm(v / 10);
+        parts.push(`<line class="rpe-tick" x1="${ax}" x2="${ax + 4}" y1="${y}" y2="${y}" stroke="${color}" />`);
+        parts.push(`<text class="tick-text rpe-tick" x="${ax + 8}" y="${y + 4}" style="fill:${color}; font-weight:700;">${v}</text>`);
+      }
+      parts.push(`<text class="tick-text rpe-tick" x="${W - 2}" y="${padT - 12}" text-anchor="end" style="fill:${color}; font-weight:700;">RPE</text>`);
+    }
 
     // x 축 — 모든 날짜
     for (let i = 0; i < dates.length; i++) {
