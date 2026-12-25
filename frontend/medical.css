@@ -3,7 +3,7 @@
 .md-head, .md-head > div { display: flex; align-items: center; gap: 8px; } .md-head { justify-content: space-between; flex-wrap: wrap; }
 .md-head h2 { margin: 0; font-size: 19px; } .md-head small { font-size: 13px; font-weight: 500; color: var(--slate-500); }
 .md-btn { font: inherit; font-size: 13px; font-weight: 600; min-height: 38px; padding: 0 14px; border-radius: 9px; border: 1px solid rgba(128,128,128,.4); background: transparent; color: inherit; cursor: pointer; white-space: nowrap; }
-.md-btn:hover { background: rgba(128,128,128,.14); } .md-btn.go { background: #C6F432; border-color: #C6F432; color: #0A0B0F; } .md-btn.red { border-color: #FF5C5C; color: #FF7A7A; }
+.md-btn:hover { background: rgba(128,128,128,.14); } .md-btn.go { background: var(--th-button-bg, #C6F432); border: var(--th-button-border, 1px solid var(--th-button-bg, #C6F432)); color: var(--th-button-on, #0A0B0F); } .md-btn.red { border-color: #FF5C5C; color: #FF7A7A; }
 .md-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 .md-tile { padding: 14px 16px; border-radius: 12px; background: var(--bg-card); border: 1px solid var(--rule); border-top: 3px solid #34D399; }
 .md-tile span { display: block; font-size: 13px; color: var(--slate-600); } .md-tile b { font-size: 30px; line-height: 1.3; } .md-tile small { display: block; font-size: 11.5px; color: var(--slate-500); }
@@ -17,14 +17,14 @@
 .md-main q, .md-src q { flex-basis: 100%; font-size: 13px; color: var(--slate-600); quotes: '“' '”'; } .md-acts { display: flex; gap: 6px; flex-wrap: wrap; }
 .md-bar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; } .md-inj .md-bar { flex: 0 0 420px; }
 .md-bar li { text-align: center; font-size: 11.5px; color: var(--slate-500); white-space: nowrap; } .md-bar i { display: block; height: 6px; margin-bottom: 5px; border-radius: 3px; background: rgba(128,128,128,.28); }
-.md-bar .done i { background: rgba(198,244,50,.4); } .md-bar .now i { background: #C6F432; } .md-bar .now { font-weight: 700; color: var(--slate-900); }
+.md-bar .done i { background: color-mix(in srgb, var(--th-active-tab, #C6F432) 45%, transparent); } .md-bar .now i { background: var(--th-active-tab, #C6F432); } .md-bar .now { font-weight: 700; color: var(--slate-900); }
 .md-help summary, .md-log summary { cursor: pointer; font-size: 13.5px; font-weight: 600; } .md-help dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 12px 0 0; font-size: 13px; } .md-help dt { font-weight: 700; } .md-help dd { margin: 0; color: var(--slate-500); }
 .md-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; } .md-foot { margin: 0; font-size: 12px; line-height: 1.6; color: var(--slate-500); } .md-empty { padding: 20px; text-align: center; font-size: 13px; color: var(--slate-500); } .md-empty .md-btn { margin-top: 10px; }
 
 .md-dlg { width: min(520px, calc(100vw - 24px)); --slate-900: #F2F4F7; --slate-500: #A3A9B6; --slate-600: #C5CAD4; } .md-dlg.wide { width: min(640px, calc(100vw - 24px)); }
 .md-dlg p { font-size: 13.5px; line-height: 1.6; } .md-dlg select, .md-dlg input[type=date], .md-dlg input[type=text] { display: block; width: 100%; box-sizing: border-box; min-height: 42px; margin-top: 6px; padding: 0 10px; border-radius: 9px; border: 1px solid #333845; background: #1C1F27; color: #F2F4F7; font: inherit; font-size: 16px; color-scheme: dark; }
 .md-pick { display: flex; flex-wrap: wrap; gap: 6px; } .md-dlg .md-pick label { margin: 0; position: relative; } .md-pick input { position: absolute; opacity: 0; inset: 0; pointer-events: none; } .md-pick span { display: flex; align-items: center; min-height: 40px; padding: 0 13px; border-radius: 9px; border: 1px solid #333845; background: #1C1F27; color: #F2F4F7; font-size: 13.5px; font-weight: 600; cursor: pointer; }
-.md-pick input:checked + span { background: #C6F432; border-color: #C6F432; color: #0A0B0F; } .md-pick input:focus-visible + span { outline: 2px solid #60A5FA; outline-offset: 2px; }
+.md-pick input:checked + span { background: var(--th-button-bg, #C6F432); border-color: var(--th-button-bg, #C6F432); color: var(--th-button-on, #0A0B0F); } .md-pick input:focus-visible + span { outline: 2px solid #60A5FA; outline-offset: 2px; }
 .md-src { padding: 10px 12px; margin-bottom: 14px; border-radius: 9px; background: #1C1F27; border-left: 3px solid #FF5C5C; } .md-src q { display: block; margin-top: 4px; }
 .md-dlg input[type=date]::-webkit-calendar-picker-indicator { filter: none; } .md-dlg fieldset + .mc-hint { margin: -4px 0 14px; } .md-dhead { margin-bottom: 10px; display: flex; justify-content: space-between; align-items: flex-start; } .md-dhead button { width: 42px; }
 .md-one { padding: 14px; margin-bottom: 14px; border-radius: 12px; border: 1px solid #333845; } .md-one h4, .md-h { margin: 0 0 12px; font-size: 15px; } .md-one h4 small, .md-priv h5 small { font-weight: 500; color: #A3A9B6; font-size: 12px; margin-left: 4px; }
