@@ -73,6 +73,13 @@
       color: var(--th-topbar-text, inherit);
     }
     header.topbar * { color: inherit; }
+    /* 팀 테마를 쓰는 팀: 탑바 안의 글자를 모두 탑바 글자색으로 (흰 탑바에서도 읽히게) */
+    body.team-theme .topbar .brand .subtitle { color: inherit; opacity: 0.65; }
+    body.team-theme .topbar .ctx-select { background: transparent; border-color: color-mix(in srgb, currentColor 35%, transparent); }
+    body.team-theme .topbar .ctx-select option, body.team-theme .topbar .ctx-select optgroup { background: var(--th-topbar-bg); color: var(--th-topbar-text); }
+    body.team-theme .topbar .strive-auth-userchip { background: color-mix(in srgb, currentColor 10%, transparent); }
+    body.team-theme .topbar .strive-auth-userchip button { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+    body.team-theme .home-link { color: var(--th-link); }
     body { color: var(--th-body-text, var(--slate-700)); }
     .ctx-select-wrap { border-color: var(--th-brand-bar, var(--team-primary)) !important; }
     .brand .name {
@@ -96,7 +103,7 @@
     .btn-team-primary, .btn-theme, .ss-notify-btn {
       background: var(--th-button-bg, var(--team-primary)) !important;
       color: var(--th-button-on, #0A0B0F) !important;
-      border: 0 !important; font-weight: 700 !important;
+      border: var(--th-button-border, 0) !important; font-weight: 700 !important;
     }
     .ss-notify-btn:hover { filter: brightness(1.1); }
     /* 카드 경계 — page_bg 와 card_bg 가 비슷해도 윤곽선으로 구분되도록 subtle border 강제 */
@@ -118,7 +125,7 @@
     html, body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', 'Pretendard', Roboto, 'Apple SD Gothic Neo', Arial, sans-serif;
-      color: var(--slate-700);
+      color: var(--th-body-text, var(--slate-700));
       background: var(--bg-page);
       background-image: var(--bg-page-grad);
       line-height: 1.55;
@@ -156,7 +163,7 @@
     header.topbar {
       background: var(--bg-elevated);
       border-bottom: 1px solid var(--border-subtle);
-      color: var(--slate-900);
+      color: var(--th-topbar-text, var(--slate-900));
       padding: 14px 24px;
       display: flex;
       justify-content: space-between;
@@ -392,8 +399,8 @@
       display: flex; flex-direction: column; gap: 4px;
     }
     .hw-day.today { border-color: var(--blue-500); box-shadow: 0 0 0 1px var(--blue-500); }
-    .hw-day.sunday .hw-dow { color: #DC2626; }
-    .hw-day.saturday .hw-dow { color: #2563EB; }
+    .hw-day.sunday .hw-dow { color: var(--th-sun, #DC2626); }
+    .hw-day.saturday .hw-dow { color: var(--th-sat, #2563EB); }
     .hw-day-head {
       display: flex; justify-content: space-between; align-items: baseline;
     }
@@ -840,8 +847,8 @@
       font-size: 12.5px; font-weight: 700; color: var(--slate-900);
     }
     .sched-cell.out-of-month .day-num { color: var(--slate-400); font-weight: 500; }
-    .sched-cell.sun .day-num  { color: #DC2626; }
-    .sched-cell.sat .day-num  { color: #2563EB; }
+    .sched-cell.sun .day-num  { color: var(--th-sun, #DC2626); }
+    .sched-cell.sat .day-num  { color: var(--th-sat, #2563EB); }
     .sched-cell .items { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; }
     .sched-chip {
       font-size: 10.5px; color: white; padding: 2px 5px; border-radius: 3px;
@@ -873,8 +880,8 @@
       min-height: 220px;
     }
     .wk-day.today { border-color: var(--blue-500); box-shadow: 0 0 0 1px var(--blue-500); }
-    .wk-day.sunday .wk-dow { color: #DC2626; }
-    .wk-day.saturday .wk-dow { color: #2563EB; }
+    .wk-day.sunday .wk-dow { color: var(--th-sun, #DC2626); }
+    .wk-day.saturday .wk-dow { color: var(--th-sat, #2563EB); }
     .wk-day.out-of-range { opacity: 0.6; }
     .wk-head {
       padding: 10px 12px; border-bottom: 1px solid var(--border-subtle);
@@ -3243,6 +3250,7 @@
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.11/dist/purify.min.js"></script>
 <script src="./staff-role.js?v=2"></script>
+<script src="./theme-colors.js?v=1"></script>
 <script src="./morning-check.js?v=9"></script>
 <script src="./medical.js?v=2"></script>
 <script src="./rx-days.js?v=1"></script>
@@ -9090,6 +9098,7 @@
 
   // 팀별 브랜딩 — 다크 테마 구조 유지 + 7-slot theme 로 각 위치 개별 색상
   // theme JSON: { topbar_bg, topbar_border, brand_bar, section_bar, active_tab, player_accent, button_bg }
+  let themeVarNames = [];
   function applyTeamBranding(teamId) {
     const contexts = window.STRIVE_COACH_CONTEXTS || [];
     const ctx = teamId ? contexts.find((c) => c.team_id === teamId) : null;
@@ -9156,6 +9165,14 @@
     // legacy 호환 (기존 --team-primary 참조하는 CSS 를 위해)
     root.setProperty('--team-primary', fallback);
     root.setProperty('--bg-elevated', topbarBg);
+
+    // 흐린 글자·입력칸·경계선은 카드색과 본문 글자색에서 만든다 (theme-colors.js). 팀을 바꾸면 이전 팀 값을 지운다
+    themeVarNames.forEach((k) => { if (k !== '--bg-elevated') root.removeProperty(k); });
+    const themeVars = StriveTheme.vars(theme);
+    Object.entries(themeVars).forEach(([k, v]) => root.setProperty(k, v));
+    themeVarNames = Object.keys(themeVars);
+    if (theme.topbar_bg && !theme.topbar_text) root.setProperty('--th-topbar-text', colorMeta(topbarBg).onColor);
+    document.body.classList.toggle('team-theme', !!theme.topbar_bg);
 
     document.title = `${brandName} · 코치 대시보드`;
   }
