@@ -3,6 +3,7 @@
 // HOME 탭 안에 PlayerScheduleCompactSection 로 임베드됨.
 
 import SwiftUI
+import UIKit
 
 /// MyStatsView 내 임베드용 섹션 (NavigationStack / navigationTitle 없음).
 struct PlayerScheduleCompactSection: View {
@@ -207,6 +208,7 @@ struct PlayerScheduleCompactSection: View {
                 if let desc = s.description, !desc.isEmpty {
                     Text(desc).font(.caption2).foregroundStyle(.secondary)
                 }
+                if !s.logPaths.isEmpty { TrainingLogButton(paths: s.logPaths, title: s.title ?? "훈련일지") }
             }
             Spacer()
         }
@@ -481,6 +483,7 @@ struct PlayerScheduleView: View {
                 if let desc = s.description, !desc.isEmpty {
                     Text(desc).font(.caption).foregroundStyle(.secondary)
                 }
+                if !s.logPaths.isEmpty { TrainingLogButton(paths: s.logPaths, title: s.title ?? "훈련일지") }
             }
             Spacer()
         }
@@ -652,6 +655,7 @@ struct SessionItem: Codable {
     let description: String?
     let is_individual: Bool?
     let timezone: String?        // 일정이 열리는 곳의 시간대. 없으면 표시하지 않음
+    let log_paths: [String]?     // 훈련일지 사진 경로. 옛 서버는 보내지 않는다
 
     /// 일정 장소와 휴대폰의 시간대가 다르면 두 시각을 함께 보여준다.
     func timeLabel(on date: String, phone: TimeZone = .current) -> String? {
@@ -693,4 +697,147 @@ struct SessionItem: Codable {
     var durationMin: Int? { duration_min }
     var plannedRpe: Int? { planned_rpe }
     var isIndividual: Bool { is_individual ?? false }
+    var logPaths: [String] { log_paths ?? [] }
+}
+
+// MARK: - 훈련일지 (안드로이드 ui/TrainingLog.kt 와 같은 동작)
+
+/// 일정에 붙은 훈련일지 사진을 크게 보여준다.
+struct TrainingLogButton: View {
+    let paths: [String]
+    let title: String
+    @State private var show = false
+
+    var body: some View {
+        Button { show = true } label: {
+            Label(paths.count > 1 ? "훈련일지 보기 (\(paths.count)장)" : "훈련일지 보기", systemImage: "doc.richtext")
+                .font(.caption).fontWeight(.semibold)
+                .padding(.vertical, 4)
+        }
+        .buttonStyle(.bordered)
+        .tint(.accentColor)
+        .padding(.top, 4)
+        .fullScreenCover(isPresented: $show) { TrainingLogViewer(paths: paths, title: title) }
+    }
+}
+
+struct TrainingLogViewer: View {
+    let paths: [String]
+    let title: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var page = 0
+
+    var body: some View {
+        NavigationStack {
+            TabView(selection: $page) {
+                ForEach(Array(paths.enumerated()), id: \.offset) { i, path in
+                    TrainingLogPage(path: path).tag(i)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .background(Color.black)
+            .navigationTitle(paths.count > 1 ? "\(title) \(page + 1)/\(paths.count)" : title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) { Button("닫기") { dismiss() } }
+            }
+        }
+    }
+}
+
+private struct TrainingLogPage: View {
+    let path: String
+    @State private var image: UIImage?
+    @State private var failed = false
+
+    var body: some View {
+        ZStack {
+            Color.black
+            if let image {
+                ZoomableImage(image: image)
+            } else if failed {
+                VStack(spacing: 12) {
+                    Text("훈련일지를 불러오지 못했습니다.").foregroundStyle(.white)
+                    Button("다시 시도") { failed = false; Task { await load() } }.buttonStyle(.bordered).tint(.white)
+                }
+            } else {
+                ProgressView().tint(.white)
+            }
+        }
+        .task { if image == nil { await load() } }
+    }
+
+    private func load() async {
+        // 비공개 저장 공간이라 로그인한 선수의 권한으로 받는다
+        guard let token = await SupabaseAuth.shared.validAccessToken(),
+              let encoded = path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
+              let url = URL(string: "\(Config.supabaseURL)/storage/v1/object/authenticated/training-logs/\(encoded)") else {
+            failed = true; return
+        }
+        var req = URLRequest(url: url)
+        req.setValue(Config.anonKey, forHTTPHeaderField: "apikey")
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        do {
+            let (data, resp) = try await URLSession.shared.data(for: req)
+            guard (resp as? HTTPURLResponse)?.statusCode == 200, let img = UIImage(data: data) else { failed = true; return }
+            image = img
+        } catch is CancellationError {
+        } catch let e as URLError where e.code == .cancelled {
+        } catch {
+            failed = true
+        }
+    }
+}
+
+/// 두 손가락으로 확대하고, 두 번 누르면 확대·원래 크기.
+private struct ZoomableImage: UIViewRepresentable {
+    let image: UIImage
+
+    func makeUIView(context: Context) -> UIScrollView {
+        let scroll = UIScrollView()
+        scroll.backgroundColor = .black
+        scroll.minimumZoomScale = 1
+        scroll.maximumZoomScale = 5
+        scroll.showsVerticalScrollIndicator = false
+        scroll.showsHorizontalScrollIndicator = false
+        scroll.contentInsetAdjustmentBehavior = .never
+        scroll.delegate = context.coordinator
+        let view = context.coordinator.view
+        view.image = image
+        view.contentMode = .scaleAspectFit
+        view.isUserInteractionEnabled = true
+        view.isAccessibilityElement = true
+        view.accessibilityLabel = "훈련일지 사진"
+        view.translatesAutoresizingMaskIntoConstraints = false
+        scroll.addSubview(view)
+        NSLayoutConstraint.activate([
+            view.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
+            view.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
+            view.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
+            view.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
+            view.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
+            view.heightAnchor.constraint(equalTo: scroll.frameLayoutGuide.heightAnchor),
+        ])
+        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.toggle(_:)))
+        tap.numberOfTapsRequired = 2
+        view.addGestureRecognizer(tap)
+        return scroll
+    }
+
+    func updateUIView(_ scroll: UIScrollView, context: Context) {
+        context.coordinator.view.image = image
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    final class Coordinator: NSObject, UIScrollViewDelegate {
+        let view = UIImageView()
+        func viewForZooming(in scrollView: UIScrollView) -> UIView? { view }
+        @objc func toggle(_ g: UITapGestureRecognizer) {
+            guard let scroll = view.superview as? UIScrollView else { return }
+            if scroll.zoomScale > 1 { scroll.setZoomScale(1, animated: true); return }
+            let p = g.location(in: view), size = CGSize(width: scroll.bounds.width / 2.5, height: scroll.bounds.height / 2.5)
+            scroll.zoom(to: CGRect(x: p.x - size.width / 2, y: p.y - size.height / 2, width: size.width, height: size.height), animated: true)
+        }
+    }
 }

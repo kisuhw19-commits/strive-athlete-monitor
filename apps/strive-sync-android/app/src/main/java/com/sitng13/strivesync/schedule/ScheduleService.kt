@@ -48,7 +48,8 @@ data class SessionItem(
     val planned_rpe: Double? = null,
     val description: String? = null,
     val is_individual: Boolean? = null,
-    val timezone: String? = null         // 일정이 열리는 곳의 시간대
+    val timezone: String? = null,        // 일정이 열리는 곳의 시간대
+    val log_paths: List<String>? = null  // 훈련일지 사진 경로. 옛 서버는 보내지 않는다
 ) {
     /** 일정 장소와 휴대폰의 시간대가 다르면 두 시각을 함께 보여준다. */
     fun timeLabel(date: String, phone: ZoneId = ZoneId.systemDefault()): String? {
@@ -89,6 +90,9 @@ class ScheduleService(private val rpc: SupabaseRpc) {
         }
         return rpc.json.decodeFromString(rpc.rpc("get_my_week_schedule", body))
     }
+
+    /** 훈련일지 사진. 비공개 저장 공간이라 로그인한 선수의 권한으로 받는다 */
+    suspend fun logImage(path: String): ByteArray = rpc.file("training-logs", path)
 
     suspend fun submit(i: ScheduleInput) {
         val body = buildJsonObject {

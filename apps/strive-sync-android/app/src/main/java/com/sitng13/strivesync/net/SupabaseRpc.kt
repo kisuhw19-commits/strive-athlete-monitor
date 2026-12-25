@@ -4,12 +4,15 @@ import com.sitng13.strivesync.auth.SupabaseAuth
 import com.sitng13.strivesync.config.Config
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.readBytes
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
+import io.ktor.http.encodeURLPath
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -31,6 +34,25 @@ open class SupabaseRpc(private val auth: SupabaseAuth) {
 
     /** Edge Function 호출. 거절 사유가 본문에 오므로 상태 코드와 함께 돌려준다 */
     open suspend fun function(name: String, body: JsonObject): Pair<Int, String> = post("functions/v1/$name", body)
+
+    /** 비공개 저장 공간의 파일 받기 */
+    open suspend fun file(bucket: String, path: String): ByteArray {
+        val token = auth.validAccessToken() ?: throw RpcException("로그인이 필요합니다.")
+        try {
+            val resp = client.get("${Config.SUPABASE_URL}/storage/v1/object/authenticated/$bucket/${path.encodeURLPath()}") {
+                header("apikey", Config.SUPABASE_ANON_KEY)
+                header("Authorization", "Bearer $token")
+            }
+            if (resp.status.value != 200) throw RpcException("파일을 불러오지 못했습니다 (${resp.status.value}).")
+            return resp.readBytes()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RpcException) {
+            throw e
+        } catch (e: Exception) {
+            throw RpcException("인터넷 연결을 확인하고 다시 시도해 주세요.")
+        }
+    }
 
     private suspend fun post(path: String, body: JsonObject): Pair<Int, String> {
         val token = auth.validAccessToken() ?: throw RpcException("로그인이 필요합니다.")

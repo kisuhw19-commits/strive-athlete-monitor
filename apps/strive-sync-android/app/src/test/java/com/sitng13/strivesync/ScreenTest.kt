@@ -39,6 +39,7 @@ class ScreenTest {
     @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
     private lateinit var app: StriveSyncApp
     private val sent = mutableListOf<Pair<String, JsonObject>>()
+    private var failFile = false
     private var passwordReply = 200 to """{"ok":true}"""
 
     @Before fun setup() {
@@ -49,11 +50,17 @@ class ScreenTest {
                 return when (name) {
                     "get_my_week_schedule" -> """{"ok":true,"week_start":"2026-12-20","week_end":"2026-12-26","today":"2026-12-23","days":[
                         {"date":"2026-12-20","dow":"sun","type":"rest","sessions":[]},
-                        {"date":"2026-12-23","dow":"wed","type":"training","sessions":[{"kind":"training","time":"10:00","title":"기술 훈련","venue":"구장","duration_min":90,"planned_rpe":6,"timezone":null,"extra":1}]}]}"""
+                        {"date":"2026-12-23","dow":"wed","type":"training","sessions":[{"kind":"training","time":"10:00","title":"기술 훈련","venue":"구장","duration_min":90,"planned_rpe":6,"timezone":null,"log_paths":["t/a.jpg","t/b.jpg"],"extra":1},{"kind":"training","title":"일지 없는 훈련","log_paths":[]}]}]}"""
                     "is_my_whoop_connected" -> """{"ok":true,"connected":true,"last_pull_at":"2026-12-23T08:00:00Z"}"""
                     "get_team_roster" -> """{"ok":true,"players":[{"id":"p1","display_name":"가나다"},{"id":"p2","display_name":"라마바"}]}"""
                     else -> """{"ok":true}"""
                 }
+            }
+            override suspend fun file(bucket: String, path: String): ByteArray {
+                if (failFile) throw RpcException("파일을 불러오지 못했습니다 (400).")
+                assertEquals("training-logs", bucket)
+                val b = android.graphics.Bitmap.createBitmap(120, 90, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.WHITE) }
+                return java.io.ByteArrayOutputStream().also { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
             }
             override suspend fun function(name: String, body: JsonObject): Pair<Int, String> { sent += name to body; return passwordReply }
         }
@@ -105,6 +112,21 @@ class ScreenTest {
         ui.waitUntil(5_000) { sent.any { it.first == "submit_my_schedule" } }
         val body = sent.last { it.first == "submit_my_schedule" }.second.toString()
         assertTrue(body, body.contains("\"p_date\":\"2026-12-23\"") && body.contains("웨이트") && body.contains("training"))
+    }
+
+    @Test fun `훈련일지 보기`() {
+        ui.setContent { Column(Modifier.verticalScroll(rememberScrollState())) { WeekScheduleSection(app, 0) } }
+        waitFor("10:00  기술 훈련")
+        ui.onAllNodesWithText("훈련일지 보기", substring = true).assertCountEquals(1) // 사진이 없는 훈련에는 버튼이 없다
+        failFile = true
+        ui.onNodeWithText("훈련일지 보기 (2장)").performScrollTo().performClick()
+        waitFor("파일을 불러오지 못했습니다"); failFile = false
+        ui.onNodeWithText("다시 시도").performClick()
+        ui.waitUntil(10_000) { ui.onAllNodesWithContentDescription("훈련일지 사진").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("기술 훈련 1/2").assertExists()
+        ui.onAllNodesWithContentDescription("훈련일지 사진")[0].performTouchInput { swipeLeft() }
+        waitFor("기술 훈련 2/2")
+        ui.onNodeWithText("닫기").performClick(); ui.onNodeWithText("닫기").assertDoesNotExist()
     }
 
     @Test fun `비밀번호 변경`() {

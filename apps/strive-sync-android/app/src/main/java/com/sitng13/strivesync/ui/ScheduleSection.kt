@@ -104,7 +104,7 @@ fun WeekScheduleSection(app: StriveSyncApp, refreshToken: Int) {
                     }
                 }
                 w.days.firstOrNull { it.date == selected }?.let { d ->
-                    DayDetail(d, adding = addOn != null) { addOn = runCatching { LocalDate.parse(d.date) }.getOrDefault(LocalDate.now()) }
+                    DayDetail(app, d, adding = addOn != null) { addOn = runCatching { LocalDate.parse(d.date) }.getOrDefault(LocalDate.now()) }
                     addOn?.let { day ->
                         key(day) { AddScheduleForm(app, day, onClose = { addOn = null }, onSaved = { addOn = null; tick++ }) }
                     }
@@ -138,20 +138,20 @@ private fun DayCard(d: DayData, today: Boolean, selected: Boolean, modifier: Mod
 }
 
 @Composable
-private fun DayDetail(d: DayData, adding: Boolean, onAdd: () -> Unit) {
+private fun DayDetail(app: StriveSyncApp, d: DayData, adding: Boolean, onAdd: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surface).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text("${d.date.replace('-', '.')} (${d.dowLabel})", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         if (d.sessions.isEmpty()) Text("예정된 세션 없음 — 휴식일", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        d.sessions.forEach { SessionRow(it, d.date) }
+        d.sessions.forEach { SessionRow(app, it, d.date) }
         if (!adding) OutlinedButton(onClick = onAdd, modifier = Modifier.fillMaxWidth()) { Text("+ 일정 추가") }
     }
 }
 
 @Composable
-private fun SessionRow(s: SessionItem, date: String) {
+private fun SessionRow(app: StriveSyncApp, s: SessionItem, date: String) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.padding(top = 5.dp).size(8.dp).clip(CircleShape).background(typeColor(s.kind)))
@@ -166,6 +166,7 @@ private fun SessionRow(s: SessionItem, date: String) {
                 Text("${min.toInt()}분" + (s.planned_rpe?.let { " · 계획 RPE ${it.toInt()}" } ?: ""), fontSize = 12.sp, color = muted)
             }
             s.description?.takeIf { it.isNotEmpty() }?.let { Text(it, fontSize = 12.sp, color = muted) }
+            s.log_paths?.takeIf { it.isNotEmpty() }?.let { TrainingLogButton(app, it, s.title?.ifEmpty { null } ?: "훈련일지") }
         }
     }
 }

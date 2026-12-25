@@ -14,7 +14,7 @@ android {
         applicationId = "com.sitng13.strivesync"
         minSdk = 26  // Android 8.0 — Health Connect 는 API 28+ 권장이지만 설치 가능
         targetSdk = 35
-        versionCode = 45   // iPhone 앱 빌드 번호와 맞춘다
+        versionCode = 46   // iPhone 앱 빌드 번호와 맞춘다
         versionName = "1.0"
     }
 
