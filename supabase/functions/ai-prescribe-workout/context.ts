@@ -103,7 +103,7 @@ export function loadGroup(day: string, birthdate: string | null | undefined, pic
   return age >= 19 ? "adult" : age >= 16 ? "u18" : "none";
 }
 
-const gpsOf = (r: any): any[] => (Array.isArray(r?.gps_sessions) && r.gps_sessions.length ? r.gps_sessions : r?.gps ? [r.gps] : []);
+export const gpsOf = (r: any): any[] => (Array.isArray(r?.gps_sessions) && r.gps_sessions.length ? r.gps_sessions : r?.gps ? [r.gps] : []);
 const sum = (ss: any[], f: (s: any) => number | null) => {
   const v = ss.map(f).filter((x): x is number => x != null);
   return v.length ? v.reduce((a, b) => a + b, 0) : null;
@@ -155,7 +155,7 @@ const PLAN: Record<string, string> = { training: "훈련", technical: "기술", 
 const LOWER_RULE = "하체 고강도 운동(점프, 전력질주, 고중량 하체, Nordic 같은 강한 이심성)";
 const RECOVERY_RULE = "**회복·이완 세션으로만 처방한다.** 폼롤링, 정적 스트레칭, 가벼운 가동성, 호흡, 아주 가벼운 순환 운동만 쓴다. 근력·점프·이심성·고강도 코어 운동은 넣지 않는다. 코치가 다른 주제를 요청했어도 이 조건이 우선이며, title 에 \"회복·이완\" 을 넣고 바꾼 이유를 description 에 적는다.";
 
-/** 어제 경기에 몇 분 뛰었는지. played=false 는 어제 경기가 없음, min=null 은 모름 */
+/** 처방일 전날(today 의 하루 전) 경기에 몇 분 뛰었는지. played=false 는 전날 경기가 없음, min=null 은 모름 */
 export function matchYesterday(x: Pick<LoadInput, "today" | "gpsRows" | "rows" | "matches">): { played: boolean; min: number | null } {
   const y = addDays(x.today, -1);
   const gps = gpsOf(x.gpsRows.find((r) => r.date === y)).filter((s) => s?.session_type === "match");
@@ -169,6 +169,8 @@ export function matchYesterday(x: Pick<LoadInput, "today" | "gpsRows" | "rows" |
 /** lines = AI 에게 줄 훈련량, rules = 지킬 조건, basis = 코치 화면에 보일 근거 */
 export function loadContext(x: LoadInput): LoadResult {
   const lines: string[] = [], rules: string[] = [], basis: string[] = [];
+  // 앞날 처방이면 "어제"가 아니라 처방일 전날을 본다. 그날 기록이 아직 없으면 규칙을 적용하지 않는다 (명세 §6.5)
+  const ahead = x.day > x.today, eve = ahead ? "전날" : "어제", that = ahead ? "처방일" : "오늘";
   const ref = matchRef(x.gpsRows), md = mdOf(x.day, x.matches), target = md && x.group !== "none" ? TARGET[x.group][md] : undefined;
   const say = (d: string) => {
     const l = dayLoad(x.gpsRows.find((r) => r.date === d), ref);
@@ -181,7 +183,6 @@ export function loadContext(x: LoadInput): LoadResult {
     const d = addDays(x.today, -k), g = say(d);
     if (!g) continue;
     lines.push(`- ${k === 1 ? "어제" : `${k}일 전`}: ${g.text}`);
-    if (k === 1) basis.push(`어제: ${g.text}`);
   }
   const last = x.gpsRows.filter((r) => dayLoad(r, ref)).map((r) => r.date).sort().pop();
   if (!last) { lines.push("- GPS 기록 없음 (최근 90일). 아래 RPE 를 참고한다"); basis.push("GPS 기록이 없어 RPE·회복 상태만 참고했습니다."); }
@@ -196,7 +197,11 @@ export function loadContext(x: LoadInput): LoadResult {
   const plan = x.plans.filter((p) => p.plan_date === x.day).map((p) =>
     [PLAN[p.session_type] ?? "훈련", p.title, p.session_time ? String(p.session_time).slice(0, 5) : "", p.duration_min ? `${p.duration_min}분` : "", p.planned_rpe != null ? `계획 RPE ${p.planned_rpe}` : ""].filter(Boolean).join(" "));
   const planText = `${plan.length ? `등록된 일정 ${plan.join(" / ")}` : "등록된 일정 없음"}${target ? `, ${GROUP_KR[x.group]} ${md} 목표 총거리 ${target.td}%·고속 합계 ${target.hsr}% (경기 대비)` : md ? `, ${md} (정해 둔 목표 없음)` : ""}`;
-  lines.push(`- 오늘 할 양: ${planText}`);
+  lines.push(`- ${that} 할 양: ${planText}`);
+  if (ahead) {
+    rules.push(`- 처방일은 오늘부터 ${gap(x.day, x.today)}일 뒤다. 선수 상태와 훈련량은 오늘까지의 값이므로 그날의 상태로 단정하지 않는다. description 에 "당일 컨디션 확인 후 진행" 이라고 적는다.`);
+    basis.push("미리 만든 처방입니다. 당일 컨디션과 훈련량을 확인해 주세요.");
+  }
   // 오늘 한 양
   const now = x.day === x.today ? say(x.today) : null;
   if (now) lines.push(`- 오늘 한 양 (GPS): ${now.text}`);
@@ -205,31 +210,31 @@ export function loadContext(x: LoadInput): LoadResult {
   if (x.birthUnsure) basis.push("⚠ 생년월일을 확인해 주세요. 확인 전에는 성인 기준을 씁니다.");
 
   let mode: LoadResult["mode"] = "normal";
-  // 어제 경기에 60분 이상 뛰었으면 훈련 전·후와 관계없이 회복
-  const ym = x.day === x.today ? matchYesterday(x) : { played: false, min: null };
-  const played60 = ym.played && ym.min != null && ym.min >= MATCH_MIN ? [`어제 경기에 ${Math.round(ym.min)}분 출전`] : [];
+  // 전날 경기에 60분 이상 뛰었으면 훈련 전·후와 관계없이 회복
+  const ym = matchYesterday({ ...x, today: x.day });
+  const played60 = ym.played && ym.min != null && ym.min >= MATCH_MIN ? [`${eve} 경기에 ${Math.round(ym.min)}분 출전`] : [];
   const recover = (why: string[]): LoadResult => {
     rules.push(`- 회복이 먼저인 날이다: ${why.join(", ")}. ${RECOVERY_RULE}`);
     basis.push(`→ 회복·이완 세션으로 바꾸도록 했습니다: ${why.join(", ")}`);
     return { mode: "recovery", lines, rules, basis };
   };
   if (ym.played && ym.min == null) {
-    rules.push("- 어제 경기가 있었지만 출전 시간을 모른다. description 에 \"어제 60분 이상 뛰었으면 회복 세션으로\" 라고 적는다.");
-    basis.push("⚠ 어제 출전 시간을 확인해 주세요. 60분 이상 뛰었다면 회복 세션으로 바꿔 주세요.");
+    rules.push(`- ${eve} 경기가 ${ahead ? "있어" : "있었지만"} 출전 시간을 ${ahead ? "아직 " : ""}모른다. description 에 "${eve} 60분 이상 뛰었으면 회복 세션으로" 라고 적는다.`);
+    basis.push(`⚠ ${eve} 출전 시간을 확인해 주세요. 60분 이상 뛰었다면 회복 세션으로 바꿔 주세요.`);
   }
   if (x.timing === "before") {
-    basis.push(`오늘 할 양: ${planText}`);
+    basis.push(`${that} 할 양: ${planText}`);
     if (now) basis.push(`오늘 이미 한 양: ${now.text}`);
     if (played60.length) return recover(played60);
-    const yd = addDays(x.today, -1);
+    const yd = addDays(x.day, -1);
     const known = rules.length;
     const y = highReasons(say(yd)?.l ?? null, mdOf(yd, x.matches), x.group);
     const already = highReasons(now?.l ?? null, md, x.group);
-    if (md === "MD-3") rules.push(`- 오늘은 MD-3 으로 고속 주행이 가장 많은 날이다. 보강에서 ${LOWER_RULE}을 뺀다.`);
-    if (y.length) rules.push(`- 어제 훈련량이 많았다: ${y.join(", ")}. 세트 수를 줄이고 하체 고강도 운동을 뺀다.`);
+    if (md === "MD-3") rules.push(`- ${that}은 MD-3 으로 고속 주행이 가장 많은 날이다. 보강에서 ${LOWER_RULE}을 뺀다.`);
+    if (y.length) rules.push(`- ${eve} 훈련량이 많았다: ${y.join(", ")}. 세트 수를 줄이고 하체 고강도 운동을 뺀다.`);
     if (already.length) rules.push(`- 오늘 이미 많이 뛰었다: ${already.join(", ")}. 가벼운 활성화만 한다.`);
-    if (rules.length > known) { mode = "lower"; basis.push(`→ 하체 고강도 운동을 빼도록 했습니다: ${[md === "MD-3" ? "MD-3은 고속 주행이 많은 날" : "", y.length ? "어제 훈련량이 많음" : "", already.length ? "오늘 이미 많이 뜀" : ""].filter(Boolean).join(", ")}`); }
-    rules.push("- 오늘 할 양을 방해하지 않게, 최근 훈련량과 오늘 할 양을 함께 보고 보강의 양을 정한다.");
+    if (rules.length > known) { mode = "lower"; basis.push(`→ 하체 고강도 운동을 빼도록 했습니다: ${[md === "MD-3" ? "MD-3은 고속 주행이 많은 날" : "", y.length ? `${eve} 훈련량이 많음` : "", already.length ? "오늘 이미 많이 뜀" : ""].filter(Boolean).join(", ")}`); }
+    rules.push(`- ${that} 할 양을 방해하지 않게, 최근 훈련량과 ${that} 할 양을 함께 보고 보강의 양을 정한다.`);
     return { mode, lines, rules, basis };
   }
 
@@ -238,13 +243,13 @@ export function loadContext(x: LoadInput): LoadResult {
   const why = [...played60, ...highReasons(now?.l ?? null, md, x.group)];
   if (why.length) return recover(why);
   const judged = now != null && (now.l.tdPct != null || now.l.hsrPct != null) && x.group !== "none";
-  if (!now && x.timing === "after") {
+  if (!now && !ahead && x.timing === "after") {
     rules.push("- 오늘 GPS 가 아직 없다. RPE 를 참고하되 훈련량을 추측해서 쓰지 말고, description 에 \"GPS 업로드 전 처방\" 이라고 적는다.");
     basis.push("오늘 GPS가 아직 없습니다. 올린 뒤 다시 받으면 훈련량까지 반영됩니다.");
   }
   if (md === "MD-3" && (judged || x.timing === "after")) {
     mode = "lower";
-    rules.push(`- 오늘 MD-3 훈련을 ${judged ? "기준 안에서 " : ""}마쳤다. ${LOWER_RULE}만 빼고, 상체와 코어는 요청한 주제대로 처방해도 된다.`);
+    rules.push(`- ${that} MD-3 훈련을 ${judged ? "기준 안에서 " : ""}${ahead ? "마친 뒤에 한다" : "마쳤다"}. ${LOWER_RULE}만 빼고, 상체와 코어는 요청한 주제대로 처방해도 된다.`);
     basis.push(`→ ${judged ? "기준선 안에서 마쳐" : "MD-3 훈련을 한 날이라"} 하체 고강도만 빼도록 했습니다. 상체·코어는 가능합니다.`);
   } else if (judged) basis.push("→ 기준선을 넘지 않아 요청한 주제대로 처방했습니다.");
   return { mode, lines, rules, basis };

@@ -83,13 +83,13 @@ export interface Plan {
   hold: string | null; // 값이 있으면 자동 저장하지 않는다
 }
 export interface PlanInput {
-  day: string; main: string; timing: Timing; doubleDay: boolean; past: { title: string; from_date: string }[];
+  day: string; ahead?: boolean; main: string; timing: Timing; doubleDay: boolean; past: { title: string; from_date: string }[];
   gpsRows: any[]; rows: any[]; matches: { match_date: string }[];
   injury: Injury | null; // null = 읽지 못함
 }
 
 export function preseasonPlan(x: PlanInput): Plan {
-  const m = MAIN[x.main], basis: string[] = [];
+  const m = MAIN[x.main], basis: string[] = [], eve = x.ahead ? "전날" : "어제";
   if (x.main === "friendly") return { kind: "skip", title: "", note: "", items: [], basis: ["연습경기 날입니다. 보강 없이 평소 워밍업만 하세요."], hold: null };
   const reported = x.rows.find((r) => r.date === x.day)?.injury_reported === true;
   const hold = inRehab(x.injury) ? `부상 재활 중(${(x.injury!.areas ?? []).join(", ")}, ${STAGE_KR[x.injury!.stage!]} 단계). 의무팀 계획이 우선`
@@ -97,17 +97,18 @@ export function preseasonPlan(x: PlanInput): Plan {
     : !x.injury ? (reported ? "오늘 통증 신고" : "부상 상태를 읽지 못함") : null;
   if (hold) basis.push(`⚠ 통증 부위 확인 먼저: ${hold}. 그 부위 운동을 빼고 저장해 주세요.`);
 
+  if (x.ahead) basis.push("미리 만든 처방입니다. 당일 컨디션과 통증을 확인해 주세요.");
   const ym = matchYesterday({ today: x.day, gpsRows: x.gpsRows, rows: x.rows, matches: x.matches });
   const why = x.timing === "after" ? "동계훈련의 훈련 후 보강은 회복만 합니다."
-    : ym.played && ym.min != null && ym.min >= 60 ? `어제 경기에 ${Math.round(ym.min)}분 뛰어 회복으로 바꿨습니다.` : null;
+    : ym.played && ym.min != null && ym.min >= 60 ? `${eve} 경기에 ${Math.round(ym.min)}분 뛰어 회복으로 바꿨습니다.` : null;
   if (why) return { kind: "recovery", title: "동계 회복 · 이완", note: "10~15분. 힘을 빼고 천천히 하세요.", items: RECOVERY, basis: [...basis, `→ ${why}`], hold };
-  if (ym.played && ym.min == null) basis.push("⚠ 어제 출전 시간을 확인해 주세요. 60분 이상 뛰었다면 회복으로 바꿔 주세요.");
+  if (ym.played && ym.min == null) basis.push(`⚠ ${eve} 출전 시간을 확인해 주세요. 60분 이상 뛰었다면 회복으로 바꿔 주세요.`);
 
   const course = x.main === "tt" ? [ttCourse(x.day, x.past)] : m.core;
   const core = course.flatMap((c) => CORE[c]);
   const items = [...MOBILITY, ...(x.main === "low" ? core.map((i) => ({ ...once(i), notes: i.notes.replace(new RegExp(`(, )?${ALT}`), "") })) : core), ...m.items];
   basis.push(`공통 루틴(${m.label}): 가동성 → 코어 ${course.join("·")}${m.items.length ? " → 활성화" : ""}. 모든 선수가 같습니다.`);
-  if (x.doubleDay) basis.push("오늘 두 번 훈련: 첫 훈련 전에만 하세요. 두 번째 훈련 전에는 활성화 2개, 5분만 합니다.");
+  if (x.doubleDay) basis.push("하루 두 번 훈련: 첫 훈련 전에만 하세요. 두 번째 훈련 전에는 활성화 2개, 5분만 합니다.");
   return {
     kind: "routine", title: `동계 훈련 전 루틴 · ${m.label} (코어 ${course.join("·")})`,
     note: `약 18분. 끝났을 때 힘든 정도가 10점 중 3~4 이하여야 합니다.${x.doubleDay ? " 첫 훈련 전에만 하세요. 두 번째 훈련 전에는 활성화 2개, 5분만 합니다." : ""}`,

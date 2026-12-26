@@ -1,0 +1,9 @@
+# 고강도 가감속 비교 (명세 §6.5, v1.0.12). 값은 모두 지어낸 것이다.
+# usual = 이전 훈련일들의 가속+감속 합계, day = 하루 전 훈련의 합계. up = "늘었음"
+cases:
+  - { name: "20% 많음 — 늘었음", usual: [30, 30, 30, 30], day: 36, up: true }
+  - { name: "19%는 아님", usual: [100, 100, 100, 100], day: 119, up: false }
+  - { name: "비율은 크지만 4회 차이는 아님", usual: [8, 8, 8, 8], day: 12, up: false }
+  - { name: "5회 차이부터", usual: [8, 8, 8, 8], day: 13, up: true }
+  - { name: "평소보다 적음", usual: [30, 30, 30, 30], day: 20, up: false }
+  - { name: "비교할 날이 3일뿐", usual: [30, 30, 30], day: 60, up: false }

@@ -171,4 +171,41 @@ describe("훈련량 기준 (명세 §6.5)", async () => {
     expect(conflicts([n("Dumbbell Bench Press", "weight"), n("Pull-Up"), n("Single Arm Dumbbell Row", "weight"), n("Side Plank"), n("Back Squat", "weight"), n("Nordic Hamstring Curl"), n("Glute Bridge")], "lower")).toEqual(["Back Squat", "Nordic Hamstring Curl"]);
     expect(conflicts([n("Broad Jump")], "normal")).toEqual([]);
   });
+
+  describe("앞날 처방: 처방일과 그 전날을 본다", () => {
+    const N = add(1), F = add(4), hard = today(12000, 2000);
+    const at = (day: string, o: object = {}) => run({ day, timing: "before", matches: [], ...o });
+    it("오늘 많이 뛴 것은 내일 처방에만 전날로 반영", () => {
+      expect(at(N, { gpsRows: [past, hard] })).toMatchObject({ mode: "lower" });
+      expect(at(N, { gpsRows: [past, hard] }).basis.join()).toContain("전날 훈련량이 많음");
+      expect(at(F, { gpsRows: [past, hard] }).mode).toBe("normal");
+    });
+    it("어제 많이 뛴 것은 며칠 뒤 처방에 적용하지 않는다", () => {
+      const y = { ...hard, date: add(-1) };
+      expect(run({ timing: "before", matches: [], gpsRows: [past, y] }).mode).toBe("lower"); // 오늘 처방은 그대로
+      expect(at(N, { gpsRows: [past, y] }).mode).toBe("normal");
+    });
+    it("오늘 경기에 60분 이상 뛰었으면 내일은 회복, 모레는 아님", () => {
+      const o = { gpsRows: [past, match(T)], matches: [{ match_date: T }] };
+      expect(at(N, o)).toMatchObject({ mode: "recovery" });
+      expect(at(add(2), o).mode).toBe("normal");
+    });
+    it("전날 경기가 아직 열리지 않았으면 바꾸지 않고 확인을 요청", () => {
+      const r = at(F, { matches: [{ match_date: add(3) }] });
+      expect(r.mode).toBe("normal");
+      expect(r.basis.join()).toContain("전날 출전 시간을 확인");
+    });
+    it("MD 는 처방일 기준, 훈련 후라도 GPS 를 올리라고 하지 않는다", () => {
+      const r = at(F, { timing: "after", matches: [{ match_date: add(7) }] });
+      expect(r).toMatchObject({ mode: "lower" });
+      expect(r.rules.join()).toContain("처방일 MD-3");
+      expect(r.basis.join()).not.toContain("GPS가 아직 없습니다");
+    });
+    it("당일 확인을 항상 알리고, 오늘 처방에는 넣지 않는다", () => {
+      expect(at(F).rules.join()).toContain("4일 뒤");
+      expect(at(F).basis.join()).toContain("당일 컨디션");
+      expect(at(T).basis.join()).not.toContain("미리 만든");
+      expect([...at(F).rules, ...at(F).lines].join()).not.toContain("오늘 할 양");
+    });
+  });
 });

@@ -9,6 +9,7 @@
 //   → { ok, title, description, items, reasoning } 반환
 
 import { birthUnsure, conflicts, loadContext, loadGroup, type LoadResult, mdOf, ruleLines, statusLines, type Timing, todayKr, toTiming } from "./context.ts";
+import { gpsHistory, type History, pastRx } from "./history.ts";
 import { maxFocus, parsePick, personalItems, PERSONAL, PICK_SYSTEM, preseasonPlan, toMain } from "./preseason.ts";
 
 function corsHeaders(origin: string | null): Record<string, string> {
@@ -227,7 +228,7 @@ Deno.serve(async (req) => {
   if (!playerId) return json({ ok: false, error: "missing_player_id" }, 400, cors);
   const preseason = body.phase === "preseason", mainType = toMain(body.main_type);
   if (preseason && durationWeeks >= 1) return json({ ok: false, error: "preseason_single_day", message: "동계훈련은 하루 단위로 만들어 주세요." }, 400, cors);
-  if (preseason && !mainType) return json({ ok: false, error: "missing_main_type", message: "오늘 메인 세션을 골라 주세요." }, 400, cors);
+  if (preseason && !mainType) return json({ ok: false, error: "missing_main_type", message: "그날 메인 세션을 골라 주세요." }, 400, cors);
   // 동계훈련은 AI 를 못 써도 공통 루틴을 만든다
   if (!anthropicKey && !preseason) return json({ ok: false, error: "no_anthropic_key" }, 500, cors);
 
@@ -235,9 +236,12 @@ Deno.serve(async (req) => {
   const today = todayKr(), id = encodeURIComponent(playerId);
   const back = new Date(Date.parse(today) - 14 * 864e5).toISOString().slice(0, 10);
   const ahead = new Date(Date.parse(startDate) + (durationWeeks * 7 + 14) * 864e5).toISOString().slice(0, 10);
-  let testsData: any, trendData: any, rows: any[], matches: any[], injury: any, gpsRows: any[], plans: any[], me: any;
+  // 여러 주 처방의 마지막 날. 하루 처방이면 처방일
+  const endDate = durationWeeks >= 1 ? new Date(Date.parse(startDate) + (durationWeeks * 7 - 1) * 864e5).toISOString().slice(0, 10) : startDate;
+  const rxFrom = new Date(Date.parse(startDate) - 28 * 864e5).toISOString().slice(0, 10);
+  let testsData: any, trendData: any, rows: any[], matches: any[], injury: any, gpsRows: any[], plans: any[], me: any, rxRows: any[];
   try {
-    [testsData, trendData, rows, [matches, plans, me], injury, gpsRows] = await Promise.all([
+    [testsData, trendData, rows, [matches, plans, me], injury, gpsRows, rxRows] = await Promise.all([
       fetchRpc(supabaseUrl, jwt, anonKey, "get_personal_tests",   { p_player: playerId, p_days: 180 }),
       fetchRpc(supabaseUrl, jwt, anonKey, "get_personal_trend",   { p_player: playerId, p_days: 30 }),
       fetchRows(supabaseUrl, jwt, anonKey, `daily_inputs?select=date,injury_reported,pain:payload->pain_areas,pain_detail:payload->>pain_detail,wellness:payload->wellness_self_report,sessions:payload->rpe_sessions,day_strain:payload->whoop->>day_strain&player_id=eq.${id}&date=gte.${back}&date=lte.${today}`),
@@ -246,6 +250,7 @@ Deno.serve(async (req) => {
           fetchRows(supabaseUrl, jwt, anonKey, `training_plan?select=plan_date,session_type,title,session_time,duration_min,planned_rpe&team_id=eq.${encodeURIComponent(p[0].team_id)}&or=(player_id.is.null,player_id.eq.${id})&plan_date=eq.${encodeURIComponent(startDate)}`), p[0]]) : [[], [], null]),
       fetchRpc(supabaseUrl, jwt, anonKey, "get_injury_status", { p_player_id: playerId }).catch(() => null),
       fetchRows(supabaseUrl, jwt, anonKey, `daily_inputs?select=date,gps_sessions:payload->gps_sessions,gps:payload->gps&player_id=eq.${id}&date=gte.${new Date(Date.parse(today) - 90 * 864e5).toISOString().slice(0, 10)}&date=lte.${today}&order=date`),
+      fetchRows(supabaseUrl, jwt, anonKey, `workout_prescriptions?select=title,from_date,to_date,weekdays,timing,status,items&player_id=eq.${id}&status=neq.cancelled&from_date=lte.${endDate}&or=(to_date.gte.${rxFrom},to_date.is.null)&order=from_date.desc,created_at.desc&limit=100`),
     ]);
     if (trendData?.ok === false) return json({ ok: false, error: trendData.error ?? "forbidden_player", message: trendData.message }, 403, cors);
   } catch (e) {
@@ -257,6 +262,7 @@ Deno.serve(async (req) => {
   if (isCoach !== true) return json({ ok: false, error: "not_coach", message: "코치만 처방을 만들 수 있습니다." }, 403, cors);
 
   const timing = toTiming(body.timing);
+  const gpsHist = gpsHistory({ day: startDate, today, after: timing !== "before", gpsRows }), rx = pastRx(rxRows, startDate, endDate);
   if (preseason) {
     // 팀 공통 루틴이라 지난 코스는 선수 한 명이 아니라 팀 기록에서 본다
     let past: any[] = [];
@@ -265,7 +271,8 @@ Deno.serve(async (req) => {
         past = await fetchRows(supabaseUrl, jwt, anonKey, `workout_prescriptions?select=title,from_date,players!inner(team_id)&players.team_id=eq.${encodeURIComponent(me?.team_id ?? "")}&title=like.${encodeURIComponent("*Football T&T*")}&from_date=lte.${encodeURIComponent(startDate)}&order=from_date.desc,created_at.desc&limit=20`);
       } catch (e) { return json({ ok: false, error: "context_fetch_failed", message: String(e) }, 500, cors); }
     }
-    const plan = preseasonPlan({ day: startDate, main: mainType!, timing, doubleDay: body.double_day === true, past, gpsRows, rows, matches, injury });
+    const plan = preseasonPlan({ day: startDate, ahead: startDate > today, main: mainType!, timing, doubleDay: body.double_day === true, past, gpsRows, rows, matches, injury });
+    if (plan.kind !== "skip") plan.basis.push(...gpsHist.basis, ...rx.basis);
     let extra: any[] = [], reason = "";
     if (plan.kind === "routine") {
       const hasTests = (testsData?.tests ?? []).some((t: any) => t.history?.length);
@@ -275,6 +282,7 @@ Deno.serve(async (req) => {
         const pick = !hasTests && !userPrompt ? { focus: ["none"], reason: "최근 테스트가 없어 가동성 2개를 넣었습니다." }
           : anthropicKey ? await pickPersonal(anthropicKey, model, maxFocus(mainType!), [
             `[코치 요청]\n${userPrompt || "없음"}`, `[선수 상태]\n${statusLines({ today, rows, series: trendData?.series ?? [], injury }).join("\n")}`,
+            `[직전 GPS]\n${gpsHist.lines.join("\n")}`, `[이전 처방 — 했는지는 알 수 없음]\n${rx.lines.join("\n")}`,
             `[최근 피지컬 테스트 — 180일]\n${testLines(testsData).join("\n")}`, `항목은 최대 ${maxFocus(mainType!)}개.`,
           ].join("\n\n")) : null;
         if (pick) {
@@ -298,7 +306,7 @@ Deno.serve(async (req) => {
 
   // Claude 프롬프트 빌드 — 코치 요청문 + 선수 컨텍스트 요약
   const finalPrompt = buildUserPrompt(playerId, testsData, trendData, userPrompt, {
-    multiSession, durationWeeks, weekdays, startDate, today, matches, rows, injury, timing, load,
+    multiSession, durationWeeks, weekdays, startDate, today, matches, rows, injury, timing, load, gpsHist, rx,
   });
 
   // Anthropic 호출
@@ -333,7 +341,7 @@ Deno.serve(async (req) => {
   }
   return json({
     ok: true, ...parsed, model,
-    load_group: group, load_mode: load.mode, load_basis: load.basis, load_conflicts: conflicts(parsed.items ?? [], load.mode),
+    load_group: group, load_mode: load.mode, load_basis: [...gpsHist.basis, ...load.basis, ...(multiSession ? [] : gpsHist.act), ...rx.basis], load_conflicts: conflicts(parsed.items ?? [], load.mode),
   }, 200, cors);
 });
 
@@ -383,7 +391,7 @@ function buildUserPrompt(
   coachRequest: string,
   opts: {
     multiSession: boolean; durationWeeks: number; weekdays: number[]; startDate: string;
-    today: string; matches: any[]; rows: any[]; injury: any; timing: Timing; load: LoadResult;
+    today: string; matches: any[]; rows: any[]; injury: any; timing: Timing; load: LoadResult; gpsHist: History; rx: Omit<History, "act">;
   },
 ): string {
   const lines: string[] = [];
@@ -439,10 +447,13 @@ function buildUserPrompt(
   lines.push(...statusLines({ today: opts.today, rows: opts.rows, series: trend?.series ?? [], injury: opts.injury }));
   lines.push("");
   lines.push("[훈련량]");
-  lines.push(...opts.load.lines);
+  lines.push(...opts.load.lines, ...opts.gpsHist.lines);
+  lines.push("");
+  lines.push("[이전 처방 — 최근 4주]");
+  lines.push(...opts.rx.lines);
   lines.push("");
   lines.push("[반드시 지킬 조건]");
-  lines.push(...ruleLines(opts.timing, opts.multiSession), ...opts.load.rules);
+  lines.push(...ruleLines(opts.timing, opts.multiSession), ...opts.load.rules, ...(opts.multiSession ? [] : opts.gpsHist.rules), ...opts.rx.rules);
   lines.push("");
 
   // 테스트 — 최신값 + 추세 + 비대칭

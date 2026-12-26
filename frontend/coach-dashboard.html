@@ -2236,12 +2236,6 @@
       padding: 1px 6px; background: var(--bg-card); border-radius: 999px;
       border: 1px solid var(--border-subtle);
     }
-    .aipc-group-toggle {
-      margin-left: auto; padding: 3px 8px; font-size: 10.5px; font-weight: 700;
-      background: transparent; border: 1px solid var(--border-strong);
-      color: var(--slate-600); border-radius: 4px; cursor: pointer; font-family: inherit;
-    }
-    .aipc-group-toggle:hover { color: var(--blue-500); border-color: var(--blue-500); }
     .aipc-group-chips {
       display: flex; gap: 5px; flex-wrap: wrap;
     }
@@ -4312,8 +4306,6 @@
                       <label>대상 선수 * <span id="aiPlayerCount" style="color:var(--slate-500); font-size:11px; margin-left:6px;"></span></label>
                       <div class="ai-player-controls">
                         <button type="button" class="aic-selall-btn" data-sel="all">전체</button>
-                        <button type="button" class="aic-selall-btn" data-sel="team">팀만</button>
-                        <button type="button" class="aic-selall-btn" data-sel="personal">개인만</button>
                         <button type="button" class="aic-selall-btn" data-sel="none">해제</button>
                       </div>
                       <div id="aiPlayerChips" class="ai-player-chips"></div>
@@ -4326,7 +4318,7 @@
                       </select>
                     </div>
                     <div class="form-row" id="aicPreRow" hidden>
-                      <label>오늘 메인 세션 *</label>
+                      <label>그날 메인 세션 *</label>
                       <select name="main_type" id="aicMain">
                         <option value="">골라 주세요</option>
                         <option value="extensive">Extensive (러닝 부하)</option>
@@ -4336,7 +4328,7 @@
                         <option value="low">저강도일</option>
                         <option value="friendly">연습경기</option>
                       </select>
-                      <label style="display:flex; align-items:center; gap:8px; margin-top:10px;"><input type="checkbox" name="double_day" style="width:auto;" /> 오늘 두 번 훈련</label>
+                      <label style="display:flex; align-items:center; gap:8px; margin-top:10px;"><input type="checkbox" name="double_day" style="width:auto;" /> 하루 두 번 훈련</label>
                     </div>
                     <div class="form-row">
                       <label id="aicTopicLabel">주제 / 목표 *</label>
@@ -4393,9 +4385,9 @@
                         요일마다 다른 자극 (예: Push/Pull/Legs 분할) · 주마다 점증적 overload
                       </div>
                     </div>
-                    <div class="form-row" id="aicStartRow" style="display:none;">
-                      <label>시작일</label>
-                      <input type="date" name="start_date" />
+                    <div class="form-row">
+                      <label for="aicDate" id="aicDateLabel">날짜 *</label>
+                      <input type="date" name="start_date" id="aicDate" required />
                     </div>
                     <div class="form-actions">
                       <button type="button" class="btn-ghost" data-close>취소</button>
@@ -13267,42 +13259,24 @@
   // AI 처방 — 다중 선수 선택 상태
   const AI_PLAYER_STATE = { selected: new Set(), all: [] };
 
+  // 지금 고른 팀의 선수만. "개인 선수"는 개인 선수 전체. 다른 팀 선수에게 잘못 처방하지 않게 한다
+  function currentTeamPlayers() {
+    const ctx = window.STRIVE_CURRENT_CONTEXT, personal = ctx?.kind === 'personal_all' || ctx?.kind === 'personal';
+    const mine = (window.STRIVE_COACH_CONTEXTS || []).filter((c) => (personal ? c.is_personal : c.team_id === ctx?.teamId));
+    const players = [...new Map(mine.flatMap((c) => c.players || []).map((p) => [p.player_id, p])).values()];
+    return { personal, name: personal ? '개인 선수' : mine[0]?.team_name || '', players };
+  }
+
   function populateAiPlayerChips() {
     const el = document.getElementById('aiPlayerChips');
     if (!el) return;
-    const contexts = window.STRIVE_COACH_CONTEXTS || [];
-    // 그룹: 각 팀 1섹션, 모든 개인 클라이언트 묶어서 1섹션
-    const teamGroups = contexts.filter((c) => !c.is_personal);
-    const personalCtxs = contexts.filter((c) => c.is_personal);
-    const allList = [];
-    const sections = [];
-    for (const ctx of teamGroups) {
-      const players = (ctx.players || []).map((p) => ({
-        player_id: p.player_id, display_name: p.display_name,
-        is_personal: false, context_id: ctx.team_id, context_name: ctx.team_name,
-      }));
-      allList.push(...players);
-      sections.push({ key: `team_${ctx.team_id}`, label: ctx.team_name, icon: '🏟', kindCls: 'team-ctx', players });
-    }
-    if (personalCtxs.length > 0) {
-      const personalPlayers = [];
-      for (const ctx of personalCtxs) {
-        for (const p of (ctx.players || [])) {
-          personalPlayers.push({
-            player_id: p.player_id, display_name: p.display_name,
-            is_personal: true, context_id: ctx.team_id, context_name: ctx.team_name,
-          });
-        }
-      }
-      allList.push(...personalPlayers);
-      sections.push({ key: 'personal', label: `개인 (${personalPlayers.length}명)`, icon: '🧑', kindCls: 'personal-ctx', players: personalPlayers });
-    }
-    // 중복 제거
-    const seen = new Set();
-    AI_PLAYER_STATE.all = allList.filter((p) => { if (seen.has(p.player_id)) return false; seen.add(p.player_id); return true; });
+    const { personal, name, players } = currentTeamPlayers();
+    AI_PLAYER_STATE.all = players;
+    const ids = new Set(AI_PLAYER_STATE.all.map((p) => p.player_id));
+    for (const id of AI_PLAYER_STATE.selected) if (!ids.has(id)) AI_PLAYER_STATE.selected.delete(id);
+    const sections = [{ key: 'current', label: name, icon: personal ? '🧑' : '🏟', kindCls: personal ? 'personal-ctx' : 'team-ctx', players: AI_PLAYER_STATE.all }];
 
     el.innerHTML = sections.map((sec) => {
-      const allSelected = sec.players.every((p) => AI_PLAYER_STATE.selected.has(p.player_id));
       const selectedCount = sec.players.filter((p) => AI_PLAYER_STATE.selected.has(p.player_id)).length;
       const chips = sec.players.map((p) => {
         const selected = AI_PLAYER_STATE.selected.has(p.player_id);
@@ -13314,9 +13288,8 @@
         <div class="aipc-group-head">
           <span class="aipc-group-title">${sec.icon} ${escapeHtml(sec.label)}</span>
           <span class="aipc-group-count">${selectedCount}/${sec.players.length}</span>
-          <button type="button" class="aipc-group-toggle" data-group-key="${sec.key}">${allSelected ? '전체 해제' : '전체 선택'}</button>
         </div>
-        <div class="aipc-group-chips">${chips}</div>
+        <div class="aipc-group-chips">${chips || '이 팀에 등록된 선수가 없습니다.'}</div>
       </div>`;
     }).join('');
 
@@ -13326,18 +13299,6 @@
         const pid = btn.dataset.pid;
         if (AI_PLAYER_STATE.selected.has(pid)) AI_PLAYER_STATE.selected.delete(pid);
         else AI_PLAYER_STATE.selected.add(pid);
-        populateAiPlayerChips();
-      });
-    });
-    // 그룹 전체 토글
-    el.querySelectorAll('.aipc-group-toggle').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const key = btn.dataset.groupKey;
-        const sec = sections.find((s) => s.key === key);
-        if (!sec) return;
-        const allSelected = sec.players.every((p) => AI_PLAYER_STATE.selected.has(p.player_id));
-        if (allSelected) for (const p of sec.players) AI_PLAYER_STATE.selected.delete(p.player_id);
-        else for (const p of sec.players) AI_PLAYER_STATE.selected.add(p.player_id);
         populateAiPlayerChips();
       });
     });
@@ -13359,8 +13320,8 @@
     AI_PLAYER_STATE.selected.clear();
     if (PERSONAL_STATE.player) AI_PLAYER_STATE.selected.add(PERSONAL_STATE.player);
     populateAiPlayerChips();
-    const st = f.querySelector('input[name="start_date"]');
-    if (st) st.value = todayIsoKr();
+    const st = document.getElementById('aicDate');
+    st.min = st.value = todayIsoKr();
     f.phase.value = savedAiPhase();
     applyAiPhase();
     modal.hidden = false;
@@ -13374,12 +13335,6 @@
         AI_PLAYER_STATE.selected.clear();
       } else if (mode === 'all') {
         for (const p of AI_PLAYER_STATE.all) AI_PLAYER_STATE.selected.add(p.player_id);
-      } else if (mode === 'team') {
-        AI_PLAYER_STATE.selected.clear();
-        for (const p of AI_PLAYER_STATE.all) if (!p.is_personal) AI_PLAYER_STATE.selected.add(p.player_id);
-      } else if (mode === 'personal') {
-        AI_PLAYER_STATE.selected.clear();
-        for (const p of AI_PLAYER_STATE.all) if (p.is_personal) AI_PLAYER_STATE.selected.add(p.player_id);
       }
       populateAiPlayerChips();
     });
@@ -13395,6 +13350,7 @@
     r.addEventListener('change', updateAiDurationVisibility);
   });
   document.getElementById('aicTiming').addEventListener('change', updateAiTimingHint);
+  document.getElementById('aicDate').addEventListener('change', updateAiTimingHint);
   // 시기(시즌/동계훈련)는 팀마다 마지막 선택을 기억한다
   const aiPhaseKey = () => `strive_ai_phase_${new URLSearchParams(location.search).get('team') || 'default'}`;
   function savedAiPhase() { try { return localStorage.getItem(aiPhaseKey()) === 'preseason' ? 'preseason' : 'season'; } catch (_) { return 'season'; } }
@@ -13425,7 +13381,10 @@
       return;
     }
     const single = document.querySelector('#extraAiForm input[name="duration"]:checked')?.value === 'single';
-    document.getElementById('aicTimingHint').textContent = !single ? '' : v === 'before'
+    const ahead = document.getElementById('aicDate').value > todayIsoKr();
+    document.getElementById('aicTimingHint').textContent = !single ? '' : ahead
+      ? '미리 만드는 처방입니다. 최근 훈련량과 그날의 일정·MD를 봅니다. 그날의 컨디션과 훈련량은 알 수 없으니 당일에 확인해 주세요.'
+      : v === 'before'
       ? '어제·최근 훈련량과 오늘 할 양(등록된 훈련, MD 기준)을 보고 처방합니다. MD-3은 하체 고강도를 뺍니다.'
       : v === 'after' ? '오늘 GPS를 올린 뒤에 받아 주세요. 훈련량이 많거나 어제 경기에 60분 이상 뛰었으면 회복·이완 세션으로 바뀝니다.' : '';
   }
@@ -13434,7 +13393,7 @@
     const val = document.querySelector('#extraAiForm input[name="duration"]:checked')?.value;
     const isMulti = val && val !== 'single';
     document.getElementById('aicWeekdaysRow').style.display = isMulti ? '' : 'none';
-    document.getElementById('aicStartRow').style.display    = isMulti ? '' : 'none';
+    document.getElementById('aicDateLabel').textContent = isMulti ? '시작일 *' : '날짜 *';
   }
 
   // AI 처방 제출
@@ -13451,11 +13410,12 @@
     const duration = f.duration.value;
     const durationWeeks = duration === 'single' ? 0 : parseInt(duration, 10);
     const weekdays = [...f.querySelectorAll('input[name="wd"]:checked')].map((cb) => parseInt(cb.value, 10));
-    const startDate = f.start_date.value || todayIsoKr();
+    const startDate = f.start_date.value;
+    if (!startDate || startDate < todayIsoKr()) { alert('오늘이나 앞날을 골라 주세요.'); return; }
     const isMulti = durationWeeks >= 1;
     if (isMulti && weekdays.length === 0) { alert('운동 요일을 하나 이상 선택하세요.'); return; }
     const pre = isPreseason();
-    if (pre && !f.main_type.value) { alert('오늘 메인 세션을 골라 주세요.'); return; }
+    if (pre && !f.main_type.value) { alert('그날 메인 세션을 골라 주세요.'); return; }
     if (pre && f.main_type.value === 'friendly') { alert('연습경기 날은 보강 처방을 만들지 않습니다. 평소 워밍업만 하세요.'); return; }
 
     const btn = document.getElementById('extraAiSubmit');
@@ -13476,7 +13436,7 @@
             topic,
             duration_weeks: durationWeeks,
             weekdays,
-            start_date: isMulti ? startDate : todayIsoKr(),
+            start_date: startDate,
             timing: f.timing.value || null,
             ...(pre ? { phase: 'preseason', main_type: f.main_type.value, double_day: f.double_day.checked } : {}),
           }),
@@ -13494,9 +13454,8 @@
             form.title.value = data.title || '';
             form.description.value = data.description || '';
             form.player_note.value = data.player_note || '';
-            const today = todayIsoKr();
-            form.from_date.value = today;
-            form.to_date.value = today; // "하루 (단일 세션)"
+            form.from_date.value = startDate;
+            form.to_date.value = startDate; // "하루 (단일 세션)"
             form.timing.value = f.timing.value;
             paintExtraWeekdays();
             renderExtraItemsForm(data.items || []);
@@ -13512,13 +13471,12 @@
             if (loadText.length) box.hidden = false;
             return;
           } else {
-            // 여러 명 — 각 선수에게 바로 저장 (오늘 하루)
+            // 여러 명 — 각 선수에게 바로 저장 (고른 날 하루)
             // 통증 신고 중인 선수는 코치가 부위를 확인하기 전에 저장하지 않는다
             if (data.hold) { held.push(nameOf(player)); continue; }
             if (data.personal_missing) noPersonal.push(nameOf(player));
             if (data.load_mode === 'recovery' && !(pre && f.timing.value === 'after')) toRecovery++;
             if ((data.load_conflicts || []).length) toCheck.push(nameOf(player));
-            const today = todayIsoKr();
             try {
               const r = await fetch(`${url}/rest/v1/rpc/create_workout_prescription`, {
                 method: 'POST',
@@ -13526,7 +13484,7 @@
                 body: JSON.stringify({
                   p_player: player, p_title: data.title || '처방',
                   p_description: data.description || null, p_player_note: data.player_note || null,
-                  p_from_date: today, p_to_date: today, p_timing: f.timing.value || null,
+                  p_from_date: startDate, p_to_date: startDate, p_timing: f.timing.value || null,
                   p_items: data.items || [],
                 }),
               });
@@ -13543,7 +13501,7 @@
         }
       }
       document.getElementById('extraAiModal').hidden = true;
-      alert(`총 ${createdTotal}개 처방 생성${failedTotal ? ` · 실패 ${failedTotal}` : ''} (선수 ${total}명)`
+      alert(`${startDate.slice(5).replace('-', '/')}${isMulti ? '부터' : ''} 총 ${createdTotal}개 처방 생성${failedTotal ? ` · 실패 ${failedTotal}` : ''} (선수 ${total}명)`
         + (toRecovery ? `\n회복이 먼저인 날이라 회복·이완 세션으로 받은 선수: ${toRecovery}명` : '')
         + (held.length ? `\n⚠ 통증·부상 확인이 먼저라 저장하지 않은 선수: ${held.join(', ')}` : '')
         + (noPersonal.length ? `\n개인 보완을 고르지 못해 공통 루틴만 저장한 선수: ${noPersonal.join(', ')}` : '')
@@ -13826,14 +13784,12 @@
 
   // EXTRA WORKOUT 사이드바
   function refreshExtraSideList() {
-    const ctx = window.STRIVE_CURRENT_CONTEXT;
-    const contexts = window.STRIVE_COACH_CONTEXTS || [];
-    if (!ctx) return;
-    const currentCtx = contexts.find((c) => c.team_id === ctx.teamId);
-    if (!currentCtx) return;
     const list = document.getElementById('personalExtraSideList');
-    if (!list) return;
-    const players = currentCtx.players || [];
+    if (!list || !window.STRIVE_CURRENT_CONTEXT) return;
+    const { players } = currentTeamPlayers();
+    // 팀을 바꾸면 앞 팀 선수가 남지 않게 한다. 남으면 새 처방이 다른 팀 선수에게 저장된다
+    if (!players.some((p) => p.player_id === PERSONAL_STATE.player)) PERSONAL_STATE.player = players[0]?.player_id || null;
+    if (!PERSONAL_STATE.player) document.getElementById('extraList').innerHTML = '<div class="extra-empty">이 팀에 등록된 선수가 없습니다.</div>';
     list.innerHTML = players.map((p) => {
       const initials = (p.display_name || p.player_id).slice(0, 1);
       const active = p.player_id === PERSONAL_STATE.player ? 'active' : '';
