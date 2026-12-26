@@ -32,4 +32,8 @@ describe("WHOOP 활동 → 심박 구간", () => {
     const r = buildWhoopWorkouts([w(), w(), w({ id: "b", start: "2030-01-07T07:00:00Z", end: "2030-01-07T08:00:00Z" })]);
     expect(r.rows.map((x) => x.period)).toEqual(["morning", "afternoon"]);
   });
+  it("심박이 잡힌 비율은 0~1 로 와도 0~100 으로 저장한다", () => {
+    const pct = (v: unknown) => one({ score: { ...w().score, percent_recorded: v } }).recorded_pct;
+    expect([1, 0.9997, 0.72, 0, 98].map(pct)).toEqual([100, 100, 72, 0, 98]); expect(pct(undefined)).toBeNull();
+  });
 });

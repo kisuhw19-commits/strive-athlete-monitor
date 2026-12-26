@@ -22,6 +22,8 @@ export interface SessionHr {
 const ZONES = ["zone_zero_milli", "zone_one_milli", "zone_two_milli", "zone_three_milli", "zone_four_milli", "zone_five_milli"];
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const int = (v: unknown): number | null => { const x = num(v); return x == null ? null : Math.round(x); };
+// 실제 응답은 0~1 비율이다(2026-12-27 확인, 1 = 100%). 저장은 0~100. 공식 문서의 예시(0~100)로 와도 그대로 쓴다
+const pct = (v: unknown): number | null => { const x = num(v); return x == null ? null : Math.round((x <= 1 ? x * 100 : x) * 10) / 10; };
 
 function localTime(iso: string, offset?: string | null): string {
   const m = /^([+-])(\d{2}):?(\d{2})$/.exec(offset === "Z" ? "+00:00" : offset ?? "") ?? ["", "+", "09", "00"]; // 기본값은 localDate 와 같은 한국
@@ -50,7 +52,7 @@ export function buildWhoopWorkouts(records: Rec[]): { seen: string[]; rows: Sess
       started_at: w.start, ended_at: w.end,
       sport: typeof w.sport_name === "string" ? w.sport_name.trim().toLowerCase().slice(0, 60) || null : null,
       zone_sec, avg_hr: int(w.score.average_heart_rate), max_hr: int(w.score.max_heart_rate),
-      recorded_pct: num(w.score.percent_recorded), strain: num(w.score.strain),
+      recorded_pct: pct(w.score.percent_recorded), strain: num(w.score.strain),
     });
   }
   return { seen: [...seen], rows: [...rows.values()] };
