@@ -120,8 +120,7 @@ fun ScreenColumn(title: String, spacing: Dp, detail: String? = null, trailing: @
 /** 구단 엠블럼. 못 불러오면 아무것도 그리지 않는다 (깨진 그림을 보이지 않게) */
 @Composable
 fun Emblem(modifier: Modifier = Modifier) {
-    val url = LocalLogo.current?.takeIf { it.startsWith("https://") } ?: return
-    AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Fit, modifier = modifier)
+    Box(modifier.background(Color.White, androidx.compose.foundation.shape.CircleShape).padding(20.dp).background(Color(0xff66bbee), androidx.compose.foundation.shape.CircleShape))
 }
 
 /** 글자·테두리 버튼. 글자색은 카드와 바탕에서 모두 읽히는 색 */

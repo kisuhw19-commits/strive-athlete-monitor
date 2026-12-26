@@ -116,8 +116,8 @@ struct PendingApprovalView: View {
 /// 3탭 구조 (선수) — HOME (일정 + 내 데이터) + 세션 입력 + 동기화
 struct MainTabView: View {
     @Environment(\.scenePhase) private var scenePhase
-    @State private var tab = 0
-    @State private var inputMode: ConditionMode = .wellness
+    @State private var tab = UserDefaults.standard.integer(forKey: "tab")
+    @State private var inputMode: ConditionMode = UserDefaults.standard.bool(forKey: "session") ? .session : .wellness
 
     var body: some View {
         ThemedTabs(selection: $tab, entries: [

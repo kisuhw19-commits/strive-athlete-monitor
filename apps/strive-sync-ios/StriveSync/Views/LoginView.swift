@@ -7,7 +7,7 @@ struct LoginView: View {
     @EnvironmentObject var auth: SupabaseAuth
     @State private var email = ""
     @State private var password = ""
-    @State private var showSignup = false
+    @State private var showSignup = UserDefaults.standard.bool(forKey: "open_signup")
 
     var body: some View {
         VStack(spacing: 24) {

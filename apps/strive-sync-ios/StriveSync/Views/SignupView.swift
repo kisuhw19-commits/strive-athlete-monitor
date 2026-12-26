@@ -162,6 +162,7 @@ struct SignupView: View {
         }
         .id(theme.version)   // 초대 코드를 확인해 색이 바뀌면 모든 칸을 새 색으로 다시 그린다. 입력한 값은 바깥에 있어 남는다
         .themed()
+        .task { if UserDefaults.standard.bool(forKey: "code") { inviteCode = "TEAM-1"; try? await Task.sleep(nanoseconds: 500_000_000); await resolveCode() } }
         .onDisappear { theme.endPreview() }   // 가입하지 않고 나가면 기본 색으로
     }
 

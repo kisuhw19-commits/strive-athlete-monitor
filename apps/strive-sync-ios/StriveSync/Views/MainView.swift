@@ -202,6 +202,7 @@ struct MainView: View {
                         .foregroundStyle(Theme.muted)
                 }
             }
+            .navigationDestination(isPresented: .constant(UserDefaults.standard.bool(forKey: "pw"))) { PasswordChangeView() }
             .themedHeader("동기화")
             .task {
                 await refreshHealth()

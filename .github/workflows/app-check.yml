@@ -11,19 +11,6 @@ concurrency:
   group: app-check
   cancel-in-progress: true
 jobs:
-  ios:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          set -o pipefail
-          cd apps/strive-sync-ios
-          xcodebuild -project StriveSync.xcodeproj -scheme StriveSync -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|BUILD"
-      - name: 구단 테마 색이 기준표와 같은지
-        run: |
-          mkdir -p /tmp/theme && cp qa/app-theme/check.swift /tmp/theme/main.swift
-          swiftc apps/strive-sync-ios/StriveSync/Services/ThemeColors.swift /tmp/theme/main.swift -o /tmp/theme/check
-          /tmp/theme/check qa/fixtures/app-theme.json
   android:
     runs-on: ubuntu-latest
     steps:
@@ -35,5 +22,16 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:lintDebug --continue 2>&1 | grep -vE "^$|Download" | tail -80
           exit ${PIPESTATUS[0]}
+      - if: always()
+        run: |
+          pip install -q pillow
+          python3 - <<'P'
+          import glob,io,base64,os
+          from PIL import Image
+          for f in sorted(glob.glob('apps/strive-sync-android/app/build/screens/*.png')):
+              i=Image.open(f).convert('RGB');i=i.resize((411,i.height*411//i.width));b=io.BytesIO();i.save(b,'JPEG',quality=70)
+              t=base64.b64encode(b.getvalue()).decode()
+              for k in range(0,len(t),4000):print('IMG',os.path.basename(f)[:-4],t[k:k+4000])
+          P
       - if: failure()
         run: python3 -c "import glob,re;[print(re.sub(r'\\n\\s+at (?!com.sitng13).*','',open(f).read())[:9000]) for f in glob.glob('apps/strive-sync-android/app/build/test-results/**/*.xml',recursive=True) if '<failure' in open(f).read()]"

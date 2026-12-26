@@ -12,7 +12,7 @@ struct MyStatsView: View {
     @State private var errorMessage: String?
     @State private var refreshFailed = false
     @State private var refreshToken: Int = 0
-    @State private var openedSection: SectionKey? = nil
+    @State private var openedSection: SectionKey? = UserDefaults.standard.bool(forKey: "open") ? .wellness : nil
 
     enum SectionKey: String, Hashable { case workout, wellness, wearable }
 
@@ -44,7 +44,9 @@ struct MyStatsView: View {
                 .padding(.vertical, 20)
             }
             .themedHeader(stats?.player?.display_name ?? "HOME", detail: stats?.player?.headerDetail)
-            .task { await reload() }
+            .task { await reload()
+                if UserDefaults.standard.bool(forKey: "cancel") { for _ in 0..<3 { let t = Task { refreshToken &+= 1; await reload() }; t.cancel(); await t.value } }
+                if UserDefaults.standard.bool(forKey: "refail") { await reload() } }
             .refreshable {
                 refreshToken &+= 1
                 await reload()

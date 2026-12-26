@@ -42,7 +42,7 @@ struct RxExerciseList: View {
     let title: String
     let note: String?
     let exercises: [RxExercise]
-    @State private var opened: Opened?
+    @State private var opened: Opened? = UserDefaults.standard.bool(forKey: "rxpage") ? Opened(id: UserDefaults.standard.integer(forKey: "rxfrom")) : nil
 
     private struct Opened: Identifiable { let id: Int }
 
@@ -130,6 +130,20 @@ struct RxExercisePager: View {
             }
         }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .task {
+            guard UserDefaults.standard.bool(forKey: "swipe") else { return }
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            func find(_ v: UIView) -> UIScrollView? {
+                if let s = v as? UIScrollView, s.isPagingEnabled || s is UICollectionView { return s }
+                for c in v.subviews { if let f = find(c) { return f } }
+                return nil
+            }
+            for w in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).flatMap({ $0.windows }) {
+                if let s = find(w), s.isScrollEnabled, s.panGestureRecognizer.isEnabled {
+                    s.setContentOffset(CGPoint(x: s.bounds.width, y: s.contentOffset.y), animated: true); break
+                }
+            }
+        }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }
 
