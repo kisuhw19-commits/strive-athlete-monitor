@@ -27,10 +27,15 @@ alter table public.session_heart_rates enable row level security;
 revoke all on public.session_heart_rates from public, anon, authenticated;
 grant select on public.session_heart_rates to authenticated;
 grant all on public.session_heart_rates to service_role;
--- 읽기는 daily_inputs(HRV·수면)와 같은 사람만. 저장은 서버(service_role)만
+-- 읽기는 선수 본인(과 승인된 보호자·의료진), 그 팀의 코치만. 구단 관계자는 HRV·수면은 보지만 이 표는 못 본다 (2026-12-27, 소유자)
+-- 그래서 구단 관계자가 들어 있는 current_user_can_read_player 를 쓰지 않는다. 저장은 서버(service_role)만
 drop policy if exists session_heart_rates_read on public.session_heart_rates;
 create policy session_heart_rates_read on public.session_heart_rates
-  for select to authenticated using (public.current_user_can_read_player(player_id));
+  for select to authenticated using (
+    public.current_user_is_player(session_heart_rates.player_id)
+    or exists (select 1 from public.players p where p.id = session_heart_rates.player_id and public.current_user_is_coach_of(p.team_id))
+    or exists (select 1 from public.team_members m where m.user_id = auth.uid() and m.player_id = session_heart_rates.player_id and m.role in ('parent', 'medical'))
+  );
 
 -- WHOOP 활동을 한 번에 저장한다. 선수가 WHOOP 에서 지운 활동은 여기서도 지운다.
 --   p_since : 이 시각 이후 시작한 활동은 p_seen 에 모두 들어 있다
