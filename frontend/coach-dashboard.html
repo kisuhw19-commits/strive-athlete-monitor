@@ -86,6 +86,7 @@
     #pmReload:hover, #icReload:hover, #gmReload:hover, #loadReload:hover { background: var(--slate-100); }
     body.team-theme .home-link { color: var(--th-link); }
     body { color: var(--th-body-text, var(--slate-700)); }
+    :where(button.link) { background: transparent; border: 0; cursor: pointer; font-family: inherit; } /* 브라우저 기본 흰 버튼 방지 */
     .ctx-select-wrap { border-color: var(--th-brand-bar, var(--team-primary)) !important; }
     .brand .name {
       border-left: 3px solid var(--th-brand-bar, var(--team-primary));
@@ -95,7 +96,7 @@
       border-left: 3px solid var(--th-section-bar, var(--team-primary));
       padding-left: 10px;
     }
-    .tab.active, .tab-button.active, .section-tab.active, .sched-sub-tab.active, .se-type-btn.active {
+    .tab.active, .tab-button.active, .section-tab.active, .sched-sub-tab.active {
       color: var(--th-active-tab, var(--team-primary)) !important;
       border-bottom-color: var(--th-active-tab, var(--team-primary)) !important;
       border-color: var(--th-active-tab, var(--team-primary)) !important;
@@ -1018,7 +1019,7 @@
       background: var(--bg-elevated); border: 1px solid var(--border-strong);
       color: var(--slate-600);
     }
-    .se-type-btn.active { background: var(--blue-500); color: white; border-color: var(--blue-500); }
+    .se-type-btn.active { background: var(--blue-500); color: #0A0B0F; border-color: var(--blue-500); }
     .se-tz-preview { font-size: 12px; margin-top: 6px; line-height: 1.5; color: var(--emerald); }
     .se-form input[type="time"], .se-form input[type="number"] { width: 100%; padding: 8px 10px; font-size: 13px; border: 1px solid var(--slate-300); border-radius: 6px; background: var(--bg-input); color: var(--slate-900); color-scheme: dark; }
     #schedTrainingForm .form-row-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; }
@@ -1462,7 +1463,7 @@
     .gps-table th.n, .gps-table td.n { text-align: right; }
     .gps-table .type-chip {
       display: inline-block; padding: 1px 6px; border-radius: 4px;
-      color: white; font-size: 10.5px; font-weight: 600;
+      color: white; background: #64748B; font-size: 10.5px; font-weight: 600;
     }
     .gps-table .type-chip.match     { background: #DC2626; }
     .gps-table .type-chip.training  { background: #3B82F6; }
@@ -2063,7 +2064,7 @@
 
     .ptt td.n { color: var(--slate-900); font-variant-numeric: tabular-nums; }
     .ptt td.n.today-col { background: rgba(96,165,250,0.14); font-weight: 700; color: var(--slate-900); }
-    .ptt td.n-null { color: var(--slate-300); }
+    .ptt td.n-null { color: var(--slate-400); }
 
     /* ───── PERSONAL TEST — 2×3 그리드 ───── */
     .test-top-bar {
@@ -2955,9 +2956,9 @@
     }
     .session-recent .rsess .rsess-metrics b { color: var(--slate-900); }
     .session-hint {
-      background: var(--blue-50); color: #1E3A8A;
+      background: var(--blue-50); color: var(--slate-800);
       padding: 10px 12px; border-radius: 8px; font-size: 12px;
-      border: 1px solid #BFDBFE;
+      border: 1px solid var(--border-strong);
     }
     .session-card-empty {
       color: var(--slate-500); font-size: 12.5px; text-align: center; padding: 16px;
@@ -3290,6 +3291,25 @@
       font-size: 11px; overflow-x: auto; margin-top: 6px;
     }
     .hidden { display: none !important; }
+
+    /* 구단 테마: 카드 위에서 묻히는 상태색 글자를 같은 색조의 읽히는 밝기로 (theme-colors.js 의 --st-*).
+       body.state-ink 는 카드색·본문색이 있는 테마에만 붙는다 */
+    body.state-ink :is(.mc-sec.first h4, .mc-err, .mc-tag.bad, #dayPeople u.warn, .se-hint.bad, .se-summary.bad, .hw-md.md-day, .wk-md-tag.md-day, .wk-item.match .wk-item-head,
+      .gps-table .md-pre, .gps-table .md-day, .gper-table th.md-today, .gup-reset-btn, .gm-del-btn, .btn-danger, .md-btn.red, .session-patterns .delta-neg, .pos-chip.FW, .pos-chip.CF) { color: var(--st-bad) !important; }
+    body.state-ink :is(.mc-sec.check h4, .mc-tag.miss, #dayPeople p.miss, .hw-md.md-pre, .wk-md-tag.md-pre, .wk-item.boost .wk-item-head, .gper-table th.md-pre, .pm-toggle-btn, .gacwr-table .v.increase, .load-note b, #gmPlayerUploadsBlock > summary) { color: var(--st-warn) !important; }
+    body.state-ink :is(.hw-md.md-post, .wk-md-tag.md-post, .gps-table .md-post, .gper-table th.md-post, .session-patterns .delta-pos, .se-tz-preview) { color: var(--st-good) !important; }
+    body.state-ink :is(.pm-edit-btn, .pm-pw-btn, .gm-move-btn, .gps-side-sub .link, .gm-side-sub .link, .schedule-ctx-bar .ctx-kind.team, .ptt th.today, .ptt th.today span, .pheat th.today, .pos-chip.DF, .pos-chip.CB, .pos-chip.FB, .pside-item.active .name) { color: var(--st-info) !important; }
+    body.state-ink .combo-svg .match-label { fill: var(--st-bad); } body.state-ink .combo-svg .rpe-tick { fill: var(--st-warn) !important; }
+    body.state-ink .pos-chip.MF { color: var(--slate-900) !important; } body.state-ink .dow.sun { color: var(--th-sun) !important; } body.state-ink .dow.sat { color: var(--th-sat) !important; }
+    body.state-ink .gup-step { opacity: 0.85; }
+    body.state-ink #gmPlayerUploadsBlock { background: var(--bg-card) !important; border-color: var(--slate-300) !important; }
+    /* 입력 창(대신 입력·부상)도 구단 카드색으로. 고른 항목은 글자색을 뒤집어 어느 구단 색에서도 구분된다 */
+    body.state-ink .mc-dlg { --slate-900: inherit; --slate-500: inherit; --slate-600: inherit; background: var(--bg-card); color: var(--slate-900); border-color: var(--slate-300); }
+    body.state-ink .mc-dlg :is(small, legend, label, .mc-hint, button.md-link) { color: var(--slate-600); }
+    body.state-ink .mc-dlg :is(button:not(.md-link), textarea, select, input:not([type=radio], [type=checkbox]), .md-pick span) { background: var(--bg-input); border-color: var(--slate-300); color: var(--slate-900); }
+    body.state-ink .mc-dlg :is(button.on, .md-pick input:checked + span) { background: var(--slate-900); border-color: var(--slate-900); color: var(--bg-card); }
+    body.state-ink .mc-dlg :is([data-k=pain] [data-v=yes].on, [data-k=areas] .on) { background: #FF5C5C; border-color: #FF5C5C; color: #0A0B0F; }
+    body.state-ink .mc-dlg button.save { background: var(--th-button-bg); color: var(--th-button-on); border: var(--th-button-border, 0); }
   </style>
 <link rel="stylesheet" href="./medical.css?v=3" />
 </head>
@@ -3308,7 +3328,7 @@
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.11/dist/purify.min.js"></script>
 <script src="./staff-role.js?v=2"></script>
-<script src="./theme-colors.js?v=1"></script>
+<script src="./theme-colors.js?v=2"></script>
 <div id="pageBar" aria-hidden="true" hidden></div>
 <script>
   // 화면 위에 떠 있는 페이지 스크롤 막대 (끌어서 이동 가능)
@@ -7979,7 +7999,7 @@
       let badge, badgeStyle;
       if (p.pending) { badge = '승인 대기'; badgeStyle = 'background:rgba(245,158,11,0.2); color:var(--orange-500);'; }
       else if (p.is_active === false) { badge = '비활성'; badgeStyle = 'background:var(--slate-100); color:var(--slate-500);'; }
-      else { badge = '활성'; badgeStyle = 'background:rgba(16,185,129,0.15); color:#34D399;'; }
+      else { badge = '활성'; badgeStyle = 'background:rgba(16,185,129,0.15); color:var(--st-good, #34D399);'; }
       const regDate = p.registered_at ? p.registered_at.slice(0, 10) : '—';
 
       const actions = p.pending
@@ -9266,6 +9286,7 @@
     themeVarNames = Object.keys(themeVars);
     if (theme.topbar_bg && !theme.topbar_text) root.setProperty('--th-topbar-text', colorMeta(topbarBg).onColor);
     document.body.classList.toggle('team-theme', !!theme.topbar_bg);
+    document.body.classList.toggle('state-ink', themeVarNames.length > 0);
 
     document.title = `${brandName} · 코치 대시보드`;
   }
@@ -12466,7 +12487,7 @@
     if (v == null || Math.abs(v) < 0.05) return 'var(--slate-500)';
     const positiveIsBad = metric === 'rhr';
     const isBad = positiveIsBad ? v > 0 : v < 0;
-    return isBad ? '#DC2626' : '#059669';
+    return isBad ? 'var(--st-bad, #DC2626)' : 'var(--st-good, #059669)';
   }
 
   // 선수 picker 는 우측 사이드바에서 처리 (renderPersonalSideList 내부)

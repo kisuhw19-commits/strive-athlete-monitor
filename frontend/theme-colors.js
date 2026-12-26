@@ -22,6 +22,13 @@
     return mix(text, text, 1);
   };
 
+  // 상태색 글자: 색조는 두고 밝기만 카드 위에서 읽힐 만큼 옮긴다 (빨강은 빨강 계열로 남는다)
+  const ink = (hex, card, light) => {
+    let c = hex;
+    for (let w = 0.95; w >= 0 && contrast(c, card) < 4.5; w -= 0.05) c = mix(hex, light ? '#ffffff' : '#000000', w);
+    return c;
+  };
+
   // 대시보드 CSS 변수. 카드색과 본문 글자색이 있는 테마에만 쓴다
   function vars(theme) {
     const card = theme?.card_bg, text = theme?.body_text;
@@ -47,6 +54,11 @@
       '--th-sat': lightText ? '#BFDBFE' : '#1D4ED8',
       '--th-sun': lightText ? '#FECACA' : '#B91C1C',
       '--th-button-border': buttonBorder(theme),
+      '--blue-50': mix('#6E95FF', card, 0.14), // 선택·평균 줄 배경
+      '--st-bad': ink(lightText ? '#FF5C5C' : '#DC2626', card, lightText),
+      '--st-warn': ink(lightText ? '#FBBF24' : '#D97706', card, lightText),
+      '--st-good': ink(lightText ? '#34D399' : '#059669', card, lightText),
+      '--st-info': ink(lightText ? '#6E95FF' : '#2563EB', card, lightText),
     };
   }
   // 버튼색이 카드색과 거의 같으면 테두리를 둘러 버튼인 것이 보이게 한다. 고른 색은 바꾸지 않는다
@@ -56,5 +68,5 @@
     return `1px solid ${mix(lum(btn) > 0.3 ? '#0F172A' : '#F8FAFC', btn, 0.55)}`;
   }
 
-  globalThis.StriveTheme = { vars, buttonBorder, contrast, mix, muted };
+  globalThis.StriveTheme = { vars, buttonBorder, contrast, mix, muted, ink };
 })();

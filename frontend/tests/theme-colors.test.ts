@@ -12,6 +12,16 @@ test("설정한 본문 글자색은 그대로, 흐린 글자도 카드 위에서
     expect(T.contrast(v["--th-link"], t.card_bg)).toBeGreaterThanOrEqual(4.5);
   }
 });
+test("상태색 글자는 카드 위에서 읽히고, 이미 읽히면 그대로", () => {
+  for (const t of [red, { card_bg: "#ffffff", body_text: "#0f172a" }, { card_bg: "#f5e642", body_text: "#111111" }, { card_bg: "#14161c", body_text: "#f2f4f7" }]) {
+    const v = T.vars(t);
+    for (const k of ["bad", "warn", "good", "info"]) expect(T.contrast(v[`--st-${k}`], t.card_bg)).toBeGreaterThanOrEqual(4.5);
+  }
+  // 빨강·노랑·초록·파랑이 모두 흰색(검정)으로 뭉개지지 않는다
+  const v = T.vars(red), ch = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  for (const k of ["bad", "warn", "good", "info"]) { const c = ch(v[`--st-${k}`]); expect(Math.max(...c) - Math.min(...c)).toBeGreaterThanOrEqual(35); }
+  expect(T.ink("#6E95FF", "#14161c", true)).toBe("#6E95FF");
+});
 test("카드와 같은 색 버튼에만 테두리", () => {
   expect(T.buttonBorder(red)).toContain("1px solid");
   expect(T.buttonBorder({ ...red, button_bg: "#4a90d9" })).toBe("0");

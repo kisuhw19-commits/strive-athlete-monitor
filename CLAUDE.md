@@ -39,7 +39,7 @@
 - `training-log.js`: 훈련일지 사진(TRAINING 훈련 입력 창에서 최대 5장, 하루 일정에만). 비공개 버킷 `training-logs`의 `{team_id}/{uuid}.jpg`, 경로는 `training_plan.log_paths`(`supabase/training-log.sql`). 올리면 그 훈련이 보이는 선수의 앱에 바로 보인다. **공개 시점·열람 확인은 만들지 않는다**(2026-12-26, 소유자). 앱은 iPhone `Views/PlayerScheduleView.swift`와 안드로이드 `ui/TrainingLog.kt`가 같은 동작
 - `medical.js`: MEDICAL 탭(통증 분류, 부상 등록, 복귀 5단계). 시험은 `bun test ./frontend/tests/medical.test.ts`
 - `admin.html`: 구단·코치 관리. 엠블럼은 저장할 때 `team-emblem.js`가 PNG 512px로 바꿔 `team-logos`에 올린다(앱은 SVG를 그리지 못함)
-- `theme-colors.js`: 구단 테마의 흐린 글자·입력칸·경계선 색 계산. 대시보드와 `admin.html` 미리보기가 함께 쓴다. 새 화면에는 색을 직접 쓰지 않고 `--bg-card`, `--slate-*`, `--th-*` 변수를 쓴다. 상태를 구분하는 색은 구단 색으로 바꾸지 않는다. 카드는 불투명, 엠블럼은 상단 오른쪽 끝에만 둔다(2026-12-26, 소유자). 고치면 두 화면의 `?v=`를 함께 올린다. 시험은 `bun test ./frontend/tests/theme-colors.test.ts`
+- `theme-colors.js`: 구단 테마의 흐린 글자·입력칸·경계선 색 계산. 대시보드와 `admin.html` 미리보기가 함께 쓴다. 새 화면에는 색을 직접 쓰지 않고 `--bg-card`, `--slate-*`, `--th-*` 변수를 쓴다. 상태를 구분하는 색은 구단 색으로 바꾸지 않는다. 상태색 글자가 카드에서 묻히면 `--st-bad`·`--st-warn`·`--st-good`·`--st-info`(같은 색조, 밝기만 조정)를 쓴다. 카드는 불투명, 엠블럼은 상단 오른쪽 끝에만 둔다(2026-12-26, 소유자). 고치면 두 화면의 `?v=`를 함께 올린다. 시험은 `bun test ./frontend/tests/theme-colors.test.ts`
 - `player-form.html`: 선수 입력 PWA. 선수가 모두 앱을 써서 더 개발하지 않는다(2026-12-24, 소유자). "아침 컨디션"(앱과 같은 3문항, `submit_my_wellness`)과 "훈련 후"(RPE, `submit_my_daily_input`)를 따로 저장한다. 문항은 앱과 맞춘다
 - `staff-role.js`: 스태프 역할 이름, 역할별 화면, 열람 전용 처리. **저장·수정·삭제·업로드·승인 버튼을 새로 만들면 `data-write`를 붙인다**(구단 관계자에게 자동으로 숨음)
 - `coach-join.html`: 스태프 가입(역할 필수 선택). `admin.html`에서 관리자가 역할을 확인하고 승인. `coach-approve.html`: 옛 선수 승인 화면. `join.html`: 선수용 앱 설치 안내(`?code=`), 가입은 앱에서만. 안드로이드 새 버전을 올리면 `join.html`과 `docs/u16-player-onboarding.html`의 APK 주소를 함께 바꾼다
