@@ -12,6 +12,7 @@
   const name = (role) => ROLES[role]?.name || '';
   const readOnly = (role) => role === 'club_official';
   const medicalOnly = (role) => role === 'medical_trainer';
+  const sessionHr = (role) => !readOnly(role); // 훈련 심박 구간은 구단 관계자에게 보이지 않는다 (2026-12-27, 소유자)
   const sections = (role) => (medicalOnly(role) ? ['medical'] : null); // null = 전체
 
   // 열람 전용 계정이 보내면 안 되는 요청인지. data-write 표시가 빠진 버튼을 위한 두 번째 확인
@@ -65,5 +66,5 @@
       return Promise.resolve(new Response(JSON.stringify({ ok: false, error: 'read_only', message: DENIED }), { status: 403, headers: { 'Content-Type': 'application/json' } }));
     };
   }
-  root.StriveStaff = { ROLES, name, readOnly, medicalOnly, sections, isWrite, apply, isReadOnly: () => readOnly(current), role: () => current };
+  root.StriveStaff = { ROLES, name, readOnly, medicalOnly, sessionHr, sections, isWrite, apply, isReadOnly: () => readOnly(current), role: () => current };
 })(typeof window !== 'undefined' ? window : globalThis);

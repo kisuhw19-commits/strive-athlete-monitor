@@ -27,3 +27,11 @@ test("대시보드와 선수 상세가 부르는 저장 함수는 모두 저장�
   expect(S.isWrite("https://x.test/rest/v1/training_plan?id=eq.1", "DELETE")).toBe(true);
   for (const f of ["ai-query", "ai-prescribe-workout", "send-push"]) expect(S.isWrite(`https://x.test/functions/v1/${f}`, "POST")).toBe(true);
 });
+
+test("훈련 심박 구간은 구단 관계자에게만 가린다. 화면은 조회 전에 역할을 확인한다", () => {
+  expect(S.sessionHr("club_official")).toBe(false);
+  for (const r of ["physical_coach", "coach", "head_coach", null, undefined]) expect(S.sessionHr(r)).toBe(true);
+  const f = (n: string) => readFileSync(new URL(`../${n}`, import.meta.url), "utf8");
+  expect(f("coach-dashboard.html")).toContain("if (StriveStaff.sessionHr(StriveStaff.role())) data.hr_sessions =");
+  expect(f("player-detail.html")).toContain('id="hrCard" hidden');
+});

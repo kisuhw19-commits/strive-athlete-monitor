@@ -136,7 +136,7 @@
   }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.46.1/dist/umd/supabase.min.js"></script>
-<script src="./staff-role.js?v=2"></script>
+<script src="./staff-role.js?v=3"></script>
 <script src="./rx-days.js?v=1"></script>
 <script src="./sessions.js?v=1"></script>
 <script src="./session-hr.js?v=1"></script>
@@ -206,7 +206,7 @@
     </div>
 
     <!-- 세션 후 심박 강도 (session-hr.js). 참고용 표시만 -->
-    <div class="card" id="hrCard">
+    <div class="card" id="hrCard" hidden>
       <h2>💓 훈련 심박 구간 (최근 30일)</h2>
       <div id="hrBody"><div class="placeholder">불러오는 중...</div></div>
     </div>
@@ -852,7 +852,7 @@ async function loadSessionHr() {
     setupTimezone(conf);
     setupLoadGroup(conf, player.birthdate);
     SCHED.team = player.team_id;
-    loadSessionHr();
+    if (StriveStaff.sessionHr(mine?.staff_role)) { document.getElementById('hrCard').hidden = false; loadSessionHr(); }
     await loadCondition(); // 일정의 '실제 RPE' 가 컨디션 데이터를 쓴다
     loadSchedule();
   } catch (e) {
