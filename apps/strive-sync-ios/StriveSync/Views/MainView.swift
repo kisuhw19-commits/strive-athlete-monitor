@@ -202,8 +202,7 @@ struct MainView: View {
                         .foregroundStyle(Theme.muted)
                 }
             }
-            .navigationTitle("동기화")
-            .themedBar()
+            .themedHeader("동기화")
             .task {
                 await refreshHealth()
                 lastSyncDate = UserDefaults.standard.object(forKey: "lastSyncDate") as? Date

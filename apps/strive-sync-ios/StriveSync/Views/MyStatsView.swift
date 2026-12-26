@@ -11,6 +11,7 @@ struct MyStatsView: View {
     @State private var stats: PlayerStats?
     @State private var isLoading = true
     @State private var errorMessage: String?
+    @State private var refreshFailed = false
     @State private var refreshToken: Int = 0
     @State private var openedSection: SectionKey? = nil
 
@@ -25,6 +26,10 @@ struct MyStatsView: View {
                     } else if let errorMessage {
                         errorCard(errorMessage)
                     } else if let stats, stats.ok {
+                        if refreshFailed {
+                            Text("새로고침하지 못했어요. 마지막으로 불러온 기록입니다.")
+                                .font(.footnote).foregroundStyle(Theme.muted)
+                        }
                         profileHeader(stats.player)
                         PlayerScheduleCompactSection(refreshToken: refreshToken)
 
@@ -36,13 +41,11 @@ struct MyStatsView: View {
                         errorCard(UserText.clean(stats?.error, UserText.load))
                     }
                 }
+                .frame(maxWidth: .infinity)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 20)
             }
-            .background(Theme.page)
-            .navigationTitle("HOME")
-            .themedBar()
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { TeamEmblem() } }
+            .themedHeader("HOME")
             .task { await reload() }
             .refreshable {
                 refreshToken &+= 1
@@ -106,19 +109,24 @@ struct MyStatsView: View {
 
     // MARK: - 데이터 로드
 
-    private func reload() async {
-        isLoading = true
-        errorMessage = nil
+    /// 당겨서 새로고침하는 동안 화면이 다시 그려지면 iOS 가 그 작업을 취소한다.
+    /// 따로 띄운 작업은 취소되지 않으므로, 불러오기는 그 안에서 끝까지 한다
+    private func reload() async { await Task { await load() }.value }
+
+    /// 보던 기록이 있으면 그대로 두고 바꾼다. 실패해도 화면을 비우지 않는다
+    private func load() async {
+        let hasOld = stats?.ok == true
+        if !hasOld { isLoading = true; errorMessage = nil }
         defer { isLoading = false }
+        let message: String
         do {
             let r = try await PlayerStatsService.shared.fetch()
-            self.stats = r
-            if !r.ok {
-                errorMessage = UserText.clean(r.error, UserText.load)
-            }
+            if r.ok { stats = r; errorMessage = nil; refreshFailed = false; return }
+            message = UserText.clean(r.error, UserText.load)
         } catch {
-            errorMessage = UserText.failure(error, UserText.load)
+            message = UserText.failure(error, UserText.load)
         }
+        if hasOld { refreshFailed = true } else { errorMessage = message }
     }
 
     // MARK: - 재사용 컴포넌트
@@ -145,6 +153,7 @@ struct MyStatsView: View {
             }
             .buttonStyle(.bordered).padding(.top, 4)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
         .background(Theme.card)
         .cornerRadius(12)

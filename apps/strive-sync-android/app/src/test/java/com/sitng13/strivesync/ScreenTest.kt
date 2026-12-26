@@ -201,6 +201,17 @@ class ScreenTest {
         waitFor("10:00  기술 훈련")
     }
 
+    @Test fun `새로고침에 실패해도 보던 기록이 남는다`() {
+        var n = 0
+        ui.setContent { AppTheme(brand) { MyStatsScreen(app) { if (++n == 2) throw SupabaseRpc.RpcException("연결 안 됨"); PlayerStats(ok = true, today_iso = "2026-12-23", player = PlayerInfo(id = "p-1", display_name = "가상선수", team_id = "t-1"), last_7d = emptyList()) } } }
+        waitFor("가상선수")
+        ui.onNodeWithContentDescription("새로고침").performClick()
+        waitFor("새로고침하지 못했어요")
+        ui.onNodeWithText("가상선수").assertExists(); ui.onNodeWithText("기록을 불러오지 못했어요").assertDoesNotExist()
+        ui.onNodeWithContentDescription("새로고침").performClick()
+        ui.waitUntil(5_000) { ui.onAllNodesWithText("새로고침하지 못했어요", substring = true).fetchSemanticsNodes().isEmpty() }
+    }
+
     @Test fun `오늘 답이 없으면 좋은 하루라고 하지 않고 입력 화면으로 보낸다`() {
         var moved = false
         openHome(TodayInput(hrv = 20.0, sleep = 5.0)) { moved = true }        // 워치 기록만 있는 날

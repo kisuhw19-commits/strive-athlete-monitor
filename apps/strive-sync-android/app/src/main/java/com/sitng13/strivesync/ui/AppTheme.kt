@@ -11,6 +11,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
@@ -91,16 +93,19 @@ fun ScreenColumn(title: String, spacing: Dp, trailing: @Composable () -> Unit = 
     val c = appColors
     Column(Modifier.fillMaxSize()) {
         StatusBar(c.topbar, c.topbarDark)
-        Column(Modifier.fillMaxWidth().background(c.topbar).statusBarsPadding()) {
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 16.dp, end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = c.topbarText, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                CompositionLocalProvider(LocalContentColor provides c.topbarText) { trailing() }
-                Emblem(Modifier.padding(horizontal = 8.dp).size(32.dp))
+        Box(Modifier.fillMaxWidth().background(c.topbar).clipToBounds()) {
+            // 구단 엠블럼은 오른쪽 끝에 옅게, 띠 밖으로 나간 부분은 잘린다 (코치 대시보드 상단과 같은 모양)
+            Emblem(Modifier.matchParentSize().wrapContentSize(Alignment.CenterEnd, unbounded = true).offset(x = 44.dp).size(190.dp).alpha(0.18f))
+            Column(Modifier.fillMaxWidth().statusBarsPadding()) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 16.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = c.topbarText, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    CompositionLocalProvider(LocalContentColor provides c.topbarText) { trailing() }
+                }
+                Box(Modifier.fillMaxWidth().height(2.dp).background(c.topbarLine))
             }
-            Box(Modifier.fillMaxWidth().height(2.dp).background(c.topbarLine))
         }
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),

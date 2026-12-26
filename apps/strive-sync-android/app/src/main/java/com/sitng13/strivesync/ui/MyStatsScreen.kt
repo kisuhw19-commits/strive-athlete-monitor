@@ -45,12 +45,13 @@ fun MyStatsScreen(app: StriveSyncApp, onInput: () -> Unit = {}, loadStats: suspe
     var reloadTick by remember { mutableStateOf(0) }
     var openedSection by remember { mutableStateOf<SectionKey?>(null) }
 
+    // 보던 기록이 있으면 그대로 두고 바꾼다. 실패해도 화면을 비우지 않는다
     LaunchedEffect(reloadTick) {
         isLoading = true
         errorMessage = null
         try {
             val r = loadStats()
-            stats = r
+            if (r.ok || stats?.ok != true) stats = r
             if (!r.ok) errorMessage = UserText.clean(r.error, UserText.LOAD)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -69,12 +70,13 @@ fun MyStatsScreen(app: StriveSyncApp, onInput: () -> Unit = {}, loadStats: suspe
 
         when {
             isLoading && stats == null -> LoadingCard()
-            errorMessage != null -> ErrorCard(errorMessage!!) { reloadTick++ }
+            errorMessage != null && stats?.ok != true -> ErrorCard(errorMessage!!) { reloadTick++ }
             stats != null && stats!!.ok -> {
                 val s = stats!!
                 val days = s.last_7d ?: emptyList()
                 val today = s.today_iso ?: java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul")).toString()
 
+                if (errorMessage != null) Text("새로고침하지 못했어요. 마지막으로 불러온 기록입니다.", fontSize = 13.sp, color = appColors.muted)
                 ProfileHeader(s.player, teamName)
                 WeekScheduleSection(app, reloadTick)
 

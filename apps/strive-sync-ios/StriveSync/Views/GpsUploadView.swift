@@ -85,8 +85,7 @@ struct GpsUploadView: View {
                     }
                 }
             }
-            .navigationTitle("GPS 업로드")
-            .themedBar()
+            .themedHeader("GPS 업로드")
             .fileImporter(
                 isPresented: $showFilePicker,
                 allowedContentTypes: [.commaSeparatedText, UTType(filenameExtension: "csv") ?? .plainText],

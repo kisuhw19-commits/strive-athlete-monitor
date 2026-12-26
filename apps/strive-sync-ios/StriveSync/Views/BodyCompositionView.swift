@@ -43,10 +43,9 @@ struct BodyCompositionView: View {
             }
             .background(Theme.page)
             .keyboardDismissable()
-            .navigationTitle("신체")
-            .themedBar()
+            .themedHeader("신체")
             .task { await loadHistory() }
-            .refreshable { await loadHistory() }
+            .refreshable { await Task { await loadHistory() }.value }   // 도중에 취소되지 않게
             .alert("저장 완료", isPresented: $showSuccess) {
                 Button("확인") {
                     resetForm()

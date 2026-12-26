@@ -200,14 +200,51 @@ extension View {
             .preferredColorScheme(Theme.palette.topbarDark ? .dark : .light)
     }
 
-    /// 맨 위 띠의 색, 아래 선, 제목 글자. NavigationStack 안쪽 화면에 붙여야 적용된다.
+    /// 탭 첫 화면의 맨 위 띠. 제목 한 줄에 구단 엠블럼을 옅게 깐다 (코치 대시보드 상단과 같은 모양).
+    /// 시스템 띠는 쓰지 않는다. iOS 26 은 띠에 놓은 그림을 유리 버튼으로 감싸고, 큰 제목은 줄을 하나 더 만든다
+    func themedHeader(_ title: String) -> some View {
+        self
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.page.ignoresSafeArea())
+            .safeAreaInset(edge: .top, spacing: 0) { HeaderBand(title: title) }
+            .navigationTitle(title)   // 다음 화면의 뒤로 가기 이름
+            .toolbar(.hidden, for: .navigationBar)
+    }
+
+    /// 창과 다음 화면의 맨 위 띠: 색, 아래 선, 제목 글자. NavigationStack 안쪽 화면에 붙여야 적용된다.
     /// 셋을 함께 지정한다. toolbarColorScheme 만 쓰면 띠의 색이 사라진다
     func themedBar() -> some View {
         self
             .safeAreaInset(edge: .top, spacing: 0) { Color(hex: Theme.palette.topbarLine).frame(height: 2) }
             .toolbarBackground(Theme.topbar, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
+            .toolbar(.visible, for: .navigationBar)
             .toolbarColorScheme(Theme.palette.topbarDark ? .dark : .light, for: .navigationBar)
+    }
+}
+
+private struct HeaderBand: View {
+    let title: String
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text(title)
+                .font(.title2).fontWeight(.bold)
+                .foregroundStyle(Theme.topbarText)
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                .padding(.horizontal, 16)
+            Color(hex: Theme.palette.topbarLine).frame(height: 2)
+        }
+        .background {
+            Theme.topbar
+                .overlay(alignment: .trailing) {
+                    TeamEmblem(size: 190).opacity(0.18).offset(x: 44).accessibilityHidden(true)
+                }
+                .clipped()
+                .ignoresSafeArea(edges: .top)
+        }
     }
 }
 

@@ -34,7 +34,7 @@ struct PlayerScheduleCompactSection: View {
         .padding()
         .background(Theme.card)
         .cornerRadius(12)
-        .task(id: refreshToken) { await reload() }
+        .task(id: refreshToken) { await Task { await reload() }.value }   // 도중에 취소되지 않게
         .onChange(of: weekOffset) { _, _ in
             Task { await reload() }
         }

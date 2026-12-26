@@ -99,8 +99,7 @@ struct SessionInputView: View {
             .onChange(of: autoSync.state) { _, state in
                 if state == .sent { Task { await refreshDeviceSleep() } }
             }
-            .navigationTitle("컨디션 입력")
-            .themedBar()
+            .themedHeader("컨디션 입력")
             .alert("저장 완료", isPresented: $showSuccess) {
                 Button("확인") {
                     if mode == .wellness {

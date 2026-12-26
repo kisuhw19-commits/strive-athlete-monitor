@@ -54,8 +54,7 @@ struct CoachSettingsView: View {
                     LogoutButton { auth.signOut() }
                 }
             }
-            .navigationTitle("설정")
-            .themedBar()
+            .themedHeader("설정")
         }
     }
 }
