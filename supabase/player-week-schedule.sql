@@ -97,7 +97,8 @@ begin
        and plan_date between v_start and v_end
        and (player_id is null or player_id = v_player_id)
   ),
-  -- 보강 처방. 지금 앱이 아는 항목만 쓴다. 코치 메모(description)는 넣지 않는다
+  -- 보강 처방. 코치 메모(description)는 넣지 않는다
+  --   exercises·player_note: 빌드 49부터 운동마다 나눠 보여준다. description: 그 전 앱이 쓰는 한 덩어리 글
   prescriptions as (
     select days.d, w.timing, w.created_at,
            jsonb_build_object(
@@ -111,6 +112,8 @@ begin
              'duration_min',  null,
              'planned_rpe',   null,
              'description',   nullif(concat_ws(E'\n', w.player_note, x.lines), ''),
+             'player_note',   nullif(btrim(w.player_note), ''),
+             'exercises',     coalesce(x.exercises, '[]'::jsonb),
              'is_individual', true,
              'timezone',      null
            ) as item
@@ -121,17 +124,22 @@ begin
                and (w.status = 'active' or (w.status = 'completed' and days.d <= v_today))
       left join lateral (
         select string_agg(
-                 concat_ws(' · ',
-                   concat_ws(' ', i->>'name', nullif(concat_ws(' × ',
-                     nullif(i->>'sets', '') || '세트',
-                     coalesce(nullif(i->>'reps', '') || '회', nullif(i->>'duration_s', '') || '초')), '')),
-                   case i->>'sides' when 'left' then '왼쪽' when 'right' then '오른쪽' else '양쪽' end,
+                 concat_ws(' · ', concat_ws(' ', e.name, nullif(concat_ws(' × ', e.sets, e.amount), '')), e.side, e.load)
+                 || coalesce(E'\n   ' || e.note, ''),
+                 E'\n' order by e.n) as lines,
+               jsonb_agg(jsonb_build_object('name', e.name, 'sets', e.sets, 'amount', e.amount,
+                                            'side', e.side, 'load', e.load, 'note', e.note) order by e.n) as exercises
+          from (
+            select n, i->>'name' as name,
+                   nullif(i->>'sets', '') || '세트' as sets,
+                   coalesce(nullif(i->>'reps', '') || '회', nullif(i->>'duration_s', '') || '초') as amount,
+                   case i->>'sides' when 'left' then '왼쪽' when 'right' then '오른쪽' else '양쪽' end as side,
                    -- 강도를 적었으면 그대로, 비었을 때만 "맨몸" ("맨몸 · 맨몸", "맨몸 · 밴드" 방지)
-                   coalesce(nullif(btrim(i->>'intensity'), ''), case i->>'load_type' when 'bodyweight' then '맨몸' end))
-                 || coalesce(E'\n   ' || nullif(btrim(i->>'notes'), ''), ''),
-                 E'\n' order by n) as lines
-          from jsonb_array_elements(case when jsonb_typeof(w.items) = 'array' then w.items else '[]'::jsonb end)
-               with ordinality as t(i, n)
+                   coalesce(nullif(btrim(i->>'intensity'), ''), case i->>'load_type' when 'bodyweight' then '맨몸' end) as load,
+                   nullif(btrim(i->>'notes'), '') as note
+              from jsonb_array_elements(case when jsonb_typeof(w.items) = 'array' then w.items else '[]'::jsonb end)
+                   with ordinality as t(i, n)
+          ) e
       ) x on true
      where w.player_id = v_player_id
   ),

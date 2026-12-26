@@ -7,7 +7,6 @@ import SwiftUI
 
 struct MyStatsView: View {
     var onInput: () -> Void = {}          // "컨디션 입력" 탭으로 간다
-    @ObservedObject private var roleService = RoleService.shared
     @State private var stats: PlayerStats?
     @State private var isLoading = true
     @State private var errorMessage: String?
@@ -30,7 +29,6 @@ struct MyStatsView: View {
                             Text("새로고침하지 못했어요. 마지막으로 불러온 기록입니다.")
                                 .font(.footnote).foregroundStyle(Theme.muted)
                         }
-                        profileHeader(stats.player)
                         PlayerScheduleCompactSection(refreshToken: refreshToken)
 
                         dataSections(stats)
@@ -45,7 +43,7 @@ struct MyStatsView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 20)
             }
-            .themedHeader("HOME")
+            .themedHeader(stats?.player?.display_name ?? "HOME", detail: stats?.player?.headerDetail)
             .task { await reload() }
             .refreshable {
                 refreshToken &+= 1
@@ -157,37 +155,6 @@ struct MyStatsView: View {
         .padding()
         .background(Theme.card)
         .cornerRadius(12)
-    }
-
-    @ViewBuilder
-    private func profileHeader(_ player: PlayerInfo?) -> some View {
-        HStack(spacing: 14) {
-            ZStack {
-                Circle().fill(Theme.accent).frame(width: 52, height: 52)
-                Text(player?.jersey?.isEmpty == false ? "#\(player?.jersey ?? "")" : "⚽")
-                    .font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.onAccent)
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(player?.display_name ?? "선수")
-                    .font(.title3).fontWeight(.bold)
-                HStack(spacing: 6) {
-                    if let pos = player?.position, !pos.isEmpty {
-                        Text(pos)
-                            .font(.caption).fontWeight(.semibold)
-                            .padding(.horizontal, 8).padding(.vertical, 3)
-                            .background(Theme.input)
-                            .cornerRadius(6)
-                    }
-                    if let team = roleService.teamName {
-                        Text(team).font(.caption).foregroundStyle(Theme.muted)
-                    }
-                }
-            }
-            Spacer()
-        }
-        .padding()
-        .background(Theme.card)
-        .cornerRadius(14)
     }
 
     @ViewBuilder

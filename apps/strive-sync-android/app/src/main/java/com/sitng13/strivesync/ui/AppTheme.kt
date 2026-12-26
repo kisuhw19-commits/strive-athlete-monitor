@@ -87,9 +87,9 @@ private fun StatusBar(color: Color, dark: Boolean) {
     }
 }
 
-/** 맨 위 띠(제목·엠블럼)와 그 아래로 내려 보는 내용 */
+/** 맨 위 띠(제목·엠블럼)와 그 아래로 내려 보는 내용. detail 은 제목 아래 작은 줄 (HOME 의 영문 이름·생년월일) */
 @Composable
-fun ScreenColumn(title: String, spacing: Dp, trailing: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
+fun ScreenColumn(title: String, spacing: Dp, detail: String? = null, trailing: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
     val c = appColors
     Column(Modifier.fillMaxSize()) {
         StatusBar(c.topbar, c.topbarDark)
@@ -101,7 +101,10 @@ fun ScreenColumn(title: String, spacing: Dp, trailing: @Composable () -> Unit = 
                     Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 16.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = c.topbarText, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Column(Modifier.weight(1f).padding(vertical = if (detail == null) 0.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(title, fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, color = c.topbarText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        detail?.let { Text(it, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, color = c.topbarText, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    }
                     CompositionLocalProvider(LocalContentColor provides c.topbarText) { trailing() }
                 }
                 Box(Modifier.fillMaxWidth().height(2.dp).background(c.topbarLine))

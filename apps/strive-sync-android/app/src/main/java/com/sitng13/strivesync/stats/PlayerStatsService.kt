@@ -84,8 +84,14 @@ data class PlayerInfo(
     val display_name: String? = null,
     val team_id: String? = null,
     val position: String? = null,
-    val jersey: String? = null
-)
+    val jersey: String? = null,
+    val name_english: String? = null,   // 옛 서버는 보내지 않는다
+    val birthdate: String? = null       // "2008-03-12"
+) {
+    /** HOME 상단의 둘째 줄: "HONG GILDONG · 2008.03.12" */
+    val headerDetail: String?
+        get() = listOfNotNull(name_english, birthdate?.replace('-', '.')).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { null }
+}
 
 @Serializable
 data class TodayInput(

@@ -27,7 +27,6 @@ import androidx.compose.ui.unit.sp
 import com.sitng13.strivesync.StriveSyncApp
 import com.sitng13.strivesync.net.UserText
 import com.sitng13.strivesync.stats.InjuryEntry
-import com.sitng13.strivesync.stats.PlayerInfo
 import com.sitng13.strivesync.stats.PlayerStats
 import com.sitng13.strivesync.stats.TodayInput
 
@@ -38,7 +37,6 @@ import com.sitng13.strivesync.stats.TodayInput
  */
 @Composable
 fun MyStatsScreen(app: StriveSyncApp, onInput: () -> Unit = {}, loadStats: suspend () -> PlayerStats = { app.stats.fetch() }) {
-    val teamName by app.role.teamName.collectAsState()
     var stats by remember { mutableStateOf<PlayerStats?>(null) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -62,7 +60,7 @@ fun MyStatsScreen(app: StriveSyncApp, onInput: () -> Unit = {}, loadStats: suspe
         }
     }
 
-    ScreenColumn("HOME", 12.dp, trailing = {
+    ScreenColumn(stats?.player?.display_name ?: "HOME", 12.dp, detail = stats?.player?.headerDetail, trailing = {
         IconButton(onClick = { reloadTick++ }, enabled = !isLoading) {
             Icon(Icons.Filled.Refresh, contentDescription = "새로고침", tint = appColors.topbarText)
         }
@@ -77,7 +75,6 @@ fun MyStatsScreen(app: StriveSyncApp, onInput: () -> Unit = {}, loadStats: suspe
                 val today = s.today_iso ?: java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul")).toString()
 
                 if (errorMessage != null) Text("새로고침하지 못했어요. 마지막으로 불러온 기록입니다.", fontSize = 13.sp, color = appColors.muted)
-                ProfileHeader(s.player, teamName)
                 WeekScheduleSection(app, reloadTick)
 
                 AccordionSection(
@@ -225,51 +222,6 @@ private fun ErrorCard(message: String, onRetry: () -> Unit) {
             Icon(Icons.Filled.Refresh, contentDescription = null)
             Spacer(Modifier.width(4.dp))
             Text("다시 시도")
-        }
-    }
-}
-
-@Composable
-private fun ProfileHeader(player: PlayerInfo?, teamName: String?) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(appColors.card)
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier.size(52.dp).clip(RoundedCornerShape(26.dp))
-                .background(MaterialTheme.colorScheme.primary),
-            contentAlignment = Alignment.Center
-        ) {
-            val jersey = player?.jersey
-            Text(
-                if (!jersey.isNullOrEmpty()) "#$jersey" else "⚽",
-                color = MaterialTheme.colorScheme.onPrimary,
-                fontWeight = FontWeight.Bold
-            )
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(player?.display_name ?: "선수", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (!player?.position.isNullOrEmpty()) {
-                    Text(
-                        player?.position ?: "",
-                        fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f))
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                }
-                if (teamName != null) {
-                    Text(teamName, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
         }
     }
 }

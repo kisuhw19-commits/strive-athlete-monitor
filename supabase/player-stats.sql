@@ -57,13 +57,13 @@ begin
 
   with
   p as (
-    select id, display_name, team_id, position
+    select id, display_name, team_id, position, birthdate
       from public.players
      where id = v_player_id
        and coalesce(pending_approval, false) = false
   ),
   cfg as (
-    select coalesce(config->>'jersey', '') as jersey
+    select coalesce(config->>'jersey', '') as jersey, nullif(btrim(config->>'name_english'), '') as name_english
       from public.player_configs
      where player_id = v_player_id
   ),
@@ -211,7 +211,9 @@ begin
                        'display_name', (select display_name from p),
                        'team_id',      (select team_id from p),
                        'position',     (select position from p),
-                       'jersey',       (select jersey from cfg)
+                       'jersey',       (select jersey from cfg),
+                       'name_english', (select name_english from cfg),
+                       'birthdate',    (select to_char(birthdate, 'YYYY-MM-DD') from p)
                      ),
     'today',         (select to_jsonb(today_input.*) from today_input),
     'report_today',  (select to_jsonb(today_report.*) from today_report),

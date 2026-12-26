@@ -202,11 +202,12 @@ extension View {
 
     /// 탭 첫 화면의 맨 위 띠. 제목 한 줄에 구단 엠블럼을 옅게 깐다 (코치 대시보드 상단과 같은 모양).
     /// 시스템 띠는 쓰지 않는다. iOS 26 은 띠에 놓은 그림을 유리 버튼으로 감싸고, 큰 제목은 줄을 하나 더 만든다
-    func themedHeader(_ title: String) -> some View {
+    /// detail: 제목 아래 작은 줄 (HOME 의 영문 이름·생년월일)
+    func themedHeader(_ title: String, detail: String? = nil) -> some View {
         self
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.page.ignoresSafeArea())
-            .safeAreaInset(edge: .top, spacing: 0) { HeaderBand(title: title) }
+            .safeAreaInset(edge: .top, spacing: 0) { HeaderBand(title: title, detail: detail) }
             .navigationTitle(title)   // 다음 화면의 뒤로 가기 이름
             .toolbar(.hidden, for: .navigationBar)
     }
@@ -225,16 +226,21 @@ extension View {
 
 private struct HeaderBand: View {
     let title: String
+    let detail: String?
 
     var body: some View {
         VStack(spacing: 0) {
-            Text(title)
-                .font(.title2).fontWeight(.bold)
-                .foregroundStyle(Theme.topbarText)
-                .lineLimit(1).minimumScaleFactor(0.7)
-                .accessibilityAddTraits(.isHeader)
-                .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-                .padding(.horizontal, 16)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.title2).fontWeight(.bold)
+                if let detail { Text(detail).font(.footnote).fontWeight(.medium) }
+            }
+            .foregroundStyle(Theme.topbarText)
+            .lineLimit(1).minimumScaleFactor(0.7)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            .padding(.vertical, detail == nil ? 0 : 8)
+            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+            .padding(.horizontal, 16)
             Color(hex: Theme.palette.topbarLine).frame(height: 2)
         }
         .background {

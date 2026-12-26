@@ -79,6 +79,14 @@ struct PlayerInfo: Codable {
     let team_id: String?
     let position: String?
     let jersey: String?
+    let name_english: String?    // 옛 서버는 보내지 않는다
+    let birthdate: String?       // "2008-03-12"
+
+    /// HOME 상단의 둘째 줄: "HONG GILDONG · 2008.03.12"
+    var headerDetail: String? {
+        let parts = [name_english, birthdate?.replacingOccurrences(of: "-", with: ".")].compactMap { $0 }.filter { !$0.isEmpty }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
 }
 
 struct TodayInput: Codable {

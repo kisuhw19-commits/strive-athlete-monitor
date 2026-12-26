@@ -165,6 +165,7 @@ private fun DayDetail(app: StriveSyncApp, d: DayData, adding: Boolean, onAdd: ()
 @Composable
 private fun SessionRow(app: StriveSyncApp, s: SessionItem, date: String) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val exercises = s.exercises.orEmpty()
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.padding(top = 5.dp).size(8.dp).clip(CircleShape).background(appColors.visible(typeColor(s.kind))))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -177,10 +178,11 @@ private fun SessionRow(app: StriveSyncApp, s: SessionItem, date: String) {
             s.duration_min?.takeIf { it > 0 }?.let { min ->
                 Text("${min.toInt()}분" + (s.planned_rpe?.let { " · 계획 RPE ${it.toInt()}" } ?: ""), fontSize = 12.sp, color = muted)
             }
-            s.description?.takeIf { it.isNotEmpty() }?.let { Text(it, fontSize = 14.sp) }
+            s.description?.takeIf { it.isNotEmpty() && exercises.isEmpty() }?.let { Text(it, fontSize = 14.sp) }
             s.log_paths?.takeIf { it.isNotEmpty() }?.let { TrainingLogButton(app, it, s.title?.ifEmpty { null } ?: "훈련일지") }
         }
     }
+    if (exercises.isNotEmpty()) RxExerciseList(s.title ?: "보강 운동", s.player_note, exercises)
 }
 
 @Composable

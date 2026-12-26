@@ -49,7 +49,9 @@ data class SessionItem(
     val description: String? = null,
     val is_individual: Boolean? = null,
     val timezone: String? = null,        // 일정이 열리는 곳의 시간대
-    val log_paths: List<String>? = null  // 훈련일지 사진 경로. 옛 서버는 보내지 않는다
+    val log_paths: List<String>? = null, // 훈련일지 사진 경로. 옛 서버는 보내지 않는다
+    val player_note: String? = null,     // 보강 처방: 코치가 선수에게 보낸 메모
+    val exercises: List<RxExercise>? = null // 보강 처방: 운동 목록. 옛 서버는 보내지 않는다
 ) {
     /** 일정 장소와 휴대폰의 시간대가 다르면 두 시각을 함께 보여준다. */
     fun timeLabel(date: String, phone: ZoneId = ZoneId.systemDefault()): String? {
@@ -61,6 +63,21 @@ data class SessionItem(
         val shown = if (local.toLocalDate() == at.toLocalDate()) "HH:mm" else "MM/dd HH:mm"
         return "$time 현지 (내 폰 ${local.format(DateTimeFormatter.ofPattern(shown))})"
     }
+}
+
+/** 보강 처방의 운동 하나. 서버가 단위까지 붙여 보낸다 ("2세트", "10회") */
+@Serializable
+data class RxExercise(
+    val name: String? = null,
+    val sets: String? = null,
+    val amount: String? = null,
+    val side: String? = null,
+    val load: String? = null,
+    val note: String? = null
+) {
+    val label: String get() = name ?: "운동"
+    val dose: String get() = listOfNotNull(sets, amount).joinToString(" × ")
+    val detail: String get() = listOfNotNull(side, load).joinToString(" · ")
 }
 
 data class ScheduleInput(

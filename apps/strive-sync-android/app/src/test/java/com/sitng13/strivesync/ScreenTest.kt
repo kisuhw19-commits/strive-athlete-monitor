@@ -44,6 +44,7 @@ class ScreenTest {
     private lateinit var app: StriveSyncApp
     private val sent = mutableListOf<Pair<String, JsonObject>>()
     private var failFile = false
+    private var thursday = "[]"
     private var brand = TeamBrand()
     private var passwordReply = 200 to """{"ok":true}"""
 
@@ -57,7 +58,7 @@ class ScreenTest {
                         {"date":"2026-12-20","dow":"sun","type":"rest","sessions":[]},
                         {"date":"2026-12-21","dow":"mon","type":"recovery","sessions":[]},{"date":"2026-12-22","dow":"tue","type":"rest","sessions":[]},
                         {"date":"2026-12-23","dow":"wed","type":"training","sessions":[{"kind":"training","time":"10:00","title":"기술 훈련","venue":"구장","duration_min":90,"planned_rpe":6,"timezone":null,"log_paths":["t/a.jpg","t/b.jpg"],"extra":1},{"kind":"training","title":"일지 없는 훈련","log_paths":[]}]},
-                        {"date":"2026-12-24","dow":"thu","type":"other","sessions":[]},{"date":"2026-12-25","dow":"fri","type":"rest","sessions":[]},{"date":"2026-12-26","dow":"sat","type":"match","sessions":[]}]}"""
+                        {"date":"2026-12-24","dow":"thu","type":"other","sessions":$thursday},{"date":"2026-12-25","dow":"fri","type":"rest","sessions":[]},{"date":"2026-12-26","dow":"sat","type":"match","sessions":[]}]}"""
                     "is_my_whoop_connected" -> """{"ok":true,"connected":true,"last_pull_at":"2026-12-23T08:00:00Z"}"""
                     "get_team_roster" -> """{"ok":true,"players":[{"id":"p1","display_name":"가나다"},{"id":"p2","display_name":"라마바"}]}"""
                     else -> """{"ok":true}"""
@@ -119,6 +120,31 @@ class ScreenTest {
         ui.waitUntil(5_000) { sent.any { it.first == "submit_my_schedule" } }
         val body = sent.last { it.first == "submit_my_schedule" }.second.toString()
         assertTrue(body, body.contains("\"p_date\":\"2026-12-23\"") && body.contains("웨이트") && body.contains("training"))
+    }
+
+    private val rx = """[{"kind":"training","title":"경기 전날 활성화","is_individual":true,"player_note":"가급적 오전에","description":"한 덩어리 글","exercises":[
+        {"name":"World's Greatest Stretch","sets":"1세트","amount":"5회","side":"양쪽","load":"맨몸, 천천히","note":"발목, 고관절, 흉추 순으로 열어 줍니다."},
+        {"name":"Side Plank","sets":"2세트","amount":"20초","side":"왼쪽","load":null,"note":null}]}]"""
+
+    @Test fun `보강 처방은 운동마다 나누고 누르면 크게 보인다`() {
+        thursday = rx
+        ui.setContent { AppTheme(brand) { Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) { WeekScheduleSection(app, 0) } } }
+        waitFor("이번 주"); waitFor("24"); ui.onNodeWithText("24").performClick()
+        waitFor("가급적 오전에"); ui.onNodeWithText("한 덩어리 글").assertDoesNotExist()
+        ui.onNodeWithText("1세트 × 5회").assertExists(); ui.onNodeWithText("양쪽 · 맨몸, 천천히").assertExists()
+        ui.onNodeWithText("왼쪽").assertExists()
+        save("rx-list")
+        ui.onNodeWithText("Side Plank").performScrollTo().performClick()     // 누른 운동부터 열린다
+        waitFor("2 / 2"); ui.onNodeWithText("20초").assertExists(); ui.onNodeWithText("마지막 운동입니다").assertExists()
+        ui.onNodeWithText("이전").performClick(); waitFor("1 / 2"); waitFor("발목, 고관절"); ui.onNodeWithText("다음: Side Plank").assertExists()
+        ui.onNodeWithText("다음 운동").performClick(); waitFor("2 / 2")
+        ui.onNodeWithText("목록으로").performClick(); ui.onNodeWithText("닫기").assertDoesNotExist()
+    }
+
+    @Test fun `운동 크게 보기 화면`() {
+        val list = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString<List<com.sitng13.strivesync.schedule.SessionItem>>(rx)[0].exercises!!
+        ui.setContent { AppTheme(brand) { RxExercisePager("경기 전날 활성화", list, 0) {} } }
+        ui.onNodeWithText("이전").assertDoesNotExist(); ui.waitForIdle(); save("rx-big")
     }
 
     @Test fun `훈련일지 보기`() {
@@ -195,7 +221,7 @@ class ScreenTest {
         val days = listOf(DayPoint("2026-12-23", wellness_fatigue = today?.wellness_fatigue, wellness_soreness = today?.wellness_soreness))
         ui.setContent {
             AppTheme(brand) {
-                MyStatsScreen(app, onInput) { PlayerStats(ok = true, today_iso = "2026-12-23", player = PlayerInfo(id = "p-1", display_name = "가상선수", team_id = "t-1"), today = today, last_7d = days) }
+                MyStatsScreen(app, onInput) { PlayerStats(ok = true, today_iso = "2026-12-23", player = PlayerInfo(id = "p-1", display_name = "가상선수", team_id = "t-1", name_english = "KIM GASANG", birthdate = "2008-03-12"), today = today, last_7d = days) }
             }
         }
         waitFor("10:00  기술 훈련")
@@ -215,6 +241,7 @@ class ScreenTest {
     @Test fun `오늘 답이 없으면 좋은 하루라고 하지 않고 입력 화면으로 보낸다`() {
         var moved = false
         openHome(TodayInput(hrv = 20.0, sleep = 5.0)) { moved = true }        // 워치 기록만 있는 날
+        ui.onNodeWithText("가상선수").assertExists(); ui.onNodeWithText("KIM GASANG · 2008.03.12").assertExists(); ui.onNodeWithText("HOME").assertDoesNotExist()
         save("home-empty")
         ui.onNodeWithText("컨디션 입력하기").performScrollTo(); save("home-hint")
         ui.onNodeWithText("아직 오늘 컨디션을 입력하지 않았어요").assertExists()

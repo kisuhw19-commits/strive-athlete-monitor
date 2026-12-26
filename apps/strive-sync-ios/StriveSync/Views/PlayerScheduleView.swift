@@ -217,12 +217,15 @@ struct PlayerScheduleCompactSection: View {
                     Text("\(dur)분" + (s.plannedRpe.map { " · 계획 RPE \($0)" } ?? ""))
                         .font(.caption).foregroundStyle(Theme.muted)
                 }
-                if let desc = s.description, !desc.isEmpty {
+                if s.exerciseList.isEmpty, let desc = s.description, !desc.isEmpty {
                     Text(desc).font(.subheadline).fixedSize(horizontal: false, vertical: true)
                 }
                 if !s.logPaths.isEmpty { TrainingLogButton(paths: s.logPaths, title: s.title ?? "훈련일지") }
             }
             Spacer()
+        }
+        if !s.exerciseList.isEmpty {
+            RxExerciseList(title: s.title ?? "보강 운동", note: s.player_note, exercises: s.exerciseList)
         }
     }
 
@@ -669,6 +672,8 @@ struct SessionItem: Codable {
     let is_individual: Bool?
     let timezone: String?        // 일정이 열리는 곳의 시간대. 없으면 표시하지 않음
     let log_paths: [String]?     // 훈련일지 사진 경로. 옛 서버는 보내지 않는다
+    let player_note: String?     // 보강 처방: 코치가 선수에게 보낸 메모
+    let exercises: [RxExercise]? // 보강 처방: 운동 목록. 옛 서버는 보내지 않는다
 
     /// 일정 장소와 휴대폰의 시간대가 다르면 두 시각을 함께 보여준다.
     func timeLabel(on date: String, phone: TimeZone = .current) -> String? {
@@ -711,6 +716,7 @@ struct SessionItem: Codable {
     var plannedRpe: Int? { planned_rpe }
     var isIndividual: Bool { is_individual ?? false }
     var logPaths: [String] { log_paths ?? [] }
+    var exerciseList: [RxExercise] { exercises ?? [] }
 }
 
 // MARK: - 훈련일지 (안드로이드 ui/TrainingLog.kt 와 같은 동작)
