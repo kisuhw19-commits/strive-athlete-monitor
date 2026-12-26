@@ -138,6 +138,10 @@ class ScreenTest {
         waitFor("2 / 2"); ui.onNodeWithText("20초").assertExists(); ui.onNodeWithText("마지막 운동입니다").assertExists()
         ui.onNodeWithText("이전").performClick(); waitFor("1 / 2"); waitFor("발목, 고관절"); ui.onNodeWithText("다음: Side Plank").assertExists()
         ui.onNodeWithText("다음 운동").performClick(); waitFor("2 / 2")
+        // 손으로 밀어도 넘어간다. 오른쪽으로 밀면 앞 운동, 마지막에서 더 밀면 그대로
+        ui.onNodeWithText("20초").performTouchInput { swipe(center, center + androidx.compose.ui.geometry.Offset(500f, 0f), 250) }; waitFor("1 / 2"); ui.onNodeWithText("옆으로 밀기 ›").assertExists()
+        ui.onNodeWithText("발목, 고관절", substring = true).performTouchInput { swipe(center, center - androidx.compose.ui.geometry.Offset(500f, 0f), 250) }; waitFor("2 / 2"); ui.onNodeWithText("옆으로 밀기 ›").assertDoesNotExist()
+        ui.onNodeWithText("20초").performTouchInput { swipe(center, center - androidx.compose.ui.geometry.Offset(500f, 0f), 250) }; ui.waitForIdle(); ui.onNodeWithText("2 / 2").assertExists()
         ui.onNodeWithText("목록으로").performClick(); ui.onNodeWithText("닫기").assertDoesNotExist()
     }
 

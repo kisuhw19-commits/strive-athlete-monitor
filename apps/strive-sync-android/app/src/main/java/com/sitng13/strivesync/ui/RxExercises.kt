@@ -122,7 +122,10 @@ fun RxExercisePager(title: String, exercises: List<RxExercise>, start: Int, onCl
             }
         }
         Column(Modifier.fillMaxWidth().background(c.card).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(if (last) "마지막 운동입니다" else "다음: ${exercises[page + 1].label}", fontSize = 13.sp, color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(if (last) "마지막 운동입니다" else "다음: ${exercises[page + 1].label}", fontSize = 13.sp, color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (!last) Text("옆으로 밀기 ›", fontSize = 13.sp, color = c.muted)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 val shape = RoundedCornerShape(12.dp)
                 val size = Modifier.weight(1f).heightIn(min = 50.dp)

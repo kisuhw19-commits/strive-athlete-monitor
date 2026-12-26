@@ -172,8 +172,12 @@ struct RxExercisePager: View {
 
     private var footer: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(last ? "마지막 운동입니다" : "다음: \(exercises[page + 1].label)")
-                .font(.footnote).foregroundStyle(Theme.muted).lineLimit(1)
+            HStack(spacing: 10) {
+                Text(last ? "마지막 운동입니다" : "다음: \(exercises[page + 1].label)").lineLimit(1)
+                Spacer(minLength: 0)
+                if !last { Text("옆으로 밀기 ›").fixedSize().accessibilityHidden(true) }
+            }
+            .font(.footnote).foregroundStyle(Theme.muted)
             HStack(spacing: 10) {
                 if page > 0 {
                     Button { withAnimation { page -= 1 } } label: {
