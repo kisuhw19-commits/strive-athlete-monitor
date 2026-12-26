@@ -2344,6 +2344,14 @@
       font-size: 12.5px; color: var(--slate-700); line-height: 1.55;
     }
 
+    .ai-plan > div { display: grid; grid-template-columns: 96px 1fr; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border-subtle); }
+    .ai-plan b { color: var(--slate-600); }
+    .ai-plan p { margin: 0 0 4px; white-space: pre-line; overflow-wrap: anywhere; }
+    .ai-plan a, #extraAiLoad summary { color: inherit; text-decoration: underline; }
+    #extraAiLoad { white-space: pre-line; padding-top: 8px; }
+    #extraAiLoad summary { cursor: pointer; padding: 4px 0; }
+    @media (max-width: 520px) { .ai-plan > div { grid-template-columns: 1fr; gap: 2px; } }
+
     .extra-list { display: flex; flex-direction: column; gap: 12px; }
     .extra-empty {
       padding: 40px; text-align: center; color: var(--slate-500); font-size: 12.5px;
@@ -2391,7 +2399,7 @@
     .extra-card-title { font-size: 14px; font-weight: 700; color: var(--slate-900); flex: 1; }
     .extra-card-period { font-size: 11px; color: var(--slate-500); font-variant-numeric: tabular-nums; }
     .extra-card-body { padding: 10px 16px; }
-    .extra-card-desc { font-size: 12px; color: var(--slate-600); margin-bottom: 8px; }
+    .extra-card-desc { font-size: 12px; color: var(--slate-600); margin-bottom: 8px; white-space: pre-line; overflow-wrap: anywhere; }
     .extra-item-row {
       display: grid; grid-template-columns: 1fr 70px 50px 60px 80px;
       gap: 8px; padding: 6px 0; align-items: center;
@@ -4440,7 +4448,8 @@
           <div class="extra-modal-content">
             <div class="ai-reasoning-box" id="extraAiReasoning" hidden>
               <div class="ai-reasoning-head">🤖 AI 추천 근거</div>
-              <div class="ai-reasoning-body" id="extraAiLoad" style="white-space:pre-line; margin-bottom:8px;" hidden></div>
+              <div class="ai-reasoning-body ai-plan" id="extraAiPlan" hidden></div>
+              <div class="ai-reasoning-body" id="extraAiLoad" style="margin-bottom:8px;" hidden></div>
               <div class="ai-reasoning-body" id="extraAiReasoningBody"></div>
             </div>
             <form id="extraForm">
@@ -4488,7 +4497,7 @@
               </div>
               <div class="form-row">
                 <label>코치 메모 (선수 앱에 표시되지 않음)</label>
-                <textarea name="description" rows="2" placeholder="테스트 결과 요약 · 처방 근거 등"></textarea>
+                <textarea name="description" rows="6" placeholder="테스트 결과 요약 · 처방 근거 등"></textarea>
               </div>
               <div class="form-row">
                 <label>운동 항목 (운동별 메모도 선수에게 보입니다)</label>
@@ -13466,9 +13475,14 @@
             // 훈련량 근거는 AI 가 쓴 글이 아니라 GPS·일정으로 계산한 값이다 (명세 §6.5)
             const loadEl = document.getElementById('extraAiLoad');
             const loadText = [...(data.load_basis || []), ...((data.load_conflicts || []).length ? [`⚠ 조건과 맞지 않는 운동이 있을 수 있습니다: ${data.load_conflicts.join(', ')}. 저장 전에 확인해 주세요.`] : [])];
+            // 확인할 것(⚠)은 항상 보이고, 나머지 데이터는 접어 둔다
+            const warn = loadText.filter((t) => t.startsWith('⚠')), rest = loadText.filter((t) => !t.startsWith('⚠'));
             loadEl.hidden = !loadText.length;
-            loadEl.textContent = loadText.join('\n');
-            if (loadText.length) box.hidden = false;
+            loadEl.innerHTML = (warn.length ? `<div>${escapeHtml(warn.join('\n'))}</div>` : '') + (rest.length ? `<details><summary>선수 데이터 ${rest.length}개 보기</summary>${escapeHtml(rest.join('\n'))}</details>` : '');
+            const plan = document.getElementById('extraAiPlan'), sections = data.sections || [];
+            plan.hidden = !sections.length;
+            plan.innerHTML = sections.map((s) => `<div><b>${escapeHtml(s.label)}</b><div>${(s.links || []).map((l) => `<p>${escapeHtml(l.text)} <a href="https://doi.org/${escapeHtml(l.doi)}" target="_blank" rel="noopener">논문</a></p>`).join('')}${s.text ? `<p>${escapeHtml(s.text)}</p>` : ''}</div></div>`).join('');
+            if (loadText.length || sections.length) box.hidden = false;
             return;
           } else {
             // 여러 명 — 각 선수에게 바로 저장 (고른 날 하루)

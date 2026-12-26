@@ -1,0 +1,17 @@
+# 피로 신호 (명세 §6.5, v1.0.13). 값은 모두 지어낸 것이다.
+# match_dec = 본인 경기 평균 고강도 감속, dec = 하루 전 합계(null = GPS 없음), sore = 처방일 아침 근육통(1~10, 높을수록 심함, null = 응답 없음)
+# usual = 이전 응답(14개 이상이어야 평소와 비교). sign: worn 하체 고강도 제외 / maybe 양을 줄임 / ask 확인만 / usual 요청대로 / null 판단 안 함
+cases:
+  - { name: "감속 80% + 근육통 보통 — 조금 생겼을 수 있음", match_dec: 30, dec: 24, sore: 3, usual: 3, sign: maybe }
+  - { name: "감속 79%는 보통", match_dec: 100, dec: 79, sore: 3, usual: 3, sign: usual }
+  - { name: "감속 많음 + 근육통이 평소보다 2점 심함", match_dec: 30, dec: 30, sore: 5, usual: 3, sign: worn }
+  - { name: "감속 많음 + 근육통이 평소보다 1점 심함은 아님", match_dec: 30, dec: 30, sore: 4, usual: 3, sign: maybe }
+  - { name: "평소 기록이 없어도 8점은 심함", match_dec: 30, dec: 30, sore: 8, usual: null, sign: worn }
+  - { name: "평소 기록이 없으면 7점은 심함이 아님", match_dec: 30, dec: 30, sore: 7, usual: null, sign: maybe }
+  - { name: "감속 많음 + 응답 없음", match_dec: 30, dec: 30, sore: null, usual: 3, sign: maybe }
+  - { name: "감속 보통 + 근육통 심함 — 다른 원인 확인", match_dec: 30, dec: 10, sore: 8, usual: 3, sign: ask }
+  - { name: "GPS 없음 + 근육통 심함", match_dec: 30, dec: null, sore: 8, usual: 3, sign: ask }
+  - { name: "GPS 없음 + 근육통 보통 — 판단하지 않음", match_dec: 30, dec: null, sore: 3, usual: 3, sign: null }
+  - { name: "경기 기준이 없으면 감속으로 판단하지 않음", match_dec: null, dec: 60, sore: 3, usual: 3, sign: null }
+  - { name: "경기 평균이 작으면 비율만으로 많음이 아님(9회)", match_dec: 9, dec: 9, sore: 3, usual: 3, sign: usual }
+  - { name: "10회부터 많음", match_dec: 10, dec: 10, sore: 3, usual: 3, sign: maybe }

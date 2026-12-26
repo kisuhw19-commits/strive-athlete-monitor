@@ -23,6 +23,17 @@ export function mdOf(day: string, matches: { match_date: string }[]): string | n
   return best == null ? null : best === 0 ? "MD(경기 당일)" : best < 0 ? `MD${best}` : `MD+${best}`;
 }
 
+/** 웰니스 저장 형식 3종 → 1~10, 높을수록 심함. 형식을 나누는 규칙은 frontend/morning-check.js 의 wellness() 와 같다 */
+export function severity(w: any): { fatigue: number | null; soreness: number | null } {
+  if (!w || typeof w !== "object") return { fatigue: null, soreness: null };
+  const n = (k: string) => num(w[k]), flip = (v: number | null) => (v == null ? null : 11 - v);
+  const app = "fatigue_1_10" in w || "soreness_1_10" in w || "mood_1_10" in w;
+  if (w.source === "google_sheets_webapp" || (!app && n("total") != null)) return { fatigue: flip(n("fatigue")), soreness: flip(n("muscle_soreness")) };
+  if (app) return { fatigue: n("fatigue_1_10"), soreness: n("soreness_1_10") };
+  const web = n("muscle_soreness"); // 1~5, 높을수록 심함
+  return { fatigue: null, soreness: web == null ? null : web * 2 - 1 };
+}
+
 const avg = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
 
 export interface Status {
@@ -39,9 +50,8 @@ export const inRehab = (i: Injury | null) => i?.kind === "injury" && !!i.stage &
 export function statusLines({ today, rows, series, injury }: Status): string[] {
   const out: string[] = [];
   const cur = rows.find((r) => r.date === today);
-  const w = cur?.wellness;
-  const fatigue = num(w?.fatigue_1_10), soreness = num(w?.soreness_1_10);
-  // 1) 선수 답 (앱 형식: 높을수록 나쁨)
+  const { fatigue, soreness } = severity(cur?.wellness);
+  // 1) 선수 답
   if (fatigue == null && soreness == null) out.push("- 오늘 선수 응답: **없음** (피로·근육통·통증 여부를 모름. 이상 없음이 아님)");
   else out.push(`- 오늘 선수 응답: 피로도 ${fatigue ?? "?"}/10, 근육통 ${soreness ?? "?"}/10 (1=전혀 없음, 10=매우 심함)`);
   // 2) 통증
@@ -120,7 +130,8 @@ const isLongMatch = (s: any) => s?.session_type === "match" && (num(s.duration_m
 export function matchRef(rows: any[]) {
   const ms = rows.flatMap(gpsOf).filter(isLongMatch);
   const mean = (f: (s: any) => number | null) => { const v = ms.map(f).filter((x): x is number => x != null); return v.length ? avg(v) : null; };
-  return { td: mean(tdOf), hsr: mean(fastOf), count: ms.length };
+  const of = (k: string) => mean((s) => num(s[k]));
+  return { td: mean(tdOf), hsr: mean(fastOf), sprint: of("sprint_distance_m"), acc: of("accel_b3_efforts"), dec: of("decel_b3_efforts"), count: ms.length };
 }
 
 export interface DayLoad { td: number | null; hsr: number | null; tdPct: number | null; hsrPct: number | null }
@@ -152,7 +163,7 @@ export interface LoadInput {
 export interface LoadResult { mode: "recovery" | "lower" | "normal"; lines: string[]; rules: string[]; basis: string[] }
 
 const PLAN: Record<string, string> = { training: "훈련", technical: "기술", gym: "웨이트", recovery: "회복", rest: "휴식", match_prep: "경기 준비", boost: "보강", travel: "이동", other: "기타" };
-const LOWER_RULE = "하체 고강도 운동(점프, 전력질주, 고중량 하체, Nordic 같은 강한 이심성)";
+export const LOWER_RULE = "하체 고강도 운동(점프, 전력질주, 고중량 하체, Nordic 같은 강한 이심성)";
 const RECOVERY_RULE = "**회복·이완 세션으로만 처방한다.** 폼롤링, 정적 스트레칭, 가벼운 가동성, 호흡, 아주 가벼운 순환 운동만 쓴다. 근력·점프·이심성·고강도 코어 운동은 넣지 않는다. 코치가 다른 주제를 요청했어도 이 조건이 우선이며, title 에 \"회복·이완\" 을 넣고 바꾼 이유를 description 에 적는다.";
 
 /** 처방일 전날(today 의 하루 전) 경기에 몇 분 뛰었는지. played=false 는 전날 경기가 없음, min=null 은 모름 */
@@ -251,7 +262,7 @@ export function loadContext(x: LoadInput): LoadResult {
     mode = "lower";
     rules.push(`- ${that} MD-3 훈련을 ${judged ? "기준 안에서 " : ""}${ahead ? "마친 뒤에 한다" : "마쳤다"}. ${LOWER_RULE}만 빼고, 상체와 코어는 요청한 주제대로 처방해도 된다.`);
     basis.push(`→ ${judged ? "기준선 안에서 마쳐" : "MD-3 훈련을 한 날이라"} 하체 고강도만 빼도록 했습니다. 상체·코어는 가능합니다.`);
-  } else if (judged) basis.push("→ 기준선을 넘지 않아 요청한 주제대로 처방했습니다.");
+  } else if (judged) basis.push("→ 총거리와 고속 합계는 기준선을 넘지 않았습니다.");
   return { mode, lines, rules, basis };
 }
 

@@ -9,7 +9,9 @@
 //   → { ok, title, description, items, reasoning } 반환
 
 import { birthUnsure, conflicts, loadContext, loadGroup, type LoadResult, mdOf, ruleLines, statusLines, type Timing, todayKr, toTiming } from "./context.ts";
-import { gpsHistory, type History, pastRx } from "./history.ts";
+import { fatigueSign, type Note, pastRx, pile, prevGps } from "./history.ts";
+import { ageOf, asymNote, deferred, evidenceSection, lastDeferred, memoOf, overSets, PURPOSE, purposeKey, type Section, sections, TEST_OLD } from "./purpose.ts";
+import { citesResearch, evidenceOf } from "./evidence.ts";
 import { maxFocus, parsePick, personalItems, PERSONAL, PICK_SYSTEM, preseasonPlan, toMain } from "./preseason.ts";
 
 function corsHeaders(origin: string | null): Record<string, string> {
@@ -74,7 +76,8 @@ const SYSTEM_PROMPT = `너는 축구 피지컬 코치의 보강운동(Extra Work
 반드시 아래 JSON 구조로만 응답. 마크다운/코드블럭/설명 금지. JSON 객체 하나만.
 
 {
-  "title": "짧은 제목 (예: 햄스트링 비대칭 교정 — 2주)",
+  "title": "짧은 제목 (예: 햄스트링 강화 — MD-4)",
+  "purpose": "코치가 요청한 목적 하나: ${Object.keys(PURPOSE).join(" | ")}",
   "description": "처방 근거 1-2문장 (어떤 지표에서 어떤 이슈가 보였는지)",
   "items": [
     {
@@ -91,11 +94,17 @@ const SYSTEM_PROMPT = `너는 축구 피지컬 코치의 보강운동(Extra Work
   "reasoning": "전체 처방의 논리 설명 3-5문장. 어떤 데이터에서 어떤 결론을 도출했는지"
 }
 
+**목적과 양을 나눈다 (가장 중요):**
+- 목적은 코치 요청으로 정한다. 그날의 피로·수면·훈련량 때문에 다른 부위나 다른 목적으로 바꾸지 않는다. 상태는 **양과 방법**만 바꾼다.
+- purpose 에는 오늘 실제로 할 수 있는지와 관계없이 **코치가 요청한 목적**을 적는다. 오늘 할 수 없으면 할 수 있는 부분만 넣는다.
+- 목적에 직접 맞는 운동이 items 의 절반 이상이어야 한다 (회복·이완 세션으로 바꾸는 날은 제외).
+
 규칙:
 - items 는 4~6개
+- **연구, 논문, 통계 수치를 인용하지 않는다.** "연구에 따르면" 같은 표현도 쓰지 않는다. 연구 근거는 프로그램이 따로 붙인다. 설명에는 아래에 준 선수 데이터와 코치 요청만 쓴다.
 - **운동 이름 (name) 은 반드시 영어 표준 명칭** (예: "Nordic Hamstring Curl", "Copenhagen Plank", "Bulgarian Split Squat")
   - 한글 설명·보충은 **notes 에만** 넣기 (name 에 괄호로 한글 설명 금지 — 이미지/영상 검색이 깨짐)
-- sides 는 "both" | "left" | "right" 중 하나 (좌우 차이가 뚜렷하면 약한 쪽 집중)
+- sides 는 "both" | "left" | "right" 중 하나 (기본은 both. 테스트에 "약한 쪽 반영 가능" 이라고 적힌 항목만 약한 쪽을 더 시킨다)
 - 반복 운동이면 reps 설정, 시간 운동이면 duration_s 설정 (다른 쪽은 null)
 - **load_type 반드시 설정**: "bodyweight" (맨몸·밴드·튜브), "weight" (덤벨·바벨·케틀벨·머신)
 - **intensity (필수 — 특히 weight 일 때 매우 구체적으로)**:
@@ -183,7 +192,8 @@ Nordic Hamstring Curl 같은 **고자극 이심성 (eccentric) 운동** 은 근�
 **원칙: 신경계 요구·관절 부담 큰 운동을 중간 (2~5단계), 활성화와 쿨다운을 양 끝으로.** items 배열은 최소 2개 (워밍업·쿨다운) 최대 전 단계 커버.
 
 데이터 해석 가이드:
-- Hip/Hamstring 비대칭 > 5% → 약한 쪽 집중 강화 처방
+- 좌우 차이: 테스트에 "약한 쪽 반영 가능" 이라고 적힌 항목만 약한 쪽을 **1세트까지만** 더 시킨다. "참고만", "작음" 은 좌우를 같게 한다
+- 테스트는 자주 하지 않는다. "오래된 값" 이라고 적힌 결과를 지금 상태로 단정하지 않는다. 테스트가 없거나 오래됐으면 코치 요청, 훈련량, 이전 처방을 근거로 쓴다
 - HRV 3일 연속 하락 → 회복 세션 추가, 고강도 비추천
 - Sprint 기록 정체 → 가속·탄성 강화
 - 통증·부상 신고가 있으면 그 부위에 부하를 주지 않는다 (재활은 의료진·코치가 정한다)
@@ -234,7 +244,8 @@ Deno.serve(async (req) => {
 
   // Context 수집. 하나라도 못 읽으면 처방하지 않는다 — 빠진 값을 "이상 없음"으로 읽고 처방하는 것을 막는다
   const today = todayKr(), id = encodeURIComponent(playerId);
-  const back = new Date(Date.parse(today) - 14 * 864e5).toISOString().slice(0, 10);
+  // 근육통의 평소 값(28일)과 가감속 누적(28일 + 그 주 월요일까지)에 쓴다
+  const back = new Date(Date.parse(today) - 35 * 864e5).toISOString().slice(0, 10);
   const ahead = new Date(Date.parse(startDate) + (durationWeeks * 7 + 14) * 864e5).toISOString().slice(0, 10);
   // 여러 주 처방의 마지막 날. 하루 처방이면 처방일
   const endDate = durationWeeks >= 1 ? new Date(Date.parse(startDate) + (durationWeeks * 7 - 1) * 864e5).toISOString().slice(0, 10) : startDate;
@@ -246,11 +257,11 @@ Deno.serve(async (req) => {
       fetchRpc(supabaseUrl, jwt, anonKey, "get_personal_trend",   { p_player: playerId, p_days: 30 }),
       fetchRows(supabaseUrl, jwt, anonKey, `daily_inputs?select=date,injury_reported,pain:payload->pain_areas,pain_detail:payload->>pain_detail,wellness:payload->wellness_self_report,sessions:payload->rpe_sessions,day_strain:payload->whoop->>day_strain&player_id=eq.${id}&date=gte.${back}&date=lte.${today}`),
       fetchRows(supabaseUrl, jwt, anonKey, `players?select=team_id,birthdate,player_configs(config)&id=eq.${id}`).then((p) =>
-        p[0] ? Promise.all([fetchRows(supabaseUrl, jwt, anonKey, `match_schedule?select=match_date,opponent&team_id=eq.${encodeURIComponent(p[0].team_id)}&or=(owner_player_id.is.null,owner_player_id.eq.${id})&match_date=gte.${back}&match_date=lte.${ahead}&order=match_date`),
-          fetchRows(supabaseUrl, jwt, anonKey, `training_plan?select=plan_date,session_type,title,session_time,duration_min,planned_rpe&team_id=eq.${encodeURIComponent(p[0].team_id)}&or=(player_id.is.null,player_id.eq.${id})&plan_date=eq.${encodeURIComponent(startDate)}`), p[0]]) : [[], [], null]),
+        p[0] ? Promise.all([fetchRows(supabaseUrl, jwt, anonKey, `match_schedule?select=match_date,opponent,owner_player_id&team_id=eq.${encodeURIComponent(p[0].team_id)}&or=(owner_player_id.is.null,owner_player_id.eq.${id})&match_date=gte.${back}&match_date=lte.${ahead}&order=match_date`),
+          fetchRows(supabaseUrl, jwt, anonKey, `training_plan?select=plan_date,player_id,session_type,title,session_time,duration_min,planned_rpe&team_id=eq.${encodeURIComponent(p[0].team_id)}&or=(player_id.is.null,player_id.eq.${id})&plan_date=gte.${back}&plan_date=lte.${ahead}`), p[0]]) : [[], [], null]),
       fetchRpc(supabaseUrl, jwt, anonKey, "get_injury_status", { p_player_id: playerId }).catch(() => null),
       fetchRows(supabaseUrl, jwt, anonKey, `daily_inputs?select=date,gps_sessions:payload->gps_sessions,gps:payload->gps&player_id=eq.${id}&date=gte.${new Date(Date.parse(today) - 90 * 864e5).toISOString().slice(0, 10)}&date=lte.${today}&order=date`),
-      fetchRows(supabaseUrl, jwt, anonKey, `workout_prescriptions?select=title,from_date,to_date,weekdays,timing,status,items&player_id=eq.${id}&status=neq.cancelled&from_date=lte.${endDate}&or=(to_date.gte.${rxFrom},to_date.is.null)&order=from_date.desc,created_at.desc&limit=100`),
+      fetchRows(supabaseUrl, jwt, anonKey, `workout_prescriptions?select=title,description,from_date,to_date,weekdays,timing,status,items&player_id=eq.${id}&status=neq.cancelled&from_date=lte.${endDate}&or=(to_date.gte.${rxFrom},to_date.is.null)&order=from_date.desc,created_at.desc&limit=100`),
     ]);
     if (trendData?.ok === false) return json({ ok: false, error: trendData.error ?? "forbidden_player", message: trendData.message }, 403, cors);
   } catch (e) {
@@ -262,7 +273,11 @@ Deno.serve(async (req) => {
   if (isCoach !== true) return json({ ok: false, error: "not_coach", message: "코치만 처방을 만들 수 있습니다." }, 403, cors);
 
   const timing = toTiming(body.timing);
-  const gpsHist = gpsHistory({ day: startDate, today, after: timing !== "before", gpsRows }), rx = pastRx(rxRows, startDate, endDate);
+  const when = { day: startDate, today, after: timing !== "before", gpsRows, rows };
+  const gps = prevGps(when), sign = fatigueSign(when), heap = pile({ ...when, plans, matches }), rx = pastRx(rxRows, startDate, endDate), waiting = lastDeferred(rxRows, startDate);
+  if (waiting.length) rx.lines.push(`- 지난번에 미룬 목적: ${waiting.map((w) => `${w.label} (${w.date})`).join(", ")}. 코치 요청과 겹치면 먼저 넣는다`);
+  const testDays = (testsData?.tests ?? []).map((t: any) => ageOf(t.history?.[0]?.date, today)).filter((n: number | null) => n != null);
+  const testAge: number | null = testDays.length ? Math.min(...testDays) : null, hasTests = testAge != null; // 가장 최근 테스트가 며칠 전인지
   if (preseason) {
     // 팀 공통 루틴이라 지난 코스는 선수 한 명이 아니라 팀 기록에서 본다
     let past: any[] = [];
@@ -272,29 +287,36 @@ Deno.serve(async (req) => {
       } catch (e) { return json({ ok: false, error: "context_fetch_failed", message: String(e) }, 500, cors); }
     }
     const plan = preseasonPlan({ day: startDate, ahead: startDate > today, main: mainType!, timing, doubleDay: body.double_day === true, past, gpsRows, rows, matches, injury });
-    if (plan.kind !== "skip") plan.basis.push(...gpsHist.basis, ...rx.basis);
-    let extra: any[] = [], reason = "";
+    if (plan.kind !== "skip") plan.basis.push(...gps.basis, ...sign.basis, ...(sign.act.length ? ["동계 공통 루틴은 피로 신호로 바꾸지 않았습니다. 양은 직접 조절해 주세요."] : []), ...heap.basis, ...rx.basis);
+    let extra: any[] = [], reason = "", personal = "";
     if (plan.kind === "routine") {
-      const hasTests = (testsData?.tests ?? []).some((t: any) => t.history?.length);
       if (plan.hold) reason = "통증 확인이 먼저라 개인 보완은 넣지 않았습니다.";
       else {
         // 테스트도 코치 요청도 없으면 고를 근거가 없다
         const pick = !hasTests && !userPrompt ? { focus: ["none"], reason: "최근 테스트가 없어 가동성 2개를 넣었습니다." }
           : anthropicKey ? await pickPersonal(anthropicKey, model, maxFocus(mainType!), [
             `[코치 요청]\n${userPrompt || "없음"}`, `[선수 상태]\n${statusLines({ today, rows, series: trendData?.series ?? [], injury }).join("\n")}`,
-            `[직전 GPS]\n${gpsHist.lines.join("\n")}`, `[이전 처방 — 했는지는 알 수 없음]\n${rx.lines.join("\n")}`,
-            `[최근 피지컬 테스트 — 180일]\n${testLines(testsData).join("\n")}`, `항목은 최대 ${maxFocus(mainType!)}개.`,
+            `[직전 GPS·피로 신호]\n${[...gps.lines, ...sign.lines, ...heap.lines].join("\n")}${sign.act.length ? "\n피로 신호가 있으므로 landing 은 고르지 않는다." : ""}`, `[이전 처방 — 했는지는 알 수 없음]\n${rx.lines.join("\n")}`,
+            `[최근 피지컬 테스트 — 180일]\n${testLines(testsData, today).join("\n")}`, `항목은 최대 ${maxFocus(mainType!)}개.`,
           ].join("\n\n")) : null;
         if (pick) {
           extra = personalItems(pick.focus, plan.items).map((i) => ({ ...i, notes: `[개인] ${i.notes}` }));
           reason = pick.reason;
-          plan.basis.push(`개인 보완: ${pick.focus.map((f) => PERSONAL[f].label).join(", ")}`);
+          personal = pick.focus.map((f) => PERSONAL[f].label).join(", ");
+          plan.basis.push(`개인 보완: ${personal}`);
         } else plan.basis.push("⚠ 개인 보완을 고르지 못했습니다. 직접 추가해 주세요.");
       }
     }
+    const all = [...plan.items, ...extra], recovery = plan.kind === "recovery";
+    const plans3: Section[] = plan.kind === "skip" ? [] : [
+      { label: "목적", text: recovery ? "회복·이완" : `훈련 전 준비·예방(공통 루틴)${personal ? ` + 개인 보완 ${personal}` : ""}` },
+      { label: "오늘의 양", text: recovery ? "회복만 10~15분입니다." : `공통 루틴은 고정이고 약 18분입니다.${sign.act.length ? " 피로 신호가 있으니 양을 직접 조절해 주세요." : ""}` },
+      evidenceSection(evidenceOf(all, recovery ? [] : ["warmup"])),
+      { label: "확실하지 않은 점", text: recovery ? "회복 세션은 회복을 앞당기기보다 부하를 더하지 않는 데 의미가 있습니다." : `공통 루틴의 운동과 양은 우리 팀 기준입니다.${hasTests ? "" : " 테스트 기록이 없어 개인 약점은 확인하지 못했습니다."}` },
+    ];
     return json({
-      ok: true, phase: "preseason", kind: plan.kind, title: plan.title, player_note: plan.note, items: [...plan.items, ...extra],
-      description: [plan.hold ? `통증 부위 확인 먼저: ${plan.hold}` : "", reason].filter(Boolean).join(" "), reasoning: reason,
+      ok: true, phase: "preseason", sections: plans3, kind: plan.kind, title: plan.title, player_note: plan.note, items: [...plan.items, ...extra],
+      description: [[plan.hold ? `통증 부위 확인 먼저: ${plan.hold}` : "", reason].filter(Boolean).join(" "), memoOf(plans3, false)].filter(Boolean).join("\n\n"), reasoning: reason,
       load_mode: plan.kind === "recovery" ? "recovery" : "normal", load_basis: plan.basis, load_conflicts: [], hold: plan.hold,
       personal_missing: plan.kind === "routine" && !plan.hold && !extra.length,
     }, 200, cors);
@@ -304,9 +326,17 @@ Deno.serve(async (req) => {
   const group = loadGroup(startDate, me?.birthdate, conf?.load_standard);
   const load = loadContext({ day: startDate, today, timing, multi: multiSession, gpsRows, rows, matches, plans, group, birthUnsure: birthUnsure(me?.birthdate, conf?.load_standard) });
 
+  // 회복이 먼저인 날은 회복 조건만 따른다. 여러 주 처방은 값만 전한다
+  const tired = !multiSession && load.mode !== "recovery";
+  const mode: LoadResult["mode"] = tired && sign.sign === "worn" ? "lower" : load.mode;
+  const signals: Note = {
+    lines: [...gps.lines, ...sign.lines, ...heap.lines], basis: [...gps.basis, ...sign.basis, ...heap.basis],
+    rules: tired ? [...sign.rules, ...heap.rules] : [], act: tired ? [...sign.act, ...heap.act] : [],
+  };
+
   // Claude 프롬프트 빌드 — 코치 요청문 + 선수 컨텍스트 요약
   const finalPrompt = buildUserPrompt(playerId, testsData, trendData, userPrompt, {
-    multiSession, durationWeeks, weekdays, startDate, today, matches, rows, injury, timing, load, gpsHist, rx,
+    multiSession, durationWeeks, weekdays, startDate, today, matches, rows, injury, timing, load, signals, rx,
   });
 
   // Anthropic 호출
@@ -339,9 +369,16 @@ Deno.serve(async (req) => {
   if (!parsed) {
     return json({ ok: false, error: "parse_failed", raw: text }, 500, cors);
   }
+  const items = multiSession ? (parsed.sessions ?? []).flatMap((s: any) => s.items) : parsed.items ?? [];
+  const purpose = purposeKey(parsed.purpose), put = !multiSession && deferred(purpose, mode);
+  const plan = sections({ purpose, ask: userPrompt, mode, sign: sign.sign, multi: multiSession, md: mdOf(startDate, matches), timing, injury, acts: [...load.basis, ...signals.act], testAge, items, waiting });
+  if (citesResearch(parsed.description, parsed.reasoning)) signals.basis.push("⚠ AI 설명에 연구를 언급한 문장이 있습니다. 확인된 근거가 아니니 저장 전에 지워 주세요.");
+  // 피로가 조금 생겼을 수 있는 날은 이심성·착지·급감속의 세트도 확인한다
+  const over = tired && mode === "normal" && sign.sign === "maybe" ? overSets(items) : [];
   return json({
-    ok: true, ...parsed, model,
-    load_group: group, load_mode: load.mode, load_basis: [...gpsHist.basis, ...load.basis, ...(multiSession ? [] : gpsHist.act), ...rx.basis], load_conflicts: conflicts(parsed.items ?? [], load.mode),
+    ok: true, ...parsed, model, purpose, sections: plan,
+    description: [parsed.description, memoOf(plan, put)].filter(Boolean).join("\n\n"),
+    load_group: group, load_mode: mode, load_basis: [...signals.basis, ...load.basis, ...signals.act, ...rx.basis], load_conflicts: [...conflicts(parsed.items ?? [], mode), ...over],
   }, 200, cors);
 });
 
@@ -358,7 +395,7 @@ async function pickPersonal(key: string, model: string, max: number, content: st
   } catch { return null; }
 }
 
-function testLines(tests: any): string[] {
+function testLines(tests: any, today: string): string[] {
   const lines: string[] = [];
   const t = tests?.tests ?? [];
   if (t.length === 0) {
@@ -378,7 +415,8 @@ function testLines(tests: any): string[] {
           : "";
         return `${m.label} ${cur}${m.unit}${delta}`;
       }).join(" / ");
-      lines.push(`- ${meta.name} (${latest.date}): ${summary}`);
+      const side = asymNote(history, today), age = ageOf(latest.date, today);
+      lines.push(`- ${meta.name} (${latest.date}, ${age ?? "?"}일 전${age != null && age > TEST_OLD ? ", 오래된 값이라 지금과 다를 수 있음" : ""}): ${summary}${side ? ` / ${side}` : ""}`);
     }
   }
   return lines;
@@ -391,7 +429,7 @@ function buildUserPrompt(
   coachRequest: string,
   opts: {
     multiSession: boolean; durationWeeks: number; weekdays: number[]; startDate: string;
-    today: string; matches: any[]; rows: any[]; injury: any; timing: Timing; load: LoadResult; gpsHist: History; rx: Omit<History, "act">;
+    today: string; matches: any[]; rows: any[]; injury: any; timing: Timing; load: LoadResult; signals: Note; rx: Omit<Note, "act">;
   },
 ): string {
   const lines: string[] = [];
@@ -433,7 +471,7 @@ function buildUserPrompt(
     lines.push("[코치 요청·주제]");
     lines.push(coachRequest);
     lines.push("");
-    lines.push("위 요청을 **최우선** 으로 반영하되, 아래 선수 데이터를 참고해 세부 조정 (예: 좌우 비대칭이 있으면 해당 쪽 집중, 피로 누적되어 있으면 볼륨 축소).");
+    lines.push("위 요청을 **최우선** 으로 반영하되, 아래 선수 데이터를 참고해 세부 조정 (예: 피로 신호가 있으면 양을 줄이고, 약한 쪽 반영이 가능하면 그쪽을 더).");
     lines.push("");
   }
   lines.push(`선수 ID: ${playerId}`);
@@ -447,18 +485,18 @@ function buildUserPrompt(
   lines.push(...statusLines({ today: opts.today, rows: opts.rows, series: trend?.series ?? [], injury: opts.injury }));
   lines.push("");
   lines.push("[훈련량]");
-  lines.push(...opts.load.lines, ...opts.gpsHist.lines);
+  lines.push(...opts.load.lines, ...opts.signals.lines);
   lines.push("");
   lines.push("[이전 처방 — 최근 4주]");
   lines.push(...opts.rx.lines);
   lines.push("");
   lines.push("[반드시 지킬 조건]");
-  lines.push(...ruleLines(opts.timing, opts.multiSession), ...opts.load.rules, ...(opts.multiSession ? [] : opts.gpsHist.rules), ...opts.rx.rules);
+  lines.push(...ruleLines(opts.timing, opts.multiSession), ...opts.load.rules, ...opts.signals.rules, ...opts.rx.rules);
   lines.push("");
 
   // 테스트 — 최신값 + 추세 + 비대칭
   lines.push("[최근 피지컬 테스트 — 180일]");
-  lines.push(...testLines(tests));
+  lines.push(...testLines(tests, opts.today));
   lines.push("");
 
   // 웨어러블 + 세션 — 최근 10일 요약

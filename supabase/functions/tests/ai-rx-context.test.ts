@@ -108,7 +108,7 @@ describe("훈련량 기준 (명세 §6.5)", async () => {
   });
   it("경기 기준: 60분 미만 출전은 빼고, 하루 두 번 훈련은 더하고, 고속에 스프린트를 더한다", () => {
     const short = { date: "2030-03-05", gps_sessions: [g(2000, 100, 0, { session_type: "match", duration_min: 20 })] };
-    expect(matchRef([past, short])).toEqual({ td: 10000, hsr: 1000, count: 1 });
+    expect(matchRef([past, short])).toMatchObject({ td: 10000, hsr: 1000, sprint: 200, count: 1 });
     expect(dayLoad({ gps_sessions: [g(3000, 150, 50), g(2000, 100)] }, matchRef([past]))).toMatchObject({ tdPct: 50, hsrPct: 30 });
     // 스프린트가 없는 기록은 고속 합계를 모르는 것으로 보고 총거리만 쓴다
     const noSprint = dayLoad({ gps_sessions: [{ total_distance_m: 3000, hsr_distance_m: 900 }] }, matchRef([past]))!;
