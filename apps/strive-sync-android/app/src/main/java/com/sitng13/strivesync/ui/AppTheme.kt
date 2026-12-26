@@ -7,6 +7,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -87,9 +89,9 @@ private fun StatusBar(color: Color, dark: Boolean) {
     }
 }
 
-/** 맨 위 띠(제목·엠블럼)와 그 아래로 내려 보는 내용. detail 은 제목 아래 작은 줄 (HOME 의 영문 이름·생년월일) */
+/** 맨 위 띠(제목·엠블럼)와 그 아래로 내려 보는 내용. detail 은 제목 아래 작은 줄 ("오늘"의 영문 이름·생년월일). onBack 을 주면 뒤로 가기 버튼이 생긴다 */
 @Composable
-fun ScreenColumn(title: String, spacing: Dp, detail: String? = null, trailing: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
+fun ScreenColumn(title: String, spacing: Dp, detail: String? = null, onBack: (() -> Unit)? = null, trailing: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
     val c = appColors
     Column(Modifier.fillMaxSize()) {
         StatusBar(c.topbar, c.topbarDark)
@@ -98,9 +100,10 @@ fun ScreenColumn(title: String, spacing: Dp, detail: String? = null, trailing: @
             Emblem(Modifier.matchParentSize().wrapContentSize(Alignment.CenterEnd, unbounded = true).offset(x = 44.dp).size(190.dp).alpha(0.18f))
             Column(Modifier.fillMaxWidth().statusBarsPadding()) {
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 16.dp, end = 8.dp),
+                    Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = if (onBack == null) 16.dp else 4.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    onBack?.let { IconButton(onClick = it) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "뒤로", tint = c.topbarText) } }
                     Column(Modifier.weight(1f).padding(vertical = if (detail == null) 0.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(title, fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, color = c.topbarText, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         detail?.let { Text(it, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, color = c.topbarText, maxLines = 1, overflow = TextOverflow.Ellipsis) }

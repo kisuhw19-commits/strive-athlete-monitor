@@ -5,6 +5,7 @@ import com.sitng13.strivesync.auth.RoleService
 import com.sitng13.strivesync.auth.SupabaseAuth
 import com.sitng13.strivesync.body.BodyCompositionService
 import com.sitng13.strivesync.coach.TeamRosterService
+import com.sitng13.strivesync.condition.ConditionService
 import com.sitng13.strivesync.health.HealthConnectService
 import com.sitng13.strivesync.net.SupabaseRpc
 import com.sitng13.strivesync.schedule.ScheduleService
@@ -45,6 +46,7 @@ class StriveSyncApp : Application() {
     lateinit var autoSync: AutoSync
     lateinit var schedule: ScheduleService
     lateinit var whoop: WhoopService
+    lateinit var condition: ConditionService
     lateinit var roster: TeamRosterService
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -64,6 +66,7 @@ class StriveSyncApp : Application() {
         autoSync = AutoSync(applicationContext, health, sync)
         schedule = ScheduleService(rpc)
         whoop = WhoopService(auth, rpc)
+        condition = ConditionService(rpc)
         roster = TeamRosterService(applicationContext, rpc)
         stats = PlayerStatsService(auth)
         sessionInput = SessionInputService(auth)

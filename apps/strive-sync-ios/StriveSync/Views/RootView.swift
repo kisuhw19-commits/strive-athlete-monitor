@@ -113,22 +113,22 @@ struct PendingApprovalView: View {
     }
 }
 
-/// 3탭 구조 (선수) — HOME (일정 + 내 데이터) + 세션 입력 + 동기화
+/// 선수 탭 — 오늘 / 일정 / 기록 / 내 정보. 입력은 "오늘"의 카드에서 연다 (2026-12-27, 소유자)
 struct MainTabView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var tab = 0
-    @State private var inputMode: ConditionMode = .wellness
+    @StateObject private var model = StatsModel()
 
     var body: some View {
         ThemedTabs(selection: $tab, entries: [
-            .init(label: "HOME", icon: "house.fill"),
-            .init(label: "컨디션 입력", icon: "square.and.pencil"),
-            .init(label: "신체", icon: "figure.stand"),
-            .init(label: "동기화", icon: "arrow.triangle.2.circlepath"),
+            .init(label: "오늘", icon: "house.fill"),
+            .init(label: "일정", icon: "calendar"),
+            .init(label: "기록", icon: "chart.bar.fill"),
+            .init(label: "내 정보", icon: "person.fill"),
         ]) {
-            MyStatsView(onInput: { inputMode = .wellness; tab = 1 }).tag(0)
-            SessionInputView(mode: $inputMode).tag(1)
-            BodyCompositionView().tag(2)
+            TodayView(model: model, openSchedule: { tab = 1 }).tag(0)
+            PlayerScheduleView().tag(1)
+            MyStatsView(model: model).tag(2)
             MainView().tag(3)
         }
         // 선수가 앱을 열거나 다시 돌아올 때 오늘 워치 데이터를 자동으로 보낸다 (5분 간격 제한)

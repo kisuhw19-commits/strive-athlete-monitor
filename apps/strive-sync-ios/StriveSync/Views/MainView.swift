@@ -38,6 +38,7 @@ struct MainView: View {
                             .foregroundStyle(Theme.muted)
                             .lineLimit(1)
                     }
+                    NavigationLink("비밀번호 변경") { PasswordChangeView() }
                 }
 
                 Section("Apple Health 최근 데이터") {
@@ -190,19 +191,18 @@ struct MainView: View {
                     }
                 }
 
-                Section {
-                    NavigationLink("비밀번호 변경") { PasswordChangeView() }
-                    LogoutButton { auth.signOut() }
-                }
-
                 Section("앱 정보") {
                     LabeledContent("버전") { Text(UserText.version) }
                     Text("건강 앱의 수면·심박 기록은 앱을 열 때와 하루 한 번 자동으로 전송됩니다.")
                         .font(.caption)
                         .foregroundStyle(Theme.muted)
                 }
+
+                Section {
+                    LogoutButton { auth.signOut() }
+                }
             }
-            .themedHeader("동기화")
+            .themedHeader("내 정보")
             .task {
                 await refreshHealth()
                 lastSyncDate = UserDefaults.standard.object(forKey: "lastSyncDate") as? Date

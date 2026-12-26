@@ -27,55 +27,43 @@ import androidx.compose.ui.unit.sp
 import com.sitng13.strivesync.StriveSyncApp
 import com.sitng13.strivesync.net.UserText
 import com.sitng13.strivesync.stats.InjuryEntry
-import com.sitng13.strivesync.stats.PlayerStats
-import com.sitng13.strivesync.stats.TodayInput
+import kotlinx.coroutines.launch
 
 /**
- * 선수 본인 '내 상태' — get_my_stats() RPC 결과 시각화.
- * iOS MyStatsView 패리티 (3-섹션 아코디언 + 추이 차트는 TrendCharts.kt).
+ * "기록" 탭 — 운동·컨디션·수면과 심박 차트, 통증 기록, 신체 기록. iOS MyStatsView 와 같은 동작.
  * §6.2 Q8: 처방 노출 X (Tier/raw/추세만).
  */
 @Composable
-fun MyStatsScreen(app: StriveSyncApp, onInput: () -> Unit = {}, loadStats: suspend () -> PlayerStats = { app.stats.fetch() }) {
-    var stats by remember { mutableStateOf<PlayerStats?>(null) }
-    var isLoading by remember { mutableStateOf(true) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-    var reloadTick by remember { mutableStateOf(0) }
+fun MyStatsScreen(app: StriveSyncApp, model: StatsModel) {
+    val scope = rememberCoroutineScope()
     var openedSection by remember { mutableStateOf<SectionKey?>(null) }
+    var showBody by remember { mutableStateOf(false) }
+    val stats = model.stats
+    val errorMessage = model.errorMessage
+    val reload: () -> Unit = { scope.launch { model.reload() } }
 
-    // 보던 기록이 있으면 그대로 두고 바꾼다. 실패해도 화면을 비우지 않는다
-    LaunchedEffect(reloadTick) {
-        isLoading = true
-        errorMessage = null
-        try {
-            val r = loadStats()
-            if (r.ok || stats?.ok != true) stats = r
-            if (!r.ok) errorMessage = UserText.clean(r.error, UserText.LOAD)
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            errorMessage = UserText.clean(e.message, UserText.LOAD)
-        } finally {
-            isLoading = false
-        }
+    LaunchedEffect(Unit) { if (model.stats?.ok != true) model.reload() }
+
+    if (showBody) {
+        BodyCompositionScreen(app, onClose = { showBody = false })
+        return
     }
 
-    ScreenColumn(stats?.player?.display_name ?: "HOME", 12.dp, detail = stats?.player?.headerDetail, trailing = {
-        IconButton(onClick = { reloadTick++ }, enabled = !isLoading) {
+    ScreenColumn("기록", 12.dp, trailing = {
+        IconButton(onClick = reload, enabled = !model.isLoading) {
             Icon(Icons.Filled.Refresh, contentDescription = "새로고침", tint = appColors.topbarText)
         }
     }) {
 
         when {
-            isLoading && stats == null -> LoadingCard()
-            errorMessage != null && stats?.ok != true -> ErrorCard(errorMessage!!) { reloadTick++ }
-            stats != null && stats!!.ok -> {
-                val s = stats!!
+            model.isLoading && stats == null -> LoadingCard()
+            errorMessage != null && stats?.ok != true -> ErrorCard(errorMessage, reload)
+            stats != null && stats.ok -> {
+                val s = stats
                 val days = s.last_7d ?: emptyList()
                 val today = s.today_iso ?: java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul")).toString()
 
-                if (errorMessage != null) Text("새로고침하지 못했어요. 마지막으로 불러온 기록입니다.", fontSize = 13.sp, color = appColors.muted)
-                WeekScheduleSection(app, reloadTick)
+                if (model.refreshFailed) Text("새로고침하지 못했어요. 마지막으로 불러온 기록입니다.", fontSize = 13.sp, color = appColors.muted)
 
                 AccordionSection(
                     title = "운동 지표 (GPS · RPE)",
@@ -89,7 +77,7 @@ fun MyStatsScreen(app: StriveSyncApp, onInput: () -> Unit = {}, loadStats: suspe
                 }
 
                 AccordionSection(
-                    title = "웰니스 (모닝)",
+                    title = "컨디션 (피로도 · 근육통)",
                     icon = Icons.Filled.Favorite,
                     isOpen = openedSection == SectionKey.WELLNESS,
                     onToggle = {
@@ -100,7 +88,7 @@ fun MyStatsScreen(app: StriveSyncApp, onInput: () -> Unit = {}, loadStats: suspe
                 }
 
                 AccordionSection(
-                    title = "웨어러블 (HRV · RHR · 수면)",
+                    title = "수면과 심박 (HRV · 안정시 심박)",
                     icon = Icons.Filled.Watch,
                     isOpen = openedSection == SectionKey.WEARABLE,
                     onToggle = {
@@ -111,9 +99,20 @@ fun MyStatsScreen(app: StriveSyncApp, onInput: () -> Unit = {}, loadStats: suspe
                 }
 
                 InjuriesCard(s.injuries_30d ?: emptyList())
-                HintCard(s, onInput)
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(appColors.card).clickable { showBody = true }.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Filled.Person, contentDescription = null, tint = appColors.link)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("신체 기록", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Text("체중, 체지방, 골격근 입력", fontSize = 13.sp, color = appColors.muted)
+                    }
+                    Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = appColors.muted)
+                }
             }
-            else -> ErrorCard(UserText.clean(stats?.error, UserText.LOAD)) { reloadTick++ }
+            else -> ErrorCard(UserText.clean(stats?.error, UserText.LOAD), reload)
         }
     }
 }
@@ -269,63 +268,3 @@ private fun InjuriesCard(injuries: List<InjuryEntry>) {
         }
     }
 }
-
-@Composable
-private fun HintCard(stats: PlayerStats, onInput: () -> Unit) {
-    val (title, body, icon, color, needsInput) = selfHint(stats.today)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(appColors.card)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, tint = appColors.visible(color))
-            Spacer(Modifier.width(6.dp))
-            Text(title, fontWeight = FontWeight.SemiBold)
-        }
-        Text(body, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (needsInput) Button(onClick = onInput, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("컨디션 입력하기", fontWeight = FontWeight.SemiBold) }
-    }
-}
-
-/** 오늘 답이 없으면 상태를 말하지 않는다. 미입력은 "이상 없음"이 아니라 정보 없음이다. iPhone selfHint 와 같은 규칙. */
-internal fun selfHint(t: TodayInput?): HintData {
-    return when {
-        t?.wellness_fatigue == null && t?.wellness_soreness == null -> HintData(
-            "아직 오늘 컨디션을 입력하지 않았어요",
-            "피로도, 근육통, 통증 세 가지만 답하면 됩니다.",
-            Icons.Filled.Edit,
-            colorBlue,
-            needsInput = true
-        )
-        t.injury_reported == true -> HintData(
-            "통증 기록 있음",
-            "오늘 통증 부위를 코치에게 공유했는지 확인해주세요.",
-            Icons.Filled.Warning,
-            colorOrange
-        )
-        (t.displaySleep ?: 99.0) < 6.0 -> HintData(
-            "수면 부족",
-            "오늘 수면이 6시간 미만이에요. 저녁 일찍 잠자리에 드는 것을 고려해보세요.",
-            Icons.Filled.NightsStay,
-            colorIndigo
-        )
-        else -> HintData(
-            "오늘 입력 완료",
-            "코치가 오늘 컨디션을 확인할 수 있어요.",
-            Icons.Filled.CheckCircle,
-            colorGreen
-        )
-    }
-}
-
-internal data class HintData(
-    val title: String,
-    val body: String,
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
-    val color: Color,
-    val needsInput: Boolean = false,
-)

@@ -11,9 +11,7 @@ import com.sitng13.strivesync.session.SessionInputService
 import com.sitng13.strivesync.session.SessionPeriod
 import com.sitng13.strivesync.stats.GpsPeriod
 import com.sitng13.strivesync.stats.SessionTime
-import com.sitng13.strivesync.stats.TodayInput
 import com.sitng13.strivesync.ui.birthdateOf
-import com.sitng13.strivesync.ui.selfHint
 import com.sitng13.strivesync.ui.TrendMath
 import com.sitng13.strivesync.ui.formatSleep
 import com.sitng13.strivesync.theme.Palette
@@ -132,15 +130,6 @@ class LogicTest {
         assertNull(birthdateOf(2005, 2, 29)); assertNull(birthdateOf(2005, null, 1)); assertNull(birthdateOf(2999, 1, 1))
     }
 
-    @Test fun `오늘 안내는 답이 있을 때만 상태를 말한다`() {
-        fun title(t: TodayInput?) = selfHint(t).title
-        val none = "아직 오늘 컨디션을 입력하지 않았어요"
-        assertEquals(none, title(null)); assertEquals(none, title(TodayInput(hrv = 80.0, sleep = 8.0)))
-        assertEquals("오늘 입력 완료", title(TodayInput(wellness_fatigue = 9.0, wellness_soreness = 9.0, hrv = 20.0)))
-        assertEquals("수면 부족", title(TodayInput(wellness_fatigue = 9.0, sleep = 5.5)))
-        assertEquals("통증 기록 있음", title(TodayInput(wellness_fatigue = 9.0, injury_reported = true)))
-    }
-
     private val themes = kotlinx.serialization.json.Json.parseToJsonElement(java.io.File("../../../qa/fixtures/app-theme.json").readText()).jsonArray.map { it.jsonObject }
 
     @Test fun `구단 테마 색은 기준표와 같다`() {
@@ -152,5 +141,20 @@ class LogicTest {
             assertEquals(name, row["palette"]!!.jsonObject.mapValues { it.value.jsonPrimitive.content }, mine)
             row["chart"]!!.jsonObject.forEach { (c, want) -> assertEquals("$name $c", want.jsonPrimitive.content, p.visible(c)) }
         }
+    }
+
+    @Test fun `끝난 훈련에만 RPE 를 물어본다`() {
+        val seoul = java.time.ZoneId.of("Asia/Seoul")
+        fun s(time: String?, kind: String = "training", min: Double? = 60.0, tz: String? = null, rx: Boolean = false) = com.sitng13.strivesync.schedule.SessionItem(
+            kind = kind, time = time, duration_min = min, timezone = tz, exercises = if (rx) listOf(com.sitng13.strivesync.schedule.RxExercise(name = "가")) else null)
+        fun due(list: List<com.sitng13.strivesync.schedule.SessionItem>, at: String, vararg done: String?) = com.sitng13.strivesync.condition.SessionDue.period(
+            list, "2030-01-07", done.map { com.sitng13.strivesync.condition.DoneSession(it, 5.0) }, java.time.LocalDateTime.parse("2030-01-07T$at").atZone(seoul).toInstant(), seoul)
+        assertEquals(null, due(listOf(s("10:00")), "10:59")); assertEquals("morning", due(listOf(s("10:00")), "11:00"))
+        assertEquals(null, due(listOf(s("10:00")), "12:00", "morning"))
+        assertEquals("afternoon", due(listOf(s("10:00"), s("15:00", "match")), "18:00", "morning"))
+        assertEquals(null, due(listOf(s("10:00")), "12:00", null as String?))            // 시간대 없이 저장한 기록
+        assertEquals(null, due(listOf(s(null), s("09:00", "rest"), s("09:00", rx = true)), "23:00"))
+        assertEquals(null, due(listOf(s("10:00", min = null)), "11:29")); assertEquals("morning", due(listOf(s("10:00", min = null)), "11:30"))
+        assertEquals(null, due(listOf(s("10:00", tz = "Asia/Kuala_Lumpur")), "11:30")); assertEquals("morning", due(listOf(s("10:00", tz = "Asia/Kuala_Lumpur")), "12:00"))
     }
 }

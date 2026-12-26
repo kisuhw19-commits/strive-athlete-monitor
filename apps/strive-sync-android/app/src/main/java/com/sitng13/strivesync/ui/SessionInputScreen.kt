@@ -43,17 +43,17 @@ import com.sitng13.strivesync.stats.SessionTime
 import kotlinx.coroutines.launch
 
 /**
- * 선수 세션 입력 — iOS SessionInputView 패리티.
+ * "오늘" 카드에서 여는 입력 화면 — iOS SessionInputView 와 같은 동작.
  * 오전/오후 + RPE 1~10 + 특이사항. 개인 선수는 그 시간대 GPS 가 없을 때 훈련 시간도 넣는다.
  */
 enum class ConditionMode(val label: String) {
-    WELLNESS("🌅 웰니스 입력"),
-    SESSION("🏃 세션 입력"),
+    WELLNESS("🌅 아침 컨디션"),
+    SESSION("🏃 운동 후"),
 }
 
 @Composable
-fun SessionInputScreen(app: StriveSyncApp, loadStats: suspend () -> PlayerStats = { app.stats.fetch() }) {
-    var mode by remember { mutableStateOf(ConditionMode.WELLNESS) }
+fun SessionInputScreen(app: StriveSyncApp, start: ConditionMode, onClose: () -> Unit, loadStats: suspend () -> PlayerStats = { app.stats.fetch() }) {
+    var mode by remember { mutableStateOf(start) }
 
     // 세션
     var period by remember { mutableStateOf<SessionPeriod?>(null) }
@@ -90,6 +90,8 @@ fun SessionInputScreen(app: StriveSyncApp, loadStats: suspend () -> PlayerStats 
     }
 
     val scope = rememberCoroutineScope()
+    val busy = isSubmitting || gpsUploading
+    androidx.activity.compose.BackHandler { if (!busy) onClose() }
 
     // 세션 입력을 열 때와 GPS 를 저장한 뒤에 다시 읽는다. 실패하면 묻지 않는다 (RPE 저장을 막지 않게)
     LaunchedEffect(mode, statsTick) {
@@ -102,7 +104,7 @@ fun SessionInputScreen(app: StriveSyncApp, loadStats: suspend () -> PlayerStats 
 
     val canSubmit = period != null && rpe > 0 && (!askDuration || durationMin != null) && !isSubmitting
 
-    ScreenColumn("컨디션 입력", 20.dp) {
+    ScreenColumn("입력", 20.dp, onBack = { if (!busy) onClose() }) {
         // 상단 토글
         TabRow(selectedTabIndex = mode.ordinal, containerColor = Color.Transparent, contentColor = appColors.link) {
             ConditionMode.values().forEach { m ->
@@ -115,7 +117,7 @@ fun SessionInputScreen(app: StriveSyncApp, loadStats: suspend () -> PlayerStats 
         }
 
         if (mode == ConditionMode.WELLNESS) {
-            WellnessForm(app, wellness)
+            WellnessForm(app, wellness, onSaved = onClose)
             return@ScreenColumn   // 세션 UI 는 안 그림
         }
 
@@ -298,14 +300,11 @@ fun SessionInputScreen(app: StriveSyncApp, loadStats: suspend () -> PlayerStats 
 
     if (showSuccess) {
         AlertDialog(
-            onDismissRequest = { showSuccess = false },
+            onDismissRequest = onClose,
             title = { Text("저장 완료") },
-            text = { Text("오늘 세션이 저장됐어요.") },
+            text = { Text("운동 후 기록이 저장됐어요.") },
             confirmButton = {
-                LinkButton(onClick = {
-                    showSuccess = false
-                    rpe = 0; note = ""; period = null; durationMin = null
-                }) { Text("확인") }
+                LinkButton(onClick = onClose) { Text("확인") }
             }
         )
     }

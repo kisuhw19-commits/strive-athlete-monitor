@@ -26,6 +26,7 @@
 		71D648CB9C2E53CA97C449DC /* MyStatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8CF326632DC026448F11B12 /* MyStatsView.swift */; };
 		A17C0DE5A17C0DE5A17C0DE5 /* TrendCharts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A17C0DE6A17C0DE6A17C0DE6 /* TrendCharts.swift */; };
 		A17C0DE7A17C0DE7A17C0DE7 /* RxExerciseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A17C0DE8A17C0DE8A17C0DE8 /* RxExerciseView.swift */; };
+		A17C0DE9A17C0DE9A17C0DE9 /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A17C0DEAA17C0DEAA17C0DEA /* TodayView.swift */; };
 		79CC7D9A853F94CC3C1A06C6 /* GpsUploadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 913742BB3BC1193852122922 /* GpsUploadView.swift */; };
 		8053D1FD8940B14E13044B59 /* Config.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBD3EDD2B8288AD3A447750A /* Config.swift */; };
 		8618705C895AA8689D77FC30 /* BackgroundSyncScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AF151B1ED97F648A4513A20 /* BackgroundSyncScheduler.swift */; };
@@ -85,6 +86,7 @@
 		F8CF326632DC026448F11B12 /* MyStatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyStatsView.swift; sourceTree = "<group>"; };
 		A17C0DE6A17C0DE6A17C0DE6 /* TrendCharts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrendCharts.swift; sourceTree = "<group>"; };
 		A17C0DE8A17C0DE8A17C0DE8 /* RxExerciseView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RxExerciseView.swift; sourceTree = "<group>"; };
+		A17C0DEAA17C0DEAA17C0DEA /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -109,6 +111,7 @@
 				F8CF326632DC026448F11B12 /* MyStatsView.swift */,
 				A17C0DE6A17C0DE6A17C0DE6 /* TrendCharts.swift */,
 				A17C0DE8A17C0DE8A17C0DE8 /* RxExerciseView.swift */,
+				A17C0DEAA17C0DEAA17C0DEA /* TodayView.swift */,
 				2D93A611CF2774E03C8C8B99 /* PlayerScheduleView.swift */,
 				6CDF9584C0FF943EF50C85A2 /* RootView.swift */,
 				CAAE7BA71C860FC4EBDDBD58 /* SessionInputView.swift */,
@@ -260,6 +263,7 @@
 				71D648CB9C2E53CA97C449DC /* MyStatsView.swift in Sources */,
 				A17C0DE5A17C0DE5A17C0DE5 /* TrendCharts.swift in Sources */,
 				A17C0DE7A17C0DE7A17C0DE7 /* RxExerciseView.swift in Sources */,
+				A17C0DE9A17C0DE9A17C0DE9 /* TodayView.swift in Sources */,
 				BFF6A47C226B411555FF78AD /* PlayerGpsService.swift in Sources */,
 				3D221B52A40EFFDF71A10A3C /* PlayerScheduleView.swift in Sources */,
 				AD7C36F1DAF174807E2C257E /* PlayerStatsService.swift in Sources */,

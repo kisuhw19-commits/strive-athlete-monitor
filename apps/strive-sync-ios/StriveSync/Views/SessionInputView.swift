@@ -1,5 +1,5 @@
-// SessionInputView.swift — 선수 "컨디션 입력" 탭.
-// 상단 토글: [웰니스 입력] / [세션 입력]
+// SessionInputView.swift — "오늘" 카드에서 여는 입력 창.
+// 상단 토글: [아침 컨디션] / [운동 후]
 //   · 웰니스: 수면·피로·근육통·스트레스·기분 + 체중 + 특이사항 → submit_my_wellness
 //   · 세션:  오전/오후 · RPE 1-10 · (개인 선수, GPS 없을 때) 훈련 시간 · 특이사항 + GPS 선택 → submit_my_daily_input / submit_my_gps_session
 
@@ -7,14 +7,15 @@ import SwiftUI
 import PhotosUI
 
 enum ConditionMode: String, CaseIterable, Identifiable {
-    case wellness = "🌅 웰니스 입력"
-    case session  = "🏃 세션 입력"
+    case wellness = "🌅 아침 컨디션"
+    case session  = "🏃 운동 후"
     var id: String { rawValue }
 }
 
 struct SessionInputView: View {
     @Environment(\.scenePhase) private var scenePhase
-    @Binding var mode: ConditionMode
+    @Environment(\.dismiss) private var dismiss
+    @State var mode: ConditionMode
 
     // 세션
     @State private var period: SessionPeriod? = nil
@@ -99,19 +100,16 @@ struct SessionInputView: View {
             .onChange(of: autoSync.state) { _, state in
                 if state == .sent { Task { await refreshDeviceSleep() } }
             }
-            .themedHeader("컨디션 입력")
+            .navigationTitle("입력")
+            .navigationBarTitleDisplayMode(.inline)
+            .themedBar()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("닫기") { dismiss() }.buttonStyle(BarButtonStyle()).disabled(isSubmitting || gpsUploading) }
+            }
             .alert("저장 완료", isPresented: $showSuccess) {
-                Button("확인") {
-                    if mode == .wellness {
-                        wFatigue = 0; wSoreness = 0; wSleep = nil; showMore = false
-                        wWeight = ""; wNote = ""
-                        wPain = nil; wPainAreas = []; wPainDetail = ""
-                    } else {
-                        rpe = 0; note = ""; period = nil; durationMin = nil
-                    }
-                }
+                Button("확인") { dismiss() }
             } message: {
-                Text(mode == .wellness ? "오늘 웰니스가 저장됐어요." : "오늘 세션이 저장됐어요.")
+                Text(mode == .wellness ? "오늘 컨디션이 저장됐어요." : "운동 후 기록이 저장됐어요.")
             }
         }
     }
@@ -128,7 +126,7 @@ struct SessionInputView: View {
             sleepCard()
             moreCard()
 
-            saveButton(label: "✓ 웰니스 저장", enabled: painAnswered && wFatigue > 0 && wSoreness > 0) {
+            saveButton(label: "✓ 컨디션 저장", enabled: painAnswered && wFatigue > 0 && wSoreness > 0) {
                 Task { await submitWellness() }
             }
             if wFatigue == 0 || wSoreness == 0 || !painAnswered {

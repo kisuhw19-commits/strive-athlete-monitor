@@ -74,7 +74,7 @@ private val GREEN = Color(0xFF22C55E)
 
 /** 아침 웰니스: 피로도·근육통·통증 3문항. 수면은 기기 기록이 없을 때만 묻는다 — iOS wellnessForm 과 동일. */
 @Composable
-fun WellnessForm(app: StriveSyncApp, s: WellnessFormState) {
+fun WellnessForm(app: StriveSyncApp, s: WellnessFormState, onSaved: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     val sync by app.autoSync.state.collectAsState()
@@ -149,7 +149,7 @@ fun WellnessForm(app: StriveSyncApp, s: WellnessFormState) {
             },
             enabled = s.complete && !saving,
             modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)
-        ) { Text(if (saving) "저장 중…" else "✓ 웰니스 저장", fontWeight = FontWeight.Bold) }
+        ) { Text(if (saving) "저장 중…" else "✓ 컨디션 저장", fontWeight = FontWeight.Bold) }
 
         if (!s.complete) Text(
             when {
@@ -165,11 +165,11 @@ fun WellnessForm(app: StriveSyncApp, s: WellnessFormState) {
 
     if (pickSleep) SleepDialog(s.sleep, onPick = { s.sleep = it; pickSleep = false }, onDismiss = { pickSleep = false })
     if (saved) {
-        val close = { saved = false; s.clear() }
+        val close = { saved = false; s.clear(); onSaved() }
         AlertDialog(
             onDismissRequest = close,
             title = { Text("저장 완료") },
-            text = { Text("오늘 웰니스가 저장됐어요.") },
+            text = { Text("오늘 컨디션이 저장됐어요.") },
             confirmButton = { LinkButton(onClick = close) { Text("확인") } }
         )
     }

@@ -25,7 +25,8 @@ import com.sitng13.strivesync.body.BodyCompositionEntry
 import kotlinx.coroutines.launch
 
 @Composable
-fun BodyCompositionScreen(app: StriveSyncApp) {
+fun BodyCompositionScreen(app: StriveSyncApp, onClose: () -> Unit) {
+    androidx.activity.compose.BackHandler(onBack = onClose)
     var weightKg by remember { mutableStateOf("") }
     var heightCm by remember { mutableStateOf("") }
     var fatMassKg by remember { mutableStateOf("") }
@@ -50,7 +51,7 @@ fun BodyCompositionScreen(app: StriveSyncApp) {
     val canSubmit = (weightKg.isNotBlank() || heightCm.isNotBlank() || fatMassKg.isNotBlank()
             || fatPct.isNotBlank() || skeletalMuscleKg.isNotBlank()) && !isSubmitting
 
-    ScreenColumn("신체", 14.dp) {
+    ScreenColumn("신체 기록", 14.dp, onBack = onClose) {
         // 헤더
         Row(
             modifier = Modifier

@@ -27,35 +27,35 @@ struct BodyCompositionView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 18) {
-                    headerCard
-                    inputCard
-                    submitButton
-                    if let r = resultMsg, !showSuccess {
-                        Text(r).font(.caption)
-                            .foregroundStyle(r.hasPrefix("✓") ? Theme.good : Theme.danger)
-                    }
-                    historyCard
+        ScrollView {
+            VStack(spacing: 18) {
+                headerCard
+                inputCard
+                submitButton
+                if let r = resultMsg, !showSuccess {
+                    Text(r).font(.caption)
+                        .foregroundStyle(r.hasPrefix("✓") ? Theme.good : Theme.danger)
                 }
-                .padding(16)
+                historyCard
             }
-            .background(Theme.page)
-            .keyboardDismissable()
-            .themedHeader("신체")
-            .task { await loadHistory() }
-            .refreshable { await Task { await loadHistory() }.value }   // 도중에 취소되지 않게
-            .alert("저장 완료", isPresented: $showSuccess) {
-                Button("확인") {
-                    resetForm()
-                    Task { await loadHistory() }
-                }
-            } message: {
-                Text("체성분이 기록됐어요.")
-            }
-            .onTapGesture { focused = nil }
+            .padding(16)
         }
+        .background(Theme.page)
+        .keyboardDismissable()
+        .navigationTitle("신체 기록")
+        .navigationBarTitleDisplayMode(.inline)
+        .themedBar()
+        .task { await loadHistory() }
+        .refreshable { await Task { await loadHistory() }.value }   // 도중에 취소되지 않게
+        .alert("저장 완료", isPresented: $showSuccess) {
+            Button("확인") {
+                resetForm()
+                Task { await loadHistory() }
+            }
+        } message: {
+            Text("체성분이 기록됐어요.")
+        }
+        .onTapGesture { focused = nil }
     }
 
     @ViewBuilder

@@ -72,13 +72,14 @@ fun SyncScreen(app: StriveSyncApp) {
         }
     }
 
-    ScreenColumn("동기화", 14.dp) {
+    ScreenColumn("내 정보", 14.dp) {
         // 로그인 정보
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp)) {
                 Text("로그인", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Spacer(Modifier.height(4.dp))
                 Text(session?.email ?: "—", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                LineButton(onClick = { showPassword = true }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("비밀번호 변경") }
             }
         }
 
@@ -230,8 +231,6 @@ fun SyncScreen(app: StriveSyncApp) {
         }
 
         WhoopCard(app)
-
-        LineButton(onClick = { showPassword = true }, modifier = Modifier.fillMaxWidth()) { Text("비밀번호 변경") }
 
         // 로그아웃
         LogoutButton(Modifier.fillMaxWidth()) { SyncScheduler.cancel(context); app.auth.signOut() }

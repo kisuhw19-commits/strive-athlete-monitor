@@ -43,9 +43,9 @@ private fun typeColor(type: String?): Color = when (type) {
     "match" -> colorRed; "training" -> colorMint; "recovery" -> colorBlue; "other" -> colorOrange; else -> Color.Gray
 }
 
-/** HOME 의 주간 일정 (일~토). 요일을 누르면 상세와 일정 추가가 열린다 — iOS PlayerScheduleCompactSection 과 동일. */
+/** 주간 일정 (일~토). 요일을 누르면 상세와 일정 추가가 열린다. todayOnly 는 "오늘" 탭용으로 오늘 하루만 — iOS PlayerScheduleCompactSection 과 동일. */
 @Composable
-fun WeekScheduleSection(app: StriveSyncApp, refreshToken: Int) {
+fun WeekScheduleSection(app: StriveSyncApp, refreshToken: Int, todayOnly: Boolean = false, openAll: () -> Unit = {}, onLoaded: (WeekData) -> Unit = {}) {
     var offset by remember { mutableStateOf(0) }
     var tick by remember { mutableStateOf(0) }
     var week by remember { mutableStateOf<WeekData?>(null) }
@@ -61,6 +61,7 @@ fun WeekScheduleSection(app: StriveSyncApp, refreshToken: Int) {
             if (w.ok) {
                 if (w.week_start != week?.week_start) selected = w.days.firstOrNull { it.date == w.today }?.date
                 week = w
+                onLoaded(w)
             } else { week = null; error = UserText.clean(w.error, UserText.LOAD) }
         } catch (e: CancellationException) {
             throw e
@@ -74,7 +75,11 @@ fun WeekScheduleSection(app: StriveSyncApp, refreshToken: Int) {
             .background(appColors.card).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        if (todayOnly) Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("오늘 일정", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            LinkButton(onClick = openAll) { Text("이번 주 보기", fontWeight = FontWeight.SemiBold) }
+        }
+        else Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { offset-- }) { Icon(Icons.Filled.ChevronLeft, contentDescription = "이전 주") }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
@@ -98,6 +103,7 @@ fun WeekScheduleSection(app: StriveSyncApp, refreshToken: Int) {
                 LinkButton(onClick = { tick++ }) { Text("다시 시도") }
             }
             w == null -> Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            todayOnly -> w.days.firstOrNull { it.date == w.today }?.let { DayDetail(app, it, adding = true) {} }
             else -> {
                 // 한 줄에 7칸이라 휴대폰 글자를 크게 해도 여기는 1.15배까지만 키운다. 더 크면 날짜가 잘린다
                 val density = LocalDensity.current

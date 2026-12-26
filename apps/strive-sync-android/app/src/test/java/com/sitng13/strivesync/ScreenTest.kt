@@ -46,6 +46,7 @@ class ScreenTest {
     private var failFile = false
     private var thursday = "[]"
     private var brand = TeamBrand()
+    private var conditionReply = 200 to """{"ok":true,"state":"no_answer","sessions":[]}"""
     private var passwordReply = 200 to """{"ok":true}"""
 
     @Before fun setup() {
@@ -70,11 +71,13 @@ class ScreenTest {
                 val b = android.graphics.Bitmap.createBitmap(120, 90, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.WHITE) }
                 return java.io.ByteArrayOutputStream().also { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
             }
-            override suspend fun function(name: String, body: JsonObject): Pair<Int, String> { sent += name to body; return passwordReply }
+            override suspend fun function(name: String, body: JsonObject): Pair<Int, String> { sent += name to body; return if (name == "my-condition") conditionReply else passwordReply }
         }
         app.rpc = fake
         app.schedule = ScheduleService(fake)
         app.whoop = WhoopService(app.auth, fake)
+        app.condition = com.sitng13.strivesync.condition.ConditionService(fake)
+        app.getSharedPreferences("ui", 0).edit().putBoolean("tabGuideSeen", true).commit()
         app.roster = TeamRosterService(app, fake)
     }
 
@@ -88,7 +91,7 @@ class ScreenTest {
     @Test fun `웰니스는 세 문항을 모두 답해야 저장된다`() {
         val s = WellnessFormState()
         ui.setContent { Column(Modifier.verticalScroll(rememberScrollState())) { WellnessForm(app, s) } }
-        fun save() = ui.onNodeWithText("✓ 웰니스 저장").performScrollTo()
+        fun save() = ui.onNodeWithText("✓ 컨디션 저장").performScrollTo()
         save().assertIsNotEnabled()
         ui.onAllNodesWithText("3")[0].performScrollTo().performClick()
         ui.onAllNodesWithText("4")[1].performScrollTo().performClick()
@@ -230,51 +233,111 @@ class ScreenTest {
     }
 
     @Test fun `세션 입력과 홈`() {
-        ui.setContent { SessionInputScreen(app) }
-        ui.onNodeWithText("🏃 세션 입력").performClick(); ui.onNodeWithText("세션 시간대").assertExists()
+        var closed = false
+        ui.setContent { SessionInputScreen(app, ConditionMode.WELLNESS, { closed = true }) }
+        ui.onNodeWithText("🏃 운동 후").performClick(); ui.onNodeWithText("세션 시간대").assertExists()
+        ui.onNodeWithContentDescription("뒤로").performClick(); assertTrue(closed)
     }
 
-    private fun openHome(today: TodayInput?, onInput: () -> Unit = {}) {
-        val days = listOf(DayPoint("2026-12-23", wellness_fatigue = today?.wellness_fatigue, wellness_soreness = today?.wellness_soreness))
-        ui.setContent {
-            AppTheme(brand) {
-                MyStatsScreen(app, onInput) { PlayerStats(ok = true, today_iso = "2026-12-23", player = PlayerInfo(id = "p-1", display_name = "가상선수", team_id = "t-1", name_english = "KIM GASANG", birthdate = "2008-03-12"), today = today, last_7d = days) }
-            }
-        }
-        waitFor("10:00  기술 훈련")
+    private fun stats(today: TodayInput?) = PlayerStats(
+        ok = true, today_iso = "2026-12-23", player = PlayerInfo(id = "p-1", display_name = "가상선수", team_id = "t-1", name_english = "KIM GASANG", birthdate = "2008-03-12"),
+        today = today, last_7d = listOf(DayPoint("2026-12-23", wellness_fatigue = today?.wellness_fatigue, wellness_soreness = today?.wellness_soreness))
+    )
+    private val noon = java.time.Instant.parse("2026-12-23T01:30:00Z")   // 한국 10:30, 훈련 중
+    private fun openToday(today: TodayInput?, reply: String? = null, now: java.time.Instant = noon, openSchedule: () -> Unit = {}) {
+        reply?.let { conditionReply = 200 to it }
+        val m = StatsModel { stats(today) }
+        ui.setContent { AppTheme(brand) { TodayScreen(app, m, openSchedule) { now } } }
+        waitFor("10:00  기술 훈련"); waitFor("가상선수")
+    }
+    private fun openRecords(today: TodayInput?) {
+        val m = StatsModel { stats(today) }
+        ui.setContent { AppTheme(brand) { MyStatsScreen(app, m) } }
+        waitFor("신체 기록")
     }
 
     @Test fun `새로고침에 실패해도 보던 기록이 남는다`() {
         var n = 0
-        ui.setContent { AppTheme(brand) { MyStatsScreen(app) { if (++n == 2) throw SupabaseRpc.RpcException("연결 안 됨"); PlayerStats(ok = true, today_iso = "2026-12-23", player = PlayerInfo(id = "p-1", display_name = "가상선수", team_id = "t-1"), last_7d = emptyList()) } } }
-        waitFor("가상선수")
+        val m = StatsModel { if (++n == 2) throw SupabaseRpc.RpcException("연결 안 됨"); stats(null) }
+        ui.setContent { AppTheme(brand) { MyStatsScreen(app, m) } }
+        waitFor("신체 기록")
         ui.onNodeWithContentDescription("새로고침").performClick()
         waitFor("새로고침하지 못했어요")
-        ui.onNodeWithText("가상선수").assertExists(); ui.onNodeWithText("기록을 불러오지 못했어요").assertDoesNotExist()
+        ui.onNodeWithText("신체 기록").assertExists(); ui.onNodeWithText("기록을 불러오지 못했어요").assertDoesNotExist()
         ui.onNodeWithContentDescription("새로고침").performClick()
         ui.waitUntil(5_000) { ui.onAllNodesWithText("새로고침하지 못했어요", substring = true).fetchSemanticsNodes().isEmpty() }
     }
 
-    @Test fun `오늘 답이 없으면 좋은 하루라고 하지 않고 입력 화면으로 보낸다`() {
-        var moved = false
-        openHome(TodayInput(hrv = 20.0, sleep = 5.0)) { moved = true }        // 워치 기록만 있는 날
-        ui.onNodeWithText("가상선수").assertExists(); ui.onNodeWithText("KIM GASANG · 2008.03.12").assertExists(); ui.onNodeWithText("HOME").assertDoesNotExist()
-        save("home-empty")
-        ui.onNodeWithText("컨디션 입력하기").performScrollTo(); save("home-hint")
-        ui.onNodeWithText("아직 오늘 컨디션을 입력하지 않았어요").assertExists()
+    @Test fun `오늘 답이 없으면 입력 버튼이 나오고 누르면 입력 화면이 열린다`() {
+        openToday(TodayInput(hrv = 20.0, sleep = 5.0))        // 워치 기록만 있는 날
+        ui.onNodeWithText("KIM GASANG · 2008.03.12").assertExists()
+        waitFor("아직 오늘 컨디션을 입력하지 않았어요"); save("today-empty")
         ui.onAllNodesWithText("좋은 하루", substring = true).assertCountEquals(0)
-        ui.onAllNodesWithText("특이 신호", substring = true).assertCountEquals(0)
-        ui.onNodeWithText("컨디션 입력하기").performScrollTo().performClick(); assertTrue(moved)
+        ui.onNodeWithText("+ 일정 추가").assertDoesNotExist()
         listOf("p-1", "t-1").forEach { ui.onAllNodesWithText(it, substring = true).assertCountEquals(0) }   // 내부 번호
+        ui.onNodeWithText("컨디션 입력하기").performClick(); waitFor("지금 통증이 있나요?")
+        ui.onNodeWithContentDescription("뒤로").performClick(); waitFor("아침 컨디션"); ui.onNodeWithText("지금 통증이 있나요?").assertDoesNotExist()
+    }
+
+    private val scored = """{"ok":true,"state":"score","score":65,"answers_only":false,"device":"WHOOP","items":[
+        {"key":"fatigue","value":5,"usual":3,"score":60},{"key":"soreness","value":6,"usual":3.2,"score":50},{"key":"sleep","value":6.5,"usual":7.1,"score":73},
+        {"key":"hrv","value":58,"usual":66,"score":70,"days":2},{"key":"rhr","value":58,"usual":55,"score":71}],"sessions":[{"period":"morning","rpe":7}],"extra":1}"""
+
+    @Test fun `점수와 항목별 이유를 함께 보여준다`() {
+        openToday(TodayInput(wellness_fatigue = 6.0, wellness_soreness = 5.0), scored)
+        waitFor("80점 = 나의 평소"); ui.onNodeWithText("65", substring = true).assertExists()
+        listOf("평소 3", "평소 3.2", "6시간 30분", "2일째 낮음", "58ms", "58회", "평소 55회", "오전 RPE 7", "다시 입력").forEach { ui.onNodeWithText(it).assertExists() }
+        listOf("위험", "부상", "훈련 가능").forEach { ui.onAllNodesWithText(it, substring = true).assertCountEquals(0) }
+        save("today-score")
+    }
+
+    @Test fun `기록이 모자라면 점수 대신 남은 날 수`() {
+        openToday(TodayInput(wellness_fatigue = 8.0, wellness_soreness = 8.0), """{"ok":true,"state":"collecting","have":5,"need":14,"remaining":9,"sessions":[]}""")
+        waitFor("점수를 보려면 9일 데이터가 더 필요합니다."); ui.onNodeWithText("5 / 14일").assertExists(); ui.onNodeWithText("80점", substring = true).assertDoesNotExist()
+        save("today-collect")
+    }
+
+    @Test fun `통증이 있으면 점수를 숨기고, 답하지 않았으면 입력할 수 있다`() {
+        openToday(null, """{"ok":true,"state":"pain","answered":false,"sessions":[]}""")
+        waitFor("통증 확인 먼저"); ui.onNodeWithText("80점", substring = true).assertDoesNotExist()
+        ui.onNodeWithText("컨디션 입력하기").assertExists(); save("today-pain")
+    }
+
+    @Test fun `점수를 못 읽어도 입력 여부는 보인다`() {
+        conditionReply = 500 to "{}"
+        openToday(TodayInput(wellness_fatigue = 8.0, wellness_soreness = 8.0))
+        waitFor("오늘 입력 완료"); ui.onNodeWithText("점수는 지금 불러오지 못했어요", substring = true).assertExists(); ui.onNodeWithText("다시 입력").assertExists()
+    }
+
+    @Test fun `훈련이 끝나면 RPE 를 물어보고 이번 주 보기는 일정으로 간다`() {
+        var moved = false
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Seoul"))
+        openToday(null, now = java.time.Instant.parse("2026-12-23T02:31:00Z")) { moved = true }   // 10:00 + 90분 뒤
+        waitFor("오전 운동이 끝났어요"); save("today-due")
+        ui.onNodeWithText("RPE 입력하기").performScrollTo().performClick(); waitFor("세션 시간대")
+        ui.onNodeWithContentDescription("뒤로").performClick(); waitFor("이번 주 보기")
+        ui.onNodeWithText("이번 주 보기").performScrollTo().performClick(); assertTrue(moved)
+    }
+
+    @Test fun `입력 위치 안내는 한 번만`() {
+        app.getSharedPreferences("ui", 0).edit().clear().commit()
+        openToday(null); ui.onNodeWithText("입력은 이 화면에서 해요").assertExists(); save("today-guide")
+        ui.onNodeWithText("확인").performClick(); ui.onNodeWithText("입력은 이 화면에서 해요").assertDoesNotExist()
+        assertTrue(app.getSharedPreferences("ui", 0).getBoolean("tabGuideSeen", false))
     }
 
     @Test fun `피로도 8로 답한 날은 차트에도 8`() {
-        openHome(TodayInput(wellness_fatigue = 3.0, wellness_soreness = 9.0))   // 서버 값 = 11 - 답
-        ui.onNodeWithText("오늘 입력 완료").performScrollTo().assertExists()
-        ui.onNodeWithText("웰니스 (모닝)").performScrollTo().performClick(); waitFor("10이 매우 피곤")
+        openRecords(TodayInput(wellness_fatigue = 3.0, wellness_soreness = 9.0))   // 서버 값 = 11 - 답
+        save("records")
+        ui.onNodeWithText("컨디션 (피로도 · 근육통)").performScrollTo().performClick(); waitFor("10이 매우 피곤")
         ui.onNode(hasContentDescription("피로도 차트", substring = true) and hasContentDescription("8", substring = true)).assertExists()
         ui.onNode(hasContentDescription("근육통 차트", substring = true) and hasContentDescription("2", substring = true)).assertExists()
-        save("home-done")
+    }
+
+    @Test fun `신체 기록은 기록 탭에서 열고 닫는다`() {
+        openRecords(null)
+        ui.onNodeWithText("신체 기록").performScrollTo().performClick(); waitFor("체성분 기록")
+        ui.onNodeWithContentDescription("뒤로").performClick(); waitFor("체중, 체지방, 골격근 입력")
     }
 
     @Test fun `의무 트레이너와 구단 관계자는 웹 안내`() {
@@ -295,7 +358,8 @@ class ScreenTest {
 
     @Test fun `글자를 크게 해도 일정과 점수 버튼이 보인다`() {
         org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
-        openHome(null); save("home-large")
+        ui.setContent { AppTheme { Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) { WeekScheduleSection(app, 0) } } }
+        waitFor("10:00  기술 훈련"); save("schedule-large")
         for (t in listOf("20", "23", "26", "휴식", "훈련", "경기")) {       // 7칸 안에서 잘리지 않는다
             val layout = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
             ui.onAllNodesWithText(t, useUnmergedTree = true)[0].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layout) }
@@ -316,15 +380,18 @@ class ScreenTest {
 
     @Test fun `구단 테마 - 버튼색과 카드색이 같은 구단`() {
         brand = TeamBrand(brand_name = "가상FC", theme = theme("버튼색이 카드색과 같음"))
-        openHome(TodayInput(wellness_fatigue = 3.0, wellness_soreness = 9.0)); save("team-home")
-        ui.onNodeWithText("웰니스 (모닝)").performScrollTo().performClick(); waitFor("10이 심함"); save("team-chart")
+        openToday(TodayInput(wellness_fatigue = 6.0, wellness_soreness = 5.0), scored); waitFor("80점 = 나의 평소"); save("team-today")
     }
 
     @Test fun `구단 테마 - 흰 카드 구단의 입력 화면`() {
         ui.setContent { AppTheme(TeamBrand(theme = theme("흰 카드"))) { MainTabScreen(app) } }
-        ui.onNodeWithText("컨디션 입력").performClick(); waitFor("지금 통증이 있나요?")
+        waitFor("컨디션 입력하기"); listOf("오늘", "일정", "기록", "내 정보").forEach { assertTrue(it, ui.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty()) }
+        ui.onNodeWithText("컨디션 입력하기").performClick(); waitFor("지금 통증이 있나요?")
+        ui.onNodeWithText("내 정보").assertDoesNotExist()   // 입력하는 동안에는 탭을 숨긴다
         ui.onAllNodesWithText("3")[0].performClick(); save("team-input")
-        ui.onNodeWithText("동기화").performClick(); waitFor("WHOOP 연결됨"); save("team-sync")
+        ui.onNodeWithContentDescription("뒤로").performClick(); waitFor("내 정보")
+        ui.onNodeWithText("일정").performClick(); waitFor("이번 주 일정"); save("team-schedule")
+        ui.onNodeWithText("내 정보").performClick(); waitFor("WHOOP 연결됨"); save("team-sync")
     }
 
     @Test fun `로그인 화면은 기본 테마`() { ui.setContent { AppTheme { LoginScreen(app) } }; ui.onNodeWithText("SH PERFORMANCE LAB").assertExists(); save("login") }
@@ -341,8 +408,8 @@ class ScreenTest {
     }
 
     private fun openSession(team: String, gps: List<GpsPeriod>?) {
-        ui.setContent { SessionInputScreen(app) { PlayerStats(ok = true, player = PlayerInfo(team_id = team), today = TodayInput(gps_sessions = gps)) } }
-        ui.onNodeWithText("🏃 세션 입력").performClick(); ui.waitForIdle()
+        ui.setContent { SessionInputScreen(app, ConditionMode.SESSION, {}) { PlayerStats(ok = true, player = PlayerInfo(team_id = team), today = TodayInput(gps_sessions = gps)) } }
+        ui.waitForIdle()
     }
     private fun hasDuration() = ui.onAllNodesWithText("훈련 시간 (준비운동 포함)").fetchSemanticsNodes().isNotEmpty()
 

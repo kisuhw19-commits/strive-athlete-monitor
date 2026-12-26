@@ -1,0 +1,12 @@
+# 컨디션 점수 (명세 §6.2.2). 모두 가상 값이다.
+# 평소: 피로도 3, 근육통 3 (선수가 답한 숫자, 높을수록 나쁨), 수면 7시간, 안정시 심박 55, HRV 60
+# hrv_low_days: 오늘까지 HRV 가 낮은 날 수
+- { name: 평소 그대로, fatigue: 3, soreness: 3, sleep: 7, rhr: 55, score: 80 }
+- { name: 근육통만 1점 나쁨, fatigue: 3, soreness: 4, sleep: 7, rhr: 55, score: 78 }
+- { name: 피로도만 2점 나쁨, fatigue: 5, soreness: 3, sleep: 7, rhr: 55, score: 75 }
+- { name: 여러 항목이 나쁨 (확인 등급), fatigue: 5, soreness: 6, sleep: 6.5, rhr: 58, score: 65 }
+- { name: 답은 평소 기기만 나쁨 (상한 69), fatigue: 3, soreness: 3, sleep: 5.4, rhr: 63, hrv_low_days: 3, score: 69 }
+- { name: 피로도 9 (항목 상한 40), fatigue: 9, soreness: 3, sleep: 7, rhr: 55, score: 65 }
+- { name: 모두 나쁨, fatigue: 8, soreness: 8, sleep: 5, rhr: 64, hrv_low_days: 3, score: 42 }
+- { name: 기기 없음 평소, fatigue: 3, soreness: 3, score: 80 }
+- { name: 기기 없음 피로도 2점 나쁨, fatigue: 5, soreness: 3, score: 70 }

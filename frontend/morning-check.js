@@ -233,7 +233,7 @@
     return { hurt, adjust: [...d.first, ...d.check].filter((p) => !p.pain.length), missing: d.missing.length };
   }
 
-  root.StriveMorning = { build, summary, assess, wellness, painNote, hrvLow, addDays, dateIn, hm };
+  root.StriveMorning = { build, summary, assess, wellness, painNote, hrvLow, addDays, dateIn, hm, pickDevice, deviceValues };
   if (typeof document === 'undefined') return;
 
   // ───── 화면 ─────

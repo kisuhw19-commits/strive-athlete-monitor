@@ -30,3 +30,7 @@ verify_jwt = false
 # 비밀번호 변경·선수 초기화 — 로그인 토큰을 함수 안에서 검증 (브라우저 preflight 통과를 위해 끈다)
 [functions.account-password]
 verify_jwt = false
+
+# 선수 앱 컨디션 점수 — 로그인 토큰을 함수 안에서 검증
+[functions.my-condition]
+verify_jwt = false
