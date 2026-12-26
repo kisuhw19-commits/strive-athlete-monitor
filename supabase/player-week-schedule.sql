@@ -5,7 +5,7 @@
 
 -- 보강 처방(workout_prescriptions)은 training_plan 에 복사하지 않고 여기서 읽어 더한다.
 --   복사하면 처방을 고칠 때 어긋나고, RPE 를 안 넣은 날이 ACWR 결측으로 잡힌다(명세 D-08).
---   먼저 workout-prescriptions.sql 이 적용돼 있어야 한다.
+--   먼저 workout-prescriptions.sql, exercise-media.sql 이 적용돼 있어야 한다.
 -- 이 파일이 get_my_week_schedule 의 기준 정의다 (선수 앱 일정 탭이 사용).
 alter table public.training_plan add column if not exists session_time time;
 alter table public.training_plan add column if not exists log_paths text[] not null default '{}'; -- 훈련일지 (training-log.sql)
@@ -128,7 +128,8 @@ begin
                  || coalesce(E'\n   ' || e.note, ''),
                  E'\n' order by e.n) as lines,
                jsonb_agg(jsonb_build_object('name', e.name, 'sets', e.sets, 'amount', e.amount,
-                                            'side', e.side, 'load', e.load, 'note', e.note) order by e.n) as exercises
+                                            'side', e.side, 'load', e.load, 'note', e.note,
+                                            'images', e.images, 'video_id', e.video_id, 'video_query', e.video_query) order by e.n) as exercises
           from (
             select n, i->>'name' as name,
                    nullif(i->>'sets', '') || '세트' as sets,
@@ -136,9 +137,17 @@ begin
                    case i->>'sides' when 'left' then '왼쪽' when 'right' then '오른쪽' else '양쪽' end as side,
                    -- 강도를 적었으면 그대로, 비었을 때만 "맨몸" ("맨몸 · 맨몸", "맨몸 · 밴드" 방지)
                    coalesce(nullif(btrim(i->>'intensity'), ''), case i->>'load_type' when 'bodyweight' then '맨몸' end) as load,
-                   nullif(btrim(i->>'notes'), '') as note
+                   nullif(btrim(i->>'notes'), '') as note,
+                   -- 사진은 exercise_media 에서 확인해 둔 것만. 이름이 비슷하다고 붙이지 않는다
+                   case when m.free_exercise_id is not null then jsonb_build_array(c.base || m.free_exercise_id || '/0.jpg', c.base || m.free_exercise_id || '/1.jpg')
+                        when m.image_url like 'https://%' then jsonb_build_array(m.image_url)
+                        else '[]'::jsonb end as images,
+                   m.youtube_id as video_id,
+                   coalesce(m.youtube_query, nullif(btrim(regexp_replace(i->>'name', '\s*\([^)]*\)', '', 'g')), '') || ' exercise') as video_query
               from jsonb_array_elements(case when jsonb_typeof(w.items) = 'array' then w.items else '[]'::jsonb end)
                    with ordinality as t(i, n)
+              cross join (select 'https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@a304abf2afcf2d2e89db658431f2a1ae52b5ebf1/exercises/' as base) c
+              left join public.exercise_media m on m.name_key = public.normalize_exercise_name(i->>'name')
           ) e
       ) x on true
      where w.player_id = v_player_id

@@ -46,7 +46,7 @@ targets:
         CFBundleIconName: AppIcon
         ITSAppUsesNonExemptEncryption: false
         CFBundleShortVersionString: "1.0"
-        CFBundleVersion: "49"
+        CFBundleVersion: "50"
         NSHealthShareUsageDescription: "HRV·안정시 심박·수면 데이터를 읽어 소속 팀 코치에게 자동 동기화합니다."
         NSHealthUpdateUsageDescription: "SH PERFORMANCE LAB은 건강 앱의 기록을 읽기만 하고 쓰지 않습니다."
         BGTaskSchedulerPermittedIdentifiers:

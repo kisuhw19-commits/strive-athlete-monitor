@@ -218,6 +218,104 @@ on conflict (name_key) do update
       free_exercise_id = coalesce(excluded.free_exercise_id, exercise_media.free_exercise_id);
 
 -- =========================================================================
+-- 사진 연결 확정표 (2026-12-26). 이 표가 위의 free_exercise_id 를 모두 덮어쓴다
+--   선수 앱에 나오므로 시작·끝 사진 두 장을 눈으로 보고 같은 동작인 것만 넣는다.
+--   비슷한 운동으로 대신하지 않는다. 맞는 사진이 없으면 비워 둔다 (앱은 영상 찾기만 보여준다).
+--   더할 때: 사진 자료(yuhonas/free-exercise-db, 저작권 없음)에 그 폴더가 있는지, 0.jpg·1.jpg 동작이 맞는지 확인
+-- =========================================================================
+insert into public.exercise_media (name_key, display_name, category, youtube_query) values
+  ('world''s_greatest_stretch', 'World''s Greatest Stretch', 'mobility', 'World''s Greatest Stretch exercise'),
+  ('child''s_pose', 'Child''s Pose', 'mobility', 'Child''s Pose exercise'),
+  ('glute_bridge', 'Glute Bridge', 'hip', 'Glute Bridge exercise'),
+  ('single_leg_glute_bridge', 'Single Leg Glute Bridge', 'hip', 'Single Leg Glute Bridge exercise'),
+  ('lateral_band_walk', 'Lateral Band Walk', 'hip', 'Lateral Band Walk exercise'),
+  ('plank', 'Plank', 'core', 'Plank exercise'),
+  ('band_pallof_press', 'Band Pallof Press', 'core', 'Band Pallof Press exercise'),
+  ('superman', 'Superman', 'core', 'Superman exercise'),
+  ('bodyweight_squat', 'Bodyweight Squat', 'quad', 'Bodyweight Squat exercise'),
+  ('goblet_squat', 'Goblet Squat', 'quad', 'Goblet Squat exercise'),
+  ('split_squat', 'Split Squat', 'quad', 'Split Squat exercise'),
+  ('bodyweight_split_squat', 'Bodyweight Split Squat', 'quad', 'Bodyweight Split Squat exercise'),
+  ('walking_lunge', 'Walking Lunge', 'quad', 'Walking Lunge exercise'),
+  ('romanian_deadlift', 'Romanian Deadlift', 'hamstring', 'Romanian Deadlift exercise'),
+  ('single_leg_romanian_deadlift', 'Single Leg Romanian Deadlift', 'hamstring', 'Single Leg Romanian Deadlift exercise'),
+  ('bodyweight_single_leg_rdl', 'Bodyweight Single Leg RDL', 'hamstring', 'Bodyweight Single Leg RDL exercise'),
+  ('kneeling_hip_flexor_stretch', 'Kneeling Hip Flexor Stretch', 'mobility', 'Kneeling Hip Flexor Stretch exercise'),
+  ('half_kneeling_hip_flexor_stretch', 'Half Kneeling Hip Flexor Stretch', 'mobility', 'Half Kneeling Hip Flexor Stretch exercise'),
+  ('band_pull_apart', 'Band Pull Apart', 'upper', 'Band Pull Apart exercise'),
+  ('foam_roll_quads', 'Foam Roll Quads', 'mobility', 'Foam Roll Quads exercise'),
+  ('foam_roll_calves', 'Foam Roll Calves', 'mobility', 'Foam Roll Calves exercise'),
+  ('foam_roll_glutes', 'Foam Roll Glutes', 'mobility', 'Foam Roll Glutes exercise'),
+  ('foam_roll_hamstrings', 'Foam Roll Hamstrings', 'mobility', 'Foam Roll Hamstrings exercise')
+on conflict (name_key) do nothing;
+
+update public.exercise_media m
+   set free_exercise_id = v.id
+  from public.exercise_media k
+  left join (values
+    ('back_squat', 'Barbell_Squat'),
+    ('barbell_row', 'Bent_Over_Barbell_Row'),
+    ('bench_press', 'Barbell_Bench_Press_-_Medium_Grip'),
+    ('box_jump', 'Front_Box_Jump'),
+    ('broad_jump', 'Standing_Long_Jump'),
+    ('bulgarian_split_squat', 'Split_Squat_with_Dumbbells'),
+    ('rfess', 'Split_Squat_with_Dumbbells'),
+    ('calf_raise', 'Standing_Calf_Raises'),
+    ('cat_cow', 'Cat_Stretch'),
+    ('child_pose', 'Childs_Pose'),
+    ('dead_bug', 'Dead_Bug'),
+    ('dumbbell_row', 'One-Arm_Dumbbell_Row'),
+    ('front_plank', 'Plank'),
+    ('front_squat', 'Front_Barbell_Squat'),
+    ('glute_bridge_single', 'Single_Leg_Glute_Bridge'),
+    ('hamstring_stretch', 'Standing_Hamstring_and_Calf_Stretch'),
+    ('hang_clean', 'Hang_Clean'),
+    ('hip_thrust', 'Barbell_Hip_Thrust'),
+    ('incline_dumbbell_press', 'Incline_Dumbbell_Press'),
+    ('lat_pulldown', 'Wide-Grip_Lat_Pulldown'),
+    ('leg_swings', 'Front_Leg_Raises'),
+    ('medicine_ball_slam', 'Overhead_Slam'),
+    ('monster_walk', 'Monster_Walk'),
+    ('nordic_hamstring_curl', 'Floor_Glute-Ham_Raise'),
+    ('overhead_press', 'Standing_Military_Press'),
+    ('pallof_press', 'Pallof_Press'),
+    ('pull_up', 'Pullups'),
+    ('russian_twist', 'Russian_Twist'),
+    ('scorpion_stretch', 'Iron_Crosses_stretch'),
+    ('side_plank', 'Side_Bridge'),
+    ('single_leg_rdl', 'Kettlebell_One-Legged_Deadlift'),
+    ('skater_jump', 'Lateral_Bound'),
+    ('step_up', 'Dumbbell_Step_Ups'),
+    ('trap_bar_deadlift', 'Trap_Bar_Deadlift'),
+    ('world_greatest_stretch', 'Worlds_Greatest_Stretch'),
+    ('world''s_greatest_stretch', 'Worlds_Greatest_Stretch'),
+    ('child''s_pose', 'Childs_Pose'),
+    ('glute_bridge', 'Butt_Lift_Bridge'),
+    ('single_leg_glute_bridge', 'Single_Leg_Glute_Bridge'),
+    ('lateral_band_walk', 'Monster_Walk'),
+    ('plank', 'Plank'),
+    ('band_pallof_press', 'Pallof_Press'),
+    ('superman', 'Superman'),
+    ('bodyweight_squat', 'Bodyweight_Squat'),
+    ('goblet_squat', 'Goblet_Squat'),
+    ('split_squat', 'Split_Squats'),
+    ('bodyweight_split_squat', 'Split_Squats'),
+    ('walking_lunge', 'Bodyweight_Walking_Lunge'),
+    ('romanian_deadlift', 'Romanian_Deadlift'),
+    ('single_leg_romanian_deadlift', 'Kettlebell_One-Legged_Deadlift'),
+    ('bodyweight_single_leg_rdl', 'Kettlebell_One-Legged_Deadlift'),
+    ('kneeling_hip_flexor_stretch', 'Kneeling_Hip_Flexor'),
+    ('half_kneeling_hip_flexor_stretch', 'Kneeling_Hip_Flexor'),
+    ('band_pull_apart', 'Band_Pull_Apart'),
+    ('foam_roll_quads', 'Quadriceps-SMR'),
+    ('foam_roll_calves', 'Calves-SMR'),
+    ('foam_roll_glutes', 'Piriformis-SMR'),
+    ('foam_roll_hamstrings', 'Hamstring-SMR')
+  ) as v(name_key, id) on v.name_key = k.name_key
+ where m.name_key = k.name_key
+   and m.free_exercise_id is distinct from v.id;
+
+-- =========================================================================
 -- Name 정규화 함수
 -- =========================================================================
 create or replace function public.normalize_exercise_name(p_name text)

@@ -123,8 +123,8 @@ class ScreenTest {
     }
 
     private val rx = """[{"kind":"training","title":"경기 전날 활성화","is_individual":true,"player_note":"가급적 오전에","description":"한 덩어리 글","exercises":[
-        {"name":"World's Greatest Stretch","sets":"1세트","amount":"5회","side":"양쪽","load":"맨몸, 천천히","note":"발목, 고관절, 흉추 순으로 열어 줍니다."},
-        {"name":"Side Plank","sets":"2세트","amount":"20초","side":"왼쪽","load":null,"note":null}]}]"""
+        {"name":"World's Greatest Stretch","sets":"1세트","amount":"5회","side":"양쪽","load":"맨몸, 천천히","note":"발목, 고관절, 흉추 순으로 열어 줍니다.","images":["PHOTO0","PHOTO1"],"video_id":null,"video_query":"world greatest stretch"},
+        {"name":"Side Plank","sets":"2세트","amount":"20초","side":"왼쪽","load":null,"note":null,"images":["file:///없는사진.jpg"],"video_id":"abc123"}]}]"""
 
     @Test fun `보강 처방은 운동마다 나누고 누르면 크게 보인다`() {
         thursday = rx
@@ -142,9 +142,22 @@ class ScreenTest {
     }
 
     @Test fun `운동 크게 보기 화면`() {
-        val list = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString<List<com.sitng13.strivesync.schedule.SessionItem>>(rx)[0].exercises!!
+        val files = listOf(android.graphics.Color.rgb(90, 140, 90), android.graphics.Color.rgb(90, 90, 160)).mapIndexed { i, color ->
+            java.io.File(app.cacheDir, "p$i.png").also { f ->
+                val b = android.graphics.Bitmap.createBitmap(300, 200, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(color) }
+                f.outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            }
+        }
+        val json = files.foldIndexed(rx) { i, s, f -> s.replace("PHOTO$i", "file://${f.path}") }
+        val list = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString<List<com.sitng13.strivesync.schedule.SessionItem>>(json)[0].exercises!!
         ui.setContent { AppTheme(brand) { RxExercisePager("경기 전날 활성화", list, 0) {} } }
-        ui.onNodeWithText("이전").assertDoesNotExist(); ui.waitForIdle(); save("rx-big")
+        ui.onNodeWithText("이전").assertDoesNotExist(); Thread.sleep(1500); ui.waitForIdle(); save("rx-big")
+        ui.onNodeWithContentDescription("World's Greatest Stretch 동작 사진").assertExists(); ui.onNodeWithText("참고 사진").assertExists()
+        ui.onNodeWithText("유튜브에서 영상 찾기").performScrollTo().performClick()
+        val opened = org.robolectric.Shadows.shadowOf(ui.activity).nextStartedActivity
+        assertEquals("https://www.youtube.com/results?search_query=world+greatest+stretch", opened.dataString)
+        ui.onNodeWithText("다음 운동").performClick(); waitFor("2 / 2"); ui.onNodeWithText("동작 영상 보기").assertExists()
+        ui.waitUntil(10_000) { ui.onAllNodesWithContentDescription("Side Plank 동작 사진").fetchSemanticsNodes().isEmpty() }   // 못 불러온 사진은 자리도 없다
     }
 
     @Test fun `훈련일지 보기`() {

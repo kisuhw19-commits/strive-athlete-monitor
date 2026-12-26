@@ -73,8 +73,19 @@ data class RxExercise(
     val amount: String? = null,
     val side: String? = null,
     val load: String? = null,
-    val note: String? = null
+    val note: String? = null,
+    val images: List<String>? = null,   // 시작·끝 사진. 확인된 사진이 없으면 빈 배열
+    val video_id: String? = null,
+    val video_query: String? = null
 ) {
+    /** 정해 둔 영상이 있으면 그 영상, 없으면 유튜브 검색 */
+    val videoUrl: String?
+        get() = when {
+            !video_id.isNullOrEmpty() -> "https://www.youtube.com/watch?v=" + java.net.URLEncoder.encode(video_id, "UTF-8")
+            !video_query.isNullOrEmpty() -> "https://www.youtube.com/results?search_query=" + java.net.URLEncoder.encode(video_query, "UTF-8")
+            else -> null
+        }
+    val videoLabel: String get() = if (video_id.isNullOrEmpty()) "유튜브에서 영상 찾기" else "동작 영상 보기"
     val label: String get() = name ?: "운동"
     val dose: String get() = listOfNotNull(sets, amount).joinToString(" × ")
     val detail: String get() = listOfNotNull(side, load).joinToString(" · ")

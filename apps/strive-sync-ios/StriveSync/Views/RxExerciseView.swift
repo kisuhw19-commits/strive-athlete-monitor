@@ -12,6 +12,24 @@ struct RxExercise: Codable {
     let side: String?
     let load: String?
     let note: String?
+    let images: [String]?       // 시작·끝 사진. 확인된 사진이 없으면 빈 배열
+    let video_id: String?
+    let video_query: String?
+
+    var photoURLs: [URL] { (images ?? []).compactMap { URL(string: $0) } }
+    /// 정해 둔 영상이 있으면 그 영상, 없으면 유튜브 검색
+    var videoURL: URL? {
+        if let id = video_id, !id.isEmpty { return Self.youtube("/watch", "v", id) }
+        guard let q = video_query, !q.isEmpty else { return nil }
+        return Self.youtube("/results", "search_query", q)
+    }
+    var videoLabel: String { video_id?.isEmpty == false ? "동작 영상 보기" : "유튜브에서 영상 찾기" }
+
+    private static func youtube(_ path: String, _ name: String, _ value: String) -> URL? {
+        var c = URLComponents(string: "https://www.youtube.com\(path)")
+        c?.queryItems = [URLQueryItem(name: name, value: value)]
+        return c?.url
+    }
 
     var label: String { name ?? "운동" }
     /// "2세트 × 10회"
@@ -120,6 +138,16 @@ struct RxExercisePager: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text(title).font(.subheadline).foregroundStyle(Theme.muted)
                 Text(e.label).font(.title).fontWeight(.bold)
+                if !e.photoURLs.isEmpty { RxPhotos(urls: e.photoURLs, name: e.label) }
+                if let url = e.videoURL {
+                    Link(destination: url) {
+                        Label(e.videoLabel, systemImage: "play.rectangle.fill")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(Theme.text)
+                            .frame(maxWidth: .infinity, minHeight: 50)
+                            .background(RoundedRectangle(cornerRadius: 12).fill(Theme.input))
+                    }
+                }
                 HStack(spacing: 10) {
                     if let s = e.sets { box(s) }
                     if let a = e.amount { box(a) }
@@ -163,5 +191,56 @@ struct RxExercisePager: View {
         }
         .padding(16)
         .background(Theme.card.ignoresSafeArea(edges: .bottom))
+    }
+}
+
+/// 시작·끝 사진을 번갈아 보여준다. 불러오지 못하면 자리를 남기지 않는다.
+/// AsyncImage 는 옆으로 빨리 넘기면 취소된 채로 멈추므로 직접 받는다
+private struct RxPhotos: View {
+    let urls: [URL]
+    let name: String
+    @State private var photos: [UIImage] = []
+    @State private var failed = false
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    var body: some View {
+        if !failed {
+            VStack(alignment: .leading, spacing: 6) {
+                Group {
+                    if photos.isEmpty {
+                        ProgressView().frame(maxWidth: .infinity)
+                    } else if still {
+                        HStack(spacing: 6) { ForEach(photos.indices, id: \.self) { photo($0) } }
+                    } else {
+                        TimelineView(.periodic(from: .now, by: 1)) { t in
+                            let on = Int(t.date.timeIntervalSinceReferenceDate) % photos.count
+                            ZStack { ForEach(photos.indices, id: \.self) { photo($0).opacity($0 == on ? 1 : 0) } }
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity).frame(height: 230)
+                .background(Theme.card)
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(name) 동작 사진")
+                Text("참고 사진").font(.caption).foregroundStyle(Theme.muted)
+            }
+            .task { if photos.isEmpty { await load() } }
+        }
+    }
+
+    private func photo(_ i: Int) -> some View { Image(uiImage: photos[i]).resizable().scaledToFit() }
+
+    private func load() async {
+        var got: [UIImage] = []
+        for url in urls {
+            do {
+                let (data, resp) = try await URLSession.shared.data(from: url)
+                if (resp as? HTTPURLResponse)?.statusCode == 200, let image = UIImage(data: data) { got.append(image) }
+            } catch {
+                if Task.isCancelled { return }   // 다시 보이면 처음부터 받는다
+            }
+        }
+        if got.isEmpty { failed = true } else { photos = got }
     }
 }
