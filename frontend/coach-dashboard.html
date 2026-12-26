@@ -3359,6 +3359,7 @@
 <script src="./rx-days.js?v=1"></script>
 <script src="./training-log.js?v=1"></script>
 <script src="./sessions.js?v=1"></script>
+<script src="./session-hr.js?v=1"></script>
 <script src="./sched-range.js?v=1"></script>
 <script src="./acwr-table.js?v=2"></script>
 
@@ -4220,7 +4221,7 @@
             <div class="meta" id="personalTTSub">—</div>
           </div>
           <div class="pheat-scroll">
-            <table class="ptt" id="personalTT" data-sortable="true">
+            <table class="ptt" id="personalTT">
               <thead id="personalTTHead"></thead>
               <tbody id="personalTTBody"></tbody>
             </table>
@@ -11617,6 +11618,10 @@
         return;
       }
       keepOneHrvDevice(data);
+      // 활동별 심박 구간. 못 읽어도 나머지 지표는 보여준다 (null = 불러오지 못함)
+      data.hr_sessions = await pgrstRequest('GET', 'session_heart_rates', `?select=source,date,period,local_start,started_at,ended_at,sport,zone_sec,avg_hr,max_hr,recorded_pct&player_id=eq.${encodeURIComponent(player)}&date=gte.${data.from_date}&date=lte.${data.to_date}`)
+        .catch((e) => { console.warn('[personal] 심박 구간 조회 실패', e); return null; });
+      if (PERSONAL_STATE.player !== player) return; // 그 사이 다른 선수로 바꿈
       PERSONAL_STATE.data = data;
       if (!PERSONAL_STATE.metricsOn) {
         PERSONAL_STATE.metricsOn = new Set(PERSONAL_METRICS.map((m) => m.key));
@@ -12248,7 +12253,7 @@
       return `<tr>
         <td class="metric">${m.label}</td>
         ${cells}
-      </tr>`;
+      </tr>${m.key === 'rpe' ? StriveSessionHr.tableRows(dates, data.hr_sessions, todayIso) : ''}`;
     }).join('');
 
     const total = (data.series || []).length;

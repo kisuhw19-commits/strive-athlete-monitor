@@ -4,6 +4,7 @@
 -- 5분마다 선수별 현지 시각을 보고, 정해진 시각이 된 선수만 Edge Function 에 넘긴다.
 --   WHOOP       07:00 07:30 07:55 08:30 08:55 09:30 10:00 11:00 — 그날 회복·수면이 들어오면 건너뜀
 --               12:00 — 항상 한 번 더 (다시 잠든 날의 최종 값, 빠진 날 보충)
+--               15:00·18:00·21:00 — 항상 (당일 훈련의 활동별 심박 구간, session-heart-rate.sql)
 --   휴대폰 깨우기 07:30 08:00 08:30 — 그날 워치 수면이 들어오면 건너뜀
 --   미입력 알림  한국 08:20 (선수 현지가 07:30 전이면 07:30까지 기다림) — 하루 한 번,
 --               morning_reminder_teams 에 넣은 팀에서 오늘 웰니스를 답하지 않은 선수만
@@ -122,7 +123,7 @@ begin
                   else (p_now at time zone public.app_timezone())::date end as day
         from local l
         cross join lateral unnest(case when v_job = 'whoop'
-          then array['07:00','07:30','07:55','08:30','08:55','09:30','10:00','11:00','12:00']::time[]
+          then array['07:00','07:30','07:55','08:30','08:55','09:30','10:00','11:00','12:00','15:00','18:00','21:00']::time[]
           else array['07:30','08:00','08:30']::time[] end) as s(slot)
        where v_job <> 'remind'
          and l.t >= l.t::date + s.slot and l.t < l.t::date + s.slot + interval '10 minutes'
@@ -138,7 +139,7 @@ begin
       select d.player_id, d.slot_at
         from due d
         left join public.daily_inputs i on i.player_id = d.player_id and i.date = d.day
-       where (v_job = 'whoop' and (d.slot = '12:00'
+       where (v_job = 'whoop' and (d.slot >= '12:00'
                 or i.payload->'whoop'->>'recovery_score' is null
                 or i.payload->'whoop'->>'sleep_hours' is null))
           or (v_job = 'wake' and i.payload->'apple_health'->>'sleep_hours' is null
