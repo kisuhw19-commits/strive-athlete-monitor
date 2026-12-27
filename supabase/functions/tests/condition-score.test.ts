@@ -91,6 +91,10 @@ describe("컨디션 점수 (명세 §6.2.2)", () => {
     expect(score([...long, day(0, { fatigue: 3, soreness: 3, sleep: 7, rhr: 55, hrv: 60 })]).items[2]).toMatchObject({ key: "sleep", usual: 9, score: 20 });
     expect(score([...base(28), day(0, { fatigue: 3, soreness: 3, sleep: 7, rhr: 140, hrv: 60 })]).items.map((i: { key: string }) => i.key)).not.toContain("rhr"); // 잘못 잰 심박
   });
+  it("기록 14일 전 임시 수면 표시는 점수를 바꾸지 않는다", () => {
+    const rows = [...base(20, false), day(1, { fatigue: 3, soreness: 3, sleep: 5 }), day(0, { fatigue: 3, soreness: 3, sleep: 4 })].filter((r, i) => i !== 0);
+    expect(score(rows)).toMatchObject({ state: "score", score: 80 });
+  });
   it("항목은 선수가 답한 숫자 그대로 돌려준다", () => {
     const r = score([...base(28), day(0, { fatigue: 5, soreness: 2, sleep: 6.5, rhr: 58, hrv: 60 })]);
     expect(r.items[0]).toMatchObject({ key: "fatigue", value: 5, usual: 3, score: 60 });

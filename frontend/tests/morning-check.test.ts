@@ -59,7 +59,22 @@ describe("분류", () => {
     const h = (a: number, b: number) => (i: number) => ({ resting_hr_bpm: i % 2 ? a : b });
     expect(go(h(40, 42), { resting_hr_bpm: 45 }).check[0]).toContain("심박 높음 45");
     expect(go(h(48, 62), { resting_hr_bpm: 63 }).group).toBe("ok");
-    expect(run([...hist(10, (i) => ({ ...calm(i), whoop: { sleep_hours: 5 } })), { date: T, wellness: app(3, 3), whoop: { sleep_hours: 4.5 } }]).group).toBe("ok"); // 14일 전에는 판단하지 않는다
+    expect(run([...hist(10, (i) => ({ ...calm(i), whoop: { sleep_hours: 5 } })), { date: T, wellness: app(3, 3), whoop: { sleep_hours: 4.5 } }]).why).toBe("이틀 연속 짧은 수면"); // 14일 전에는 본인 기준이 없어 임시 표시만 한다
+  });
+  it("기록 14일 전에만: 이틀 연속 6시간 미만은 참고, 평소가 생기면 꺼진다", () => {
+    const go = (n: number, y: number, t: number, w = app(3, 3)) => run([...hist(n, (i) => ({ ...calm(i), whoop: { sleep_hours: i === 1 ? y : 5.5 } })), { date: T, wellness: w, whoop: { sleep_hours: t } }]);
+    const r = go(8, 5.25, 3.75);
+    expect([r.level, r.why, r.check]).toEqual(["note", "이틀 연속 짧은 수면", ["수면 이틀 연속 6시간 미만 (5시간 15분 → 3시간 45분) · 평소 기록 모으는 중"]]);
+    expect(go(8, 6, 4).level).toBe(null);
+    expect(go(8, 4, 6).level).toBe(null);
+    expect(go(14, 5.5, 5.4).level).toBe(null); // 기록 14일이면 본인 기준만
+    expect(go(8, 5, 0.5).level).toBe(null); // 잘못 잰 값
+    const tired = go(8, 5, 5, app(8, 3)); // 다른 신호가 있으면 등급은 그대로, 값만 덧붙인다
+    expect([tired.level, tired.why]).toEqual(["check", "피로 높음"]); expect(tired.check[1]).toContain("이틀 연속");
+    const own = run([{ date: d(1), wellness: app(3, 3, { sleep_hours: 5 }) }, { date: T, wellness: app(3, 3, { sleep_hours: 5 }) }]);
+    if (own.check.length) expect(own.check[0]).toContain("(직접 입력)");
+    const mixed = run([{ date: d(1), wellness: app(3, 3, { sleep_hours: 5 }) }, { date: T, wellness: app(3, 3), whoop: { sleep_hours: 5 } }]);
+    expect(mixed.level).toBe(null); // 출처가 다르면 잇지 않는다
   });
   it("나쁜 상태가 이어져도 최근 7일은 평소에 섞지 않는다", () => {
     const rows = hist(35, (i) => ({ ...calm(i), whoop: { sleep_hours: i <= 6 ? 5 : i % 2 ? 7 : 8 } }));

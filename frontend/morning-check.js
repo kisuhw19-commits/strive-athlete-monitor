@@ -152,10 +152,12 @@
       const say = (head, xs) => (xs.length ? [`${head} ${xs.map((x) => x.short).join(' + ')}`] : []);
       [level, why, ask] = ['note', [...say('최근 2주 원래보다', long), ...say('한 달 전보다', far)].join(' · '), ASK.far];
     }
+    const early = rehab ? null : earlySleep(list, dev, today);
+    if (!level && early) [level, why, ask] = ['note', '이틀 연속 짧은 수면', ASK.device];
     const baseN = past.filter((r) => r.w).length;
     return {
       id: player.id, name: player.name, team: player.team, today, answered: !!w, pain, info, level, why, ask,
-      check: [...now0.found.map((x) => x.text), ...long.map((x) => x.text), ...far.map((x) => x.text)],
+      check: [...now0.found.map((x) => x.text), ...long.map((x) => x.text), ...far.map((x) => x.text), ...(early ? [early] : [])],
       device: dev ? { label: dev.label, received: !!deviceValues(cur?.[dev.key]) } : null,
       note: w?.note && !painNote(w.note) ? w.note : null,
       proxy: cur?.wellness?.submitted_source === 'coach_proxy' ? { ...cur.wellness, pain_areas: areasOf(cur), pain_detail: cur.pain_detail || '' } : null,
@@ -212,6 +214,16 @@
     if (sl && sl.b - sl.a >= FAR_SD * sl.s) out.push({ kind: 'sleep', short: '덜 잠', text: `최근 2주 수면 ${hm(sl.a)} (원래 ${hm(sl.b)})` });
     if (hr && hr.a - hr.b >= FAR_SD * hr.s) out.push({ kind: 'rhr', short: '심박 높음', text: `최근 2주 안정시 심박 ${Math.round(hr.a)} (원래 ${Math.round(hr.b)})` });
     return out;
+  }
+
+  // 임시: 본인 평소를 낼 기록(14일)이 쌓이기 전에만 이틀 연속 6시간 미만을 "참고" 로 알린다 (2026-12-28 소유자).
+  // 평소가 생기면 저절로 꺼진다. 다른 신호와 합쳐 등급을 올리지 않고 점수에도 쓰지 않는다
+  function earlySleep(list, dev, today) {
+    const own = (r) => okSleep(r?.w?.sleepHours), byDev = (r) => (r && dev ? okSleep(deviceValues(r[dev.key])?.sleep) : null);
+    const at = (n) => list.find((r) => r.date === addDays(today, -n));
+    const f = byDev(at(0)) != null ? byDev : own, a = f(at(1)), b = f(at(0)); // 같은 출처끼리만
+    if (a == null || b == null || a >= 6 || b >= 6 || usual(list, today, f, FLOOR.sleep)) return null;
+    return `수면 이틀 연속 6시간 미만 (${hm(a)} → ${hm(b)})${f === own ? ' (직접 입력)' : ''} · 평소 기록 모으는 중`;
   }
 
   // 하루치 신호. found = 등급에 세는 신호, raw = 이어짐을 볼 때 쓰는 종류, info = 신호가 아닌 값
@@ -430,7 +442,7 @@
       ${fold('rehab', '재활 중', d.rehab, `<p>의무팀 계획에 따라 재활하는 선수입니다. 다른 부위 통증이나 몸 상태 신호가 있으면 위에도 나옵니다.</p><div class="mc-chips">${d.rehab.map((p) => `<span class="mc-chip"><a href="./player-detail.html?team=${encodeURIComponent(p.team)}&player=${encodeURIComponent(p.id)}">${esc(p.name)}<i>${esc(p.rehab.area)} · ${esc(p.rehab.stage)} · ${p.rehab.days}일째</i></a></span>`).join('')}</div>`)}
       ${fold('ok', '이상 없음', d.ok, d.ok.map(row).join(''))}
       ${fold('miss', '응답 없음', d.missing, `<p>오늘 컨디션 답이 없습니다. 정상이 아니라 <b>정보 없음</b>이니 훈련 전에 직접 확인해 주세요. 물어본 답은 <b>대신 입력</b>으로 바로 넣을 수 있습니다. <button type="button" id="mcCopy">명단 복사</button></p><div class="mc-chips">${miss}</div>`)}
-      <p class="mc-foot">먼저 물어볼 순서를 정하는 명단이며, 훈련 여부는 직접 확인한 뒤 결정해 주세요. "참고"는 신호가 하나뿐이거나 한 달 전이나 지난 6개월보다 나빠진 선수입니다. 피로·근육통은 10점 만점이며 높을수록 좋고, 본인의 최근 28일(기록 14일 이상)과 비교합니다. 수면·심박은 정해진 숫자가 아니라 본인의 평소와 평소 흔들리는 폭으로 봅니다. ${ST.injuryState ? '통증 신고는 MEDICAL 탭에서 분류할 때까지 보여줍니다.' : '통증 신고는 7일 동안, 선수가 "없음"이라고 답할 때까지 보여줍니다.'}</p>`;
+      <p class="mc-foot">먼저 물어볼 순서를 정하는 명단이며, 훈련 여부는 직접 확인한 뒤 결정해 주세요. "참고"는 신호가 하나뿐이거나 한 달 전이나 지난 6개월보다 나빠진 선수입니다. 기록이 14일 쌓이기 전에는 이틀 연속 6시간 미만으로 잔 선수도 "참고"에 넣습니다. 피로·근육통은 10점 만점이며 높을수록 좋고, 본인의 최근 28일(기록 14일 이상)과 비교합니다. 수면·심박은 정해진 숫자가 아니라 본인의 평소와 평소 흔들리는 폭으로 봅니다. ${ST.injuryState ? '통증 신고는 MEDICAL 탭에서 분류할 때까지 보여줍니다.' : '통증 신고는 7일 동안, 선수가 "없음"이라고 답할 때까지 보여줍니다.'}</p>`;
     body.querySelectorAll('details[data-fold]').forEach((x) => x.addEventListener('toggle', () => { ST.open[x.dataset.fold] = x.open; }));
     body.querySelectorAll('[data-proxy]').forEach((b) => b.addEventListener('click', () => openProxy(d.all.find((p) => p.id === b.dataset.proxy))));
     body.querySelector('#mcCopy')?.addEventListener('click', async (e) => {
