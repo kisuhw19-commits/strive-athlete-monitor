@@ -1,5 +1,5 @@
 // 보강 처방(EXTRA WORKOUT)이 어느 날에 해당하는지 정하는 한 곳.
-// HOME 주간 일정, TRAINING 달력, 선수 상세가 함께 쓴다. 선수 앱은 supabase/player-week-schedule.sql 이 같은 조건으로 계산한다.
+// HOME 이번 달 일정, TRAINING 달력, 선수 상세가 함께 쓴다. 선수 앱은 supabase/player-week-schedule.sql 이 같은 조건으로 계산한다.
 // 시험: bun test ./frontend/tests/rx-days.test.ts
 (function (root) {
   const DOW = ['월', '화', '수', '목', '금', '토', '일']; // weekdays 1=월 ~ 7=일

@@ -116,7 +116,7 @@
     .home-card, .section-card, .pside, .modal-card, .pending-card, .ctx-select-wrap {
       border: 1px solid rgba(128, 128, 128, 0.22) !important;
     }
-    /* HOME 섹션 카드 — 각 섹션(이번 주 일정 / 웰니스+세션 / 컨디션 이상) 개별 카드 */
+    /* HOME 섹션 카드 — 각 섹션(오늘 요약 / 이번 달 일정 / 웰니스+세션 / 컨디션 이상) 개별 카드 */
     .home-main-card {
       background: var(--bg-card);
       border: 1px solid rgba(128, 128, 128, 0.22);
@@ -357,7 +357,7 @@
       padding: 20px; background: var(--slate-50); border-radius: 10px;
     }
 
-    /* HOME 주간 미니 */
+    /* HOME */
     .home-top { max-width: 1400px; margin: 20px auto 0; padding: 0 24px; }
     .home-section-head {
       display: flex; justify-content: space-between; align-items: baseline;
@@ -399,7 +399,6 @@
     #dayCard { color: var(--slate-900); word-break: keep-all; }
     #dayCard h3 { margin: 0; color: inherit; font-size: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; } #dayCard h3 small { font-size: 14px; font-weight: 500; color: var(--slate-500); }
     .day-md { background: #C6F432; color: #0A0B0F; border-radius: 7px; padding: 2px 10px; font-size: 16px; }
-    .day-plan { list-style: none; margin: 12px 0 0; padding: 0; font-size: 15px; } .day-plan li { padding: 4px 0; overflow-wrap: anywhere; } .day-plan b { display: inline-block; min-width: 52px; } .day-plan span { margin-left: 10px; font-size: 13px; color: var(--slate-500); }
     .day-none, #dayPeople p { margin: 10px 0 0; font-size: 13.5px; color: var(--slate-500); } #dayPeople p.miss { color: #F5A524; }
     #dayPeople { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 28px; margin-top: 18px; }
     #dayPeople h4 { margin: 0; color: inherit; min-height: 40px; box-sizing: border-box; padding-bottom: 8px; border-bottom: 1px solid rgba(128,128,128,0.3); font-size: 15px; display: flex; align-items: baseline; gap: 8px; } #dayPeople h4 em { font-style: normal; font-size: 20px; } #dayPeople h4 button { margin-left: auto; font: inherit; font-size: 12px; padding: 6px 0; background: none; border: 0; color: var(--slate-500); cursor: pointer; }
@@ -420,7 +419,7 @@
     }
     .home-2col .home-col { display: flex; flex-direction: column; min-width: 0; }
     .home-2col .home-section-head { margin-bottom: 8px; }
-    @media (max-width: 1100px) {
+    @media (max-width: 1400px) {
       .home-2col { grid-template-columns: 1fr; }
     }
     .home-section-head h3 {
@@ -432,87 +431,37 @@
       text-decoration: none;
     }
     .home-link:hover { text-decoration: underline; }
-    .home-week-grid {
-      display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
-      gap: 8px; margin-bottom: 20px;
+    /* HOME 배치: PC 는 오른쪽에 한 달 일정. HTML 순서는 오늘 요약 다음이라 좁은 화면과 키보드 이동 순서가 맞다 */
+    #hcCard { padding: 16px 0 0; overflow: hidden; display: flex; flex-direction: column; color: var(--slate-900); word-break: keep-all; }
+    @media (min-width: 1101px) {
+      /* 마지막 줄(1fr)이 남는 높이를 가져가 왼쪽 카드 사이가 벌어지지 않는다 */
+      .home-top { display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: repeat(20, auto) 1fr; column-gap: 16px; align-items: start; }
+      .home-top > * { grid-column: 1; min-width: 0; }
+      .home-top > #hcCard { grid-column: 2; grid-row: 1 / 22; position: sticky; top: 16px; max-height: calc(100vh - 134px); } /* 맨 위에서도 아래가 잘리지 않게 상단 메뉴 높이만큼 뺀다 */
     }
-    @media (max-width: 1000px) { .home-week-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-    @media (max-width: 600px)  { .home-week-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    .hw-day {
-      background: var(--bg-card); border: 1px solid var(--slate-200);
-      border-radius: 8px; padding: 10px; min-height: 80px;
-      display: flex; flex-direction: column; gap: 4px;
-    }
-    .hw-day.today { border-color: var(--blue-500); box-shadow: 0 0 0 1px var(--blue-500); }
-    .hw-day.sunday .hw-dow { color: var(--th-sun, #DC2626); }
-    .hw-day.saturday .hw-dow { color: var(--th-sat, #2563EB); }
-    .hw-day-head {
-      display: flex; justify-content: space-between; align-items: baseline;
-    }
-    .hw-date { font-size: 13px; font-weight: 800; color: var(--slate-900); }
-    .hw-dow { font-size: 10.5px; font-weight: 700; color: var(--slate-600); }
-    .hw-md {
-      font-size: 9.5px; font-weight: 700; padding: 1px 5px; border-radius: 3px;
-      background: var(--bg-elevated); color: var(--slate-600);
-    }
-    .hw-md.md-day { background: rgba(220,38,38,0.15); color: #DC2626; }
-    .hw-md.md-pre { background: rgba(249,115,22,0.15); color: #F97316; }
-    .hw-md.md-post { background: rgba(16,185,129,0.15); color: var(--emerald); }
-    .hw-chips { display: flex; flex-direction: column; gap: 3px; margin-top: 2px; }
-    .hw-chip {
-      font-size: 10px; padding: 2px 6px; border-radius: 3px;
-      font-weight: 700; color: white; letter-spacing: 0.04em;
-      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    }
-    .hw-chip.match      { background: #DC2626; }
-    .hw-chip.training   { background: #3B82F6; }
-    .hw-chip.technical  { background: #8B5CF6; }
-    .hw-chip.gym        { background: #F59E0B; }
-    .hw-chip.recovery   { background: #10B981; }
-    .hw-chip.rest       { background: #94A3B8; }
-    .hw-chip.boost      { background: #F97316; }
-    .hw-chip.match_prep { background: #F43F5E; }
-
-    /* 주간 미니 — hover tooltip */
-    .hw-day { cursor: default; position: relative; }
-    .hw-tooltip {
-      position: fixed; z-index: 9999;
-      background: var(--bg-card); border: 1px solid var(--border-strong);
-      border-radius: 10px; padding: 12px 14px;
-      box-shadow: 0 16px 48px rgba(0,0,0,0.5);
-      max-width: 340px; min-width: 240px;
-      pointer-events: none;
-      font-size: 12px; color: var(--slate-700); line-height: 1.5;
-    }
-    .hw-tooltip[hidden] { display: none; }
-    .hwt-head {
-      font-weight: 800; color: var(--slate-900); font-size: 13.5px;
-      margin-bottom: 6px; display: flex; align-items: baseline; gap: 6px;
-    }
-    .hwt-head .md-tag {
-      font-size: 10px; padding: 1px 6px; border-radius: 3px; font-weight: 700;
-    }
-    .hwt-sec { margin-top: 8px; }
-    .hwt-sec:first-child { margin-top: 0; }
-    .hwt-sec-title {
-      font-size: 10px; font-weight: 700; color: var(--slate-500);
-      letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 3px;
-    }
-    .hwt-item {
-      padding: 4px 8px; margin-bottom: 3px;
-      background: var(--bg-elevated); border-radius: 5px;
-      border-left: 3px solid; font-size: 11.5px;
-    }
-    .hwt-item.match      { border-color: #DC2626; }
-    .hwt-item.training   { border-color: #3B82F6; }
-    .hwt-item.technical  { border-color: #8B5CF6; }
-    .hwt-item.gym        { border-color: #F59E0B; }
-    .hwt-item.recovery   { border-color: #10B981; }
-    .hwt-item.rest       { border-color: #94A3B8; }
-    .hwt-item.boost      { border-color: #F97316; }
-    .hwt-item .t { font-weight: 700; color: var(--slate-900); font-size: 12px; }
-    .hwt-item .m { color: var(--slate-600); font-size: 11px; }
-    .hwt-empty { color: var(--slate-500); font-style: italic; font-size: 11.5px; }
+    @media (max-width: 1100px) { #hcList { max-height: 360px; } }
+    .hc-head { display: flex; align-items: center; gap: 4px; padding: 0 12px 10px 16px; } .hc-head h3 { margin: 0 auto 0 0; font-size: 16px; color: inherit; }
+    .hc-head button { min-width: 40px; height: 40px; border: 1px solid var(--slate-300); border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; } .hc-head button:hover { background: var(--slate-100); }
+    #hcList { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--slate-300) transparent; border-block: 1px solid var(--slate-200); }
+    #hcList ul { list-style: none; margin: 0; padding: 0; }
+    #hcCard :focus-visible { outline: 2px solid var(--slate-900); outline-offset: -2px; }
+    .hc-day { border-top: 1px solid var(--slate-200); } .hc-day:first-child { border-top: 0; } .hc-day.week { margin-top: 10px; }
+    .hc-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto 10px; gap: 8px; align-items: start; width: 100%; min-height: 48px; padding: 8px 14px 8px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+    .hc-row:hover { background: var(--slate-100); }
+    .hc-date { text-align: center; line-height: 1.2; } .hc-date b { display: block; font-size: 16px; } .hc-date i { font-style: normal; font-size: 12px; color: var(--slate-600); } .hc-date i.sun { color: var(--th-sun, #FCA5A5); } .hc-date i.sat { color: var(--th-sat, #93C5FD); }
+    .hc-lines { align-self: center; font-size: 13.5px; line-height: 1.45; } .hc-lines em { display: block; font-style: normal; font-size: 12px; font-weight: 800; }
+    .hc-line { display: block; overflow-wrap: anywhere; } .hc-line time { font-weight: 700; font-variant-numeric: tabular-nums; } .hc-line.match b { color: #FF7A7A; } .hc-extra { font-size: 12.5px; color: var(--slate-600); } .hc-none { font-size: 12.5px; color: var(--slate-600); }
+    .hc-md { font-size: 12px; font-weight: 700; line-height: 1.6; white-space: nowrap; color: var(--slate-600); } .hc-md.day { color: #FF7A7A; } .hc-md.pre { color: #F9914A; } .hc-md.post { color: var(--emerald); }
+    .hc-arrow { width: 7px; height: 7px; margin-top: 5px; border: solid var(--slate-600); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); } [aria-expanded=true] > .hc-arrow { transform: translateY(4px) rotate(225deg); }
+    .hc-day.past .hc-row { color: var(--slate-600); }
+    .hc-day.today .hc-row { background: var(--th-today-bg, #C6F432); color: var(--th-today-on, #0A0B0F); } .hc-day.today .hc-row :is(i, b, .hc-md, .hc-extra, .hc-none) { color: inherit !important; } .hc-day.today .hc-arrow { border-color: currentColor; }
+    .hc-panel { padding: 10px 12px 12px; background: var(--slate-100); font-size: 13px; line-height: 1.5; } .hc-panel p { margin: 0; color: var(--slate-800); }
+    .hc-item { padding: 2px 0 2px 10px; border-left: 3px solid #3B82F6; } .hc-item + * { margin-top: 10px; } .hc-item > b { display: block; font-size: 14px; overflow-wrap: anywhere; } .hc-item > span, .hc-people li span { display: block; color: var(--slate-800); overflow-wrap: anywhere; } .hc-item .tl-open { margin-top: 6px; }
+    .hc-item.match { border-color: #DC2626; } .hc-item.technical { border-color: #8B5CF6; } .hc-item.gym, .hc-item.boost { border-color: #F59E0B; } .hc-item.recovery { border-color: #10B981; } .hc-item.rest, .hc-item.other, .hc-item.travel { border-color: #94A3B8; } .hc-item.match_prep { border-color: #F43F5E; }
+    .hc-people { border-top: 1px solid var(--slate-300); } .hc-people summary { min-height: 44px; display: list-item; line-height: 44px; font-weight: 700; cursor: pointer; } .hc-people ul { padding-bottom: 6px !important; } .hc-people li { padding: 5px 0; }
+    .hc-next { display: block; width: calc(100% - 24px); min-height: 44px; margin: 12px; border: 1px solid var(--slate-300); border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; } .hc-next:hover { background: var(--slate-100); }
+    .hc-msg { margin: 0; padding: 22px 16px; text-align: center; font-size: 13px; color: var(--slate-600); } .hc-msg button { min-height: 44px; margin-top: 8px; padding: 0 16px; border: 1px solid var(--slate-300); border-radius: 8px; background: none; color: var(--slate-900); font: inherit; cursor: pointer; }
+    #hcCard .home-link { display: block; padding: 13px 16px; font-size: 12.5px; }
 
     .home-alert-row {
       display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px;
@@ -3279,10 +3228,10 @@
 
     /* 구단 테마: 카드 위에서 묻히는 상태색 글자를 같은 색조의 읽히는 밝기로 (theme-colors.js 의 --st-*).
        body.state-ink 는 카드색·본문색이 있는 테마에만 붙는다 */
-    body.state-ink :is(.mc-sec.first h4, .mc-err, .mc-tag.bad, #dayPeople u.warn, .se-hint.bad, .se-summary.bad, .hw-md.md-day, .wk-md-tag.md-day, .wk-item.match .wk-item-head,
+    body.state-ink :is(.mc-sec.first h4, .mc-err, .mc-tag.bad, #dayPeople u.warn, .se-hint.bad, .se-summary.bad, .hc-md.day, .wk-md-tag.md-day, .hc-line.match b, .wk-item.match .wk-item-head,
       .gps-table .md-pre, .gps-table .md-day, .gper-table th.md-today, .gup-reset-btn, .gm-del-btn, .btn-danger, .md-btn.red, .session-patterns .delta-neg, .pos-chip.FW, .pos-chip.CF) { color: var(--st-bad) !important; }
-    body.state-ink :is(.mc-sec.check h4, .mc-tag.miss, #dayPeople p.miss, .hw-md.md-pre, .wk-md-tag.md-pre, .wk-item.boost .wk-item-head, .gper-table th.md-pre, .pm-toggle-btn, .gacwr-table .v.increase, .load-note b, #gmPlayerUploadsBlock > summary) { color: var(--st-warn) !important; }
-    body.state-ink :is(.hw-md.md-post, .wk-md-tag.md-post, .gps-table .md-post, .gper-table th.md-post, .session-patterns .delta-pos, .se-tz-preview) { color: var(--st-good) !important; }
+    body.state-ink :is(.mc-sec.check h4, .mc-tag.miss, #dayPeople p.miss, .hc-md.pre, .wk-md-tag.md-pre, .wk-item.boost .wk-item-head, .gper-table th.md-pre, .pm-toggle-btn, .gacwr-table .v.increase, .load-note b, #gmPlayerUploadsBlock > summary) { color: var(--st-warn) !important; }
+    body.state-ink :is(.hc-md.post, .wk-md-tag.md-post, .gps-table .md-post, .gper-table th.md-post, .session-patterns .delta-pos, .se-tz-preview) { color: var(--st-good) !important; }
     body.state-ink :is(.pm-edit-btn, .pm-pw-btn, .gm-move-btn, .gps-side-sub .link, .gm-side-sub .link, .schedule-ctx-bar .ctx-kind.team, .ptt th.today, .ptt th.today span, .pheat th.today, .pos-chip.DF, .pos-chip.CB, .pos-chip.FB, .pside-item.active .name) { color: var(--st-info) !important; }
     body.state-ink .combo-svg .match-label { fill: var(--st-bad); } body.state-ink .combo-svg .rpe-tick { fill: var(--st-warn) !important; }
     body.state-ink .pos-chip.MF { color: var(--slate-900) !important; } body.state-ink .dow.sun { color: var(--th-sun) !important; } body.state-ink .dow.sat { color: var(--th-sat) !important; }
@@ -3313,7 +3262,8 @@
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.11/dist/purify.min.js"></script>
 <script src="./staff-role.js?v=3"></script>
-<script src="./theme-colors.js?v=2"></script>
+<script src="./theme-colors.js?v=3"></script>
+<script src="./home-calendar.js?v=1"></script>
 <div id="pageBar" aria-hidden="true" hidden></div>
 <script>
   // 화면 위에 떠 있는 페이지 스크롤 막대 (끌어서 이동 가능)
@@ -4624,7 +4574,7 @@
   <!-- TEAM OVERVIEW 섹션 (기존 대시보드 그대로) -->
   <section id="section-team-overview" class="section active" role="tabpanel">
 
-  <!-- HOME 주간 스케줄 미니 섹션 -->
+  <!-- HOME -->
   <div class="home-top">
     <!-- 오늘 — 스태프 미팅용 요약. 일정은 renderHomeToday, 선수는 morning-check.js 가 채운다. 참가 여부는 정하지 않는다 -->
     <div class="home-main-card" id="dayCard" hidden>
@@ -4632,6 +4582,13 @@
       <div id="dayPeople"></div>
       <p class="day-foot">프로그램이 모은 제안입니다. 참가 여부와 훈련량은 코칭스태프가 정합니다.</p>
     </div>
+
+    <!-- 이번 달 일정 (home-calendar.js). 오늘 훈련 상세는 여기에만 둔다 (2026-12-28, 소유자) -->
+    <aside class="home-main-card" id="hcCard" aria-labelledby="hcTitle">
+      <div class="hc-head"><h3 id="hcTitle" aria-live="polite">이번 달 일정</h3><button type="button" data-go="0">오늘</button><button type="button" data-go="-1" aria-label="이전 달">‹</button><button type="button" data-go="1" aria-label="다음 달">›</button></div>
+      <div id="hcList" tabindex="0" role="region" aria-labelledby="hcTitle"></div>
+      <a href="#schedule" class="home-link" id="homeToSchedule">SCHEDULE 전체 보기 →</a>
+    </aside>
 
     <!-- 아침 컨디션 확인 (morning-check.js) -->
     <div class="home-main-card" id="mcCard" hidden>
@@ -4641,15 +4598,6 @@
       </div>
       <div id="mcBody"></div>
     </div>
-
-    <div class="home-main-card">
-    <div class="home-section-head">
-      <h3>이번 주 일정</h3>
-      <a href="#schedule" class="home-link" id="homeToSchedule">SCHEDULE 전체 보기 →</a>
-    </div>
-    <div class="home-week-grid" id="homeWeekGrid"></div>
-    <div class="hw-tooltip" id="hwTooltip" hidden></div>
-    </div><!-- /.home-main-card 이번 주 일정 -->
 
     <!-- 알림 발송 모달 (fixed overlay — DOM 위치 무관) -->
     <div class="modal-overlay" id="notifyModal">
@@ -8243,42 +8191,62 @@
     switchSection(start);
   })();
 
-  // ───── HOME 주간 미니 뷰 ─────
+  // ───── HOME 오늘 요약 · 이번 달 일정 ─────
   // MD 기준 경기 고르기: 가장 가까운 경기. 단 MD+3 이후는 다가오는 경기(MD-4 이내)를 우선한다.
   // 토-토 주기의 화요일이 MD+3 이 아니라 MD-4 로 나오게 하기 위함. SQL(gps-trend 등)과 같은 규칙.
   function mdRank(off) { return off >= 3 ? off + 1.5 : off > 0 ? off + 0.1 : -off; }
 
+  const HOME_SEQ = { day: 0, cal: 0 };
+  // 한 번 부르는 동안 같은 달은 한 번만 읽는다
+  function homeMonths(teamId) {
+    const got = new Map();
+    return async (yms) => (await Promise.all([...new Set(yms)].map((ym) => {
+      if (!got.has(ym)) got.set(ym, fetchMonthSchedule(teamId, ym).then(async (m) => { await enrichSchedule(m); return m.days || []; })); // 경기 대상 선수를 알아야 팀 MD 를 팀 경기로만 정한다
+      return got.get(ym);
+    }))).flat();
+  }
+
   async function loadHomeWeekly() {
-    const url = window.STRIVE_SUPABASE_URL;
-    const key = window.STRIVE_SUPABASE_ANON_KEY;
-    const jwt = window.STRIVE_USER_JWT;
     const ctx = window.STRIVE_CURRENT_CONTEXT;
-    if (!ctx || !url || !key || !jwt) return;
+    if (!ctx || !window.STRIVE_USER_JWT) return;
     loadHomeLoad();
-    const todayIso = todayIsoKr();
-    const anchor = mondayOf(todayIso);
+    const today = todayIsoKr(), months = homeMonths(ctx.teamId), seq = ++HOME_SEQ.day;
+    StriveHomeCal.begin(ctx.teamId, today);
+    loadHomeCal(months);
+    // 오늘 요약은 오른쪽에서 다른 달을 봐도 항상 오늘 기준. 앞뒤 두 주가 걸친 달까지 읽는다
     try {
-      // 달이 바뀌는 주와 MD 계산을 위해 앞뒤 한 주가 걸친 달까지 읽는다
-      const yms = [...new Set([isoAddDays(anchor, -7), isoAddDays(anchor, 13)].map((d) => d.slice(0, 7)))];
-      const months = await Promise.all(yms.map((ym) => fetchMonthSchedule(ctx.teamId, ym)));
-      await Promise.all(months.map(enrichSchedule)); // 경기 대상 선수를 알아야 팀 MD 를 팀 경기로만 정한다
-      const data = { ...months[0], days: months.flatMap((m) => m.days || []) };
-      // 처방도 로드
-      const prescRes = await fetch(`${url}/rest/v1/rpc/get_team_workout_prescriptions`, {
-        method: 'POST',
-        headers: { 'apikey': key, 'Authorization': `Bearer ${jwt}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ p_team_id: rxTeamId(ctx), p_from: anchor, p_to: isoAddDays(anchor, 6) }),
-      });
-      const prescData = prescRes.ok ? await prescRes.json() : { items: [] };
-      renderHomeToday(data, todayIso);
-      renderHomeWeek(data, anchor, todayIso, prescData.items || []);
+      const days = await months([isoAddDays(today, -14), today, isoAddDays(today, 14)].map((d) => d.slice(0, 7)));
+      if (seq === HOME_SEQ.day) renderHomeToday({ days }, today);
     } catch (e) {
-      console.warn('[home-week]', e);
-      document.getElementById('dayHead').innerHTML = '<p class="day-none">오늘 일정을 불러오지 못했습니다.</p>';
+      console.warn('[home-today]', e);
+      if (seq === HOME_SEQ.day) document.getElementById('dayHead').innerHTML = '<p class="day-none">오늘 일정을 불러오지 못했습니다.</p>';
     }
   }
 
-  // HOME "오늘" 머리: 날짜, 주기(MD), 다음 팀 경기, 오늘 훈련
+  // 오른쪽 일정: 보는 달 + MD 계산용 앞뒤 달. 늦게 온 이전 응답은 버린다
+  async function loadHomeCal(months) {
+    const ctx = window.STRIVE_CURRENT_CONTEXT, seq = ++HOME_SEQ.cal;
+    if (!ctx || !window.STRIVE_USER_JWT) return;
+    const today = todayIsoKr(), ym = StriveHomeCal.begin(ctx.teamId, today), dates = StriveHomeCal.monthDays(ym);
+    try {
+      const [days, rx] = await Promise.all([
+        (months || homeMonths(ctx.teamId))([-1, 0, 1].map((n) => StriveHomeCal.addMonth(ym, n))),
+        liveRpc('get_team_workout_prescriptions', { p_team_id: rxTeamId(ctx), p_from: dates[0], p_to: dates.at(-1) }).catch((e) => { console.warn('[home-cal] 처방', e); return null; }),
+      ]);
+      if (seq !== HOME_SEQ.cal) return;
+      StriveHomeCal.render({
+        days, rx: rx?.items || [], rxFailed: !rx || rx.ok === false, personal: sePersonal(), typeText: sessionTypeKrShort,
+        timeText: (date, time, row, pid) => schedTimeText(date, time, tzOfEvent(row, pid)), log: StriveLog.button,
+        mdMatches: StriveRange.mdMatches, mdRank, onDay: StriveRx.onDay, rxTiming: StriveRx.timingText,
+      });
+    } catch (e) {
+      console.warn('[home-cal]', e);
+      if (seq === HOME_SEQ.cal) StriveHomeCal.message('일정을 불러오지 못했습니다.', true);
+    }
+  }
+  StriveHomeCal.init(() => loadHomeCal());
+
+  // HOME "오늘" 머리: 날짜, 주기(MD), 다음 팀 경기. 오늘 훈련은 오른쪽 일정에만 보인다
   function renderHomeToday(data, today) {
     const personal = sePersonal(), hm = (t) => (t ? String(t).slice(0, 5) : '');
     const all = (data.days || []).flatMap((d) => StriveRange.mdMatches(d.matches, personal).map((m) => ({ ...m, date: d.date })));
@@ -8288,16 +8256,12 @@
     const next = all.filter((m) => m.date >= today).sort((a, b) => (a.date + hm(a.kickoff_time)).localeCompare(b.date + hm(b.kickoff_time)))[0];
     const left = next ? isoDiff(next.date, today) : null;
     const side = { home: '홈', away: '원정' };
-    const plans = (data.days || []).find((d) => d.date === today)?.plans || [];
-    const team = plans.filter((p) => !p.player_id).sort((a, b) => (a.session_time || '99').localeCompare(b.session_time || '99')), solo = plans.length - team.length;
     document.getElementById('dayHead').innerHTML = `
       <h3>${Number(today.slice(5, 7))}월 ${Number(today.slice(8))}일 (${['일', '월', '화', '수', '목', '금', '토'][isoDayOfWeek(today)]})${mdText ? ` <span class="day-md">${mdText}</span>` : ''}
-        ${next ? `<small>${left === 0 ? '오늘' : left === 1 ? '내일' : `${left}일 뒤`} ${schedTimeText(next.date, next.kickoff_time, tzOfEvent(next, next.owner_player_id))} ${escapeHtml(next.opponent || '경기')}${side[next.home_away] ? ` (${side[next.home_away]})` : ''}</small>` : ''}</h3>
-      ${team.length ? `<ul class="day-plan">${team.map((p) => `<li><b>${schedTimeText(today, p.session_time, tzOfEvent(p, null)) || '시각 미정'}</b> ${escapeHtml(p.title || sessionTypeKrShort(p.session_type))}<span>${[p.title && p.session_type !== 'training' ? sessionTypeKrShort(p.session_type) : '', p.duration_min ? `${p.duration_min}분` : '', p.planned_rpe ? `계획 RPE ${p.planned_rpe}` : ''].filter(Boolean).join(' · ')}</span> ${StriveLog.button(p.log_paths, p.title || sessionTypeKrShort(p.session_type))}</li>`).join('')}</ul>` : `<p class="day-none">오늘 등록된 팀 훈련이 없습니다.</p>`}
-      ${solo ? `<p class="day-none">개별 일정 ${solo}건</p>` : ''}`;
+        ${next ? `<small>${left === 0 ? '오늘' : left === 1 ? '내일' : `${left}일 뒤`} ${schedTimeText(next.date, next.kickoff_time, tzOfEvent(next, next.owner_player_id))} ${escapeHtml(next.opponent || '경기')}${side[next.home_away] ? ` (${side[next.home_away]})` : ''}</small>` : ''}</h3>`;
   }
 
-  // 한 달 일정. HOME 주간과 TRAINING 이 함께 쓴다. 실패하면 오류를 던져 "일정 없음"으로 보이지 않게 한다
+  // 한 달 일정. HOME 과 TRAINING 이 함께 쓴다. 실패하면 오류를 던져 "일정 없음"으로 보이지 않게 한다
   async function fetchMonthSchedule(teamId, ym) {
     const jwt = window.STRIVE_USER_JWT;
     const res = await fetch(`${window.STRIVE_SUPABASE_URL}/rest/v1/rpc/get_month_schedule`, {
@@ -8313,174 +8277,6 @@
 
   // "개인 선수"를 고르면 처방은 personal 팀으로 조회한다. personal_all 로 부르면 거절된다
   const rxTeamId = (ctx) => (ctx.teamId === 'personal_all' ? 'personal' : ctx.teamId);
-
-  function renderHomeWeek(data, anchor, todayIso, wkpItems) {
-    const el = document.getElementById('homeWeekGrid');
-    if (!el) return;
-    const dowKr = ['월','화','수','목','금','토','일'];
-    const byDate = new Map();
-    for (const d of (data.days || [])) byDate.set(d.date, d);
-    // tooltip 데이터 저장
-    window.__HOME_WEEK_CACHE = { byDate, wkpItems, data };
-    const days = [];
-    for (let i = 0; i < 7; i++) days.push(isoAddDays(anchor, i));
-    el.innerHTML = days.map((iso) => {
-      const dow = isoDayOfWeek(iso); // 0=일~6=토
-      const kr = dowKr[(dow + 6) % 7];
-      const sat = dow === 6, sun = dow === 0;
-      const isToday = iso === todayIso;
-      const day = byDate.get(iso) || { matches: [], plans: [] };
-      // MD 태그
-      let mdTag = '';
-      let nearestOffset = null;
-      for (const d of (data.days || [])) {
-        if (!StriveRange.mdMatches(d.matches, sePersonal()).length) continue;
-        const off = isoDiff(iso, d.date);
-        if (nearestOffset == null || mdRank(off) < mdRank(nearestOffset)) nearestOffset = off;
-      }
-      if (nearestOffset != null && Math.abs(nearestOffset) <= 7) {
-        const cls = nearestOffset === 0 ? 'md-day' : nearestOffset < 0 ? 'md-pre' : 'md-post';
-        const label = nearestOffset === 0 ? 'MD' : nearestOffset < 0 ? `MD${nearestOffset}` : `MD+${nearestOffset}`;
-        mdTag = `<span class="hw-md ${cls}">${label}</span>`;
-      }
-      // chips: 경기 + 세션 + 처방 (유형별)
-      const chips = [];
-      for (const m of (day.matches || [])) chips.push(`<span class="hw-chip match">⚽ ${escapeHtml(m.opponent || '경기')}</span>`);
-      // 팀 세션 유형 중복 제거
-      const teamTypes = new Set((day.plans || []).filter((p) => !p.player_id).map((p) => p.session_type));
-      for (const t of teamTypes) chips.push(`<span class="hw-chip ${t}">${sessionTypeKrShort(t)}</span>`);
-      // 개별 세션 수
-      const playerCount = (day.plans || []).filter((p) => p.player_id).length;
-      if (playerCount > 0) chips.push(`<span class="hw-chip boost">개별 ${playerCount}</span>`);
-      // 처방 적용된 선수 수
-      const wkpCount = wkpItems.filter((w) => StriveRx.onDay(w, iso, todayIso)).length;
-      if (wkpCount > 0) chips.push(`<span class="hw-chip boost">보강 ${wkpCount}</span>`);
-
-      return `<div class="hw-day ${isToday ? 'today' : ''} ${sat ? 'saturday' : ''} ${sun ? 'sunday' : ''}" data-day-iso="${iso}" data-md="${nearestOffset ?? ''}">
-        <div class="hw-day-head">
-          <div><span class="hw-date">${iso.slice(5)}</span> <span class="hw-dow">${kr}</span></div>
-          ${mdTag}
-        </div>
-        <div class="hw-chips">${chips.join('')}</div>
-      </div>`;
-    }).join('');
-    // hover 이벤트 바인딩
-    el.querySelectorAll('.hw-day').forEach((cell) => {
-      cell.addEventListener('mouseenter', (e) => showHomeWeekTooltip(cell, e));
-      cell.addEventListener('mousemove', (e) => positionHomeWeekTooltip(e));
-      cell.addEventListener('mouseleave', hideHomeWeekTooltip);
-    });
-  }
-
-  function showHomeWeekTooltip(cell, e) {
-    const tip = document.getElementById('hwTooltip');
-    if (!tip) return;
-    const iso = cell.dataset.dayIso;
-    const cache = window.__HOME_WEEK_CACHE;
-    if (!cache) return;
-    const day = cache.byDate.get(iso) || { matches: [], plans: [] };
-    const wkpOnDay = (cache.wkpItems || []).filter((w) => StriveRx.onDay(w, iso, todayIsoKr()));
-    const dowKr = ['일','월','화','수','목','금','토'];
-    const dow = dowKr[isoDayOfWeek(iso)];
-    const md = cell.dataset.md;
-    let mdHtml = '';
-    if (md !== '' && md != null) {
-      const n = parseInt(md, 10);
-      const cls = n === 0 ? 'md-day' : n < 0 ? 'md-pre' : 'md-post';
-      const colors = { 'md-day': 'rgba(220,38,38,0.15);color:#DC2626', 'md-pre': 'rgba(249,115,22,0.15);color:#F97316', 'md-post': 'rgba(16,185,129,0.15);color:var(--emerald)' };
-      const label = n === 0 ? 'MD' : n < 0 ? `MD${n}` : `MD+${n}`;
-      mdHtml = `<span class="md-tag" style="background:${colors[cls].split(';color:')[0]};color:${colors[cls].split(';color:')[1]}">${label}</span>`;
-    }
-    const sections = [];
-    // 경기
-    if (day.matches && day.matches.length) {
-      const items = day.matches.map((m) => {
-        const ha = m.home_away === 'home' ? '홈' : m.home_away === 'away' ? '원정' : '중립';
-        const kick = m.kickoff_time ? ` · ${m.kickoff_time.slice(0,5)}` : '';
-        const venue = m.venue ? ` · ${escapeHtml(m.venue)}` : '';
-        const comp = m.competition ? `<div class="m">${escapeHtml(m.competition)}</div>` : '';
-        const result = m.result ? `<div class="m">결과: <b>${escapeHtml(m.result)}</b></div>` : '';
-        return `<div class="hwt-item match">
-          <div class="t">⚽ ${escapeHtml(m.opponent || '경기')}</div>
-          <div class="m">${ha}${kick}${venue}</div>
-          ${comp}${result}
-        </div>`;
-      }).join('');
-      sections.push(`<div class="hwt-sec"><div class="hwt-sec-title">경기</div>${items}</div>`);
-    }
-    // 팀 세션
-    const teamPlans = (day.plans || []).filter((p) => !p.player_id);
-    if (teamPlans.length) {
-      const items = teamPlans.map((p) => {
-        const t = p.session_type || 'training';
-        const kr2 = sessionTypeKrShort(t);
-        const dur = p.duration_min ? ` · ${p.duration_min}분` : '';
-        const rpe = p.planned_rpe != null ? ` · RPE ${p.planned_rpe}` : '';
-        return `<div class="hwt-item ${t}">
-          <div class="t">${kr2} <span style="color:var(--blue-500); font-size:10px; font-weight:600; padding:1px 5px; background:rgba(96,165,250,0.15); border-radius:3px;">팀</span></div>
-          ${p.title ? `<div class="m">${escapeHtml(p.title)}</div>` : ''}
-          ${dur || rpe ? `<div class="m">${dur}${rpe}</div>` : ''}
-        </div>`;
-      }).join('');
-      sections.push(`<div class="hwt-sec"><div class="hwt-sec-title">팀 세션</div>${items}</div>`);
-    }
-    // 개별 선수 세션 (training_plan)
-    const playerPlans = (day.plans || []).filter((p) => p.player_id);
-    if (playerPlans.length) {
-      const items = playerPlans.map((p) => {
-        const t = p.session_type || 'boost';
-        const kr2 = sessionTypeKrShort(t);
-        return `<div class="hwt-item ${t}">
-          <div class="t">${kr2} · ${escapeHtml(p.player_name || p.player_id)}</div>
-          ${p.title ? `<div class="m">${escapeHtml(p.title)}</div>` : ''}
-        </div>`;
-      }).join('');
-      sections.push(`<div class="hwt-sec"><div class="hwt-sec-title">개별 세션</div>${items}</div>`);
-    }
-    // 처방
-    if (wkpOnDay.length) {
-      const items = wkpOnDay.map((w) => {
-        return `<div class="hwt-item boost">
-          <div class="t">보강 처방 · ${escapeHtml(w.player_name)}</div>
-          <div class="m">${escapeHtml([StriveRx.timingText(w), w.title].filter(Boolean).join(' · '))}</div>
-        </div>`;
-      }).join('');
-      sections.push(`<div class="hwt-sec"><div class="hwt-sec-title">보강 처방</div>${items}</div>`);
-    }
-    if (sections.length === 0) {
-      sections.push(`<div class="hwt-empty">일정 없음</div>`);
-    }
-    tip.innerHTML = `
-      <div class="hwt-head">
-        ${iso} (${dow})
-        ${mdHtml}
-      </div>
-      ${sections.join('')}
-    `;
-    tip.hidden = false;
-    positionHomeWeekTooltip(e);
-  }
-
-  function positionHomeWeekTooltip(e) {
-    const tip = document.getElementById('hwTooltip');
-    if (!tip || tip.hidden) return;
-    const pad = 14;
-    const rect = tip.getBoundingClientRect();
-    let x = e.clientX + pad;
-    let y = e.clientY + pad;
-    const vw = window.innerWidth, vh = window.innerHeight;
-    if (x + rect.width + pad > vw) x = e.clientX - rect.width - pad;
-    if (y + rect.height + pad > vh) y = e.clientY - rect.height - pad;
-    if (x < pad) x = pad;
-    if (y < pad) y = pad;
-    tip.style.left = `${x}px`;
-    tip.style.top  = `${y}px`;
-  }
-
-  function hideHomeWeekTooltip() {
-    const tip = document.getElementById('hwTooltip');
-    if (tip) tip.hidden = true;
-  }
 
   // SCHEDULE 전체 보기 링크
   document.getElementById('homeToSchedule')?.addEventListener('click', (e) => {

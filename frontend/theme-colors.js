@@ -54,12 +54,20 @@
       '--th-sat': lightText ? '#BFDBFE' : '#1D4ED8',
       '--th-sun': lightText ? '#FECACA' : '#B91C1C',
       '--th-button-border': buttonBorder(theme),
+      ...todayColors(theme),
       '--blue-50': mix('#6E95FF', card, 0.14), // 선택·평균 줄 배경
       '--st-bad': ink(lightText ? '#FF5C5C' : '#DC2626', card, lightText),
       '--st-warn': ink(lightText ? '#FBBF24' : '#D97706', card, lightText),
       '--st-good': ink(lightText ? '#34D399' : '#059669', card, lightText),
       '--st-info': ink(lightText ? '#6E95FF' : '#2563EB', card, lightText),
     };
+  }
+  // HOME 일정의 "오늘" 줄. 버튼색이 카드와 구분되면(대비 3) 버튼색, 아니면 본문 글자색 바탕에 카드색 글자
+  function todayColors(theme) {
+    const { card_bg: card, body_text: text, button_bg: btn } = theme;
+    const bg = btn && contrast(btn, card) >= 3 ? btn : text;
+    const on = bg === text && contrast(card, text) >= 4.5 ? card : contrast('#0A0B0F', bg) >= contrast('#FFFFFF', bg) ? '#0A0B0F' : '#FFFFFF';
+    return { '--th-today-bg': bg, '--th-today-on': on };
   }
   // 버튼색이 카드색과 거의 같으면 테두리를 둘러 버튼인 것이 보이게 한다. 고른 색은 바꾸지 않는다
   function buttonBorder(theme) {
