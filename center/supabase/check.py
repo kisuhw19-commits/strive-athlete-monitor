@@ -1,0 +1,116 @@
+# 센터용 SQL 시험. check.sh 가 부른다. 가상 센터 2곳, 가상 회원만 쓴다. 실패가 1건이라도 있으면 실패로 끝난다.
+import subprocess,json,datetime,sys,os
+if 'supabase' in os.environ.get('PGHOST',''): sys.exit('운영 서버에서는 실행하지 않습니다')
+def q(sql,uid=None,ok=True):
+    pre=f"set session authorization default; select set_config('t.uid','{uid or ''}',false) \\g /dev/null\n"+("set role authenticated;\n" if uid else "")
+    r=subprocess.run(['psql','-X','-q','-At','-v','ON_ERROR_STOP=1','-d','strive_install_check'],input=pre+sql,text=True,capture_output=True)
+    return (r.returncode==0, r.stdout.strip() if r.returncode==0 else r.stderr.split('ERROR:')[-1].split('\n')[0].strip())
+P=F=0
+def t(name,cond,info=''):
+    global P,F
+    if cond: P+=1
+    else: F+=1; print('실패:',name,info)
+U=lambda x:'00000000-0000-0000-0000-0000000000'+x
+C1,C2,A1,A2,OF=map(U,('c1','c2','a1','a2','f1'))
+T=q("select (now() at time zone app_timezone())::date")[1]; D=lambda n:str(datetime.date.fromisoformat(T)+datetime.timedelta(n))
+r=q(f"""insert into auth.users(id,email) select ('00000000-0000-0000-0000-0000000000'||x)::uuid,x||'@x' from unnest(array['c1','c2','a1','a2','f1']) x;
+insert into teams(team_id,team_name) values('CA','A'),('CB','B'); insert into players(id,display_name,team_id) values('p1','김가상','CA'),('p2','이예시','CA'),('p3','박견본','CB');
+insert into team_members(user_id,team_id,role,player_id,staff_role) values('{C1}','CA','coach',null,'physical_coach'),('{C2}','CB','coach',null,'physical_coach'),('{A1}','CA','player','p1',null),('{A2}','CA','player','p2',null),('{OF}','CA','official',null,'club_official');
+insert into daily_inputs(player_id,date,payload,injury_reported) values('p1','{T}','{{"wellness_self_report":{{"fatigue_1_10":3}}}}',false),('p2','{T}','{{"wellness_self_report":{{"fatigue_1_10":5}},"pain_areas":["햄스트링"]}}',true);
+insert into training_plan(id,team_id,player_id,plan_date,session_type,title,session_time) values('50000000-0000-0000-0000-000000000001','CA','p1','{T}','lesson','레슨','16:00'),('50000000-0000-0000-0000-000000000002','CA','p1','{D(2)}','training','개인 웨이트','10:00');""")
+if not r[0]: sys.exit('준비 자료를 넣지 못했습니다: '+r[1])
+lit=lambda o:"'"+json.dumps(o,ensure_ascii=False).replace("'","''")+"'::jsonb"
+def ex(u,team,**k): return q(f"select center_save_exercise('{team}',{lit(k)})",u)
+g,trap=ex(C1,'CA',name='트랩바',kind='kg',program_types=['train'],body_areas=['ham','back','knee'],load='heavy'); t('운동 저장',g,trap)
+_,plank=ex(C1,'CA',name='플랭크',kind='time',program_types=['train','boost'],body_areas=['shoulder'])
+_,bug=ex(C1,'CA',name='데드버그',kind='reps',body_areas=[]); _,jump=ex(C1,'CA',name='박스 점프',kind='reps',body_areas=['knee'],load='jump')
+_,other=ex(C2,'CB',name='플랭크',kind='time',body_areas=[])
+def save(u=C1,**k):
+    r=q(f"select center_save_workout({lit(k)})",u); return (r[0],json.loads(r[1]) if r[0] else r[1])
+S=lambda *v:[dict(zip(('t1','t2','a1','a2'),x)) for x in v]
+no=lambda name,r,word='': t(name,not r[0] and word in str(r[1]),r)
+# 레슨
+L=dict(player_id='p1',date=T,channel='lesson',plan_id='50000000-0000-0000-0000-000000000001',memo='비밀메모',next_plan='85kg',message='잘했어요',items=[dict(exercise_id=trap,done=True,source='edited',suggested_sets=[[80,5]],sets=S((82.5,5,85,5),(82.5,5,82.5,4))),dict(exercise_id=plank,done=False,sets=S((30,None,None,None)))])
+r=save(**L); t('레슨 저장',r[0],r); lid=r[1]['id']; up=r[1]['updated_at']
+t('안 한 운동 제외',q(f"select count(*) from workout_items where workout_id='{lid}'")[1]=='1')
+no('같은 레슨 두 번',save(**L)); r=save(**{**L,'id':lid,'updated_at':up,'memo':'고침'}); t('레슨 고치기',r[0],r); no('오래된 화면에서 덮어쓰기',save(**{**L,'id':lid,'updated_at':up}),'먼저 고친')
+t('한마디 1개',q("select count(*) from coach_messages")[1]=='1')
+no('기록 빈 레슨',save(player_id='p1',date=T,channel='lesson',items=[dict(exercise_id=bug,done=True,sets=S((8,None,None,None)))]),'실제 기록')
+no('메모도 운동도 없음',save(player_id='p1',date=T,channel='lesson',items=[]),'메모'); r=save(player_id='p1',date=D(-1),channel='lesson',memo='쉼',items=[]); t('메모만',r[0],r)
+# 보내기
+W=dict(player_id='p1',date=T,channel='sent',message='이것만',items=[dict(exercise_id=plank,source='suggested',sets=S((30,)))])
+r=save(**W); t('보내기',r[0],r); sid=r[1]['id']; sup=r[1]['updated_at']
+no('무게 없음',save(**{**W,'items':[dict(exercise_id=trap,sets=S((0,5)))]}),'무게'); no('운동 없음',save(**{**W,'items':[]}),'보낼 운동'); no('다른 센터 운동',save(**{**W,'items':[dict(exercise_id=other,sets=S((30,)))]}),'찾지'); no('세트 없음',save(**{**W,'items':[dict(exercise_id=plank,sets=[])]}),'세트')
+n=q("select count(*) from workouts")[1]; save(**{**W,'items':[dict(exercise_id=plank,sets=S((30,))),dict(exercise_id=trap,sets=S((0,5)))]}); t('중간 실패는 모두 취소',q("select count(*) from workouts")[1]==n)
+no('다른 센터 코치 보내기',save(C2,**W),'권한'); no('선수가 저장',save(A1,**W),'권한'); no('열람 전용 저장',save(OF,**W),'권한')
+# 통증
+PW=lambda e,**k:dict(player_id='p2',date=T,channel='sent',items=[dict(exercise_id=e,sets=S((20,5)),**k)])
+no('햄스트링+트랩바',save(**PW(trap)),'통증 확인'); no('다리 통증+점프',save(**PW(jump)),'통증 확인'); r=save(**PW(plank)); t('플랭크는 바로',r[0],r); r=save(**PW(trap,risk_confirmed=True)); t('확인하면 저장',r[0],r)
+t('확인한 사람 남음',q(f"select count(*) from workout_item_private where risk='area' and risk_confirmed_by='{C1}'")[1]=='1')
+no('이름만 적은 운동+통증',save(player_id='p2',date=T,channel='sent',items=[dict(name='케틀벨 스윙',kind='kg',sets=S((20,8)))]),'통증 확인'); r=save(**{**W,'items':[dict(name='케틀벨 스윙',kind='kg',sets=S((20,8)))]}); t('이름만 적은 운동',r[0],r); r=save(**{**W,'items':[dict(name='케틀벨 스윙',kind='kg',sets=S((20,8)))]}); t('같은 이름 다시 써도 1개',q("select count(*) from exercises where name='케틀벨 스윙'")[1]=='1')
+# 답
+mid=q(f"select id from coach_messages where workout_id='{sid}'")[1]
+no('남의 운동에 답',q(f"select center_reply('{mid}','done')",A2)); no('맞지 않는 답',q(f"select center_reply('{mid}','ok')",A1)); t('답',q(f"select center_reply('{mid}','hurt')",A1)[0])
+r=save(**{**W,'id':sid,'updated_at':sup}); t('다시 보내면 답 초기화',r[0] and q(f"select reply is null from coach_messages where id='{mid}'")[1]=='t',r)
+t('취소',q(f"select center_cancel_workout('{sid}')",C1)[0]); no('취소 뒤 답',q(f"select center_reply('{mid}','done')",A1),'취소'); no('취소 뒤 고치기',save(**{**W,'id':sid,'updated_at':r[1]['updated_at']}),'취소')
+no('다른 센터가 취소',q(f"select center_cancel_workout('{lid}')",C2)); no('빈 한마디',q("select center_send_message('p1','note',' ')",C1),'적어'); t('일정 부탁',q("select center_send_message('p1','plan_request','일정을 넣어 주세요')",C1)[0])
+# 확인
+t('확인',q(f"select center_ack('p1','{T}');select center_ack('p1','{T}')",C1)[0]); no('통증 회원 확인',q(f"select center_ack('p2','{T}')",C1),'살펴'); no('답 없는 날',q(f"select center_ack('p1','{D(-1)}')",C1),'답이'); no('다른 센터 확인',q(f"select center_ack('p1','{T}')",C2))
+# 일정
+week=lambda ks:q(f"select center_save_week({lit([dict(date=D(i),kind=k) for i,k in enumerate(ks)])})",A1)
+t('한 주',week(['none','training','training','none','match'])[0]); t('적어 둔 시각 유지',q(f"select title||session_time from training_plan where id='50000000-0000-0000-0000-000000000002'")[1]=='개인 웨이트10:00:00'); t('레슨 유지',q("select count(*) from training_plan where session_type='lesson'")[1]=='1')
+q(f"update match_schedule set opponent='B고' where owner_player_id='p1'"); week(['none','training','training','none','match']); t('상대팀 유지, 중복 없음',q("select string_agg(opponent,',') from match_schedule where owner_player_id='p1'")[1]=='B고'); week(['none','none','training','none','training']); t('경기→훈련',q("select count(*) from match_schedule where owner_player_id='p1'")[1]=='0' and q("select count(*) from training_plan where player_id='p1' and session_type='training'")[1]=='2')
+no('지난 날',q(f"select center_save_week({lit([dict(date=D(-1),kind='none')])})",A1),'지난'); no('코치가 회원 일정 함수',q(f"select center_save_week({lit([dict(date=T,kind='none')])})",C1),'회원 계정')
+r=q("select delete_my_schedule('50000000-0000-0000-0000-000000000001','training')",A1); t('선수는 레슨을 못 지움',q("select count(*) from training_plan where session_type='lesson'")[1]=='1',r)
+# 프로그램
+pr=lambda u,team,name,e,s:q(f"select center_save_program('{team}','{name}',{lit([dict(exercise_id=e,sets=s)])})",u)
+g,pid=pr(C1,'CA','하체',trap,[[80,5]]); t('프로그램 저장',g,pid); t('무게 빠짐',q("select sets::text from saved_program_items")[1]=='[[null, 5]]'); no('같은 이름',pr(C1,'CA','하체',plank,[[30]]),'같은 이름'); no('다른 센터 운동',pr(C1,'CA','x',other,[[30]]),'찾지'); no('다른 센터가 지움',q(f"select center_archive_program('{pid}')",C2)); t('지움',q(f"select center_archive_program('{pid}')",C1)[0]); t('지운 이름 다시',pr(C1,'CA','하체',plank,[[30]])[0])
+# 읽기
+h=json.loads(q(f"select center_home('CA','{T}')",C1)[1]); t('홈 2명',len(h)==2); a=[x for x in h if x['id']=='p1'][0]; t('홈 내용',a['acked'] and a['next_lesson']['time']=='16:00:00' and len(a['plan_days'])==5 and a['last_care']==T,a); t('홈에 메모 없음','고침' not in json.dumps(h,ensure_ascii=False)); no('다른 센터 홈',q(f"select center_home('CA','{T}')",C2)); no('선수가 홈',q(f"select center_home('CA','{T}')",A1)); t('열람 전용 홈',q(f"select center_home('CA','{T}')",OF)[0])
+m=q("select center_my_lessons()",A1)[1]; t('본인 레슨 무게','85' in m and '트랩바' in m and '고침' not in m,m); t('남의 레슨 안 보임',q("select center_my_lessons()",A2)[1]=='[]'); y=json.loads(q("select center_my_today()",A1)[1]); t('오늘 화면',y['acked'] and all(x['id']!=mid for x in y['messages']),y); t('메모 직접 읽기 0',q("select count(*) from workout_private",A1)[1]=='0' and q("select count(*) from workout_private",OF)[1]=='0'); t('레슨 표 직접 읽기는 본인만',q("select count(*) from workouts",A2)[1]=='2' and int(q("select count(*) from workouts where channel='lesson'",A1)[1])==2)
+for f in("center_workout_json('"+lid+"')","center_pain_codes('p2','"+T+"')"): no('안쪽 함수 '+f[:20],q('select '+f,A1),'permission')
+no('로그인 전',q("set role anon; select center_my_today()"),'permission')
+print('02 까지: 통과',P,'실패',F); P0=P
+
+# ===== 03: 회원 상세, 운동 목록 읽기, 레슨 일정 =====
+mem=lambda p,u=C1:q(f"select center_member('{p}','{T}')",u)
+g,j=mem('p1'); j=json.loads(j) if g else {}; t('회원 상세',g and j['can_edit'] and j['lesson_count']==2 and [x['date'] for x in j['lessons']]==[T,D(-1)],j)
+l0=j['lessons'][0]; t('코치는 메모와 다음에 할 것을 봄',l0['memo']=='고침' and l0['next_plan']=='85kg' and l0['message']=='잘했어요',l0)
+t('한 값과 정한 값',l0['items'][0]['sets']==[[85,5],[82.5,4]] and l0['items'][0]['target'][0]==[82.5,5] and l0['items'][0]['source']=='edited',l0)
+t('고칠 때 쓸 시각',save(**{**L,'id':lid,'updated_at':l0['updated_at'],'memo':'고침'})[0])
+g,o=mem('p1',OF); t('운영자는 메모를 못 봄',g and not json.loads(o)['can_edit'] and '고침' not in o and '85kg' not in o and 'source' not in o,o[:200])
+no('다른 센터 회원',mem('p1',C2),'권한'); no('회원이 상세',mem('p1',A1),'권한'); no('없는 회원',mem('zz'),'권한')
+g,j=mem('p2'); j=json.loads(j); t('보낸 운동은 가장 최근 것',j['sent']['items'][0]['name']=='트랩바' and j['sent']['items'][0]['risk']=='area' and len(j['messages'])==2,j['sent'])
+les=lambda u=C1,**k:q(f"select center_save_lesson({lit(k)})",u)
+g,nl=les(player_id='p2',date=D(3),time='17:30',duration_min=60); t('레슨 등록',g,nl); t('레슨으로 저장',q(f"select session_type||team_id||coalesce(title,'') from training_plan where id='{nl}'")[1]=='lessonCA레슨')
+no('같은 시각 레슨',les(player_id='p2',date=D(3),time='17:30'),'이미'); no('시각 없음',les(player_id='p2',date=D(3)),'시각'); no('너무 먼 날',les(player_id='p2',date=D(500),time='10:00'),'날짜'); no('시간이 이상함',les(player_id='p2',date=D(4),time='10:00',duration_min=1),'10분')
+no('회원이 레슨 등록',les(A2,player_id='p2',date=D(4),time='10:00'),'권한'); no('운영자가 레슨 등록',les(OF,player_id='p2',date=D(4),time='10:00'),'권한'); no('다른 센터가 레슨 등록',les(C2,player_id='p2',date=D(4),time='10:00'),'권한')
+t('레슨 옮기기',les(id=nl,player_id='p2',date=D(4),time='18:00')[0]); j=json.loads(mem('p2')[1]); t('옮긴 레슨',[(x['date'],x['time']) for x in j['coming_lessons']]==[(D(4),'18:00:00')],j['coming_lessons'])
+no('다른 회원 레슨으로 바꾸기',les(id=nl,player_id='p1',date=D(4),time='18:00'),'찾지'); no('선수 훈련을 레슨 함수로',les(id='50000000-0000-0000-0000-000000000002',player_id='p1',date=D(4),time='18:00'),'찾지')
+no('기록한 레슨 옮기기',les(id='50000000-0000-0000-0000-000000000001',player_id='p1',date=D(1),time='18:00'),'기록을 저장'); dl=lambda i,u=C1:q(f"select center_delete_lesson('{i}')",u)
+no('기록한 레슨 지우기',dl('50000000-0000-0000-0000-000000000001'),'기록을 저장'); no('다른 센터가 레슨 지우기',dl(nl,C2),'권한'); no('회원이 레슨 지우기',dl(nl,A2),'권한'); no('선수 훈련 지우기',dl('50000000-0000-0000-0000-000000000002'),'찾지'); t('레슨 지우기',dl(nl)[0]); no('두 번 지우기',dl(nl),'찾지')
+q(f"insert into coach_members_pending(user_id,display_name,team_id) values('{C1}','한코치','CA')"); g,lib=q("select center_library('CA')",C1); j=json.loads(lib) if g else {}; t('운동 목록',g and j['can_edit'] and {'트랩바','플랭크','케틀벨 스윙'}<={x['name'] for x in j['exercises']} and [x for x in j['exercises'] if x['name']=='케틀벨 스윙'][0]['areas'] is None,lib)
+t('저장한 프로그램과 만든 사람',[(p['name'],p['by'],p['items'][0]['name']) for p in j['programs']]==[('하체','한코치','플랭크')],j.get('programs')); g,o=q("select center_library('CA')",OF); t('운영자는 읽기만',g and not json.loads(o)['can_edit']); no('다른 센터 목록',q("select center_library('CA')",C2),'권한'); no('회원이 목록',q("select center_library('CA')",A1),'권한')
+no('안쪽 함수 chart',q(f"select center_chart_json('{lid}',true)",A1),'permission')
+for f in(f"center_member('p1','{T}')","center_library('CA')","center_save_lesson('{}')",f"center_delete_lesson('{lid}')"): no('로그인 전 '+f[:14],q('set role anon; select '+f),'permission')
+g,r=q("select string_agg(p.proname,',') from pg_proc p where p.pronamespace='public'::regnamespace and p.proname like 'center\\_%' and has_function_privilege('anon',p.oid,'execute')"); t('로그인 전에 부를 수 있는 센터 함수 0',r=='',r)
+
+# 기본 운동 목록
+sql=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'exercises-default.sql')).read()
+no('센터 ID 를 안 바꾸면 멈춤',q(sql),'센터'); g,r=q(sql.replace("'여기에_센터_ID'","'CB'")); t('기본 운동 넣기',g,r); g,r=q(sql.replace("'여기에_센터_ID'","'CB'")); t('두 번 넣어도 같음',g and q("select count(*)=count(distinct name) and count(*)>=28 from exercises where team_id='CB'")[1]=='t',r); t('이미 있던 운동은 그대로',q("select body_areas::text from exercises where team_id='CB' and name='플랭크'")[1]=='{}')
+t('부위 정보가 없는 기본 운동 0',q("select count(*) from exercises where team_id='CB' and body_areas is null")[1]=='0')
+
+# 화면의 통증 확인과 서버의 확인이 같은지 (화면 파일이 있을 때)
+sug=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','suggest.js')
+if os.path.exists(sug):
+    js="require(process.argv[1]);const S=globalThis.CenterSuggest;const A=['ham','quad','groin','glute','knee','calf','ankle','foot','back','shoulder'];const P=[[],...[...A,'unknown'].map(x=>[x]),['ham','shoulder'],['unknown','shoulder'],['back','unknown']];const E=[null,[],...A.map(x=>[x]),...A.flatMap((x,i)=>A.slice(i+1).map(y=>[x,y])),['ham','quad','groin','knee','ankle','back']];const o=[];for(const p of P)for(const e of E)for(const l of [null,'heavy','jump','eccentric'])o.push([p,e,l,S.risk(p,e,l)]);console.log(JSON.stringify(o))"
+    rows=json.loads(subprocess.run(['node','-e',js,os.path.abspath(sug)],text=True,capture_output=True,check=True).stdout)
+    g,r=q(f"select count(*) from jsonb_array_elements({lit(rows)}) x where center_risk(array(select jsonb_array_elements_text(x->0)), case when jsonb_typeof(x->1)='array' then array(select jsonb_array_elements_text(x->1)) end, x->>2) is distinct from x->>3"); t(f'화면과 서버의 통증 확인 {len(rows)}가지',g and r=='0',r)
+    names=['허벅지 앞','햄스트링','허벅지 뒤','사타구니','엉덩이','무릎','종아리','발목','발','허리','어깨','기타','목',' 발목 ']
+    js2=json.loads(subprocess.run(['node','-e',"require(process.argv[1]);const S=globalThis.CenterSuggest;console.log(JSON.stringify(JSON.parse(process.argv[2]).map(S.areaCode)))",os.path.abspath(sug),json.dumps(names)],text=True,capture_output=True,check=True).stdout)
+    g,r=q(f"select jsonb_agg(center_area_code(x) order by o) from jsonb_array_elements_text({lit(names)}) with ordinality z(x,o)"); t('부위 이름',json.loads(r)==js2,(r,js2))
+else: print('화면 파일이 없어 화면과 서버의 통증 확인 비교는 건너뜁니다')
+
+q("insert into players(id,display_name,team_id) select 'x'||i,'x'||i,'CA' from generate_series(1,30) i; insert into daily_inputs(player_id,date,payload) select 'x'||i,current_date-d,jsonb_build_object('wellness_self_report',jsonb_build_object('fatigue_1_10',3)) from generate_series(1,30) i,generate_series(0,27) d"); s=q(f"\\timing on\nselect length(center_home('CA','{T}')::text)",C1); print('회원 32명 홈:',s[1].replace('\n',' '))
+print('모두: 통과',P,'실패',F)
+sys.exit(1 if F else 0)

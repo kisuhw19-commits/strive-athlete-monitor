@@ -1,0 +1,45 @@
+# 센터용 (퍼포먼스 센터)
+
+구단용(`frontend/`, `supabase/`, `apps/`)과 **DB, 로그인 계정, 화면을 나누고** 계산 공식은 같은 저장소에서 함께 쓴다.
+기획과 규칙은 프로젝트 문서 `strive-센터용-기획.md`, `strive-센터용-DB-설계.md`, `strive-센터용-1차-작업요청서.md`. 코드는 메인 세션이 맡는다.
+
+- 센터용 화면과 SQL 에 구단용 DB 주소를 넣지 않는다. 주소가 없으면 가상 회원으로만 작동하고 아무것도 저장하지 않는다.
+- 실제 회원 이름, 건강정보, 키를 이 저장소에 넣지 않는다. 공개 저장소다.
+- **화면(`center/index.html`)은 `claude/center-screen` 가지에만 있다.** `main` 에 넣으면 GitHub Pages 가 바로 인터넷 주소로 공개하므로, 성환이 승인한 뒤 합친다.
+
+## 파일
+
+| 파일 | 역할 |
+|---|---|
+| `exercises.js` | 처음 넣어 줄 운동 28개. **성환이 확인하지 않은 예시** |
+| `tools/build-exercises.cjs` | 위 목록을 `supabase/exercises-default.sql` 로 바꾼다 |
+| `supabase/01-tables.sql` | 센터용 표 11개와 읽기 권한 |
+| `supabase/02-functions.sql` | 저장, 보내기, 확인, 회원 앱 함수 |
+| `supabase/03-more-functions.sql` | 회원 상세, 운동 목록 읽기, 레슨 일정 등록·수정·삭제 |
+| `supabase/check.sh`, `check.py` | 빈 시험용 DB 에서 하는 시험 |
+
+## 시험
+
+```bash
+# 시험용 Postgres 주소를 PGHOST, PGPORT, PGUSER 로 준다. 주소에 supabase 가 들어 있으면 멈춘다
+bash center/supabase/check.sh
+```
+
+`main` 이나 화면 가지에 올리면 GitHub 의 "Center check" 가 Postgres 17 에서 같은 시험을 한다.
+
+## 새 Supabase 프로젝트에 설치하는 순서
+
+아직 만들지 않았다. 프로젝트를 만드는 일은 성환이 승인한 뒤에 한다. **구단용 프로젝트에는 아래 파일을 하나도 실행하지 않는다.**
+
+1. 공통 SQL: `supabase/install/order.txt` 순서대로. **단 `analysis-schedule.sql` 과 `morning-schedule.sql` 은 건너뛴다.**
+   두 파일에는 구단용 서버 함수 주소가 적혀 있어, 그대로 넣으면 센터용 DB 가 5분마다 구단용 함수를 부른다. 두 파일을 빼도 나머지와 센터용 SQL 이 모두 설치되는 것을 확인했다(2026-12-28).
+   센터용 함수를 배포한 뒤 주소를 바꾼 사본을 따로 만들어 넣는다. 그전에는 WHOOP 자동 수집과 자동 분석이 돌지 않는다.
+   `push-notifications.sql`, `whoop-connections.sql` 은 넣어도 스스로 도는 예약이 없다.
+2. `center/supabase/01-tables.sql` → `02-functions.sql` → `03-more-functions.sql`. 한 번만 실행한다(다시 실행하면 "이미 있음" 오류로 멈춘다).
+3. 센터 만들기: 관리자 화면의 새 팀 만들기와 같은 함수(`admin_create_team`)로 만든다. 센터마다 팀 하나다.
+4. `center/supabase/exercises-default.sql`: 파일 안의 `여기에_센터_ID` 를 바꾼 뒤 실행한다. 예시 운동이므로 실제 회원에게 쓰기 전에 확인한다.
+5. 화면 설정: `center/config.js` 에 센터용 주소와 공개 키(anon)를 넣는다. service_role 키는 넣지 않는다.
+
+**알아 둘 점**
+- 공통 SQL 여러 파일에 관리자 이메일이 적혀 있어 센터용 DB 에도 같은 사람이 모든 센터의 관리자가 된다. 바꾸는 일은 따로 승인받는다.
+- 무료 요금제에는 자동 백업이 없다. 실제 회원 자료를 넣기 전에 유료로 바꾼다.

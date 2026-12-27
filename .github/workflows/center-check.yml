@@ -1,0 +1,31 @@
+name: Center check
+# 센터용(center/) 확인. 빈 시험용 Postgres 17 에 공통 SQL 과 센터용 SQL 을 넣고 시험한다. 화면 파일이 있으면 화면 규칙도 시험한다.
+# 배포가 아니며 운영 DB 에 연결하지 않는다.
+on:
+  push:
+    branches: ["main", "claude/center-screen"]
+    paths: ["center/**", "supabase/*.sql", "supabase/install/**", "frontend/morning-check.js", "frontend/acwr-table.js", ".github/workflows/center-check.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  center:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - run: node center/tools/build-exercises.cjs --check
+      - run: bash center/supabase/check.sh
+      - uses: oven-sh/setup-bun@v2
+        if: hashFiles('center/tests/**') != ''
+      - run: bun test ./center/tests
+        if: hashFiles('center/tests/**') != ''
