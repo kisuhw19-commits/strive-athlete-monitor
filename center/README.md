@@ -11,6 +11,14 @@
 
 | 파일 | 역할 |
 |---|---|
+| `index.html`, `app.js`, `center.css` | 코치 화면: 홈(전체 회원 카드)과 회원 차트 |
+| `ui.js` | 작은 화면 그리기 도구. 글은 모두 텍스트로만 넣는다 |
+| `config.js` | 센터용 주소와 공개 키. **지금은 비어 있다** |
+| `api.js` | 읽기·저장. 가상 회원용과 Supabase용이 같은 이름의 함수를 가진다 |
+| `demo-data.js` | 시안의 가상 회원 24명. 오늘은 2026-12-29 로 고정 |
+| `suggest.js` | 제안 규칙, 통증 확인. AI 를 부르지 않는다 |
+| `member.js` | 컨디션 상태, 일정, ACWR, 통증 이력. "챙길 차례" 기준은 `CARE_DAYS` |
+| `tests/` | 화면 규칙 시험 |
 | `exercises.js` | 처음 넣어 줄 운동 28개. **성환이 확인하지 않은 예시** |
 | `tools/build-exercises.cjs` | 위 목록을 `supabase/exercises-default.sql` 로 바꾼다 |
 | `supabase/01-tables.sql` | 센터용 표 11개와 읽기 권한 |
@@ -18,9 +26,23 @@
 | `supabase/03-more-functions.sql` | 회원 상세, 운동 목록 읽기, 레슨 일정 등록·수정·삭제 |
 | `supabase/check.sh`, `check.py` | 빈 시험용 DB 에서 하는 시험 |
 
+## 화면 열기
+
+```bash
+python3 -m http.server 8000      # 저장소 맨 위 폴더에서
+# → http://localhost:8000/center/index.html
+```
+
+컨디션 판정과 ACWR 은 `frontend/morning-check.js`, `sessions.js`, `acwr-table.js` 를 그대로 불러온다. 복사하지 않으므로 구단용과 기준이 달라지지 않는다. 화면을 올릴 때는 `center/` 만 따로 떼지 말고 `frontend/` 와 함께 올린다.
+
+- ACWR: 회원이 소속팀 훈련을 넣은 주에만 빈 날을 쉰 날로 본다. 레슨만 있는 주는 세지 않는다(`member.js` 의 `schedule`).
+- 통증 확인은 `suggest.js` 의 `risk` 와 서버의 `center_risk` 가 같은 답을 내야 한다. `check.py` 가 비교한다.
+- 입력 중인 내용은 `sessionStorage` 에만 두고 로그아웃하면 지운다.
+
 ## 시험
 
 ```bash
+bun test ./center/tests
 # 시험용 Postgres 주소를 PGHOST, PGPORT, PGUSER 로 준다. 주소에 supabase 가 들어 있으면 멈춘다
 bash center/supabase/check.sh
 ```
