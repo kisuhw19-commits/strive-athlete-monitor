@@ -1,0 +1,22 @@
+-- 시험용 대역. 진짜 Supabase 에는 실행하지 않는다 (로그인, 저장 공간, 예약, 비밀값을 흉내 낸다)
+do $$ begin create role anon; exception when duplicate_object then null; end $$; do $$ begin create role authenticated; exception when duplicate_object then null; end $$; do $$ begin create role service_role bypassrls; exception when duplicate_object then null; end $$;
+create schema auth; create schema storage; create schema extensions; create schema vault; create schema net; create schema cron;
+create extension if not exists pgcrypto with schema extensions; create extension if not exists pgcrypto;
+create table auth.users(id uuid primary key default gen_random_uuid(), email text, created_at timestamptz default now(), last_sign_in_at timestamptz, raw_user_meta_data jsonb, raw_app_meta_data jsonb);
+create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('t.uid',true),'')::uuid$$;
+create function auth.role() returns text language sql stable as $$select coalesce(nullif(current_setting('t.role',true),''),'authenticated')$$;
+create function auth.jwt() returns jsonb language sql stable as $$select jsonb_build_object('role',auth.role(),'sub',auth.uid())$$;
+create table storage.buckets(id text primary key,name text,public bool,file_size_limit bigint,allowed_mime_types text[]);
+create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text,owner uuid);
+create function storage.foldername(t text) returns text[] language sql as $$select string_to_array(t,'/')$$;
+alter table storage.objects enable row level security;
+create table vault.secrets(name text primary key, decrypted_secret text); create view vault.decrypted_secrets as select * from vault.secrets;
+create function vault.create_secret(a text,b text,c text default '') returns uuid language sql as $$insert into vault.secrets values(b,a); select gen_random_uuid()$$;
+create function net.http_post(url text,body jsonb default '{}',params jsonb default '{}',headers jsonb default '{}',timeout_milliseconds int default 0) returns bigint language sql as $$select 1::bigint$$;
+create table cron.job(jobid bigserial,jobname text primary key,schedule text,command text,active bool default true);
+create function cron.schedule(a text,b text,c text) returns bigint language sql as $$insert into cron.job(jobname,schedule,command) values(a,b,c) on conflict(jobname) do update set schedule=b,command=c returning jobid$$;
+create function cron.unschedule(a text) returns bool language sql as $$select true$$; create function cron.unschedule(a bigint) returns bool language sql as $$select true$$;
+grant usage on schema public,auth,storage,extensions to anon,authenticated,service_role;
+alter default privileges in schema public grant all on tables to anon,authenticated,service_role;
+alter default privileges in schema public grant all on sequences to anon,authenticated,service_role;
+alter default privileges in schema public grant execute on functions to anon,authenticated,service_role;

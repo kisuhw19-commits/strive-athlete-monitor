@@ -2578,23 +2578,6 @@
     }
     #mediaModalEmbed iframe { width: 100%; height: 100%; border: none; }
     #mediaModalEmbed img { max-width: 100%; max-height: 100%; }
-    .free-ex-anim {
-      position: relative; width: 100%; height: 100%;
-      display: flex; align-items: center; justify-content: center;
-      background: #0a0f1a;
-    }
-    .free-ex-anim img {
-      position: absolute; inset: 0; margin: auto;
-      max-height: 100%; max-width: 100%; width: auto; height: auto;
-      opacity: 0; transition: opacity 0.4s;
-    }
-    .free-ex-anim img.active { opacity: 1; }
-    .free-ex-caption {
-      position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
-      font-size: 10.5px; color: rgba(255,255,255,0.6);
-      background: rgba(0,0,0,0.6); padding: 3px 10px; border-radius: 999px;
-      pointer-events: none;
-    }
     .media-modal-meta { font-size: 13px; color: var(--slate-700); line-height: 1.6; margin-bottom: 14px; }
     .media-modal-meta .cat {
       display: inline-block; padding: 2px 8px; border-radius: 999px;
@@ -12789,23 +12772,10 @@
   function cleanExerciseName(s) {
     return (s || '').replace(/\s*\([^)]*\)/g, '').trim();
   }
-  // 토큰 셋 (fuzzy 매칭용)
-  function nameTokens(s) {
-    return new Set(
-      cleanExerciseName(s)
-        .toLowerCase()
-        .replace(/[^a-z0-9가-힣\s]/g, ' ')
-        .split(/\s+/)
-        .filter(Boolean)
-    );
-  }
-
   async function fetchExerciseMediaFor(names) {
     const url = window.STRIVE_SUPABASE_URL;
     const key = window.STRIVE_SUPABASE_ANON_KEY;
     const jwt = window.STRIVE_USER_JWT;
-    // free-exercise-db index 는 백그라운드 로드 (await 안함)
-    ensureFreeExerciseIndex();
     if (!url || !key || !jwt) return;
     const uncached = names.filter((n) => !EXTRA_STATE.mediaCache.has(normalizeExerciseName(n)));
     if (uncached.length === 0) return;
@@ -12821,117 +12791,17 @@
         EXTRA_STATE.mediaCache.set(normalizeExerciseName(item.input), item);
       }
     } catch (e) { console.warn('[exercise-media]', e); }
-    // 인덱스 로드 완료 후 처방 목록 재렌더 (썸네일 업데이트)
-    if (!FREE_EX_DB.loaded && FREE_EX_DB.loading) {
-      FREE_EX_DB.loading.then(() => {
-        if (EXTRA_STATE.data) renderExtraList(EXTRA_STATE.data);
-      });
-    }
   }
 
   function mediaFor(name) {
     return EXTRA_STATE.mediaCache.get(normalizeExerciseName(name));
   }
 
-  // ───── free-exercise-db 자동 매칭 ─────
-  const FREE_EX_DB = {
-    index: null,      // [{id, normalizedTokens:Set}]
-    byNormalized: null, // Map<string, id>
-    loaded: false,
-    loading: null,
-    resolved: new Map(), // name → id | null (memoized)
-  };
-
-  async function ensureFreeExerciseIndex() {
-    if (FREE_EX_DB.loaded) return;
-    if (FREE_EX_DB.loading) return FREE_EX_DB.loading;
-    FREE_EX_DB.loading = (async () => {
-      try {
-        const cacheKey = 'strive_free_ex_index_v1';
-        let json = null;
-        try {
-          const cached = localStorage.getItem(cacheKey);
-          if (cached) json = JSON.parse(cached);
-        } catch (_) {}
-        if (!json) {
-          const url = 'https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/dist/exercises.json';
-          const res = await fetch(url);
-          if (!res.ok) throw new Error(`fetch failed ${res.status}`);
-          json = await res.json();
-          try { localStorage.setItem(cacheKey, JSON.stringify(json)); } catch (_) {}
-        }
-        FREE_EX_DB.byNormalized = new Map();
-        FREE_EX_DB.index = [];
-        for (const ex of json) {
-          const id = ex.id;
-          if (!id) continue;
-          // 정규화 키 (공백·대소문자·언더스코어 무시)
-          const nk = (ex.name || id).toLowerCase().replace(/[_\-\s]+/g, '_').replace(/[^a-z0-9_]/g, '');
-          if (!FREE_EX_DB.byNormalized.has(nk)) FREE_EX_DB.byNormalized.set(nk, id);
-          FREE_EX_DB.index.push({ id, name: ex.name || id, tokens: nameTokens(ex.name || id) });
-        }
-        FREE_EX_DB.loaded = true;
-      } catch (e) {
-        console.warn('[free-exercise-db]', e);
-        FREE_EX_DB.loaded = true; // 실패해도 반복 시도 안함
-      }
-    })();
-    return FREE_EX_DB.loading;
-  }
-
-  // 이름으로 free-exercise-db ID 찾기 (exact → token overlap)
-  function findFreeExerciseId(name) {
-    if (!name) return null;
-    if (FREE_EX_DB.resolved.has(name)) return FREE_EX_DB.resolved.get(name);
-    if (!FREE_EX_DB.loaded || !FREE_EX_DB.index) return null;
-
-    // 1) exact normalized key
-    const nk = cleanExerciseName(name).toLowerCase().replace(/[_\-\s]+/g, '_').replace(/[^a-z0-9_]/g, '');
-    if (FREE_EX_DB.byNormalized.has(nk)) {
-      const id = FREE_EX_DB.byNormalized.get(nk);
-      FREE_EX_DB.resolved.set(name, id);
-      return id;
-    }
-    // 2) token overlap — Jaccard-like
-    const inputTokens = nameTokens(name);
-    if (inputTokens.size === 0) { FREE_EX_DB.resolved.set(name, null); return null; }
-    let bestId = null, bestScore = 0;
-    for (const entry of FREE_EX_DB.index) {
-      let common = 0;
-      for (const t of inputTokens) if (entry.tokens.has(t)) common++;
-      if (common === 0) continue;
-      // Score: common / avg size
-      const score = common / Math.max(inputTokens.size, entry.tokens.size);
-      if (score > bestScore) { bestScore = score; bestId = entry.id; }
-    }
-    // 임계값 40% 완화 — 짧은 입력도 수용
-    const final = bestScore >= 0.4 ? bestId : null;
-    FREE_EX_DB.resolved.set(name, final);
-    return final;
-  }
-
-  // 미디어 보강 (DB 에 free_exercise_id 없으면 자동 매칭으로 보완)
-  function enrichMediaWithFreeExDb(name) {
-    const m = mediaFor(name) || { input: name, matched: false, display_name: name };
-    if (!m.free_exercise_id) {
-      const id = findFreeExerciseId(m.display_name || name);
-      if (id) m.free_exercise_id = id;
-    }
-    return m;
-  }
-
+  // 운동 자료는 exercise_media 에 직접 등록한 영상(youtube_id)과 그림(image_url)만 쓴다.
+  // free-exercise-db 사진은 저작권이 확인되지 않아 쓰지 않고, 이름이 비슷한 자료를 대신 붙이지도 않는다 (2026-12-28)
+  try { localStorage.removeItem('strive_free_ex_index_v1'); } catch (_) {}
   function thumbForItem(name) {
-    const m = enrichMediaWithFreeExDb(name);
-    if (!m) {
-      return `<div class="ex-thumb" data-name="${escapeHtml(name)}"><span class="cat-icon">🏃</span><span class="play-overlay">▶</span></div>`;
-    }
-    // free_exercise_id 최우선
-    if (m.free_exercise_id) {
-      const img = `https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/${encodeURIComponent(m.free_exercise_id)}/0.jpg`;
-      const icon = CAT_ICON[m.category] || '🏃';
-      // onerror: 이미지 로드 실패 시 카테고리 아이콘으로 대체
-      return `<div class="ex-thumb" data-name="${escapeHtml(name)}"><img src="${img}" alt="${escapeHtml(m.display_name)}" onerror="this.outerHTML='<span class=&quot;cat-icon&quot;>${icon}</span>'"/><span class="play-overlay">▶</span><span class="matched-dot" title="free-exercise-db"></span></div>`;
-    }
+    const m = mediaFor(name) || { display_name: name };
     if (m.youtube_id) {
       const img = `https://img.youtube.com/vi/${m.youtube_id}/mqdefault.jpg`;
       return `<div class="ex-thumb" data-name="${escapeHtml(name)}"><img src="${img}" alt="${escapeHtml(m.display_name)}"/><span class="play-overlay">▶</span>${m.matched ? '<span class="matched-dot"></span>' : ''}</div>`;
@@ -12944,7 +12814,7 @@
   }
 
   function openMediaModal(name) {
-    const m = enrichMediaWithFreeExDb(name);
+    const m = mediaFor(name);
     const modal = document.getElementById('mediaModal');
     const title = document.getElementById('mediaModalTitle');
     const embed = document.getElementById('mediaModalEmbed');
@@ -12952,35 +12822,14 @@
     const actions = document.getElementById('mediaModalActions');
     const displayName = m?.display_name || name;
     title.textContent = displayName;
-    // free_exercise_id 최우선 — CDN 이미지 2장 교대
-    if (m?.free_exercise_id) {
-      const base = `https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/${encodeURIComponent(m.free_exercise_id)}`;
-      embed.innerHTML = `<div class="free-ex-anim">
-        <img src="${base}/0.jpg" alt="${escapeHtml(displayName)} start" class="active" onerror="this.closest('.free-ex-anim').dataset.err='1'"/>
-        <img src="${base}/1.jpg" alt="${escapeHtml(displayName)} end"   onerror="this.closest('.free-ex-anim').dataset.err='1'"/>
-        <div class="free-ex-caption">free-exercise-db</div>
-      </div>`;
-      // 1초 간격 교대 (GIF 느낌)
-      setTimeout(() => {
-        const anim = embed.querySelector('.free-ex-anim');
-        if (!anim || anim.dataset.err === '1') return;
-        const imgs = anim.querySelectorAll('img');
-        let i = 0;
-        const timer = setInterval(() => {
-          if (!document.body.contains(anim)) { clearInterval(timer); return; }
-          imgs.forEach((im, k) => im.classList.toggle('active', k === i));
-          i = (i + 1) % imgs.length;
-        }, 900);
-        // 모달 닫힐 때 interval 종료는 close 핸들러에서 embed.innerHTML='' 로 해제됨
-      }, 100);
-    } else if (m?.youtube_id) {
+    if (m?.youtube_id) {
       embed.innerHTML = `<iframe src="https://www.youtube.com/embed/${m.youtube_id}" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
     } else if (m?.image_url) {
       embed.innerHTML = `<img src="${escapeHtml(m.image_url)}" alt="${escapeHtml(displayName)}"/>`;
     } else {
       embed.innerHTML = `<div style="padding: 20px;">
         <div style="font-size: 32px; margin-bottom: 8px;">${CAT_ICON[m?.category] || '🏃'}</div>
-        <div>이 운동은 큐레이트 라이브러리에 없어요.<br/>아래 버튼으로 YouTube/MuscleWiki/ExRx 에서 검색하세요.</div>
+        <div>등록한 영상이 아직 없어요.<br/>아래 버튼으로 YouTube, MuscleWiki, ExRx에서 찾아보세요.</div>
       </div>`;
     }
     const catHtml = m?.category ? `<span class="cat">${m.category}</span>` : '';

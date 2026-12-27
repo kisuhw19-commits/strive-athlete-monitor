@@ -24,7 +24,7 @@ alter table public.exercise_media add column if not exists musclewiki_url     te
 alter table public.exercise_media add column if not exists exrx_url           text;
 alter table public.exercise_media add column if not exists free_exercise_id   text;
 -- free_exercise_id: yuhonas/free-exercise-db GitHub repo 의 exercise 폴더명
--- 이미지 URL: https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/<id>/0.jpg (및 /1.jpg)
+-- 사진은 저작권이 확인되지 않아 화면에 쓰지 않는다 (2026-12-28). 사용 허락을 받을 때를 위해 번호만 남겨 둔다
 
 create index if not exists idx_ex_media_cat on public.exercise_media(category);
 
@@ -141,7 +141,7 @@ update public.exercise_media set
   end;
 
 -- =========================================================================
--- free-exercise-db (yuhonas/free-exercise-db) 매핑 — 2장 이미지 CDN hotlink 가능
+-- free-exercise-db (yuhonas/free-exercise-db) 번호. 사진은 쓰지 않는다(위 설명)
 -- 폴더 구조: exercises/<id>/0.jpg + /1.jpg
 -- =========================================================================
 update public.exercise_media set
@@ -221,7 +221,7 @@ on conflict (name_key) do update
 -- 사진 연결 확정표 (2026-12-26). 이 표가 위의 free_exercise_id 를 모두 덮어쓴다
 --   선수 앱에 나오므로 시작·끝 사진 두 장을 눈으로 보고 같은 동작인 것만 넣는다.
 --   비슷한 운동으로 대신하지 않는다. 맞는 사진이 없으면 비워 둔다 (앱은 영상 찾기만 보여준다).
---   더할 때: 사진 자료(yuhonas/free-exercise-db, 저작권 없음)에 그 폴더가 있는지, 0.jpg·1.jpg 동작이 맞는지 확인
+--   더할 때: 사용 허락을 받은 뒤, 사진 자료(yuhonas/free-exercise-db)에 그 폴더가 있는지, 0.jpg·1.jpg 동작이 맞는지 확인
 -- =========================================================================
 insert into public.exercise_media (name_key, display_name, category, youtube_query) values
   ('world''s_greatest_stretch', 'World''s Greatest Stretch', 'mobility', 'World''s Greatest Stretch exercise'),

@@ -1,0 +1,86 @@
+# 새 DB 에 SQL 을 실행하는 순서. 한 줄에 파일 하나, 위에서 아래로 (경로는 supabase/)
+# 새 SQL 파일을 만들면 여기에도 넣는다. 빠지면 시험(supabase/functions/tests/install-order.test.ts)이 실패한다.
+# 빈 DB 에 실제로 넣어 보는 확인은 supabase/install/check.sh (GitHub 의 DB install check 가 자동으로 돌린다)
+# 운영 DB 에 한꺼번에 다시 실행하지 않는다. 운영에는 바뀐 파일만 하나씩 적용한다.
+schema.sql
+rls.sql
+rpc.sql
+ai-query-log.sql
+ai-rpc.sql
+ai-rpc-day-activity.sql
+ai-rpc-metric-ranking.sql
+ai-rpc-metrics-before-matches.sql
+ai-rpc-morning-readiness.sql
+ai-rpc-player-full-context.sql
+ai-rpc-session-recovery.sql
+ai-rpc-team-day-summary.sql
+ai-rpc-team-schedule.sql
+ai-rpc-upcoming-schedule.sql
+alpha-submit.sql
+analysis-schedule.sql
+app-timezone.sql
+auth-setup.sql
+body-composition.sql
+coach-contexts.sql
+coach-create-players.sql
+coach-delete-player.sql
+coach-wellness-submit.sql
+exercise-media.sql
+get-my-role.sql
+get-team-overview.sql
+gps-manage.sql
+gps-match-period.sql
+gps-raw-uploads.sql
+gps-submit.sql
+gps-trend.sql
+gps-upload-batches.sql
+morning-schedule.sql
+password-reset.sql
+personal-tests.sql
+personal-trend.sql
+player-rpc.sql
+player-stats.sql
+player-wellness-submit.sql
+players-manage.sql
+push-notifications.sql
+schedule.sql
+self-register.sql
+session-heart-rate.sql
+session-loads.sql
+session-status-rpc.sql
+team-branding.sql
+team-invite-codes.sql
+team-roster-rpc.sql
+text-to-sql.sql
+training-plan-player-insert.sql
+wearable-expand-functions.sql
+wearable-submit.sql
+wellness-status-rpc.sql
+wellness-submit.sql
+whoop-connections.sql
+workout-prescriptions.sql
+admin-coach-management.sql
+ai-query-log-annotations.sql
+player-gps-submit.sql
+player-schedule-crud.sql
+player-timezone.sql
+player-week-schedule.sql
+schedule-group.sql
+self-register-v2.sql
+staff-roles.sql
+training-log.sql
+medical.sql
+injury-status.sql
+storage-buckets.sql
+
+# 새 DB 에 넣지 않는 파일
+# 제외 admin-backfill-coach.sql — 옛 자료 정리용
+# 제외 ai-seed.sql — 예시 자료
+# 제외 migrate-team-to-age-group.sql — 옛 자료 정리용
+# 제외 mu16-vietnam-schedule.sql — 예시 자료
+# 제외 personal-client-sample.sql — 예시 자료
+# 제외 personal-sample.sql — 예시 자료
+# 제외 personal-tests-sample.sql — 예시 자료
+# 제외 schedule-sample.sql — 예시 자료
+# 제외 seed.sql — 예시 자료
+# 제외 workout-prescriptions-sample.sql — 예시 자료

@@ -1,0 +1,25 @@
+name: DB install check
+# 빈 DB 에 supabase/install/order.txt 순서대로 SQL 이 들어가는지 확인한다. 시험용 DB 만 쓰고 운영 DB 에는 연결하지 않는다.
+on:
+  push:
+    branches: ["main"]
+    paths: ["supabase/*.sql", "supabase/install/**", ".github/workflows/db-install-check.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash supabase/install/check.sh

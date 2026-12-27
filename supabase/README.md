@@ -17,19 +17,11 @@ Strive Athlete Monitor 의 BaaS 는 **Supabase (Postgres + PostgREST + Auth + Ed
 
 ## 2. 스키마 적용
 
-Supabase Dashboard → **SQL Editor** → 새 쿼리 → 아래 파일 순서대로 복붙 실행:
+**새 DB를 만들 때만** `supabase/install/order.txt`에 적힌 순서대로 SQL Editor에서 실행합니다(위에서 아래로). 아래쪽 "제외"는 예시 자료와 옛 자료 정리용이라 넣지 않습니다.
 
-```
-1. supabase/schema.sql    → 테이블 5종 생성
-2. supabase/rls.sql       → Row-Level Security 정책
-3. supabase/rpc.sql       → Postgres RPC 함수 (history / flag_signals / 등)
-```
-
-또는 Supabase CLI 사용 시:
-```bash
-supabase link --project-ref <ref>
-supabase db push
-```
+- 이미 쓰고 있는 운영 DB에는 한꺼번에 다시 실행하지 않고, 바뀐 파일만 하나씩 적용합니다.
+- 다른 Supabase 프로젝트에 설치할 때는 `morning-schedule.sql`, `analysis-schedule.sql` 안의 함수 주소를 먼저 그 프로젝트 주소로 바꿉니다. 바꾸지 않으면 지금 운영 서버를 부릅니다.
+- 순서대로 들어가는지 확인: `supabase/install/check.sh` (`main`에 SQL이 올라가면 GitHub의 DB install check가 자동으로 실행). 로그인·저장 공간·예약은 흉내 낸 것으로 시험하므로, 실제 새 프로젝트에서는 가입과 화면을 한 번 더 확인합니다.
 
 ## 3. 환경변수 설정
 

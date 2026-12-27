@@ -138,15 +138,13 @@ begin
                    -- 강도를 적었으면 그대로, 비었을 때만 "맨몸" ("맨몸 · 맨몸", "맨몸 · 밴드" 방지)
                    coalesce(nullif(btrim(i->>'intensity'), ''), case i->>'load_type' when 'bodyweight' then '맨몸' end) as load,
                    nullif(btrim(i->>'notes'), '') as note,
-                   -- 사진은 exercise_media 에서 확인해 둔 것만. 이름이 비슷하다고 붙이지 않는다
-                   case when m.free_exercise_id is not null then jsonb_build_array(c.base || m.free_exercise_id || '/0.jpg', c.base || m.free_exercise_id || '/1.jpg')
-                        when m.image_url like 'https://%' then jsonb_build_array(m.image_url)
+                   -- 직접 등록한 그림만 보낸다. free-exercise-db 사진(free_exercise_id)은 저작권이 확인되지 않아 쓰지 않는다 (2026-12-28)
+                   case when m.image_url like 'https://%' then jsonb_build_array(m.image_url)
                         else '[]'::jsonb end as images,
                    m.youtube_id as video_id,
                    coalesce(m.youtube_query, nullif(btrim(regexp_replace(i->>'name', '\s*\([^)]*\)', '', 'g')), '') || ' exercise') as video_query
               from jsonb_array_elements(case when jsonb_typeof(w.items) = 'array' then w.items else '[]'::jsonb end)
                    with ordinality as t(i, n)
-              cross join (select 'https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@a304abf2afcf2d2e89db658431f2a1ae52b5ebf1/exercises/' as base) c
               left join public.exercise_media m on m.name_key = public.normalize_exercise_name(i->>'name')
           ) e
       ) x on true
