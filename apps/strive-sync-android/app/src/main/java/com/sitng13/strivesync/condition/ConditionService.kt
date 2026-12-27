@@ -64,8 +64,8 @@ object ConditionText {
 object SessionDue {
     fun name(period: String?) = when (period) { "morning" -> "오전"; "afternoon" -> "오후"; "evening" -> "야간"; else -> "오늘" }
 
-    /** 시작 시각으로 본 시간대. 12시 전 오전, 18시 전 오후, 그 뒤 야간 */
-    fun slot(time: String) = (time.take(2).toIntOrNull() ?: 12).let { if (it < 12) "morning" else if (it < 18) "afternoon" else "evening" }
+    /** 시작 시각으로 본 시간대. 12시 전 오전, 19시 전 오후, 그 뒤 야간 */
+    fun slot(time: String) = (time.take(2).toIntOrNull() ?: 12).let { if (it < 12) "morning" else if (it < 19) "afternoon" else "evening" }
 
     /** 시간이 없으면 90분으로 본다. 시작 시각이 없는 일정은 언제 끝나는지 모르므로 묻지 않는다 */
     fun period(sessions: List<SessionItem>, date: String, done: List<DoneSession>, now: Instant, phone: ZoneId = ZoneId.systemDefault()): String? {

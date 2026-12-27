@@ -272,10 +272,10 @@ enum SessionDue {
     static func name(_ period: String?) -> String {
         switch period { case "morning": return "오전"; case "afternoon": return "오후"; case "evening": return "야간"; default: return "오늘" }
     }
-    /// 시작 시각으로 본 시간대. 12시 전 오전, 18시 전 오후, 그 뒤 야간
+    /// 시작 시각으로 본 시간대. 12시 전 오전, 19시 전 오후, 그 뒤 야간
     static func slot(_ time: String) -> String {
         let h = Int(time.prefix(2)) ?? 12
-        return h < 12 ? "morning" : h < 18 ? "afternoon" : "evening"
+        return h < 12 ? "morning" : h < 19 ? "afternoon" : "evening"
     }
     /// 시간이 없으면 90분으로 본다. 시작 시각이 없는 일정은 언제 끝나는지 모르므로 묻지 않는다
     static func period(sessions: [SessionItem], date: String, done: [DoneSession], now: Date, phone: TimeZone = .current) -> String? {

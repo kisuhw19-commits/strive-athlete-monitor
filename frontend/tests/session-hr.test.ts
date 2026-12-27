@@ -12,7 +12,7 @@ describe("세션 후 심박 강도 표시", () => {
   it("최근 날짜 먼저, 같은 날은 오전 먼저", () => {
     const l = H.list([row({ date: "2030-01-05" }), row({ period: "afternoon", local_start: "16:00" }), row()]);
     expect(l.map((v: any) => v.date.slice(8) + v.period)).toEqual(["07오전", "07오후", "05오전"]);
-    expect(["17:59", "18:00"].map((t) => H.view(row({ period: "afternoon", local_start: t })).period)).toEqual(["오후", "야간"]);
+    expect(["18:59", "19:00"].map((t) => H.view(row({ period: "afternoon", local_start: t })).period)).toEqual(["오후", "야간"]);
   });
   it("심박이 80% 미만으로 잡히면 참고용, 비율을 모르면 표시하지 않는다", () => {
     expect(H.html([row({ recorded_pct: 79 })])).toContain("참고용");

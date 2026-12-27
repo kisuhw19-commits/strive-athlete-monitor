@@ -3,8 +3,8 @@
 // 시험: bun test ./frontend/tests/session-hr.test.ts
 (function (root) {
   const SPORT = { soccer: '축구', running: '러닝', weightlifting: '근력 운동', 'functional fitness': '체력 훈련', cycling: '자전거', walking: '걷기', powerlifting: '파워리프팅', 'strength trainer': '근력 운동', activity: '종류 미확인' };
-  // 저장은 12시 기준 오전·오후뿐이라 18시부터 시작한 활동은 여기서 야간으로 적는다 (앱의 시간대와 같은 기준)
-  const periodOf = (r, start) => (start >= '18:00' ? '야간' : { morning: '오전', afternoon: '오후' }[r.period] || '');
+  // 저장은 12시 기준 오전·오후뿐이라 19시부터 시작한 활동은 여기서 야간으로 적는다 (앱의 시간대와 같은 기준)
+  const periodOf = (r, start) => (start >= '19:00' ? '야간' : { morning: '오전', afternoon: '오후' }[r.period] || '');
   const SOURCE = { whoop: 'WHOOP', apple: 'Apple Watch', galaxy: 'Galaxy Watch' };
   const COLOR = ['#3A3F4C', '#6E95FF', '#34D399', '#C6F432', '#F5A524', '#FF5C5C'];
   const LOW_PCT = 80; // 심박이 잡힌 비율이 이보다 낮으면 참고용 (가정값, 실제 기록을 보고 정한다)
