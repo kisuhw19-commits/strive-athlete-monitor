@@ -44,3 +44,10 @@ describe("세션 후 심박 강도 표시", () => {
     expect(draw()).not.toContain(" hidden");
   });
 });
+
+it("훈련이 아닌 활동 목록이 예약(morning-schedule.sql)과 같다", async () => {
+  const js = (await Bun.file(new URL("../session-hr.js", import.meta.url)).text()).match(/NOT_TRAINING = new Set\(\[([^\]]+)\]/)![1];
+  const sql = (await Bun.file(new URL("../../supabase/morning-schedule.sql", import.meta.url)).text()).match(/lower\(coalesce\(h\.sport, ''\)\) not in \(([^)]+)\)/)![1];
+  const names = (s: string) => [...s.matchAll(/'([^']+)'/g)].map((m) => m[1]).sort();
+  expect(names(sql)).toEqual(names(js));
+});

@@ -5,6 +5,7 @@
 --   WHOOP       07:00 07:30 07:55 08:30 08:55 09:30 10:00 11:00 — 그날 회복·수면이 들어오면 건너뜀
 --               12:00 — 항상 한 번 더 (다시 잠든 날의 최종 값, 빠진 날 보충)
 --               15:00·18:00·21:00 — 항상 (당일 훈련의 활동별 심박 구간, session-heart-rate.sql)
+--               선수가 세션(RPE)을 입력한 직후 — 한 번 가져오고, 그 시간대 운동이 아직 없으면 10·30·60분 뒤 다시
 --   휴대폰 깨우기 07:30 08:00 08:30 — 그날 워치 수면이 들어오면 건너뜀
 --   미입력 알림  한국 08:20 (선수 현지가 07:30 전이면 07:30까지 기다림) — 하루 한 번,
 --               morning_reminder_teams 에 넣은 팀에서 오늘 웰니스를 답하지 않은 선수만
@@ -135,6 +136,29 @@ begin
                 from local l
                 cross join (select (p_now at time zone public.app_timezone())::date as day) k) q
        where v_job = 'remind' and p_now >= q.slot_at and p_now < q.slot_at + interval '10 minutes'
+    ), typed as (
+      -- 선수가 넣은 세션과 입력 시각. 시각이 깨진 값이면 건너뛴다 (한 명 때문에 전체 예약이 멈추지 않게)
+      select l.player_id, i.date as day, nullif(e.x->>'period', '') as period,
+             case when pg_catalog.pg_input_is_valid(e.x->>'submitted_at', 'timestamptz')
+                  then (e.x->>'submitted_at')::timestamptz end as at
+        from local l
+        join public.daily_inputs i on i.player_id = l.player_id and i.date between l.t::date - 2 and l.t::date + 1
+        cross join lateral jsonb_array_elements(case when jsonb_typeof(i.payload->'rpe_sessions') = 'array'
+          then i.payload->'rpe_sessions' else '[]'::jsonb end) as e(x)
+       where v_job = 'whoop' and e.x->>'rpe' is not null
+    ), after_session as (
+      select t.player_id, t.at + make_interval(mins => w.m) as slot_at
+        from typed t
+        cross join lateral unnest(array[0, 10, 30, 60]) as w(m)
+       where p_now >= t.at + make_interval(mins => w.m)
+         and p_now < t.at + make_interval(mins => w.m + 10)
+         -- 처음 한 번은 항상, 그 뒤에는 그 시간대 운동이 아직 없을 때만. 걷기 등은 session-hr.js 의 NOT_TRAINING 과 같게
+         and (w.m = 0 or not exists (
+           select 1 from public.session_heart_rates h
+            where h.player_id = t.player_id and h.source = 'whoop' and h.date = t.day
+              and (t.period is null or h.period = t.period)
+              and lower(coalesce(h.sport, '')) not in ('walking', 'dog walking', 'commuting', 'stroller walking', 'sauna',
+                   'ice bath', 'massage therapy', 'meditation', 'gaming', 'driving')))
     ), need as (
       select d.player_id, d.slot_at
         from due d
@@ -145,6 +169,8 @@ begin
           or (v_job = 'wake' and i.payload->'apple_health'->>'sleep_hours' is null
                              and i.payload->'samsung_health'->>'sleep_hours' is null)
           or (v_job = 'remind' and coalesce(i.payload->'wellness_self_report', 'null'::jsonb) in ('null'::jsonb, '{}'::jsonb))
+      union
+      select player_id, slot_at from after_session
     ), ins as (
       insert into public.morning_job_runs (job, player_id, slot_at)
       select v_job, player_id, slot_at from need
