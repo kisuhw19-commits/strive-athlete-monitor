@@ -138,8 +138,8 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.46.1/dist/umd/supabase.min.js"></script>
 <script src="./staff-role.js?v=3"></script>
 <script src="./rx-days.js?v=1"></script>
-<script src="./sessions.js?v=1"></script>
-<script src="./session-hr.js?v=2"></script>
+<script src="./sessions.js?v=2"></script>
+<script src="./session-hr.js?v=3"></script>
 </head>
 <body>
 
@@ -507,7 +507,7 @@ const GPS_METRICS = [
   { key: 'dec',    label: '감속',      unit: '회',   dec: 0, bar: true, gps: true, src: 'decel_b3_efforts' },
 ];
 const GPS_TYPE = { training: '훈련', match: '경기', return_training: '복귀훈련', other: '기타' };
-const GPS_PERIOD = { morning: '오전', afternoon: '오후', evening: '저녁' };
+const GPS_PERIOD = { morning: '오전', afternoon: '오후', evening: '야간' };
 const MATCH_MIN = 60;
 
 // 경기 기준값 — 60분 이상 뛴 경기의 평균 (짧은 교체 출전이 기준을 낮추지 않게). 경기 세션 값만 쓰고 같은 날 훈련은 제외

@@ -3,7 +3,8 @@
 // 시험: bun test ./frontend/tests/session-hr.test.ts
 (function (root) {
   const SPORT = { soccer: '축구', running: '러닝', weightlifting: '근력 운동', 'functional fitness': '체력 훈련', cycling: '자전거', walking: '걷기', powerlifting: '파워리프팅', 'strength trainer': '근력 운동', activity: '종류 미확인' };
-  const PERIOD = { morning: '오전', afternoon: '오후' };
+  // 저장은 12시 기준 오전·오후뿐이라 18시부터 시작한 활동은 여기서 야간으로 적는다 (앱의 시간대와 같은 기준)
+  const periodOf = (r, start) => (start >= '18:00' ? '야간' : { morning: '오전', afternoon: '오후' }[r.period] || '');
   const SOURCE = { whoop: 'WHOOP', apple: 'Apple Watch', galaxy: 'Galaxy Watch' };
   const COLOR = ['#3A3F4C', '#6E95FF', '#34D399', '#C6F432', '#F5A524', '#FF5C5C'];
   const LOW_PCT = 80; // 심박이 잡힌 비율이 이보다 낮으면 참고용 (가정값, 실제 기록을 보고 정한다)
@@ -22,7 +23,7 @@
     if (!total) return null;
     const pct = r.recorded_pct == null ? null : Number(r.recorded_pct);
     return {
-      date: r.date, start: String(r.local_start || '').slice(0, 5), period: PERIOD[r.period] || '', sport: SPORT[r.sport] || r.sport || '종류 미확인', kind: kindOf(r.sport), source: SOURCE[r.source] || r.source,
+      date: r.date, start: String(r.local_start || '').slice(0, 5), period: periodOf(r, String(r.local_start || '').slice(0, 5)), sport: SPORT[r.sport] || r.sport || '종류 미확인', kind: kindOf(r.sport), source: SOURCE[r.source] || r.source,
       length: min((Date.parse(r.ended_at) - Date.parse(r.started_at)) / 1000), zones: z, total,
       high: min(z[4] + z[5]), highPct: Math.round(((z[4] + z[5]) / total) * 100),
       avg: r.avg_hr, max: r.max_hr, pct, low: pct != null && pct < LOW_PCT,

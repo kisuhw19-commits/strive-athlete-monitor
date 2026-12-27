@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.DirectionsRun
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.WbTwilight
 import androidx.compose.material3.*
@@ -44,7 +45,7 @@ import kotlinx.coroutines.launch
 
 /**
  * "오늘" 카드에서 여는 입력 화면 — iOS SessionInputView 와 같은 동작.
- * 오전/오후 + RPE 1~10 + 특이사항. 개인 선수는 그 시간대 GPS 가 없을 때 훈련 시간도 넣는다.
+ * 오전/오후/야간 + RPE 1~10 + 특이사항. 개인 선수는 그 시간대 GPS 가 없을 때 훈련 시간도 넣는다.
  */
 enum class ConditionMode(val label: String) {
     WELLNESS("🌅 아침 컨디션"),
@@ -138,6 +139,13 @@ fun SessionInputScreen(app: StriveSyncApp, start: ConditionMode, onClose: () -> 
                     onClick = { period = SessionPeriod.AFTERNOON },
                     modifier = Modifier.weight(1f)
                 )
+                PeriodButton(
+                    p = SessionPeriod.EVENING,
+                    icon = Icons.Filled.NightsStay,
+                    isSelected = period == SessionPeriod.EVENING,
+                    onClick = { period = SessionPeriod.EVENING },
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
 
@@ -206,7 +214,7 @@ fun SessionInputScreen(app: StriveSyncApp, start: ConditionMode, onClose: () -> 
             onSubmitGps = {
                 scope.launch {
                     val p = period ?: run {
-                        gpsResult = "⚠ 먼저 오전/오후를 선택하세요"
+                        gpsResult = "⚠ 세션 시간대를 먼저 선택하세요"
                         return@launch
                     }
                     gpsUploading = true

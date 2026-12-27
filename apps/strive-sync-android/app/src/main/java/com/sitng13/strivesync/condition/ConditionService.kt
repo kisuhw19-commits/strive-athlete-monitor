@@ -62,17 +62,23 @@ object ConditionText {
 
 /** 끝난 훈련 가운데 RPE 가 없는 것. iPhone SessionDue 와 같은 규칙 */
 object SessionDue {
-    fun name(period: String?) = when (period) { "morning" -> "오전"; "afternoon" -> "오후"; else -> "오늘" }
+    fun name(period: String?) = when (period) { "morning" -> "오전"; "afternoon" -> "오후"; "evening" -> "야간"; else -> "오늘" }
+
+    /** 시작 시각으로 본 시간대. 12시 전 오전, 18시 전 오후, 그 뒤 야간 */
+    fun slot(time: String) = (time.take(2).toIntOrNull() ?: 12).let { if (it < 12) "morning" else if (it < 18) "afternoon" else "evening" }
 
     /** 시간이 없으면 90분으로 본다. 시작 시각이 없는 일정은 언제 끝나는지 모르므로 묻지 않는다 */
     fun period(sessions: List<SessionItem>, date: String, done: List<DoneSession>, now: Instant, phone: ZoneId = ZoneId.systemDefault()): String? {
-        for (s in sessions) {
-            if (s.kind != "match" && s.kind != "training" || s.time.isNullOrEmpty() || !s.exercises.isNullOrEmpty()) continue
+        val asked = sessions.filter { (it.kind == "match" || it.kind == "training") && !it.time.isNullOrEmpty() && it.exercises.isNullOrEmpty() }
+        val slots = asked.map { slot(it.time!!) }.toSet()
+        for (s in asked) {
             val zone = s.timezone?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: phone
             val start = runCatching { LocalDateTime.of(LocalDate.parse(date), LocalTime.parse(s.time)).atZone(zone).toInstant() }.getOrNull() ?: continue
             if (now < start.plusSeconds(((s.duration_min ?: 0.0).takeIf { it > 0 } ?: 90.0).toLong() * 60)) continue
-            val p = if ((s.time.take(2).toIntOrNull() ?: 12) < 12) "morning" else "afternoon"
-            if (done.none { it.period == p || it.period == null }) return p
+            val p = slot(s.time!!)
+            // 저녁 무렵 훈련은 선수가 오후로도 야간으로도 넣는다. 그날 둘 중 하나만 있으면 어느 쪽으로 넣었든 한 것으로 본다
+            val other = when (p) { "afternoon" -> "evening"; "evening" -> "afternoon"; else -> null }
+            if (done.none { it.period == p || it.period == null || it.period == other && other !in slots }) return p
         }
         return null
     }

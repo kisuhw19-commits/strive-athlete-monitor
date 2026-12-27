@@ -270,19 +270,31 @@ struct SessionCard: View {
 /// 끝난 훈련 가운데 RPE 가 없는 것. 안드로이드 SessionDue 와 같은 규칙
 enum SessionDue {
     static func name(_ period: String?) -> String {
-        switch period { case "morning": return "오전"; case "afternoon": return "오후"; default: return "오늘" }
+        switch period { case "morning": return "오전"; case "afternoon": return "오후"; case "evening": return "야간"; default: return "오늘" }
+    }
+    /// 시작 시각으로 본 시간대. 12시 전 오전, 18시 전 오후, 그 뒤 야간
+    static func slot(_ time: String) -> String {
+        let h = Int(time.prefix(2)) ?? 12
+        return h < 12 ? "morning" : h < 18 ? "afternoon" : "evening"
     }
     /// 시간이 없으면 90분으로 본다. 시작 시각이 없는 일정은 언제 끝나는지 모르므로 묻지 않는다
     static func period(sessions: [SessionItem], date: String, done: [DoneSession], now: Date, phone: TimeZone = .current) -> String? {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd HH:mm"
-        for s in sessions where s.kind == "match" || s.kind == "training" {
-            guard let time = s.time, !time.isEmpty, s.exerciseList.isEmpty else { continue }
+        let asked = sessions.filter { ($0.kind == "match" || $0.kind == "training") && !($0.time ?? "").isEmpty && $0.exerciseList.isEmpty }
+        let slots = Set(asked.map { slot($0.time ?? "") })
+        for s in asked {
+            let time = s.time ?? ""
             f.timeZone = s.timezone.flatMap(TimeZone.init(identifier:)) ?? phone
             guard let start = f.date(from: "\(date) \(time)") else { continue }
             guard now >= start.addingTimeInterval(Double((s.durationMin ?? 0) > 0 ? s.durationMin! : 90) * 60) else { continue }
-            let p = (Int(time.prefix(2)) ?? 12) < 12 ? "morning" : "afternoon"
-            if !done.contains(where: { $0.period == p || $0.period == nil }) { return p }
+            let p = slot(time)
+            // 저녁 무렵 훈련은 선수가 오후로도 야간으로도 넣는다. 그날 둘 중 하나만 있으면 어느 쪽으로 넣었든 한 것으로 본다
+            let other = p == "afternoon" ? "evening" : p == "evening" ? "afternoon" : nil
+            let filled = done.contains { d in
+                d.period == nil || d.period == p || (other != nil && d.period == other && !slots.contains(other ?? ""))
+            }
+            if !filled { return p }
         }
         return nil
     }

@@ -155,6 +155,12 @@ class LogicTest {
         assertEquals(null, due(listOf(s("10:00")), "12:00", null as String?))            // 시간대 없이 저장한 기록
         assertEquals(null, due(listOf(s(null), s("09:00", "rest"), s("09:00", rx = true)), "23:00"))
         assertEquals(null, due(listOf(s("10:00", min = null)), "11:29")); assertEquals("morning", due(listOf(s("10:00", min = null)), "11:30"))
+        assertEquals("evening", due(listOf(s("16:00"), s("19:30")), "21:00", "afternoon"))   // 오후를 넣어도 야간은 따로 묻는다
+        assertEquals(null, due(listOf(s("16:00"), s("19:30")), "21:00", "afternoon", "evening"))
+        assertEquals("afternoon", due(listOf(s("16:00"), s("19:30")), "21:00", "evening"))
+        assertEquals(null, due(listOf(s("19:00")), "21:00", "afternoon")); assertEquals(null, due(listOf(s("17:30")), "21:00", "evening"))   // 하나뿐이면 어느 쪽으로 넣어도 된다
+        assertEquals("evening", due(listOf(s("19:00")), "21:00", "morning")); assertEquals("야간", com.sitng13.strivesync.condition.SessionDue.name("evening"))
+        assertEquals("""{"rpe":4,"session_period":"evening"}""", SessionInputService.payload(SessionPeriod.EVENING, 4, null, null)["internal_load"].toString())
         assertEquals(null, due(listOf(s("10:00", tz = "Asia/Kuala_Lumpur")), "11:30")); assertEquals("morning", due(listOf(s("10:00", tz = "Asia/Kuala_Lumpur")), "12:00"))
     }
 }

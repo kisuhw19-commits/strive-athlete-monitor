@@ -3291,8 +3291,8 @@
 <script src="./medical.js?v=2"></script>
 <script src="./rx-days.js?v=1"></script>
 <script src="./training-log.js?v=1"></script>
-<script src="./sessions.js?v=1"></script>
-<script src="./session-hr.js?v=2"></script>
+<script src="./sessions.js?v=2"></script>
+<script src="./session-hr.js?v=3"></script>
 <script src="./sched-range.js?v=1"></script>
 <script src="./acwr-table.js?v=2"></script>
 
@@ -3854,7 +3854,7 @@
                 <option value="">선택 안 함</option>
                 <option value="morning" selected>오전</option>
                 <option value="afternoon">오후</option>
-                <option value="evening">저녁</option>
+                <option value="evening">야간</option>
               </select>
             </label>
             <label class="gup-field gup-field-full">
@@ -8608,7 +8608,9 @@
     const stats = [];
     if (data.morning_count > 0) stats.push(`<span class="ss-stat-item">🌅 오전 <b>${data.morning_count}</b></span>`);
     if (data.afternoon_count > 0) stats.push(`<span class="ss-stat-item">🌆 오후 <b>${data.afternoon_count}</b></span>`);
-    if (data.two_session_count > 0) stats.push(`<span class="ss-stat-item">두 번 훈련 <b>${data.two_session_count}</b>명</span>`);
+    const evening = (data.players || []).filter((p) => sessionsOf(p).some((x) => x.period === 'evening')).length; // 서버는 오전·오후 인원만 센다
+    if (evening > 0) stats.push(`<span class="ss-stat-item">🌙 야간 <b>${evening}</b></span>`);
+    if (data.two_session_count > 0) stats.push(`<span class="ss-stat-item">두 번 이상 훈련 <b>${data.two_session_count}</b>명</span>`);
     if (data.avg_rpe != null) stats.push(`<span class="ss-stat-item">평균 RPE <b>${data.avg_rpe}</b> <span style="color:var(--slate-500)">(${data.min_rpe || '-'}~${data.max_rpe || '-'})</span></span>`);
     if (data.note_count > 0) stats.push(`<span class="ss-stat-item alert">📝 특이사항 <b>${data.note_count}</b></span>`);
     if (data.injury_count > 0) stats.push(`<span class="ss-stat-item alert">🚨 부상 신고 <b>${data.injury_count}</b></span>`);
@@ -8629,7 +8631,7 @@
       const hasInjury = isPlayerInput && p.injury_reported;
       const cls = hasInjury ? 'has-injury' : notes.length ? 'has-note' : isPlayerInput ? 'has-input' : 'missing';
       const rpeCls = (v) => (v <= 3 ? 'low' : v <= 6 ? 'mid' : v <= 8 ? 'high' : 'max');
-      const icon = { morning: '🌅 ', afternoon: '🌆 ' };
+      const icon = { morning: '🌅 ', afternoon: '🌆 ', evening: '🌙 ' };
       const statusHtml = !isPlayerInput ? '<span class="ss-missing-badge">미입력</span>'
         : (hasInjury ? '<span class="ps-alert">🚨 부상</span>' : '')
           + sessions.map((x) => `<span class="ss-sess">${icon[x.period] || ''}${StriveSessions.name(x)} <span class="ss-player-rpe ${rpeCls(x.rpe)}">RPE ${x.rpe}</span>${x.duration_min ? ` · ${Math.round(x.duration_min)}분` : ''}</span>`).join('');
@@ -9738,7 +9740,7 @@
   function periodLabelKr(p) {
     if (p === 'morning')   return '↳ 오전';
     if (p === 'afternoon') return '↳ 오후';
-    if (p === 'evening')   return '↳ 저녁';
+    if (p === 'evening')   return '↳ 야간';
     return '↳ 세션';
   }
 
@@ -10103,7 +10105,7 @@
       const jwt = window.STRIVE_USER_JWT || '';
       tbody.innerHTML = items.map((r) => {
         const tsLocal = r.submitted_at ? new Date(r.submitted_at).toLocaleString('ko-KR', { hour12: false }) : '—';
-        const periodKr = r.period === 'morning' ? '🌅 오전' : r.period === 'afternoon' ? '🌆 오후' : (r.period || '—');
+        const periodKr = r.period === 'morning' ? '🌅 오전' : r.period === 'afternoon' ? '🌆 오후' : r.period === 'evening' ? '🌙 야간' : (r.period || '—');
         const sourceKr = r.source === 'player_image' ? '📷 이미지' : r.source === 'player_ocr' ? '🔎 OCR' : '✍ 수치';
         const imgCell = r.image_path
           ? `<a href="#" class="pgps-img-link" data-path="${escapeHtml(r.image_path)}">보기</a>`
@@ -10177,7 +10179,7 @@
         return;
       }
       tbody.innerHTML = batches.map((b) => {
-        const periodLabel = ({morning:'오전',afternoon:'오후',evening:'저녁'}[b.period]) || '—';
+        const periodLabel = ({morning:'오전',afternoon:'오후',evening:'야간'}[b.period]) || '—';
         return `<tr>
           <td style="white-space:nowrap; color:var(--slate-500);">${escapeHtml(b.uploaded_at || '')}</td>
           <td style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(b.label || '')}">${escapeHtml(b.label || '(라벨 없음)')}</td>
@@ -10295,7 +10297,7 @@
     for (const p of players) {
       for (const s of (p.sessions || [])) {
         const period = s.period || null;
-        const periodLabel = ({morning:'오전',afternoon:'오후',evening:'저녁'}[period]) || '세션';
+        const periodLabel = ({morning:'오전',afternoon:'오후',evening:'야간'}[period]) || '세션';
         const periodKey = period || '';
         const num = (v, d = 0, unit = '') => {
           if (v == null || v === '') return '<span style="color:var(--slate-500);">—</span>';
@@ -10330,7 +10332,7 @@
         const tr = btn.closest('tr');
         const pid = tr.dataset.pid;
         const period = tr.dataset.period;
-        const periodLabel = ({morning:'오전',afternoon:'오후',evening:'저녁'}[period]) || '세션';
+        const periodLabel = ({morning:'오전',afternoon:'오후',evening:'야간'}[period]) || '세션';
         if (!confirm(`${pid} 의 ${date} ${periodLabel} 세션을 삭제할까요?`)) return;
         try {
           await liveRpc('coach_delete_gps_session', { p_player_id: pid, p_date: date, p_period: period });
@@ -10348,7 +10350,7 @@
     const select = document.getElementById('gmMoveTarget');
     const warn = document.getElementById('gmMoveWarn');
     const confirmBtn = document.getElementById('gmMoveConfirm');
-    const periodLabel = ({morning:'오전',afternoon:'오후',evening:'저녁'}[period]) || '세션';
+    const periodLabel = ({morning:'오전',afternoon:'오후',evening:'야간'}[period]) || '세션';
     info.innerHTML = `<b>${escapeHtml(fromPid)}</b> 의 <b>${date} ${periodLabel}</b> 세션을<br/>아래 선수로 이동합니다.`;
     warn.style.display = 'none';
     GM2_STATE.moveCtx = { fromPid, period, date };
@@ -11992,7 +11994,7 @@
         let tip = '';
         if (sessions.length > 1) {
           badge = `<span style="display:inline-block;margin-left:4px;padding:1px 5px;border-radius:999px;background:#F59E0B;color:white;font-size:9px;font-weight:700;cursor:help;" title="${escapeHtml(sessions.map((s, i) => {
-            const p = s.period ? { morning:'오전', afternoon:'오후', evening:'저녁' }[s.period] || s.period : `세션${i+1}`;
+            const p = s.period ? { morning:'오전', afternoon:'오후', evening:'야간' }[s.period] || s.period : `세션${i+1}`;
             const td = s.total_distance_m ? ` · ${Math.round(s.total_distance_m)}m` : '';
             const dur = s.duration_min ? ` · ${Math.round(s.duration_min)}분` : '';
             const mv = s.max_velocity_kmh ? ` · max ${(+s.max_velocity_kmh).toFixed(1)}km/h` : '';
@@ -15356,7 +15358,7 @@
     const uploadBatchId = (crypto?.randomUUID?.()
       || `${Date.now()}-${Math.random().toString(16).slice(2, 10)}-${Math.random().toString(16).slice(2, 6)}-${Math.random().toString(16).slice(2, 6)}-${Math.random().toString(16).slice(2, 12)}`);
     const fileName = GUP_STATE.file?.name || 'CSV';
-    const periodLabel = ({morning:'오전',afternoon:'오후',evening:'저녁'}[GUP_STATE.sessionPeriod]) || '';
+    const periodLabel = ({morning:'오전',afternoon:'오후',evening:'야간'}[GUP_STATE.sessionPeriod]) || '';
     const uploadLabel = `${GUP_STATE.sessionDate} ${periodLabel}${periodLabel ? ' · ' : ''}${fileName}`;
 
     const saveRaw = async (s, matchedPid) => {

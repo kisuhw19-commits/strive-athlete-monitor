@@ -23,6 +23,7 @@ import java.util.TimeZone
 enum class SessionPeriod(val raw: String, val label: String) {
     MORNING("morning", "오전"),
     AFTERNOON("afternoon", "오후"),
+    EVENING("evening", "야간"),
 }
 
 @Serializable

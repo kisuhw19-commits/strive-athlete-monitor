@@ -5,6 +5,11 @@ import { normalizeDailyInput } from "../../packages/analysis/src/db/raw-input-no
 const S = (globalThis as any).StriveSessions;
 const am = { period: "morning", rpe: 5, duration_min: 60 }, pm = { period: "afternoon", rpe: 7, duration_min: 90 };
 
+test("야간까지 세 번: 순서와 하루 값", () => {
+  const l = S.list([{ period: "evening", rpe: 4, duration_min: 30 }, pm, am]);
+  expect(S.short(l)).toBe("오전 5 · 오후 7 · 야간 4");
+  expect(S.day(l)).toEqual({ rpe: (300 + 630 + 120) / 180, duration_min: 180, srpe: 1050 });
+});
 test("오후를 먼저 넣어도 오전 → 오후, 하루 값은 시간 비중", () => {
   const l = S.list([pm, am]);
   expect(S.line(l)).toBe("오전 RPE 5 · 60분 / 오후 RPE 7 · 90분");

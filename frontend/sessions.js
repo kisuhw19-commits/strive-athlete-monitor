@@ -1,8 +1,8 @@
-// 하루에 나눠 넣은 훈련 세션(오전·오후)을 읽고 표시하는 한 곳. HOME, PERSONAL DATA, GPS 표, 선수 상세가 함께 쓴다.
+// 하루에 나눠 넣은 훈련 세션(오전·오후·야간)을 읽고 표시하는 한 곳. HOME, PERSONAL DATA, GPS 표, 선수 상세가 함께 쓴다.
 // 하루 값 규칙은 supabase/session-loads.sql, packages/analysis/src/db/raw-input-normalizer.ts 와 같다.
 // 시험: bun test ./frontend/tests/sessions.test.ts
 (function (root) {
-  const KR = { morning: '오전', afternoon: '오후', evening: '저녁' };
+  const KR = { morning: '오전', afternoon: '오후', evening: '야간' };
   const ORDER = { morning: 1, afternoon: 2, evening: 3 };
   const num = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 

@@ -430,6 +430,9 @@ class ScreenTest {
         openSession("personal", listOf(GpsPeriod("afternoon", 82.0)))
         ui.onNodeWithText("오후").performClick(); ui.waitForIdle(); assertFalse(hasDuration())
         ui.onNodeWithText("오전").performClick(); waitFor("훈련 시간 (준비운동 포함)")
+        ui.onNodeWithText("오후").performClick(); ui.waitForIdle(); assertFalse(hasDuration())
+        ui.onNodeWithText("야간").performClick(); waitFor("훈련 시간 (준비운동 포함)")   // 오후 GPS 는 야간 시간으로 쓰지 않는다
+        ui.onNodeWithText("세션 시간대").performScrollTo(); save("evening")
     }
 
     @Test fun `팀 선수에게는 훈련 시간을 묻지 않는다`() {

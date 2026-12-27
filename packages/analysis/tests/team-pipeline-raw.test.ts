@@ -78,6 +78,12 @@ describe("normalizeDailyInput — 웨어러블·GPS·세션", () => {
     expect(n.external_load).toMatchObject({ total_distance_m: 7000, hsr_distance_m: 400, sprint_distance_m: 50, peak_velocity_kmh: 30, acd_load: null });
     expect(n.internal_load!.rpe! * n.internal_load!.duration_min!).toBeCloseTo(7 * 60 + 4 * 30);
   });
+  it("오전·오후·야간 세 번도 모두 더하고, GPS 는 같은 시간대에만 쓴다", () => {
+    const n = normalizeDailyInput(row({ gps_sessions: [{ period: "afternoon", duration_min: 80, total_distance_m: 6000 }], internal_load: { rpe: 4, session_period: "evening", duration_min: 45 },
+      rpe_sessions: [{ period: "morning", rpe: 5, duration_min: 60 }, { period: "afternoon", rpe: 7, duration_min: 90 }, { period: "evening", rpe: 4, duration_min: 45 }] }), null).internal_load!;
+    expect(n.duration_min).toBe(185);
+    expect(n.rpe! * n.duration_min!).toBeCloseTo(5 * 60 + 7 * 80 + 4 * 45);
+  });
   it("RPE 만 있고 시간이 없으면 GPS 시간을 쓴다", () => {
     const n = normalizeDailyInput(row({ internal_load: { rpe: 6 }, gps: { duration_min: 70, total_distance_m: 6000 } }), null);
     expect(n.internal_load).toEqual({ rpe: 6, duration_min: 70 });

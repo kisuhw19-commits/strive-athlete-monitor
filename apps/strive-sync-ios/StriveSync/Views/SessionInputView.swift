@@ -1,7 +1,7 @@
 // SessionInputView.swift — "오늘" 카드에서 여는 입력 창.
 // 상단 토글: [아침 컨디션] / [운동 후]
 //   · 웰니스: 수면·피로·근육통·스트레스·기분 + 체중 + 특이사항 → submit_my_wellness
-//   · 세션:  오전/오후 · RPE 1-10 · (개인 선수, GPS 없을 때) 훈련 시간 · 특이사항 + GPS 선택 → submit_my_daily_input / submit_my_gps_session
+//   · 세션:  오전/오후/야간 · RPE 1-10 · (개인 선수, GPS 없을 때) 훈련 시간 · 특이사항 + GPS 선택 → submit_my_daily_input / submit_my_gps_session
 
 import SwiftUI
 import PhotosUI
@@ -390,7 +390,7 @@ struct SessionInputView: View {
     @ViewBuilder
     private func sessionForm() -> some View {
         VStack(spacing: 24) {
-                    // ──────────── ① 오전 / 오후 ────────────
+                    // ──────────── ① 오전 / 오후 / 야간 ────────────
                     sectionCard(title: "세션 시간대") {
                         HStack(spacing: 12) {
                             ForEach(SessionPeriod.allCases) { p in
@@ -534,7 +534,7 @@ struct SessionInputView: View {
         )
     }
 
-    // MARK: - 오전/오후 버튼
+    // MARK: - 시간대 버튼
 
     @ViewBuilder
     private func periodButton(_ p: SessionPeriod) -> some View {
@@ -782,7 +782,7 @@ struct SessionInputView: View {
 
     private func submitGps() async {
         guard let p = period else {
-            gpsResult = "⚠ 먼저 오전/오후를 선택하세요"
+            gpsResult = "⚠ 세션 시간대를 먼저 선택하세요"
             return
         }
         gpsUploading = true

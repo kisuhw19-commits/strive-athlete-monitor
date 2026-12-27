@@ -1,5 +1,5 @@
 // SessionInputService.swift — 선수 본인 세션 입력 (간소화 버전).
-// 입력: 오전/오후, RPE (1-10), 특이사항. 개인 선수는 그 시간대 GPS 가 없을 때 훈련 시간도 넣는다.
+// 입력: 오전/오후/야간, RPE (1-10), 특이사항. 개인 선수는 그 시간대 GPS 가 없을 때 훈련 시간도 넣는다.
 // RPC: submit_my_daily_input(p_date, p_payload, ...)
 
 import Foundation
@@ -15,18 +15,21 @@ struct SessionInputResponse: Codable {
 enum SessionPeriod: String, CaseIterable, Identifiable {
     case morning = "morning"
     case afternoon = "afternoon"
+    case evening = "evening"
 
     var id: String { rawValue }
     var label: String {
         switch self {
         case .morning: return "오전"
         case .afternoon: return "오후"
+        case .evening: return "야간"
         }
     }
     var icon: String {
         switch self {
         case .morning: return "sun.max.fill"
         case .afternoon: return "sun.horizon.fill"
+        case .evening: return "moon.stars.fill"
         }
     }
 }
