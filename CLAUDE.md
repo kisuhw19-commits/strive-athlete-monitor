@@ -146,7 +146,8 @@ cd ~/Desktop/strive-athlete-monitor && git pull origin main
 open apps/strive-sync-ios/StriveSync.xcodeproj
 # 3) 안드로이드: 바탕화면에 APK가 생긴다. 서명이 바뀌면 덮어 설치가 안 되므로 늘 assembleDebug 로 만든다
 cd ~/Desktop/strive-athlete-monitor/apps/strive-sync-android && ./gradlew :app:assembleDebug && cp app/build/outputs/apk/debug/app-debug.apk ~/Desktop/sh_lab-alpha-<번호>.apk
-# 4) GitHub에 올리기: 태그 android-alpha-<번호>
+# 4) GitHub에 올리기: 태그 android-alpha-<번호>. "command not found: gh"가 나오면 아래 open 명령으로 페이지에서 올린다
+gh release create android-alpha-<번호> ~/Desktop/sh_lab-alpha-<번호>.apk --repo kisuhw19-commits/strive-athlete-monitor --title "Android Alpha <번호>" --notes "<바뀐 점 한 줄>"
 open "https://github.com/kisuhw19-commits/strive-athlete-monitor/releases/new?tag=android-alpha-<번호>&title=Android%20Alpha%20<번호>"
 ```
 
