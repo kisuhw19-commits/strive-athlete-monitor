@@ -137,6 +137,20 @@ git push -f origin HEAD:claude/app-check   # 결과는 gh run list -b claude/app
 cd apps/strive-sync-ios && xcodegen generate
 ```
 
+**앱 빌드 번호를 올리면 답변에 소유자가 Mac에서 실행할 명령을 항상 함께 적는다**(2026-12-28, 소유자). 번호를 채워 그대로 복사할 수 있게 준다.
+
+```bash
+# 1) 최신 코드 받기
+cd ~/Desktop/strive-athlete-monitor && git pull origin main
+# 2) iPhone: 열린 Xcode에서 Any iOS Device 선택 → Product > Archive → Distribute App
+open apps/strive-sync-ios/StriveSync.xcodeproj
+# 3) 안드로이드: 바탕화면에 APK가 생긴다. 서명이 바뀌면 덮어 설치가 안 되므로 늘 assembleDebug 로 만든다
+cd ~/Desktop/strive-athlete-monitor/apps/strive-sync-android && ./gradlew :app:assembleDebug && cp app/build/outputs/apk/debug/app-debug.apk ~/Desktop/sh_lab-alpha-<번호>.apk
+# 4) GitHub에 올리기: 태그 android-alpha-<번호>
+open "https://github.com/kisuhw19-commits/strive-athlete-monitor/releases/new?tag=android-alpha-<번호>&title=Android%20Alpha%20<번호>"
+```
+
+- `xcodegen generate`는 iPhone 앱에 파일을 더하거나 `project.yml`을 고쳤을 때 클로드가 결과까지 커밋한다. 소유자 명령에는 넣지 않는다.
 - analysis 테스트는 `frontend/data/sample-overview.json`을 다시 쓴다. 실행 뒤 `git status`를 확인한다.
 - `node_modules`는 Mac용이라 리눅스 셸에서는 vitest가 실행되지 않는다.
 - iOS `Info.plist` 값은 `project.yml`의 `info.properties`에서 바꾼다. `xcodegen generate`가 plist를 덮어쓴다.
