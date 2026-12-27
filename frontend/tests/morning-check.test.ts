@@ -33,20 +33,67 @@ describe("분류", () => {
     expect(M.wellness(app(3, 2))).toMatchObject({ fatigue: 8, soreness: 9, max: 40 });
     expect(M.wellness({ mood: 4, muscle_soreness: 5, stress: 1 })).toMatchObject({ fatigue: null, soreness: 2 });
   });
-  it("기기: 회복 34 미만, 심박 +7 초과, 수면 이틀 연속 6시간 미만", () => {
+  it("기기: 회복 34 미만, 심박과 수면은 본인 흔들림의 1.5배 이상 벗어날 때", () => {
+    // 하루씩 번갈아 심박 46·54(흔들림 4), 수면 6.5·8.5시간(흔들림 1시간)
     const w = (o: object) => ({ whoop: { resting_hr_bpm: 50, sleep_hours: 7.5, recovery_score: 60, ...o } });
-    const base = hist(20, (i) => ({ ...calm(i), ...w({}) }));
+    const base = hist(20, (i) => ({ ...calm(i), ...w({ resting_hr_bpm: i % 2 ? 46 : 54, sleep_hours: i % 2 ? 6.5 : 8.5 }) }));
     const today = (o: object) => run([...base, { date: T, wellness: app(3, 3), ...w(o) }]);
     expect(today({}).group).toBe("ok");
     expect(today({ recovery_score: 33 }).check).toEqual(["회복 낮음 33"]);
     expect(today({ recovery_score: 34 }).group).toBe("ok");
-    expect(today({ resting_hr_bpm: 58 }).check[0]).toContain("심박 높음 58");
-    expect(today({ resting_hr_bpm: 57 }).group).toBe("ok");
+    expect(today({ resting_hr_bpm: 56 }).check[0]).toBe("안정시 심박 높음 56 (평소 50)");
+    expect(today({ resting_hr_bpm: 55 }).group).toBe("ok");
     expect(today({ sleep_hours: 6.1 }).group).toBe("ok"); // 평소보다 1시간 24분 짧음
     expect(today({ sleep_hours: 6 }).check[0]).toBe("수면 6시간, 평소보다 1시간 30분 짧음");
-    base[0] = { date: d(1), ...calm(1), ...w({ sleep_hours: 5.5 }) } as any;
-    expect(run([...base, { date: T, wellness: app(3, 3), ...w({ sleep_hours: 5 }) }]).check[0]).toContain("이틀 연속");
+    expect(today({ resting_hr_bpm: 140 }).group).toBe("ok"); // 잘못 잰 심박
+    expect(today({ resting_hr_bpm: 0 }).group).toBe("ok");
     expect(run([...base, { date: T, wellness: app(3, 3), ...w({ sleep_hours: 0.1 }) }]).group).toBe("ok");
+  });
+  it("같은 변화도 선수마다 다르게 본다: 원래 짧게 자는 선수, 흔들림이 큰 선수, 규칙적인 선수", () => {
+    const go = (usual: (i: number) => object, now: object) => run([...hist(35, (i) => ({ ...calm(i), whoop: usual(i) })), { date: T, wellness: app(3, 3), whoop: now }]);
+    const s = (a: number, b: number) => (i: number) => ({ sleep_hours: i % 2 ? a : b });
+    expect(go(s(5.2, 5.8), { sleep_hours: 5.3 }).group).toBe("ok"); // 이틀 연속 6시간 미만이어도 본인에게는 평소
+    expect(go(s(5, 9), { sleep_hours: 5.4 }).group).toBe("ok"); // 원래 들쭉날쭉
+    expect(go(s(7.4, 7.6), { sleep_hours: 6.7 }).check[0]).toBe("수면 6시간 42분, 평소보다 48분 짧음"); // 아주 규칙적
+    expect(go(s(8.8, 9.2), { sleep_hours: 7 }).check[0]).toContain("수면 7시간"); // 7시간이어도 본인에게는 부족
+    const h = (a: number, b: number) => (i: number) => ({ resting_hr_bpm: i % 2 ? a : b });
+    expect(go(h(40, 42), { resting_hr_bpm: 45 }).check[0]).toContain("심박 높음 45");
+    expect(go(h(48, 62), { resting_hr_bpm: 63 }).group).toBe("ok");
+    expect(run([...hist(10, (i) => ({ ...calm(i), whoop: { sleep_hours: 5 } })), { date: T, wellness: app(3, 3), whoop: { sleep_hours: 4.5 } }]).group).toBe("ok"); // 14일 전에는 판단하지 않는다
+  });
+  it("나쁜 상태가 이어져도 최근 7일은 평소에 섞지 않는다", () => {
+    const rows = hist(35, (i) => ({ ...calm(i), whoop: { sleep_hours: i <= 6 ? 5 : i % 2 ? 7 : 8 } }));
+    const r = run([...rows, { date: T, wellness: app(3, 3), whoop: { sleep_hours: 5 } }]);
+    expect(r.check[0]).toBe("수면 5시간, 평소보다 2시간 30분 짧음");
+    expect([r.level, r.why]).toEqual(["check", "수면 부족 3일째"]);
+  });
+  it("한 달 전과 비교: 서서히 나빠지면 참고, 다른 등급이 있으면 값만 덧붙인다", () => {
+    const old = (k: object, cur: object) => [...hist(56, (i) => (i <= 28 ? cur : k)), { date: T, ...cur }];
+    const a = (f: number, s: number) => ({ wellness: app(f, s) });
+    const slow = run(old(a(3, 3), a(4, 4)));
+    expect([slow.level, slow.why, slow.check]).toEqual(["note", "한 달 전보다 힘들다고 답함", ["최근 7일 피로·근육통 7/10 (한 달 전 8)"]]);
+    expect(run(old(a(3, 3), a(4, 3))).level).toBe(null); // 평균 0.5점
+    expect(run(old(a(4, 4), a(3, 3))).level).toBe(null); // 좋아진 것
+    const sl = (h: number) => ({ ...a(3, 3), whoop: { sleep_hours: h, resting_hr_bpm: 50 } });
+    expect(run(old(sl(7.5), sl(6)).filter((r: any) => r.date >= d(49))).check).toEqual(["최근 7일 수면 6시간 (한 달 전 7시간 30분)"]);
+    expect(run(old(a(3, 3), a(4, 4)).filter((r: any) => r.date >= d(30))).level).toBe(null); // 한 달 전 기록이 없으면 비교하지 않는다
+    const both = run([...old(a(3, 3), a(4, 4)).slice(0, -1), { date: T, wellness: app(9, 4) }]);
+    expect(both.level).toBe("check"); expect(both.check).toContain("최근 7일 피로·근육통 6.6/10 (한 달 전 8)");
+    const rehab = M.assess(P(), old(a(3, 3), a(4, 4)), NOW, { pending: null, injuries: [{ area: "무릎", stage: "partial", occurred_on: d(20) }] });
+    expect(rehab.group).toBe("rehab");
+  });
+  it("지난 6개월과 비교: 나쁜 상태가 두 달 이어져도 평소로 굳지 않는다", () => {
+    const go = (bad: number, good: object, now: object, n = 200) => run([...hist(n, (i) => ({ ...calm(i), whoop: i <= bad ? now : { ...good, sleep_hours: (good as any).sleep_hours + (i % 2 ? 0.5 : -0.5) } })), { date: T, wellness: app(3, 3), whoop: now }]);
+    const good = { sleep_hours: 7.5, resting_hr_bpm: 50 }, short = { sleep_hours: 5, resting_hr_bpm: 50 };
+    const r = go(60, good, short);
+    expect([r.level, r.why, r.check]).toEqual(["note", "최근 2주 원래보다 덜 잠", ["최근 2주 수면 5시간 (원래 7시간)"]]);
+    expect(go(60, good, { sleep_hours: 7.5, resting_hr_bpm: 58 }).check).toEqual(["최근 2주 안정시 심박 58 (원래 50)"]);
+    expect(go(60, good, good).level).toBe(null);
+    expect(go(60, good, { sleep_hours: 7.5, resting_hr_bpm: 52 }).check.join()).not.toContain("원래"); // 2회 차이는 표시하지 않는다
+    expect(go(200, good, short).level).toBe(null); // 처음부터 짧게 잔 선수는 비교할 좋은 때가 없다
+    expect(go(30, good, short, 50).check.join()).not.toContain("원래"); // 옛 기록 28일 미만
+    // 한 달 전 비교와 같은 항목이면 한 번만 보여준다
+    expect(go(20, good, short).check.filter((x: string) => x.includes("최근")).length).toBe(1);
   });
   it("HRV: 하루 낮은 것으로는 표시하지 않고, 7일 평균이 3일 연속 낮아야 표시", () => {
     const s = (low: number) => Array.from({ length: 35 }, (_, i) => ({ date: d(i), v: i < low ? 45 : 80 + (i % 5) }));
@@ -65,7 +112,7 @@ describe("분류", () => {
     const w = app(3, 3, { sleep_hours: 7.25 });
     expect(run([{ date: T, wellness: w }]).info).toContain("수면 7시간 15분 (직접 입력)");
     expect(run([{ date: T, wellness: w, whoop: { sleep_hours: 6.4 } }]).info).toContain("수면 6시간 24분");
-    expect([M.hm(7), M.hm(6.999), M.hm(0.5)]).toEqual(["7시간", "7시간", "0시간 30분"]);
+    expect([M.hm(7), M.hm(6.999), M.hm(0.5)]).toEqual(["7시간", "7시간", "30분"]);
   });
   it("코치가 대신 넣은 답은 답변으로 세고 따로 표시한다", () => {
     const w = { fatigue_1_10: 4, soreness_1_10: 3, submitted_source: "coach_proxy", pain: false };

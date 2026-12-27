@@ -32,7 +32,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   if (!me || p?.pending_approval === true) return fail("no_player", "선수 계정이 아니에요.", 403);
   const cfg = (Array.isArray(p.player_configs) ? p.player_configs[0] : p.player_configs)?.config ?? {};
 
-  const now = new Date(), from = new Date(now.getTime() - 37 * 86400000).toISOString().slice(0, 10);
+  const now = new Date(), from = new Date(now.getTime() - 58 * 86400000).toISOString().slice(0, 10);
   const until = new Date(now.getTime() + 86400000).toISOString().slice(0, 10); // 현지 날짜가 앞서는 선수까지
   const [rows, med] = await Promise.all([
     db.from("daily_inputs").select(

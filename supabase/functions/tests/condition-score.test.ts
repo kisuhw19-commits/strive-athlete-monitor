@@ -13,7 +13,7 @@ const day = (k: number, d: Day, more: object = {}): Row => ({
 });
 const base = (n: number, device = true, d: Day = {}) =>
   // HRV 는 하루씩 번갈아 조금 다르게 둔다. 완전히 같은 값이면 HRV 낮음 기준(SD)이 0 이 된다
-  Array.from({ length: n }, (_, i) => day(i + 1, { fatigue: 3, soreness: 3, ...(device ? { sleep: 7, rhr: 55, hrv: i % 2 ? 57 : 63 } : {}), ...d }));
+  Array.from({ length: n }, (_, i) => day(i + 1, { fatigue: 3, soreness: 3, ...(device ? { sleep: i % 2 ? 6 : 8, rhr: i % 2 ? 51 : 59, hrv: i % 2 ? 57 : 63 } : {}), ...d }));
 // HRV 가 오늘까지 딱 n일 낮은 기록을 만든다
 function withHrv(rows: Row[], n: number): Row[] {
   if (!n) return rows;
@@ -32,7 +32,7 @@ describe("컨디션 점수 (명세 §6.2.2)", () => {
   it("기준표를 읽는다", () => expect(cases.length).toBeGreaterThanOrEqual(9));
   for (const c of cases) it(`${c.name}`, () => {
     const device = c.sleep != null;
-    const rows = [...base(28, device), day(0, { fatigue: c.fatigue, soreness: c.soreness, ...(device ? { sleep: c.sleep, rhr: c.rhr, hrv: 60 } : {}) })];
+    const rows = [...base(35, device), day(0, { fatigue: c.fatigue, soreness: c.soreness, ...(device ? { sleep: c.sleep, rhr: c.rhr, hrv: 60 } : {}) })];
     const r = score(withHrv(rows, c.hrv_low_days ?? 0));
     expect(r.state).toBe("score");
     expect(r.score).toBe(c.score);
@@ -76,6 +76,20 @@ describe("컨디션 점수 (명세 §6.2.2)", () => {
     const noDevice = score([...base(28), day(0, { fatigue: 3, soreness: 3 })]);
     expect(noDevice.items.map((i: { key: string }) => i.key)).toEqual(["fatigue", "soreness"]);
     expect(score([...base(28), day(0, { fatigue: 3, soreness: 3, sleep: 1, rhr: 55, hrv: 60 })]).items.some((i: { key: string }) => i.key === "sleep")).toBe(false); // 잘못 잰 수면
+  });
+  it("띄엄띄엄 답하거나 쉬고 온 선수: 최근 56일의 답을 쓴다", () => {
+    const today = day(0, { fatigue: 3, soreness: 3 });
+    const mwf = base(56, false).filter((_, i) => [1, 3, 6].includes(i % 7)); // 주 3회
+    expect(score([...mwf, today]).state).toBe("score");
+    expect(score([...base(50, false).filter((_, i) => i >= 16), today]).state).toBe("score"); // 16일 쉬고 복귀
+    expect(score([...base(100, false).filter((_, i) => i >= 56), today])).toMatchObject({ state: "collecting", have: 1 }); // 56일 넘은 답은 쓰지 않는다
+  });
+  it("기기는 본인 평소와 흔들림으로 본다. 정해진 6시간 기준이 없다", () => {
+    const short = Array.from({ length: 35 }, (_, i) => day(i + 1, { fatigue: 3, soreness: 3, sleep: i % 2 ? 5.2 : 5.8, rhr: 55, hrv: i % 2 ? 57 : 63 }));
+    expect(score([...short, day(0, { fatigue: 3, soreness: 3, sleep: 5.5, rhr: 55, hrv: 60 })]).score).toBe(80);
+    const long = short.map((r, i) => ({ ...r, whoop: { ...r.whoop, sleep_hours: i % 2 ? 8.5 : 9.5 } }));
+    expect(score([...long, day(0, { fatigue: 3, soreness: 3, sleep: 7, rhr: 55, hrv: 60 })]).items[2]).toMatchObject({ key: "sleep", usual: 9, score: 20 });
+    expect(score([...base(28), day(0, { fatigue: 3, soreness: 3, sleep: 7, rhr: 140, hrv: 60 })]).items.map((i: { key: string }) => i.key)).not.toContain("rhr"); // 잘못 잰 심박
   });
   it("항목은 선수가 답한 숫자 그대로 돌려준다", () => {
     const r = score([...base(28), day(0, { fatigue: 5, soreness: 2, sleep: 6.5, rhr: 58, hrv: 60 })]);

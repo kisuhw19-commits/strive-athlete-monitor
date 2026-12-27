@@ -8,16 +8,30 @@
   'use strict';
   const DAY = 86400000, SEOUL = 'Asia/Seoul';
   const BASE_DAYS = 28, BASE_MIN = 14, PAIN_DAYS = 7;
+  // 기기 값은 정해진 숫자가 아니라 본인 평소와 견준다 (명세 §6.2.1, 2026-12-28 소유자)
+  const DEV_Z = 1.5, FLOOR = { sleep: 0.5, rhr: 2 };          // 평소 흔들림의 몇 배면 신호인가, 흔들림의 최솟값(시간, 회)
+  const FAR_DAYS = 56, FAR_MIN = 10, FAR_ANSWER = 1, FAR_SD = 1; // 한 달 전과 비교
+  const LONG_FROM = 28, LONG_DAYS = 207, LONG_MIN = 28, LONG_NOW = 6, LONG_FLOOR = { sleep: 0.5, rhr: 3 }; // 지난 6개월과 비교 (28~207일 전, 최근 14일)
   const num = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
   const addDays = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10);
-  const gap = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / DAY);
+  const DAY_NO = new Map(); // 날짜 문자열 → 날 번호. 한 선수를 볼 때 같은 날짜를 수백 번 견주므로 기억해 둔다
+  const dayNo = (iso) => { let n = DAY_NO.get(iso); if (n === undefined) DAY_NO.set(iso, n = Date.parse(iso + 'T00:00:00Z') / DAY); return n; };
+  const gap = (a, b) => dayNo(b) - dayNo(a);
   const md = (iso) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
   const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
   const sd = (a) => { const m = mean(a); return Math.sqrt(mean(a.map((x) => (x - m) ** 2))); };
+  // 기기 값의 본인 평소: 평균 m 과 흔들림(표준편차) s. 나쁜 상태가 이어질 때 그 기록이 평소에 섞이지 않게
+  // 최근 7일을 뺀 앞선 28일(8~35일 전)을 쓴다. 거기에 14일이 안 되면 전일까지 28일, 그것도 모자라면 null
+  function usual(list, day, f, floor) {
+    const side = (from, to) => list.filter((r) => { const g = gap(r.date, day); return g >= from && g <= to; }).map(f).filter((x) => x != null);
+    const before = side(8, 35), vals = before.length >= BASE_MIN ? before : side(1, BASE_DAYS);
+    return vals.length >= BASE_MIN ? { m: mean(vals), s: Math.max(sd(vals), floor) } : null;
+  }
+  const okSleep = (h) => (h != null && h >= 2 && h <= 12 ? h : null);
   const f1 = (v) => String(Math.round(v * 10) / 10);
   function hm(h) { // 7.5 → 7시간 30분
     const m = Math.round(h * 60), mm = m % 60;
-    return `${Math.floor(m / 60)}시간${mm ? ` ${mm}분` : ''}`;
+    return m > 0 && m < 60 ? `${m}분` : `${Math.floor(m / 60)}시간${mm ? ` ${mm}분` : ''}`;
   }
   function dateIn(tz, now) {
     try { return new Intl.DateTimeFormat('en-CA', { timeZone: tz || SEOUL }).format(now); }
@@ -40,9 +54,10 @@
 
   // 기기 값. 한 선수는 한 기기만 쓴다 — 최근 7일 기록이 있는 기기 중 WHOOP → Apple → Galaxy → Garmin (명세 §4.5.6)
   const DEVICES = [['whoop', 'WHOOP'], ['apple_health', 'Apple Watch'], ['samsung_health', 'Galaxy Watch'], ['garmin', 'Garmin']];
+  const okRhr = (v) => (v != null && v >= 30 && v <= 110 ? v : null); // 잘못 잰 값은 쓰지 않는다
   function deviceValues(b) {
     if (!b || typeof b !== 'object') return null;
-    const v = { hrv: num(b.hrv_rmssd_ms) ?? num(b.hrv_sdnn_ms), rhr: num(b.resting_hr_bpm), sleep: num(b.sleep_hours), recovery: num(b.recovery_score) };
+    const v = { hrv: num(b.hrv_rmssd_ms) ?? num(b.hrv_sdnn_ms), rhr: okRhr(num(b.resting_hr_bpm)), sleep: num(b.sleep_hours), recovery: num(b.recovery_score) };
     return Object.values(v).some((x) => x != null) ? v : null;
   }
   function pickDevice(rows, today) {
@@ -78,7 +93,7 @@
     const open = med === undefined ? undefined : med?.pending || null;
     const front = med?.injuries?.[0] || null, rehab = front && front.stage !== 'full' ? front : null;
     const today = dateIn(player.timezone, now);
-    const list = rows.filter((r) => r.date <= today && gap(r.date, today) <= 35).sort((a, b) => (a.date < b.date ? -1 : 1))
+    const list = rows.filter((r) => r.date <= today && gap(r.date, today) <= 38).sort((a, b) => (a.date < b.date ? -1 : 1))
       .map((r) => ({ ...r, w: wellness(r.wellness) }));
     const cur = list.find((r) => r.date === today) || null;
     const past = list.filter((r) => r.date < today && gap(r.date, today) <= BASE_DAYS);
@@ -130,10 +145,17 @@
     else if (lasting) [level, why, ask] = ['check', `${names} 3일째`, only.src === 'answer' ? ASK.answer : ASK.device];
     else if (only) [level, why, ask] = ['note', names, only.src === 'answer' ? ASK.answer : ASK.device];
 
+    // 한 달 전과 비교 — 28일 평소는 서서히 나빠지면 함께 내려가므로 따로 본다. "참고" 까지만 올리고 점수에는 쓰지 않는다
+    // 지난 6개월과 비교 — 나쁜 상태가 두 달쯤 이어지면 한 달 전 값도 나빠져 있으므로 더 긴 평소와 한 번 더 견준다
+    const long = rehab ? [] : longTerm(rows, dev, today), far = rehab ? [] : drift(rows, dev, today).filter((x) => !long.some((y) => y.kind === x.kind));
+    if (!level && (far.length || long.length)) {
+      const say = (head, xs) => (xs.length ? [`${head} ${xs.map((x) => x.short).join(' + ')}`] : []);
+      [level, why, ask] = ['note', [...say('최근 2주 원래보다', long), ...say('한 달 전보다', far)].join(' · '), ASK.far];
+    }
     const baseN = past.filter((r) => r.w).length;
     return {
       id: player.id, name: player.name, team: player.team, today, answered: !!w, pain, info, level, why, ask,
-      check: now0.found.map((x) => x.text),
+      check: [...now0.found.map((x) => x.text), ...long.map((x) => x.text), ...far.map((x) => x.text)],
       device: dev ? { label: dev.label, received: !!deviceValues(cur?.[dev.key]) } : null,
       note: w?.note && !painNote(w.note) ? w.note : null,
       proxy: cur?.wellness?.submitted_source === 'coach_proxy' ? { ...cur.wellness, pain_areas: areasOf(cur), pain_detail: cur.pain_detail || '' } : null,
@@ -153,7 +175,44 @@
     ill: '열이나 목 통증 같은 몸살 증상이 있는지 물어보세요',
     device: '잠은 잘 잤는지, 별일은 없는지 물어보세요',
     answer: '특히 힘든 부위나 일이 있는지 물어보세요',
+    far: '요즘 계속 힘들거나 잠을 못 자는 일이 있는지 물어보세요',
   };
+
+  // 최근 7일 평균 ↔ 29~56일 전 평균. 기기는 그 시기 본인 흔들림(표준편차)만큼, 답은 1점 이상 나빠졌을 때
+  function drift(rows, dev, today) {
+    const list = rows.filter((r) => r.date <= today && gap(r.date, today) <= FAR_DAYS), out = [];
+    const side = (f, from, to) => list.filter((r) => gap(r.date, today) >= from && gap(r.date, today) <= to).map(f).filter((x) => x != null);
+    const cmp = (f) => { const a = side(f, 0, 6), b = side(f, BASE_DAYS + 1, FAR_DAYS); return a.length >= 3 && b.length >= FAR_MIN ? { a: mean(a), b: mean(b), s: sd(b) } : null; };
+    const v = (r) => (dev ? deviceValues(r[dev.key]) : null);
+    const ans = cmp((r) => { const w = wellness(r.wellness); return w?.fatigue != null && w?.soreness != null ? (w.fatigue + w.soreness) / 2 : null; });
+    if (ans && ans.b - ans.a >= FAR_ANSWER) out.push({ kind: 'answer', short: '힘들다고 답함', text: `최근 7일 피로·근육통 ${f1(ans.a)}/10 (한 달 전 ${f1(ans.b)})` });
+    const sl = cmp((r) => okSleep(v(r)?.sleep));
+    if (sl && sl.b - sl.a >= FAR_SD * Math.max(sl.s, FLOOR.sleep)) out.push({ kind: 'sleep', short: '덜 잠', text: `최근 7일 수면 ${hm(sl.a)} (한 달 전 ${hm(sl.b)})` });
+    const hr = cmp((r) => v(r)?.rhr);
+    if (hr && hr.a - hr.b >= FAR_SD * Math.max(hr.s, FLOOR.rhr)) out.push({ kind: 'rhr', short: '심박 높음', text: `최근 7일 안정시 심박 ${Math.round(hr.a)} (한 달 전 ${Math.round(hr.b)})` });
+    const hv = cmp((r) => { const x = v(r)?.hrv; return x > 0 ? Math.log(x) : null; });
+    if (hv && hv.s > 0 && hv.b - hv.a >= FAR_SD * hv.s) out.push({ kind: 'hrv', short: 'HRV 낮음', text: `최근 7일 HRV ${Math.round(Math.exp(hv.a))}ms (한 달 전 ${Math.round(Math.exp(hv.b))})` });
+    return out;
+  }
+
+  // 최근 14일 평균 ↔ 28~207일 전 중앙값. 중앙값이라 6개월 중 두 달이 나빠도 "원래" 가 거의 움직이지 않는다. 수면과 안정시 심박만 본다
+  function longTerm(rows, dev, today) {
+    if (!dev) return [];
+    const now = { sleep: [], rhr: [] }, old = { sleep: [], rhr: [] };
+    for (const r of rows) {
+      const g = r.date <= today ? gap(r.date, today) : -1, to = g < 0 ? null : g < 14 ? now : g >= LONG_FROM && g <= LONG_DAYS ? old : null;
+      const v = to && deviceValues(r[dev.key]);
+      if (!v) continue;
+      if (okSleep(v.sleep) != null) to.sleep.push(v.sleep);
+      if (v.rhr != null) to.rhr.push(v.rhr);
+    }
+    const mid = (a) => { const b = [...a].sort((x, y) => x - y), k = b.length >> 1; return b.length % 2 ? b[k] : (b[k - 1] + b[k]) / 2; };
+    const cmp = (k) => (now[k].length >= LONG_NOW && old[k].length >= LONG_MIN ? { a: mean(now[k]), b: mid(old[k]), s: Math.max(sd(old[k]), LONG_FLOOR[k]) } : null);
+    const sl = cmp('sleep'), hr = cmp('rhr'), out = [];
+    if (sl && sl.b - sl.a >= FAR_SD * sl.s) out.push({ kind: 'sleep', short: '덜 잠', text: `최근 2주 수면 ${hm(sl.a)} (원래 ${hm(sl.b)})` });
+    if (hr && hr.a - hr.b >= FAR_SD * hr.s) out.push({ kind: 'rhr', short: '심박 높음', text: `최근 2주 안정시 심박 ${Math.round(hr.a)} (원래 ${Math.round(hr.b)})` });
+    return out;
+  }
 
   // 하루치 신호. found = 등급에 세는 신호, raw = 이어짐을 볼 때 쓰는 종류, info = 신호가 아닌 값
   function signals(list, dev, day) {
@@ -180,16 +239,13 @@
     // 기기 — 수면. 기기 기록이 있으면 그 값, 없으면 직접 입력한 값
     const val = (r) => (r && dev ? deviceValues(r[dev.key]) : null);
     const devSleep = (r) => val(r)?.sleep ?? null, ownSleep = (r) => r?.w?.sleepHours ?? null;
-    const okSleep = (h) => (h != null && h >= 2 && h <= 12 ? h : null);
-    const s0 = devSleep(cur) ?? ownSleep(cur), y = list.find((r) => r.date === addDays(day, -1));
+    const s0 = devSleep(cur) ?? ownSleep(cur);
     if (s0 != null) {
       const byDevice = devSleep(cur) != null, self = byDevice ? '' : ' (직접 입력)';
-      const s1 = okSleep(devSleep(y) ?? ownSleep(y));
-      const m = avg(pick((r) => okSleep(byDevice ? devSleep(r) : ownSleep(r)))); // 같은 출처끼리만 비교
+      const u = usual(list, day, (r) => okSleep(byDevice ? devSleep(r) : ownSleep(r)), FLOOR.sleep); // 같은 출처끼리만 비교
       if (okSleep(s0) == null) info.push(`수면 ${hm(s0)}${self} · 값 확인`);
-      else if (s0 < 6 && s1 != null && s1 < 6) add('sleep', 'device', `수면 이틀 연속 6시간 미만 (${hm(s1)} → ${hm(s0)})${self}`);
-      else if (m != null && m - s0 >= 1.5) add('sleep', 'device', `수면 ${hm(s0)}, 평소보다 ${hm(m - s0)} 짧음${self}`);
-      else info.push(`수면 ${hm(s0)}${self}`);
+      else if (u && u.m - s0 >= DEV_Z * u.s) add('sleep', 'device', `수면 ${hm(s0)}, 평소보다 ${hm(u.m - s0)} 짧음${self}`);
+      else info.push(`수면 ${hm(s0)}${u ? ` (평소 ${hm(u.m)})` : ''}${self}`);
     }
     // 기기 — HRV, 심박
     const v = val(cur);
@@ -198,8 +254,8 @@
       if (low) add('hrv', 'device', `HRV 3일째 낮음 ${Math.round(v.hrv)}ms`); else info.push(`HRV ${Math.round(v.hrv)}ms`);
     }
     if (v?.rhr != null) {
-      const m = avg(pick((r) => val(r)?.rhr));
-      if (m != null && v.rhr > m + 7) add('rhr', 'device', `안정시 심박 높음 ${Math.round(v.rhr)} (평소 ${Math.round(m)})`); else info.push(`심박 ${Math.round(v.rhr)}`);
+      const u = usual(list, day, (r) => val(r)?.rhr, FLOOR.rhr);
+      if (u && v.rhr - u.m >= DEV_Z * u.s) add('rhr', 'device', `안정시 심박 높음 ${Math.round(v.rhr)} (평소 ${Math.round(u.m)})`); else info.push(`심박 ${Math.round(v.rhr)}`);
     }
     // WHOOP 회복은 HRV·심박·수면으로 만든 값 → 다른 기기 신호가 없을 때만 센다
     if (v?.recovery != null) {
@@ -233,7 +289,7 @@
     return { hurt, adjust: [...d.first, ...d.check].filter((p) => !p.pain.length), missing: d.missing.length };
   }
 
-  root.StriveMorning = { build, summary, assess, wellness, painNote, hrvLow, addDays, dateIn, hm, pickDevice, deviceValues };
+  root.StriveMorning = { build, summary, assess, wellness, painNote, hrvLow, addDays, dateIn, hm, pickDevice, deviceValues, usual, okSleep, FLOOR, FAR_DAYS, LONG_DAYS };
   if (typeof document === 'undefined') return;
 
   // ───── 화면 ─────
@@ -269,6 +325,20 @@
     } catch { return null; }
   }
 
+  // 지난 6개월과 비교할 옛 기록. 수면·심박만 가볍게, 팀마다 하루 한 번 읽는다. 실패하면 이 비교만 빠진다
+  async function loadOld(team, today) {
+    const key = `${team} ${today}`;
+    if (ST.old?.key === key) return ST.old.rows;
+    const devs = DEVICES.map(([k]) => k), cols = devs.map((k) => `${k}_s:payload->${k}->sleep_hours,${k}_r:payload->${k}->resting_hr_bpm`).join(',');
+    try {
+      const got = await getAll(`daily_inputs?select=player_id,date,${cols},players!inner(team_id)&players.team_id=eq.${encodeURIComponent(team)}`
+        + `&date=gte.${addDays(today, -(LONG_DAYS + 1))}&date=lt.${addDays(today, -(FAR_DAYS + 1))}&order=player_id,date`);
+      const rows = got.map((r) => ({ player_id: r.player_id, date: r.date, ...Object.fromEntries(devs.filter((k) => r[`${k}_s`] != null || r[`${k}_r`] != null).map((k) => [k, { sleep_hours: r[`${k}_s`], resting_hr_bpm: r[`${k}_r`] }])) }));
+      ST.old = { key, rows };
+      return rows;
+    } catch (e) { console.warn('[morning-check] 지난 6개월 기록', e); return []; }
+  }
+
   async function load(opt = {}) {
     const card = document.getElementById('mcCard'), body = document.getElementById('mcBody');
     if (!card) return;
@@ -279,13 +349,13 @@
     if (day) day.hidden = false;
     const team = /^personal/.test(ctx.teamId) ? 'personal' : ctx.teamId, seq = ++ST.seq;
     if (team !== ST.team) { ST.team = team; ST.data = null; body.innerHTML = '<div class="mc-empty">불러오는 중…</div>'; if (people) people.innerHTML = ''; document.getElementById('mcMeta').textContent = ''; }
-    const t = encodeURIComponent(team), now = new Date();
+    const t = encodeURIComponent(team), now = new Date(), old = loadOld(team, dateIn(SEOUL, now));
     try {
       const [ps, rows, inj] = await Promise.all([
         getAll(`players?select=id,display_name,pending_approval,player_configs(config)&team_id=eq.${t}&order=id`),
         getAll('daily_inputs?select=player_id,date,injury:injury_reported,wellness:payload->wellness_self_report,whoop:payload->whoop,apple_health:payload->apple_health,'
           + 'samsung_health:payload->samsung_health,garmin:payload->garmin,pain:payload->pain_areas,pain_detail:payload->pain_detail,sessions:payload->rpe_sessions,players!inner(team_id)'
-          + `&players.team_id=eq.${t}&date=gte.${addDays(dateIn(SEOUL, now), -36)}&order=player_id,date`),
+          + `&players.team_id=eq.${t}&date=gte.${addDays(dateIn(SEOUL, now), -(FAR_DAYS + 1))}&order=player_id,date`),
         openInjuries(team),
       ]);
       if (seq !== ST.seq) return;
@@ -293,9 +363,11 @@
         const c = (Array.isArray(p.player_configs) ? p.player_configs[0] : p.player_configs)?.config || {};
         return { id: p.id, name: p.display_name || p.id, team, timezone: c.timezone, off: p.pending_approval === true || c.is_active === false };
       }).filter((p) => !p.off);
-      ST.data = build(players, rows, now, inj);
       ST.injuryState = !!inj;
-      render(now);
+      const show = (past) => { ST.data = build(players, past.length ? [...past, ...rows] : rows, now, inj); render(now); };
+      if (ST.old?.key === `${team} ${dateIn(SEOUL, now)}`) { show(ST.old.rows); return; }
+      show([]); // 옛 기록을 기다리지 않고 먼저 보여준다
+      old.then((past) => { if (seq === ST.seq && past.length) show(past); });
     } catch (e) {
       if (seq !== ST.seq) return;
       console.warn('[morning-check]', e);
@@ -358,7 +430,7 @@
       ${fold('rehab', '재활 중', d.rehab, `<p>의무팀 계획에 따라 재활하는 선수입니다. 다른 부위 통증이나 몸 상태 신호가 있으면 위에도 나옵니다.</p><div class="mc-chips">${d.rehab.map((p) => `<span class="mc-chip"><a href="./player-detail.html?team=${encodeURIComponent(p.team)}&player=${encodeURIComponent(p.id)}">${esc(p.name)}<i>${esc(p.rehab.area)} · ${esc(p.rehab.stage)} · ${p.rehab.days}일째</i></a></span>`).join('')}</div>`)}
       ${fold('ok', '이상 없음', d.ok, d.ok.map(row).join(''))}
       ${fold('miss', '응답 없음', d.missing, `<p>오늘 컨디션 답이 없습니다. 정상이 아니라 <b>정보 없음</b>이니 훈련 전에 직접 확인해 주세요. 물어본 답은 <b>대신 입력</b>으로 바로 넣을 수 있습니다. <button type="button" id="mcCopy">명단 복사</button></p><div class="mc-chips">${miss}</div>`)}
-      <p class="mc-foot">먼저 물어볼 순서를 정하는 명단이며, 훈련 여부는 직접 확인한 뒤 결정해 주세요. "참고"는 신호가 하나뿐인 선수입니다. 피로·근육통은 10점 만점이며 높을수록 좋고, 본인의 최근 28일(기록 14일 이상)과 비교합니다. ${ST.injuryState ? '통증 신고는 MEDICAL 탭에서 분류할 때까지 보여줍니다.' : '통증 신고는 7일 동안, 선수가 "없음"이라고 답할 때까지 보여줍니다.'}</p>`;
+      <p class="mc-foot">먼저 물어볼 순서를 정하는 명단이며, 훈련 여부는 직접 확인한 뒤 결정해 주세요. "참고"는 신호가 하나뿐이거나 한 달 전이나 지난 6개월보다 나빠진 선수입니다. 피로·근육통은 10점 만점이며 높을수록 좋고, 본인의 최근 28일(기록 14일 이상)과 비교합니다. 수면·심박은 정해진 숫자가 아니라 본인의 평소와 평소 흔들리는 폭으로 봅니다. ${ST.injuryState ? '통증 신고는 MEDICAL 탭에서 분류할 때까지 보여줍니다.' : '통증 신고는 7일 동안, 선수가 "없음"이라고 답할 때까지 보여줍니다.'}</p>`;
     body.querySelectorAll('details[data-fold]').forEach((x) => x.addEventListener('toggle', () => { ST.open[x.dataset.fold] = x.open; }));
     body.querySelectorAll('[data-proxy]').forEach((b) => b.addEventListener('click', () => openProxy(d.all.find((p) => p.id === b.dataset.proxy))));
     body.querySelector('#mcCopy')?.addEventListener('click', async (e) => {
