@@ -52,7 +52,8 @@ bash center/supabase/check.sh
 
 ## 새 Supabase 프로젝트에 설치하는 순서
 
-**2026-12-28 센터용 프로젝트 `sh-center`(서울, 무료)를 만들고 아래 1·2번을 끝냈다**(성환 승인, 커밋 `298e61f` 기준). 시험 DB와 함수 169개·권한 규칙·표 권한이 같다. 센터 `shlab`(SH PERFORMANCE LAB)을 만들고 5번 화면 연결도 했다. 코치 계정 연결과 4번 기본 운동은 아직이고 회원 자료는 없다. **구단용 프로젝트에는 아래 파일을 하나도 실행하지 않는다.**
+**2026-12-28 센터용 프로젝트 `sh-center`(서울, 무료)를 만들고 아래 1·2번을 끝냈다**(성환 승인, 커밋 `298e61f` 기준). 시험 DB와 함수 169개·권한 규칙·표 권한이 같다. 센터 `shlab`(SH PERFORMANCE LAB)을 만들고 5번 화면 연결도 했다. 성환 계정을 코치로 연결했다. 4번 기본 운동은 아직이고 회원 자료는 없다.
+**서버 함수(2026-12-28):** `my-condition`, `account-password`, `whoop-oauth-callback`, `whoop-daily-pull`, `morning-sync-push`를 커밋 `e3f2ce5` 내용으로 배포했다. 구단용에서 이 함수들을 고치면 센터용에도 다시 배포한다. 아직 안 한 것: `morning-schedule.sql`의 주소를 바꿔 넣는 예약(`personal` 알림 줄은 뺀다), WHOOP·알림 비밀값, `run-daily-analysis`, `send-push`. **구단용 프로젝트에는 아래 파일을 하나도 실행하지 않는다.**
 
 1. 공통 SQL: `supabase/install/order.txt` 순서대로. **단 `analysis-schedule.sql` 과 `morning-schedule.sql` 은 건너뛴다.**
    두 파일에는 구단용 서버 함수 주소가 적혀 있어, 그대로 넣으면 센터용 DB 가 5분마다 구단용 함수를 부른다. 두 파일을 빼도 나머지와 센터용 SQL 이 모두 설치되는 것을 확인했다(2026-12-28).
