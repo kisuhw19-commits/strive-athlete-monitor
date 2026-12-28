@@ -55,6 +55,7 @@ struct TodayView: View {
                         Text("새로고침하지 못했어요. 마지막으로 불러온 기록입니다.")
                             .font(.footnote).foregroundStyle(Theme.muted)
                     }
+                    if Config.isCenter { CenterTodayCard(refreshToken: refreshToken) { refreshToken &+= 1 } }
                     ConditionCard(condition: condition, failed: conditionFailed, answered: answered) { input = .wellness }
                     SessionCard(sessions: condition?.sessions ?? [], due: duePeriod) { input = .session }
                     PlayerScheduleCompactSection(refreshToken: refreshToken, todayOnly: true, openAll: openSchedule) { week = $0 }

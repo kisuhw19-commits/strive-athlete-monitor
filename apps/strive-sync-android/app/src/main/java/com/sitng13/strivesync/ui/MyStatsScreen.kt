@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sitng13.strivesync.StriveSyncApp
+import com.sitng13.strivesync.config.Config
 import com.sitng13.strivesync.net.UserText
 import com.sitng13.strivesync.stats.InjuryEntry
 import kotlinx.coroutines.launch
@@ -38,6 +39,7 @@ fun MyStatsScreen(app: StriveSyncApp, model: StatsModel) {
     val scope = rememberCoroutineScope()
     var openedSection by remember { mutableStateOf<SectionKey?>(null) }
     var showBody by remember { mutableStateOf(false) }
+    var showLessons by remember { mutableStateOf(false) }
     val stats = model.stats
     val errorMessage = model.errorMessage
     val reload: () -> Unit = { scope.launch { model.reload() } }
@@ -48,6 +50,8 @@ fun MyStatsScreen(app: StriveSyncApp, model: StatsModel) {
         BodyCompositionScreen(app, onClose = { showBody = false })
         return
     }
+
+    if (showLessons) { CenterLessonsScreen(app) { showLessons = false }; return }
 
     ScreenColumn("기록", 12.dp, trailing = {
         IconButton(onClick = reload, enabled = !model.isLoading) {
@@ -99,6 +103,7 @@ fun MyStatsScreen(app: StriveSyncApp, model: StatsModel) {
                 }
 
                 InjuriesCard(s.injuries_30d ?: emptyList())
+                if (Config.isCenter) MenuCard("레슨 기록", "레슨 때 한 운동과 무게", Icons.Filled.FitnessCenter) { showLessons = true }
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(appColors.card).clickable { showBody = true }.padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically

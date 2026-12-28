@@ -1,6 +1,10 @@
 package com.sitng13.strivesync
 
+import com.sitng13.strivesync.center.CenterMessage
+import com.sitng13.strivesync.center.CenterText
+import com.sitng13.strivesync.center.CenterToday
 import com.sitng13.strivesync.coach.GpsCsvParser
+import com.sitng13.strivesync.config.Server
 import com.sitng13.strivesync.coach.RosterPlayer
 import com.sitng13.strivesync.coach.matchPlayer
 import com.sitng13.strivesync.health.SleepNight
@@ -26,6 +30,30 @@ import java.time.ZoneId
 
 /** 화면·기기 없이 확인할 수 있는 계산 (iOS 와 같은 결과여야 한다) */
 class LogicTest {
+    @Test fun `센터 운동 세트는 코치 화면과 같은 글로 보인다`() {
+        assertEquals("82.5kg × 5회 × 2세트", CenterText.sets(listOf(listOf(82.5, 5.0), listOf(82.5, 5.0)), "kg"))
+        assertEquals("2세트, 최고 85kg 5회", CenterText.sets(listOf(listOf(82.5, 5.0), listOf(85.0, 5.0)), "kg"))
+        assertEquals("15분", CenterText.sets(listOf(listOf(15.0, null)), "min"))
+        assertEquals("2세트, 최고 20m 3.32초", CenterText.sets(listOf(listOf(20.0, 3.4), listOf(20.0, 3.32)), "run"))
+        assertEquals("10회 × 1세트", CenterText.sets(listOf(listOf(10.0, null)), "reps")); assertEquals("", CenterText.sets(emptyList(), "kg"))
+    }
+
+    @Test fun `센터에서 받은 것은 오늘 것만, 없으면 답하지 않은 마지막 것`() {
+        fun m(id: String, at: String, kind: String = "note", reply: String? = null) = CenterMessage(id, kind, "글", at, reply)
+        fun ids(vararg x: CenterMessage) = CenterText.visible(CenterToday("2026-12-28", false, x.toList())).map { it.id }
+        assertEquals(listOf("a"), ids(m("a", "2026-12-27T15:30:00.5+00:00"), m("b", "2026-12-27T14:59:00+00:00")))   // 한국 0시 30분 = 오늘
+        assertEquals(listOf("b"), ids(m("b", "2026-12-26T03:00:00+00:00")))
+        assertEquals(emptyList<String>(), ids(m("b", "2026-12-26T03:00:00+00:00", reply = "ok"), m("c", "2026-12-25T03:00:00+00:00")))
+        assertEquals(emptyList<String>(), ids(m("p", "2026-12-26T03:00:00+00:00", "plan_request")))                   // 지난 일정 부탁은 남기지 않는다
+    }
+
+    @Test fun `옛 로그인 정보는 구단 서버로 읽는다`() {
+        val j = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+        val old = j.decodeFromString<com.sitng13.strivesync.auth.AuthSession>("""{"accessToken":"a","refreshToken":"b","expiresAt":1,"userId":"u","email":"e"}""")
+        assertEquals(Server.CLUB, Server.of(old.server)); assertEquals(Server.CENTER, Server.of("center")); assertEquals(Server.CLUB, Server.of(null))
+        assertNotEquals(Server.CLUB.url, Server.CENTER.url); assertNotEquals(Server.CLUB.anonKey, Server.CENTER.anonKey)
+    }
+
     private val day = Instant.parse("2026-12-22T15:00:00Z")          // 12/23 00:00 KST
     private val next = Instant.parse("2026-12-23T15:00:00Z")
     private fun h(hours: Double) = day.plusSeconds((hours * 3600).toLong())

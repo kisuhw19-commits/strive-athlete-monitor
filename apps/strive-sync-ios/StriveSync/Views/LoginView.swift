@@ -8,6 +8,7 @@ struct LoginView: View {
     @State private var email = ""
     @State private var password = ""
     @State private var showSignup = false
+    @State private var server = Config.server
 
     var body: some View {
         VStack(spacing: 24) {
@@ -35,7 +36,17 @@ struct LoginView: View {
             }
 
             VStack(spacing: 12) {
-                TextField("선수 이메일", text: $email, prompt: hintText("선수 이메일"))
+                VStack(spacing: 6) {
+                    Picker("소속", selection: $server) {
+                        ForEach(Server.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .disabled(auth.isAuthenticating)
+                    Text(server.hint).font(.caption).foregroundStyle(Theme.muted)
+                }
+                .onChange(of: server) { _, new in Config.server = new; auth.errorMessage = nil }
+
+                TextField("선수 이메일", text: $email, prompt: hintText("이메일"))
                     .textContentType(.emailAddress)
                     .keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never)

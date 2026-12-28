@@ -1,6 +1,7 @@
 package com.sitng13.strivesync.schedule
 
 import com.sitng13.strivesync.net.SupabaseRpc
+import com.sitng13.strivesync.net.UserText
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -46,6 +47,7 @@ data class SessionItem(
     val title: String? = null,
     val duration_min: Double? = null,
     val planned_rpe: Double? = null,
+    val session_type: String? = null,
     val description: String? = null,
     val is_individual: Boolean? = null,
     val timezone: String? = null,        // 일정이 열리는 곳의 시간대
@@ -117,6 +119,13 @@ class ScheduleService(private val rpc: SupabaseRpc) {
             }
         }
         return rpc.json.decodeFromString(rpc.rpc("get_my_week_schedule", body))
+    }
+
+    /** 그날부터 7일. 센터 회원의 한 주 일정 입력에 쓴다 */
+    suspend fun from(start: LocalDate): List<DayData> {
+        val w = rpc.json.decodeFromString<WeekData>(rpc.rpc("get_my_week_schedule", buildJsonObject { put("p_week_start", start.toString()) }))
+        if (!w.ok) throw SupabaseRpc.RpcException(UserText.LOAD)
+        return w.days
     }
 
     /** 훈련일지 사진. 비공개 저장 공간이라 로그인한 선수의 권한으로 받는다 */

@@ -61,6 +61,7 @@ fun RootScreen(app: StriveSyncApp) {
         session == null -> LoginScreen(app, onSignupClick = { showSignup = true })
         session?.mustChangePassword == true -> PasswordChangeScreen(app, forced = true)
         role?.isPlayerPending == true -> PendingApprovalScreen(app)
+        role?.isCoach == true && Config.isCenter -> Notice(app, "웹에서 사용해 주세요", "센터 코치 화면은 휴대폰과 태블릿의 웹에서 사용합니다.", web = true)
         role?.isCoach == true -> CoachTabScreen(app)
         role?.isPlayer == true -> MainTabScreen(app)
         role == null && roleLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }

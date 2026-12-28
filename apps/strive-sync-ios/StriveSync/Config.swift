@@ -3,12 +3,42 @@
 
 import Foundation
 
-enum Config {
-    static let supabaseURL = "https://zxmminqdsmyoafpudtqr.supabase.co"
-    static let anonKey = "sb_publishable__KqWDcJ_3-PIhwHIm6OzHg_9R2Fb6O5"
+/// 구단용과 퍼포먼스 센터용은 DB와 계정이 따로다. 로그인할 때 고르고, 고른 값은 로그인 정보와 함께 저장한다.
+/// 안드로이드 config/Config.kt 의 Server 와 같은 값
+enum Server: String, Codable, CaseIterable {
+    case club, center
 
-    /// 의무 트레이너·구단 관계자에게 안내하는 웹 주소
-    static let webURL = "https://kisuhw19-commits.github.io/strive-athlete-monitor/frontend/coach-dashboard.html"
+    var url: String {
+        switch self {
+        case .club:   return "https://zxmminqdsmyoafpudtqr.supabase.co"
+        case .center: return "https://ujddfrkvilnzoaomgfiz.supabase.co"
+        }
+    }
+    /// 화면에 드러나도 되는 공개 키. 자료는 로그인과 DB 권한 규칙이 지킨다
+    var anonKey: String {
+        switch self {
+        case .club:   return "sb_publishable__KqWDcJ_3-PIhwHIm6OzHg_9R2Fb6O5"
+        case .center: return "sb_publishable_3v1g32GdjHXLq5HoTKEtug_yR04D40P"
+        }
+    }
+    var label: String { self == .club ? "구단" : "센터" }
+    var hint: String { self == .club ? "구단 선수와 개인 선수" : "퍼포먼스 센터에서 레슨받는 회원" }
+}
+
+enum Config {
+    private static let serverKey = "loginServer"
+    /// 지금 쓰는 서버. 로그인한 동안에는 바꾸지 않는다
+    static var server = Server(rawValue: UserDefaults.standard.string(forKey: serverKey) ?? "") ?? .club {
+        didSet { UserDefaults.standard.set(server.rawValue, forKey: serverKey) }
+    }
+    static var isCenter: Bool { server == .center }
+    static var supabaseURL: String { server.url }
+    static var anonKey: String { server.anonKey }
+
+    /// 스태프에게 안내하는 웹 주소
+    static var webURL: String {
+        "https://kisuhw19-commits.github.io/strive-athlete-monitor/" + (isCenter ? "center/index.html" : "frontend/coach-dashboard.html")
+    }
 
     // BGTaskSchedulerPermittedIdentifiers (Info.plist) 와 동일해야 함
     static let backgroundTaskIdentifier = "com.strive.athletemonitor.daily-sync"

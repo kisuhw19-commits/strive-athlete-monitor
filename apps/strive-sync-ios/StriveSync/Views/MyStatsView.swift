@@ -26,6 +26,7 @@ struct MyStatsView: View {
                         dataSections(stats)
 
                         injuriesCard(stats.injuries_30d ?? [])
+                        if Config.isCenter { CenterLessonsLink() }
                         bodyLink
                     } else {
                         errorCard(UserText.clean(model.stats?.error, UserText.load))

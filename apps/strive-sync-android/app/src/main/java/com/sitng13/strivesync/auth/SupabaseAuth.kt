@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.sitng13.strivesync.config.Config
+import com.sitng13.strivesync.config.Server
 import com.sitng13.strivesync.net.UserText
 import io.ktor.client.*
 import io.ktor.client.call.*
@@ -17,12 +18,12 @@ import io.ktor.serialization.kotlinx.json.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 private val Context.authDataStore by preferencesDataStore(name = "strive_auth")
 private val SESSION_KEY = stringPreferencesKey("session_json")
+private val SERVER_KEY = stringPreferencesKey("login_server")
 
 /**
  * Email/password 로그인 + JWT 자동 갱신 + DataStore 세션 저장.
@@ -52,17 +53,27 @@ class SupabaseAuth(private val appContext: Context) {
 
     suspend fun bootstrap() {
         // DataStore 에서 저장된 세션 로드
-        val stored = appContext.authDataStore.data
-            .map { prefs -> prefs[SESSION_KEY] }
-            .first()
+        val prefs = appContext.authDataStore.data.first()
+        val stored = prefs[SESSION_KEY]
+        Config.server = Server.of(prefs[SERVER_KEY])
         if (stored != null) {
             try {
-                _session.value = json.decodeFromString<AuthSession>(stored)
+                val s = json.decodeFromString<AuthSession>(stored)
+                Config.server = Server.of(s.server)   // 로그인 정보에 적힌 서버를 먼저 정한 뒤에 화면을 연다
+                _session.value = s
             } catch (e: Exception) {
                 // 포맷 변경됐거나 깨짐 → 삭제
                 clearSession()
             }
         }
+    }
+
+    /** 로그인 화면에서 구단·센터를 고른다. 로그인한 뒤에는 바꾸지 않는다 */
+    suspend fun chooseServer(server: Server) {
+        if (_session.value != null) return
+        Config.server = server
+        _error.value = null
+        appContext.authDataStore.edit { it[SERVER_KEY] = server.key }
     }
 
     suspend fun signIn(email: String, password: String): Boolean {
@@ -86,7 +97,8 @@ class SupabaseAuth(private val appContext: Context) {
                 expiresAt = System.currentTimeMillis() + token.expiresIn * 1000,
                 userId = token.user?.id ?: "",
                 email = token.user?.email ?: email,
-                mustChangePassword = token.user?.appMetadata?.mustChangePassword == true
+                mustChangePassword = token.user?.appMetadata?.mustChangePassword == true,
+                server = Config.server.key
             )
             saveSession(s)
             _session.value = s
@@ -129,7 +141,8 @@ class SupabaseAuth(private val appContext: Context) {
                 expiresAt = System.currentTimeMillis() + token.expiresIn * 1000,
                 userId = token.user?.id ?: "",
                 email = token.user?.email ?: email,
-                mustChangePassword = token.user?.appMetadata?.mustChangePassword == true
+                mustChangePassword = token.user?.appMetadata?.mustChangePassword == true,
+                server = Config.server.key
             )
             saveSession(s)
             _session.value = s
@@ -185,7 +198,8 @@ class SupabaseAuth(private val appContext: Context) {
                 expiresAt = System.currentTimeMillis() + token.expiresIn * 1000,
                 userId = s.userId,
                 email = s.email,
-                mustChangePassword = token.user?.appMetadata?.mustChangePassword == true
+                mustChangePassword = token.user?.appMetadata?.mustChangePassword == true,
+                server = s.server
             )
             saveSession(fresh)
             _session.value = fresh

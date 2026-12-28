@@ -12,12 +12,15 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sitng13.strivesync.StriveSyncApp
+import com.sitng13.strivesync.config.Config
+import com.sitng13.strivesync.config.Server
 import kotlinx.coroutines.launch
 
 @Composable
 fun LoginScreen(app: StriveSyncApp, onSignupClick: () -> Unit = {}) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    val server = Config.server
     val isAuthing by app.auth.isAuthenticating.collectAsState()
     val error by app.auth.error.collectAsState()
     val scope = rememberCoroutineScope()
@@ -39,7 +42,19 @@ fun LoginScreen(app: StriveSyncApp, onSignupClick: () -> Unit = {}) {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(28.dp))
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            Server.entries.forEachIndexed { i, s ->
+                SegmentedButton(
+                    selected = server == s,
+                    onClick = { scope.launch { app.auth.chooseServer(s) } },
+                    shape = SegmentedButtonDefaults.itemShape(i, Server.entries.size),
+                    enabled = !isAuthing,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text(s.label, fontWeight = FontWeight.SemiBold) }
+            }
+        }
+        Text(server.hint, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp, bottom = 12.dp))
 
         OutlinedTextField(
             value = email, onValueChange = { email = it },

@@ -28,7 +28,7 @@ open class SupabaseRpc(private val auth: SupabaseAuth) {
     /** DB 함수 호출 */
     open suspend fun rpc(name: String, body: JsonObject = JsonObject(emptyMap())): String {
         val (status, text) = post("rest/v1/rpc/$name", body)
-        if (status != 200) throw RpcException(UserText.clean(text, "처리하지 못했어요. 잠시 뒤 다시 시도해 주세요."))
+        if (status !in 200..299) throw RpcException(UserText.clean(text, "처리하지 못했어요. 잠시 뒤 다시 시도해 주세요."))
         return text
     }
 

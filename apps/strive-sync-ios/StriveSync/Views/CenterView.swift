@@ -1,0 +1,474 @@
+// CenterView.swift — 퍼포먼스 센터 회원에게만 보이는 화면.
+// "오늘": 코치 한마디·보낸 운동과 답, "일정": 한 주 소속팀 일정, "기록": 레슨 때 한 운동과 무게.
+// 코치 메모는 서버가 보내지 않는다. 안드로이드 ui/CenterScreens.kt 와 같은 동작.
+
+import SwiftUI
+
+// MARK: - 서버 응답
+
+struct CenterToday: Codable {
+    let date: String            // 센터 기준 오늘 (한국 날짜)
+    let acked: Bool
+    let messages: [CenterMessage]
+}
+
+struct CenterMessage: Codable {
+    let id: String
+    let kind: String            // note | workout | plan_request
+    let body: String?
+    let sent_at: String
+    var reply: String?          // done | hurt | ok | bad
+    let workout: CenterWorkout?
+}
+
+struct CenterWorkout: Codable {
+    let id: String
+    let date: String
+    let items: [CenterItem]?
+}
+
+struct CenterItem: Codable {
+    let name: String
+    let kind: String            // kg | reps | time | min | run
+    let sets: [[Double?]]?
+}
+
+// MARK: - 글자와 규칙 (화면 없이 확인할 수 있는 것)
+
+enum CenterText {
+    private static func units(_ kind: String) -> [String] {
+        ["kg": ["kg", "회"], "reps": ["회"], "time": ["초"], "min": ["분"], "run": ["m", "초"]][kind] ?? [""]
+    }
+    static func number(_ v: Double?) -> String {
+        guard let v else { return "–" }
+        let r = (v * 100).rounded() / 100
+        return r == r.rounded() ? String(Int(r)) : String(r)
+    }
+    /// 코치 화면 suggest.js 의 say 와 같은 글. 세트가 모두 같으면 묶고, 다르면 가장 좋은 세트를 보여준다
+    static func sets(_ sets: [[Double?]], _ kind: String) -> String {
+        guard let first = sets.first else { return "" }
+        func v(_ s: [Double?], _ i: Int) -> Double? { i < s.count ? s[i] : nil }
+        let best = sets.dropFirst().reduce(first) { a, b in
+            if kind == "run" { return (v(b, 1) ?? .infinity) < (v(a, 1) ?? .infinity) ? b : a }
+            let (a0, b0) = (v(a, 0) ?? 0, v(b, 0) ?? 0)
+            return b0 > a0 || (b0 == a0 && (v(b, 1) ?? 0) > (v(a, 1) ?? 0)) ? b : a
+        }
+        let parts = units(kind).enumerated().map { number(v(best, $0.offset)) + $0.element }
+        if kind == "min" && sets.count == 1 { return parts[0] }
+        return sets.allSatisfy { $0 == first } ? "\(parts.joined(separator: " × ")) × \(sets.count)세트" : "\(sets.count)세트, 최고 \(parts.joined(separator: " "))"
+    }
+    static func reply(_ r: String) -> String {
+        ["done": "다 했다고 답했어요.", "ok": "괜찮다고 답했어요.", "hurt": "아파서 멈췄다고 답했어요. 코치가 확인합니다.", "bad": "불편한 곳이 있다고 답했어요. 코치가 확인합니다."][r] ?? "답했어요."
+    }
+    /// 운동을 보냈으면 했는지, 한마디만 보냈으면 괜찮은지 묻는다. 일정 부탁에는 답 대신 입력 단추를 보인다
+    static func choices(_ kind: String) -> [(key: String, label: String)] {
+        switch kind {
+        case "workout": return [("done", "다 했어요"), ("hurt", "아파서 멈췄어요")]
+        case "note":    return [("ok", "괜찮아요"), ("bad", "불편한 곳이 있어요")]
+        default:        return []
+        }
+    }
+    /// "2026-12-28T11:20:00.12+00:00" → 한국 날짜
+    static func day(_ stamp: String) -> String? {
+        let plain = stamp.replacingOccurrences(of: "\\.\\d+", with: "", options: .regularExpression)
+        return ISO8601DateFormatter().date(from: plain).map { DateFormatter.yyyyMMddSeoul.string(from: $0) }
+    }
+    static func short(_ iso: String) -> String {
+        let p = iso.split(separator: "-").compactMap { Int($0) }
+        return p.count == 3 ? "\(p[1])월 \(p[2])일" : iso
+    }
+    /// 오늘 받은 것은 모두, 오늘 받은 것이 없으면 아직 답하지 않은 마지막 것 하나
+    static func visible(_ t: CenterToday) -> [CenterMessage] {
+        let today = t.messages.filter { day($0.sent_at) == t.date }
+        if !today.isEmpty { return today }
+        return t.messages.first(where: { $0.kind != "plan_request" }).flatMap { $0.reply == nil ? [$0] : nil } ?? []
+    }
+    static func video(_ name: String) -> URL? {
+        var c = URLComponents(string: "https://www.youtube.com/results")
+        c?.queryItems = [URLQueryItem(name: "search_query", value: "\(name) 운동 자세")]
+        return c?.url
+    }
+}
+
+enum CenterPlan: String, CaseIterable {
+    case training, match, none
+
+    var label: String { self == .training ? "훈련" : self == .match ? "경기" : "없음" }
+
+    /// 회원이 직접 넣은 훈련과 경기만 읽는다. 코치가 넣은 레슨은 회원이 고르는 값이 아니다
+    static func of(_ day: DayData) -> CenterPlan? {
+        if day.sessions.contains(where: { $0.kind == "match" }) { return .match }
+        if day.sessions.contains(where: { $0.session_type == "training" && $0.isIndividual }) { return .training }
+        return nil
+    }
+    /// 고르지 않은 날은 "없음"으로 보낸다. 입력하지 않은 것과 쉬는 것을 서버가 구분하게 한다
+    static func payload(_ dates: [String], _ picked: [String: CenterPlan]) -> [[String: String]] {
+        dates.map { ["date": $0, "kind": (picked[$0] ?? CenterPlan.none).rawValue] }
+    }
+    /// 지난주 같은 요일의 값
+    static func shifted(_ dates: [String], from last: [DayData]) -> [String: CenterPlan] {
+        var out: [String: CenterPlan] = [:]
+        for (date, day) in zip(dates, last) { if let k = of(day) { out[date] = k } }
+        return out
+    }
+    static func add(_ iso: String, _ days: Int) -> String {
+        let f = DateFormatter.yyyyMMddSeoul
+        return f.date(from: iso).map { f.string(from: $0.addingTimeInterval(Double(days) * 86_400)) } ?? iso
+    }
+}
+
+// MARK: - 서버 호출
+
+final class CenterService {
+    static let shared = CenterService()
+
+    func today() async throws -> CenterToday { try JSONDecoder().decode(CenterToday.self, from: try await call("center_my_today")) }
+    func lessons() async throws -> [CenterWorkout] { try JSONDecoder().decode([CenterWorkout].self, from: try await call("center_my_lessons")) }
+    func reply(_ id: String, _ value: String) async throws { _ = try await call("center_reply", ["p_id": id, "p_reply": value]) }
+    func markRead(_ ids: [String]) async { if !ids.isEmpty { _ = try? await call("center_mark_read", ["p_ids": ids]) } }
+    func saveWeek(_ days: [[String: String]]) async throws { _ = try await call("center_save_week", ["p_days": days]) }
+    func week(from start: String) async throws -> [DayData] {
+        let w = try JSONDecoder().decode(WeekData.self, from: try await call("get_my_week_schedule", ["p_week_start": start]))
+        guard w.ok else { throw URLError(.badServerResponse) }
+        return w.days
+    }
+
+    private func call(_ rpc: String, _ body: [String: Any] = [:]) async throws -> Data {
+        guard let token = await SupabaseAuth.shared.validAccessToken() else {
+            throw NSError(domain: "Center", code: 401, userInfo: [NSLocalizedDescriptionKey: "로그인이 만료됐어요. 다시 로그인해 주세요."])
+        }
+        guard let url = URL(string: "\(Config.supabaseURL)/rest/v1/rpc/\(rpc)") else { throw URLError(.badURL) }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue(Config.anonKey, forHTTPHeaderField: "apikey")
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        guard let code = (resp as? HTTPURLResponse)?.statusCode, (200..<300).contains(code) else {
+            throw NSError(domain: "Center", code: 1, userInfo: [NSLocalizedDescriptionKey: String(data: data, encoding: .utf8) ?? ""])
+        }
+        return data
+    }
+}
+
+// MARK: - "오늘": 코치가 보낸 것
+
+struct CenterTodayCard: View {
+    let refreshToken: Int
+    let onPlanSaved: () -> Void
+    @State private var today: CenterToday?
+    @State private var failed = false
+    @State private var sending: String?
+    @State private var changing: String?
+    @State private var error: String?
+    @State private var planning = false
+
+    var body: some View {
+        VStack(spacing: 14) {
+            if let today {
+                let shown = CenterText.visible(today)
+                if shown.isEmpty {
+                    if today.acked { VStack(alignment: .leading) { ackLine }.cardBox() }
+                } else {
+                    ForEach(Array(shown.enumerated()), id: \.element.id) { i, m in message(m, today, first: i == 0) }
+                }
+            } else if failed {
+                Text("코치가 보낸 내용을 불러오지 못했어요. 화면을 아래로 당겨 다시 불러와 주세요.")
+                    .font(.footnote).foregroundStyle(Theme.muted)
+            }
+        }
+        .task(id: refreshToken) { await Task { await load() }.value }
+        .sheet(isPresented: $planning) { CenterWeekSheet { onPlanSaved() }.themed() }
+    }
+
+    private var ackLine: some View {
+        Label("오늘 아침 답을 코치가 확인했어요", systemImage: "checkmark.circle.fill")
+            .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.good)
+    }
+
+    private func message(_ m: CenterMessage, _ today: CenterToday, first: Bool) -> some View {
+        let day = CenterText.day(m.sent_at)
+        let items = m.workout?.items ?? []
+        let body = (m.body ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("담당 코치").font(.headline)
+                Spacer()
+                if let day, day != today.date { Text(CenterText.short(day)).font(.footnote).foregroundStyle(Theme.muted) }
+            }
+            Text(body.isEmpty ? "오늘 할 운동을 보냈어요." : body).font(.body).fixedSize(horizontal: false, vertical: true)
+            if first && today.acked { ackLine }
+            if !items.isEmpty { CenterItems(title: "할 운동 \(items.count)개", items: items) }
+            answer(m)
+        }
+        .cardBox()
+    }
+
+    @ViewBuilder private func answer(_ m: CenterMessage) -> some View {
+        if m.kind == "plan_request" {
+            Button { planning = true } label: { Text("한 주 일정 넣기").frame(maxWidth: .infinity, minHeight: 28) }
+                .buttonStyle(ThemeButtonStyle())
+        } else if let r = m.reply, changing != m.id {
+            HStack {
+                Text(CenterText.reply(r)).font(.subheadline.weight(.semibold))
+                    .foregroundStyle(r == "hurt" || r == "bad" ? Theme.warn : Theme.good)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                Button { changing = m.id } label: { Text("바꾸기").font(.subheadline.weight(.semibold)).frame(minWidth: 44, minHeight: 44) }
+                    .foregroundStyle(Theme.link)
+            }
+        } else {
+            VStack(spacing: 8) {
+                ForEach(CenterText.choices(m.kind), id: \.key) { c in
+                    Button { Task { await send(m, c.key) } } label: {
+                        Text(sending == m.id + c.key ? "보내는 중…" : c.label).fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 48)
+                            .background(RoundedRectangle(cornerRadius: 12).fill(Theme.input))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(sending != nil)
+                }
+            }
+        }
+        if let error, changing == m.id || m.reply == nil { Text(error).font(.footnote).foregroundStyle(Theme.danger) }
+    }
+
+    private func load() async {
+        do {
+            let t = try await CenterService.shared.today()
+            today = t; failed = false
+            await CenterService.shared.markRead(CenterText.visible(t).map(\.id))
+        } catch { failed = today == nil }
+    }
+
+    private func send(_ m: CenterMessage, _ value: String) async {
+        sending = m.id + value; error = nil
+        defer { sending = nil }
+        do {
+            try await CenterService.shared.reply(m.id, value)
+            changing = nil
+            await Task { await load() }.value
+        } catch { self.error = UserText.failure(error, UserText.send) }
+    }
+}
+
+/// 운동 이름과 세트. 받은 운동과 레슨 기록이 함께 쓴다
+struct CenterItems: View {
+    let title: String
+    let items: [CenterItem]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.muted).padding(.bottom, 6)
+            ForEach(Array(items.enumerated()), id: \.offset) { _, i in
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(i.name).font(.subheadline.weight(.semibold))
+                        Text(CenterText.sets(i.sets ?? [], i.kind)).font(.subheadline).foregroundStyle(Theme.muted).monospacedDigit()
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    if let url = CenterText.video(i.name) {
+                        Link(destination: url) { Image(systemName: "play.circle").font(.system(size: 22)).frame(width: 44, height: 44) }
+                            .foregroundStyle(Theme.link)
+                            .accessibilityLabel("\(i.name) 영상 찾기")
+                    }
+                }
+                .padding(.vertical, 6)
+                .overlay(alignment: .top) { Rectangle().fill(Theme.input).frame(height: 1) }
+            }
+        }
+    }
+}
+
+// MARK: - "일정": 한 주를 한 번에
+
+struct CenterWeekButton: View {
+    let onSaved: () -> Void
+    @State private var open = false
+
+    var body: some View {
+        Button { open = true } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "calendar.badge.plus").foregroundStyle(Theme.link).font(.system(size: 18))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("한 주 일정 넣기").font(.headline).foregroundStyle(Theme.text)
+                    Text("소속팀 훈련과 경기를 7일치 한 번에").font(.footnote).foregroundStyle(Theme.muted)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.muted)
+            }
+            .contentShape(Rectangle())
+            .cardBox()
+        }
+        .buttonStyle(.plain)
+        .sheet(isPresented: $open) { CenterWeekSheet { onSaved() }.themed() }
+    }
+}
+
+struct CenterWeekSheet: View {
+    let onSaved: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var dates: [String] = []
+    @State private var lessons: [String: String] = [:]
+    @State private var picked: [String: CenterPlan] = [:]
+    @State private var busy = false
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("소속팀 훈련과 경기를 골라 주세요. 경기 날에 맞춰 코치가 운동을 준비합니다. 시각과 상대팀은 나중에 일정에서 넣어도 돼요.")
+                        .font(.subheadline).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                    if dates.isEmpty {
+                        if error == nil { ProgressView().frame(maxWidth: .infinity).padding(.vertical, 30) }
+                        else { Button("다시 불러오기") { Task { await load() } }.buttonStyle(.bordered) }
+                    } else {
+                        Button { Task { await copyLast() } } label: {
+                            Text("지난주와 같게").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 48)
+                                .background(RoundedRectangle(cornerRadius: 12).fill(Theme.input))
+                        }
+                        .buttonStyle(.plain).disabled(busy)
+                        ForEach(dates, id: \.self) { row($0) }
+                        Button { Task { await save() } } label: {
+                            Text(busy ? "저장하는 중…" : picked.values.contains { $0 != .none } ? "이대로 저장" : "7일 모두 일정 없음으로 저장").frame(maxWidth: .infinity, minHeight: 28)
+                        }
+                        .buttonStyle(ThemeButtonStyle()).disabled(busy)
+                    }
+                    if let error { Text(error).font(.footnote).foregroundStyle(Theme.danger) }
+                }
+                .padding(16)
+            }
+            .background(Theme.page)
+            .navigationTitle("한 주 일정")
+            .themedBar()
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("닫기") { dismiss() }.buttonStyle(BarButtonStyle()) } }
+        }
+        .task { await load() }
+    }
+
+    private func row(_ date: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(Self.title(date)).font(.subheadline.weight(.semibold))
+                Spacer()
+                if let l = lessons[date] { Text(l).font(.footnote).foregroundStyle(Theme.muted) }
+            }
+            HStack(spacing: 8) {
+                ForEach(CenterPlan.allCases, id: \.self) { k in
+                    let on = picked[date] == k
+                    Button { picked[date] = on ? nil : k } label: {
+                        Text(k.label).font(.subheadline.weight(.semibold)).foregroundStyle(on ? Theme.onAccent : Theme.text)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(RoundedRectangle(cornerRadius: 10).fill(on ? Theme.accent : Theme.input))
+                    }
+                    .buttonStyle(.plain).disabled(busy)
+                    .accessibilityLabel("\(Self.title(date)) \(k.label)")
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+        }
+        .cardBox()
+    }
+
+    static func title(_ iso: String) -> String {
+        guard let d = DateFormatter.yyyyMMddSeoul.date(from: iso) else { return iso }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "ko_KR"); f.timeZone = TimeZone(identifier: "Asia/Seoul"); f.dateFormat = "M월 d일 (E)"
+        return f.string(from: d)
+    }
+
+    private func load() async {
+        error = nil
+        do {
+            let start = try await CenterService.shared.today().date
+            let days = try await CenterService.shared.week(from: start)
+            for d in days {
+                if let k = CenterPlan.of(d) { picked[d.date] = k }
+                if let l = d.sessions.first(where: { $0.session_type == "lesson" }) { lessons[d.date] = "레슨 " + (l.time ?? "") }
+            }
+            dates = days.map(\.date)
+        } catch { self.error = UserText.failure(error, UserText.load) }
+    }
+
+    private func copyLast() async {
+        guard let first = dates.first else { return }
+        busy = true; error = nil
+        defer { busy = false }
+        do {
+            let last = CenterPlan.shifted(dates, from: try await CenterService.shared.week(from: CenterPlan.add(first, -7)))
+            if last.isEmpty { error = "지난주에 넣은 일정이 없어요." } else { picked = last }
+        } catch { self.error = UserText.failure(error, UserText.load) }
+    }
+
+    private func save() async {
+        busy = true; error = nil
+        defer { busy = false }
+        do {
+            try await CenterService.shared.saveWeek(CenterPlan.payload(dates, picked))
+            onSaved(); dismiss()
+        } catch { self.error = UserText.failure(error, UserText.save) }
+    }
+}
+
+// MARK: - "기록": 레슨 기록
+
+struct CenterLessonsLink: View {
+    var body: some View {
+        NavigationLink { CenterLessonsView() } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "dumbbell.fill").foregroundStyle(Theme.link).font(.system(size: 18))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("레슨 기록").font(.headline).foregroundStyle(Theme.text)
+                    Text("레슨 때 한 운동과 무게").font(.footnote).foregroundStyle(Theme.muted)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.muted)
+            }
+            .contentShape(Rectangle())
+            .cardBox()
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct CenterLessonsView: View {
+    @State private var lessons: [CenterWorkout]?
+    @State private var error: String?
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                if let lessons {
+                    if lessons.isEmpty { Text("아직 레슨 기록이 없어요.").font(.subheadline).foregroundStyle(Theme.muted).padding(.top, 30) }
+                    ForEach(lessons, id: \.id) { l in
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(CenterWeekSheet.title(l.date)).font(.headline)
+                            if (l.items ?? []).isEmpty { Text("운동 기록이 없는 레슨이에요.").font(.subheadline).foregroundStyle(Theme.muted) }
+                            else { CenterItems(title: "운동 \(l.items?.count ?? 0)개", items: l.items ?? []) }
+                        }
+                        .cardBox()
+                    }
+                } else if let error {
+                    Text(error).font(.subheadline).foregroundStyle(Theme.muted)
+                    Button("다시 불러오기") { Task { await load() } }.buttonStyle(.bordered)
+                } else { ProgressView().padding(.top, 40) }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(16)
+        }
+        .background(Theme.page.ignoresSafeArea())
+        .navigationTitle("레슨 기록")
+        .themedBar()
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await load() }
+        .refreshable { await Task { await load() }.value }
+    }
+
+    private func load() async {
+        do { lessons = try await CenterService.shared.lessons(); error = nil }
+        catch { if lessons == nil { self.error = UserText.failure(error, UserText.load) } }
+    }
+}

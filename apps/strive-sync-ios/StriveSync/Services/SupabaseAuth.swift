@@ -17,6 +17,8 @@ final class SupabaseAuth: ObservableObject {
 
     private init() {
         self.session = loadSessionFromKeychain()
+        // 앱을 지웠다 깔면 고른 서버는 사라지고 로그인 정보만 남는다. 로그인 정보에 적힌 서버를 따른다
+        if let session { Config.server = session.server ?? .club }
     }
 
     var isLoggedIn: Bool { session != nil }
@@ -62,7 +64,8 @@ final class SupabaseAuth: ObservableObject {
                 expiresAt: Date().addingTimeInterval(TimeInterval(tr.expires_in ?? 3600)),
                 userId: tr.user?.id ?? "",
                 email: tr.user?.email ?? email,
-                mustChangePassword: tr.user?.app_metadata?.must_change_password
+                mustChangePassword: tr.user?.app_metadata?.must_change_password,
+                server: Config.server
             )
             self.session = session
             saveSessionToKeychain(session)
@@ -112,7 +115,8 @@ final class SupabaseAuth: ObservableObject {
                     refreshToken: tr.refresh_token ?? "",
                     expiresAt: Date().addingTimeInterval(TimeInterval(tr.expires_in ?? 3600)),
                     userId: tr.user?.id ?? "",
-                    email: tr.user?.email ?? email
+                    email: tr.user?.email ?? email,
+                    server: Config.server
                 )
                 self.session = session
                 saveSessionToKeychain(session)
@@ -204,7 +208,8 @@ final class SupabaseAuth: ObservableObject {
                 expiresAt: Date().addingTimeInterval(TimeInterval(tr.expires_in ?? 3600)),
                 userId: s.userId,
                 email: s.email,
-                mustChangePassword: tr.user?.app_metadata?.must_change_password
+                mustChangePassword: tr.user?.app_metadata?.must_change_password,
+                server: s.server
             )
             self.session = newSession
             saveSessionToKeychain(newSession)

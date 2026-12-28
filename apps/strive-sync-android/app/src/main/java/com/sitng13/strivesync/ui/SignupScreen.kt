@@ -152,7 +152,7 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
             singleLine = true, modifier = Modifier.fillMaxWidth()
         )
         // 팀 초대 코드 입력
-        Text("팀 초대 코드", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(if (Config.isCenter) "센터 초대 코드" else "팀 초대 코드", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = inviteCode,
@@ -210,7 +210,7 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
             Text("✓ $teamLabel 로 가입됩니다", fontSize = 13.sp, color = appColors.good)
         }
         codeResolveError?.let { Text("❌ $it", fontSize = 11.sp, color = MaterialTheme.colorScheme.error) }
-        Text("코치가 공유한 팀 코드를 입력하고 '확인'을 누르세요.",
+        Text(if (Config.isCenter) "담당 코치에게 받은 센터 코드를 입력하고 '확인'을 누르세요." else "코치가 공유한 팀 코드를 입력하고 '확인'을 누르세요. 센터 회원은 앞 화면에서 \"센터\"를 먼저 골라 주세요.",
              fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedTextField(
             value = jerseyText, onValueChange = { jerseyText = it.filter(Char::isDigit).take(2) },

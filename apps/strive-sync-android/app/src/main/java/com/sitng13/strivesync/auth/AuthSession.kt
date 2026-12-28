@@ -13,7 +13,8 @@ data class AuthSession(
     val expiresAt: Long,  // epoch millis
     val userId: String,
     val email: String,
-    val mustChangePassword: Boolean = false   // 코치가 준 임시 비밀번호로 로그인한 상태
+    val mustChangePassword: Boolean = false,  // 코치가 준 임시 비밀번호로 로그인한 상태
+    val server: String = "club"               // 이 계정이 있는 서버. 빌드 52까지의 저장값에는 없고, 없으면 구단용이다
 )
 
 @Serializable

@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.sitng13.strivesync.coach.GpsCsvParser
+import com.sitng13.strivesync.config.Server
 import com.sitng13.strivesync.coach.TeamRosterService
 import com.sitng13.strivesync.net.SupabaseRpc
 import com.sitng13.strivesync.schedule.ScheduleService
@@ -44,6 +45,8 @@ class ScreenTest {
     private lateinit var app: StriveSyncApp
     private val sent = mutableListOf<Pair<String, JsonObject>>()
     private var failFile = false
+    private var failReply = false
+    private var centerToday = """{"date":"2026-12-20","acked":true,"messages":[]}"""
     private var thursday = "[]"
     private var brand = TeamBrand()
     private var conditionReply = 200 to """{"ok":true,"state":"no_answer","sessions":[]}"""
@@ -62,6 +65,9 @@ class ScreenTest {
                         {"date":"2026-12-24","dow":"thu","type":"other","sessions":$thursday},{"date":"2026-12-25","dow":"fri","type":"rest","sessions":[]},{"date":"2026-12-26","dow":"sat","type":"match","sessions":[]}]}"""
                     "is_my_whoop_connected" -> """{"ok":true,"connected":true,"last_pull_at":"2026-12-23T08:00:00Z"}"""
                     "get_team_roster" -> """{"ok":true,"players":[{"id":"p1","display_name":"가나다"},{"id":"p2","display_name":"라마바"}]}"""
+                    "center_my_today" -> centerToday
+                    "center_my_lessons" -> """[{"id":"w9","date":"2026-12-18","channel":"lesson","items":[{"name":"트랩바 데드리프트","kind":"kg","sets":[[82.5,5],[85,5]]}]}]"""
+                    "center_reply" -> { if (failReply) throw RpcException("코치가 취소한 내용입니다."); "" }
                     else -> """{"ok":true}"""
                 }
             }
@@ -74,6 +80,8 @@ class ScreenTest {
             override suspend fun function(name: String, body: JsonObject): Pair<Int, String> { sent += name to body; return if (name == "my-condition") conditionReply else passwordReply }
         }
         app.rpc = fake
+        app.center = com.sitng13.strivesync.center.CenterService(fake)
+        Server.CLUB.let { com.sitng13.strivesync.config.Config.server = it }
         app.schedule = ScheduleService(fake)
         app.whoop = WhoopService(app.auth, fake)
         app.condition = com.sitng13.strivesync.condition.ConditionService(fake)
@@ -464,6 +472,81 @@ class ScreenTest {
         ui.onNodeWithText("6,120").assertExists(); ui.onNodeWithText("12/17 (목)").assertExists()   // 첫 칸 = 6일 전
         ui.onNodeWithText("28일").performClick()
         save("month")
+    }
+
+    // ───── 퍼포먼스 센터 회원 ─────
+    private fun openToday(server: Server) {
+        com.sitng13.strivesync.config.Config.server = server
+        val model = StatsModel { PlayerStats(ok = true, player = PlayerInfo(display_name = "김가상")) }
+        ui.setContent { AppTheme { TodayScreen(app, model) } }
+        waitFor("아침 컨디션")
+    }
+    private fun args(name: String) = sent.filter { it.first == name }.map { it.second }
+
+    @Test fun `구단 선수에게는 센터 화면이 없다`() {
+        centerToday = """{"date":"2026-12-20","acked":true,"messages":[{"id":"m1","kind":"note","body":"센터 한마디","sent_at":"2026-12-20T01:00:00+00:00"}]}"""
+        openToday(Server.CLUB)
+        waitFor("오늘 일정")
+        ui.onNodeWithText("담당 코치").assertDoesNotExist()
+        assertTrue(args("center_my_today").isEmpty())
+    }
+
+    @Test fun `센터 회원은 받은 운동을 보고 답한다`() {
+        centerToday = """{"date":"2026-12-20","acked":true,"messages":[{"id":"m1","kind":"workout","body":"","sent_at":"2026-12-20T01:00:00.123456+00:00","reply":null,"workout":{"id":"w1","date":"2026-12-20","channel":"sent","items":[{"name":"플랭크","kind":"time","sets":[[30,null],[30,null]]}]}}]}"""
+        openToday(Server.CENTER)
+        waitFor("플랭크")
+        ui.onNodeWithText("30초 × 2세트").assertExists(); ui.onNodeWithText("오늘 아침 답을 코치가 확인했어요").assertExists()
+        ui.onNodeWithText("오늘 할 운동을 보냈어요.").assertExists()
+        save("center-today")
+        assertEquals("m1", args("center_mark_read").first()["p_ids"]!!.jsonArray[0].jsonPrimitive.content)
+        failReply = true
+        ui.onNodeWithText("아파서 멈췄어요").performScrollTo().performClick()
+        waitFor("코치가 취소한 내용입니다.")
+        failReply = false
+        centerToday = centerToday.replace("\"reply\":null", "\"reply\":\"hurt\"")
+        ui.onNodeWithText("아파서 멈췄어요").performScrollTo().performClick()
+        waitFor("아파서 멈췄다고 답했어요")
+        assertEquals("hurt", args("center_reply").last()["p_reply"]!!.jsonPrimitive.content)
+        ui.onNodeWithText("바꾸기").performScrollTo().performClick()
+        ui.onNodeWithText("다 했어요").assertExists()
+    }
+
+    @Test fun `센터 회원은 한 주 일정을 한 번에 넣는다`() {
+        thursday = """[{"kind":"training","session_type":"training","title":"소속팀 훈련","is_individual":true},{"kind":"training","session_type":"lesson","title":"레슨","time":"16:00","is_individual":true}]"""
+        var closed = false
+        ui.setContent { AppTheme { CenterWeekScreen(app) { closed = true } } }
+        waitFor("이대로 저장")
+        ui.onNodeWithText("레슨 16:00").assertExists()
+        ui.onNodeWithContentDescription("12월 24일 (목) 훈련").performScrollTo().assertIsSelected()
+        ui.onNodeWithContentDescription("12월 26일 (토) 경기").performScrollTo().performClick()
+        save("center-week")
+        ui.onNodeWithText("이대로 저장").performScrollTo().performClick()
+        ui.waitUntil(10_000) { closed }
+        val days = args("center_save_week").single()["p_days"]!!.jsonArray.map { it.jsonObject["kind"]!!.jsonPrimitive.content }
+        assertEquals(listOf("none", "none", "none", "none", "training", "none", "match"), days)
+    }
+
+    @Test fun `지난주에 넣은 일정이 없으면 알려준다`() {
+        ui.setContent { AppTheme { CenterWeekScreen(app) { } } }
+        waitFor("7일 모두 일정 없음으로 저장")
+        ui.onNodeWithText("지난주와 같게").performScrollTo().performClick()
+        waitFor("지난주에 넣은 일정이 없어요.")
+        assertEquals("2026-12-13", args("get_my_week_schedule").last()["p_week_start"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun `레슨 기록에는 운동과 무게만 보인다`() {
+        ui.setContent { AppTheme { CenterLessonsScreen(app) { } } }
+        waitFor("트랩바 데드리프트")
+        ui.onNodeWithText("2세트, 최고 85kg 5회").assertExists(); ui.onNodeWithText("12월 18일 (금)").assertExists()
+    }
+
+    @Test fun `로그인 화면에서 센터를 고르면 센터 서버를 쓴다`() {
+        ui.setContent { AppTheme { LoginScreen(app) } }
+        ui.onNodeWithText("구단 선수와 개인 선수").assertExists()
+        ui.onNodeWithText("센터").performClick()
+        waitFor("퍼포먼스 센터에서 레슨받는 회원")
+        assertTrue(com.sitng13.strivesync.config.Config.SUPABASE_URL == Server.CENTER.url)
+        save("center-login")
     }
 
     /** GitHub 에서 화면 모양을 확인할 수 있게 그림으로 남긴다 */

@@ -30,6 +30,8 @@ struct RootView: View {
                     )
                 } else {
                     switch roleService.role {
+                    case .coach where Config.isCenter:
+                        RoleUnsupportedView(title: "웹에서 사용해 주세요", message: "센터 코치 화면은 휴대폰과 태블릿의 웹에서 사용합니다.", showsWeb: true)
                     case .coach:
                         CoachTabView()
                     case .player:
@@ -172,7 +174,7 @@ struct RoleUnsupportedView: View {
 
     var body: some View {
         VStack(spacing: 20) {
-            Image(systemName: showsWeb ? "desktopcomputer" : "person.crop.circle.badge.exclamationmark")
+            Image(systemName: showsWeb ? (Config.isCenter ? "safari" : "desktopcomputer") : "person.crop.circle.badge.exclamationmark")
                 .font(.system(size: 60))
                 .foregroundStyle(Theme.muted)
             Text(title)

@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sitng13.strivesync.StriveSyncApp
 import com.sitng13.strivesync.condition.*
+import com.sitng13.strivesync.config.Config
 import com.sitng13.strivesync.net.UserText
 import com.sitng13.strivesync.schedule.WeekData
 import com.sitng13.strivesync.stats.PlayerStats
@@ -69,6 +70,7 @@ fun TodayScreen(app: StriveSyncApp, model: StatsModel, openSchedule: () -> Unit 
     var week by remember { mutableStateOf<WeekData?>(null) }
     var tick by remember { mutableStateOf(0) }
     var input by remember { mutableStateOf<ConditionMode?>(null) }
+    var planning by remember { mutableStateOf(false) }
     val prefs = LocalContext.current.getSharedPreferences("ui", Context.MODE_PRIVATE)
     var guideSeen by remember { mutableStateOf(prefs.getBoolean("tabGuideSeen", false)) }
 
@@ -83,11 +85,13 @@ fun TodayScreen(app: StriveSyncApp, model: StatsModel, openSchedule: () -> Unit 
     // 워치 기록이 늦게 도착하면 점수를 다시 받는다
     LaunchedEffect(sync) { if (sync == AutoSync.State.SENT) loadCondition() }
 
-    LaunchedEffect(input != null) { onInputOpen(input != null) }   // 입력하는 동안에는 아래 탭을 숨긴다. 실수로 눌러 쓰던 내용이 사라지지 않게
+    LaunchedEffect(input != null || planning) { onInputOpen(input != null || planning) }   // 입력하는 동안에는 아래 탭을 숨긴다. 실수로 눌러 쓰던 내용이 사라지지 않게
     input?.let { mode ->
         SessionInputScreen(app, mode, onClose = { input = null; reload() })
         return
     }
+
+    if (planning) { CenterWeekScreen(app) { planning = false; reload() }; return }
 
     // 점수를 못 읽어도 오늘 답했는지는 내 기록으로 안다. 둘 다 모르면 null
     val answered = condition?.isAnswered ?: model.stats?.takeIf { it.ok }?.let { it.today?.wellness_fatigue != null && it.today.wellness_soreness != null }
@@ -102,6 +106,7 @@ fun TodayScreen(app: StriveSyncApp, model: StatsModel, openSchedule: () -> Unit 
             LinkButton(onClick = { guideSeen = true; prefs.edit().putBoolean("tabGuideSeen", true).apply() }) { Text("확인", fontWeight = FontWeight.SemiBold) }
         }
         if (model.refreshFailed) Text("새로고침하지 못했어요. 마지막으로 불러온 기록입니다.", fontSize = 13.sp, color = appColors.muted)
+        if (Config.isCenter) CenterTodayCards(app, tick) { planning = true }
         ConditionCard(condition, failed, answered) { input = ConditionMode.WELLNESS }
         SessionCard(condition?.sessions.orEmpty(), due) { input = ConditionMode.SESSION }
         WeekScheduleSection(app, tick, todayOnly = true, openAll = openSchedule) { week = it }

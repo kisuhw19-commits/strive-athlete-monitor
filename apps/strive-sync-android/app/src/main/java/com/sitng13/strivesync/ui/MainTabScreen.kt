@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.sitng13.strivesync.StriveSyncApp
+import com.sitng13.strivesync.config.Config
 import kotlinx.coroutines.launch
 
 /** 선수 탭 — 오늘 / 일정 / 기록 / 내 정보. 입력은 "오늘"의 카드에서 연다 (2026-12-27, 소유자) */
@@ -45,12 +46,22 @@ fun MainTabScreen(app: StriveSyncApp) {
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             when (selectedTab) {
-                1 -> ScreenColumn("일정", 14.dp) { WeekScheduleSection(app, 0) }
+                1 -> ScheduleTab(app)
                 2 -> MyStatsScreen(app, model)
                 3 -> SyncScreen(app)
                 else -> TodayScreen(app, model, openSchedule = { selectedTab = 1 }, onInputOpen = { inputOpen = it })
             }
         }
+    }
+}
+
+@Composable
+private fun ScheduleTab(app: StriveSyncApp) {
+    var planning by remember { mutableStateOf(false) }
+    if (planning) { CenterWeekScreen(app) { planning = false }; return }   // 닫으면 일정을 새로 읽는다
+    ScreenColumn("일정", 14.dp) {
+        if (Config.isCenter) MenuCard("한 주 일정 넣기", "소속팀 훈련과 경기를 7일치 한 번에", Icons.Filled.CalendarMonth) { planning = true }
+        WeekScheduleSection(app, 0)
     }
 }
 

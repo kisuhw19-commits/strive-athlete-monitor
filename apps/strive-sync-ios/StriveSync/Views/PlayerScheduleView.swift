@@ -322,9 +322,12 @@ struct PlayerScheduleView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                PlayerScheduleCompactSection(refreshToken: refreshToken)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 20)
+                VStack(spacing: 14) {
+                    if Config.isCenter { CenterWeekButton { refreshToken &+= 1 } }
+                    PlayerScheduleCompactSection(refreshToken: refreshToken)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 20)
             }
             .themedHeader("일정")
             .refreshable {

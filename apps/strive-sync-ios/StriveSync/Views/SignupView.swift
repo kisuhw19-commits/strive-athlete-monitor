@@ -56,7 +56,7 @@ struct SignupView: View {
                         .textContentType(.newPassword)
                 }
 
-                Section("팀 초대 코드") {
+                Section(Config.isCenter ? "센터 초대 코드" : "팀 초대 코드") {
                     HStack {
                         TextField("예: TEAM-2026", text: $inviteCode, prompt: hintText("예: TEAM-2026"))
                             .textInputAutocapitalization(.characters)
@@ -82,7 +82,7 @@ struct SignupView: View {
                         Label(err, systemImage: "xmark.octagon.fill")
                             .foregroundStyle(Theme.danger).font(.caption)
                     }
-                    Text("코치가 공유한 팀 코드를 입력하고 '확인'을 누르세요.")
+                    Text(Config.isCenter ? "담당 코치에게 받은 센터 코드를 입력하고 '확인'을 누르세요." : "코치가 공유한 팀 코드를 입력하고 '확인'을 누르세요. 센터 회원은 앞 화면에서 \"센터\"를 먼저 골라 주세요.")
                         .font(.caption2).foregroundStyle(Theme.muted)
                 }
 

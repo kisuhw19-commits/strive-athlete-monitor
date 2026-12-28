@@ -1,0 +1,131 @@
+package com.sitng13.strivesync.center
+
+import com.sitng13.strivesync.net.SupabaseRpc
+import com.sitng13.strivesync.schedule.DayData
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.roundToLong
+
+/** 코치가 보낸 것. 코치 메모는 서버가 보내지 않는다 — iOS CenterView.swift 와 같은 값 */
+@Serializable
+data class CenterToday(val date: String, val acked: Boolean = false, val messages: List<CenterMessage> = emptyList())
+
+@Serializable
+data class CenterMessage(
+    val id: String,
+    val kind: String,                // note | workout | plan_request
+    val body: String? = null,
+    val sent_at: String,
+    val reply: String? = null,       // done | hurt | ok | bad
+    val workout: CenterWorkout? = null
+)
+
+@Serializable
+data class CenterWorkout(val id: String, val date: String, val items: List<CenterItem>? = null)
+
+@Serializable
+data class CenterItem(val name: String, val kind: String, val sets: List<List<Double?>>? = null)   // kind: kg | reps | time | min | run
+
+/** 글자와 규칙. iPhone CenterText 와 같은 결과여야 한다 */
+object CenterText {
+    private val units = mapOf("kg" to listOf("kg", "회"), "reps" to listOf("회"), "time" to listOf("초"), "min" to listOf("분"), "run" to listOf("m", "초"))
+    private val seoul = ZoneId.of("Asia/Seoul")
+
+    fun number(v: Double?): String {
+        if (v == null) return "–"
+        val r = (v * 100).roundToLong() / 100.0
+        return if (r == r.toLong().toDouble()) "${r.toLong()}" else "$r"
+    }
+
+    /** 코치 화면 suggest.js 의 say 와 같은 글. 세트가 모두 같으면 묶고, 다르면 가장 좋은 세트를 보여준다 */
+    fun sets(sets: List<List<Double?>>, kind: String): String {
+        if (sets.isEmpty()) return ""
+        fun List<Double?>.at(i: Int) = getOrNull(i)
+        val best = sets.reduce { a, b ->
+            if (kind == "run") { if ((b.at(1) ?: Double.MAX_VALUE) < (a.at(1) ?: Double.MAX_VALUE)) b else a }
+            else {
+                val a0 = a.at(0) ?: 0.0; val b0 = b.at(0) ?: 0.0
+                if (b0 > a0 || b0 == a0 && (b.at(1) ?: 0.0) > (a.at(1) ?: 0.0)) b else a
+            }
+        }
+        val parts = (units[kind] ?: listOf("")).mapIndexed { i, u -> number(best.at(i)) + u }
+        return when {
+            kind == "min" && sets.size == 1 -> parts[0]
+            sets.all { it == sets[0] } -> "${parts.joinToString(" × ")} × ${sets.size}세트"
+            else -> "${sets.size}세트, 최고 ${parts.joinToString(" ")}"
+        }
+    }
+
+    fun reply(r: String) = when (r) {
+        "done" -> "다 했다고 답했어요."
+        "ok" -> "괜찮다고 답했어요."
+        "hurt" -> "아파서 멈췄다고 답했어요. 코치가 확인합니다."
+        "bad" -> "불편한 곳이 있다고 답했어요. 코치가 확인합니다."
+        else -> "답했어요."
+    }
+
+    /** 운동을 보냈으면 했는지, 한마디만 보냈으면 괜찮은지 묻는다. 일정 부탁에는 답 대신 입력 단추를 보인다 */
+    fun choices(kind: String): List<Pair<String, String>> = when (kind) {
+        "workout" -> listOf("done" to "다 했어요", "hurt" to "아파서 멈췄어요")
+        "note" -> listOf("ok" to "괜찮아요", "bad" to "불편한 곳이 있어요")
+        else -> emptyList()
+    }
+
+    /** 서버 시각 → 한국 날짜 */
+    fun day(stamp: String): String? = runCatching { OffsetDateTime.parse(stamp).atZoneSameInstant(seoul).toLocalDate().toString() }.getOrNull()
+    fun short(iso: String): String = runCatching { LocalDate.parse(iso).let { "${it.monthValue}월 ${it.dayOfMonth}일" } }.getOrDefault(iso)
+    fun title(iso: String): String = runCatching { LocalDate.parse(iso).format(DateTimeFormatter.ofPattern("M월 d일 (E)", Locale.KOREAN)) }.getOrDefault(iso)
+
+    /** 오늘 받은 것은 모두, 오늘 받은 것이 없으면 아직 답하지 않은 마지막 것 하나 */
+    fun visible(t: CenterToday): List<CenterMessage> =
+        t.messages.filter { day(it.sent_at) == t.date }.ifEmpty { listOfNotNull(t.messages.firstOrNull { it.kind != "plan_request" }?.takeIf { it.reply == null }) }
+
+    fun video(name: String) = "https://www.youtube.com/results?search_query=" + java.net.URLEncoder.encode("$name 운동 자세", "UTF-8")
+}
+
+/** 회원이 고르는 하루 일정 */
+enum class CenterPlan(val key: String, val label: String) {
+    TRAINING("training", "훈련"), MATCH("match", "경기"), NONE("none", "없음");
+
+    companion object {
+        /** 회원이 직접 넣은 훈련과 경기만 읽는다. 코치가 넣은 레슨은 회원이 고르는 값이 아니다 */
+        fun of(day: DayData): CenterPlan? = when {
+            day.sessions.any { it.kind == "match" } -> MATCH
+            day.sessions.any { it.session_type == "training" && it.is_individual == true } -> TRAINING
+            else -> null
+        }
+
+        /** 지난주 같은 요일의 값 */
+        fun shifted(dates: List<String>, last: List<DayData>): Map<String, CenterPlan> =
+            dates.zip(last).mapNotNull { (date, day) -> of(day)?.let { date to it } }.toMap()
+
+        /** 고르지 않은 날은 "없음"으로 보낸다. 입력하지 않은 것과 쉬는 것을 서버가 구분하게 한다 */
+        fun payload(dates: List<String>, picked: Map<String, CenterPlan>) =
+            JsonArray(dates.map { buildJsonObject { put("date", it); put("kind", (picked[it] ?: NONE).key) } })
+    }
+}
+
+class CenterService(private val rpc: SupabaseRpc) {
+    suspend fun today(): CenterToday = rpc.json.decodeFromString(rpc.rpc("center_my_today"))
+    suspend fun lessons(): List<CenterWorkout> = rpc.json.decodeFromString(rpc.rpc("center_my_lessons"))
+    suspend fun reply(id: String, value: String) { rpc.rpc("center_reply", buildJsonObject { put("p_id", id); put("p_reply", value) }) }
+    suspend fun saveWeek(dates: List<String>, picked: Map<String, CenterPlan>) {
+        rpc.rpc("center_save_week", buildJsonObject { put("p_days", CenterPlan.payload(dates, picked)) })
+    }
+
+    /** 읽었다는 표시. 실패해도 화면에는 영향이 없다 */
+    suspend fun markRead(ids: List<String>) {
+        if (ids.isEmpty()) return
+        try { rpc.rpc("center_mark_read", buildJsonObject { put("p_ids", JsonArray(ids.map(::JsonPrimitive))) }) }
+        catch (e: CancellationException) { throw e } catch (_: Exception) { }
+    }
+}
