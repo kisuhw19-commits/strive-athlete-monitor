@@ -89,10 +89,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     if (!userJwt) return json({ ok: false, error: "missing_user_jwt" }, 401);
     if (!redirectUri) return json({ ok: false, error: "missing_redirect_uri" }, 400);
 
-    // 1) code → token 교환
-    const tok = await exchangeCode(code, redirectUri, clientId, clientSecret);
-
-    // 2) user JWT → player_id 조회 (user JWT 로 RPC 호출)
+    // 1) user JWT → player_id 조회 (user JWT 로 RPC 호출)
     const supaUser = createClient(supabaseUrl, serviceKey, {
       global: { headers: { Authorization: `Bearer ${userJwt}` } },
       auth: { persistSession: false },
@@ -102,7 +99,16 @@ Deno.serve(async (req: Request): Promise<Response> => {
       return json({ ok: false, error: "no_player_mapping", message: pidErr?.message }, 403);
     }
 
-    // 3) WHOOP 프로필 조회 (whoop_user_id 저장)
+    // 2) 동의하지 않은 선수는 WHOOP 에서 토큰을 받기 전에 멈춘다 (supabase/consent.sql)
+    const supaService = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
+    const { data: blocked, error: consentErr } = await supaService.rpc("consent_blocked_players", { p_player_ids: [pid] });
+    if (consentErr || !Array.isArray(blocked)) return json({ ok: false, error: "consent_check_failed", message: "동의 상태를 확인하지 못했습니다. 잠시 뒤 다시 시도해 주세요." }, 503);
+    if (blocked.length) return json({ ok: false, error: "consent_required", message: "개인정보 이용에 동의한 뒤 WHOOP을 연결해 주세요." }, 403);
+
+    // 3) code → token 교환
+    const tok = await exchangeCode(code, redirectUri, clientId, clientSecret);
+
+    // 4) WHOOP 프로필 조회 (whoop_user_id 저장)
     let whoopUserId: string | null = null;
     try {
       const profResp = await fetch("https://api.prod.whoop.com/developer/v1/user/profile/basic", {
@@ -114,8 +120,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       }
     } catch { /* optional */ }
 
-    // 4) whoop_connections upsert (service_role)
-    const supaService = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
+    // 5) whoop_connections upsert (service_role)
     const expiresAt = new Date(Date.now() + tok.expires_in * 1000).toISOString();
     const { error: upErr } = await supaService.from("whoop_connections").upsert({
       player_id: pid,
@@ -129,7 +134,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }, { onConflict: "player_id" });
     if (upErr) return json({ ok: false, error: "db_upsert_failed", message: upErr.message }, 500);
 
-    // 5) 응답: GET 이면 HTML (앱으로 돌아가기 링크) / POST 이면 JSON
+    // 6) 응답: GET 이면 HTML (앱으로 돌아가기 링크) / POST 이면 JSON
     if (req.method === "GET") {
       const html = `<!doctype html><html><head><meta charset="utf-8"><title>WHOOP 연결 완료</title>
 <style>body{font-family:-apple-system,sans-serif;text-align:center;padding:40px 20px;background:#0F172A;color:#F1F5F9}

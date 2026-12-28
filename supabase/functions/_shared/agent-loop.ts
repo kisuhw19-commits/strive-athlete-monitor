@@ -8,6 +8,7 @@ import {
   type ToolSchema,
 } from "./tools.ts";
 import type { EdgeSupabaseStore } from "./store.ts";
+import type { AiPrivacy } from "./ai-consent.ts";
 
 export type ClaudeContentBlock =
   | { type: "text"; text: string }
@@ -30,7 +31,6 @@ export type DispatchContext = {
   store: EdgeSupabaseStore;
   playerIdWhitelist?: string[];
   teamRoster?: string[]; // 정규화용 — AI 가 대소문자 틀린 player_id 보내도 roster 와 매칭
-  teamRosterNames?: Record<string, string>; // player_id → display_name (한글 이름 매칭)
 };
 
 export async function dispatchTool(
@@ -40,7 +40,7 @@ export async function dispatchTool(
 ): Promise<{ content: string; is_error: boolean }> {
   // player_id 정규화 — AI 가 보낸 ID 를 roster 와 매칭해서 정확한 표기로 치환.
   // 매칭 순서: (1) exact (2) case-insensitive exact (3) suffix after '-' (4) substring
-  // 예: 'sunghwankim' → 'FCSTRIVE-SunghwanKim', 'a-minjun' → 'A-Minjun', 'minjun' → 'A-Minjun'
+  // 예: 'a-minjun' → 'A-Minjun', 'minjun' → 'A-Minjun'
   const rawPlayerId = typeof input.player_id === "string" ? input.player_id : undefined;
   if (ctx.teamRoster && rawPlayerId && rawPlayerId.length >= 3) {
     const rawLower = rawPlayerId.toLowerCase();
@@ -56,19 +56,6 @@ export async function dispatchTool(
     if (!match) {
       const subMatches = ctx.teamRoster.filter((p) => p.toLowerCase().includes(rawLower));
       if (subMatches.length === 1) match = subMatches[0];
-    }
-    // 한글 display_name 매칭. 예: '김성환' → 'FCSTRIVE-SunghwanKim'
-    if (!match && ctx.teamRosterNames) {
-      const byExactName = Object.entries(ctx.teamRosterNames).find(
-        ([, name]) => name === rawPlayerId,
-      );
-      if (byExactName) match = byExactName[0];
-      if (!match) {
-        const bySubName = Object.entries(ctx.teamRosterNames).filter(
-          ([, name]) => typeof name === "string" && name.includes(rawPlayerId),
-        );
-        if (bySubName.length === 1) match = bySubName[0][0];
-      }
     }
     if (match && match !== rawPlayerId) {
       input = { ...input, player_id: match };
@@ -167,7 +154,10 @@ export async function dispatchTool(
       }
       case "exec_readonly_sql": {
         const { sql } = input as { sql: string; rationale?: string };
-        const v = preValidateSql(sql);
+        // 이름과 생년월일은 AI 에 보내지 않는다
+        const v = /\b(display_name|birthdate|player_configs|team_members|coach_members_pending)\b/i.test(sql)
+          ? { ok: false as const, error: "forbidden_column", message: "이름, 생년월일, 계정 정보는 조회할 수 없습니다. player_id 로 조회하세요." }
+          : preValidateSql(sql);
         if (!v.ok) {
           return {
             content: JSON.stringify({
@@ -205,52 +195,36 @@ export function buildSystemPrompt(opts: {
   currentPlayerId?: string;
   currentTeamId?: string; // 팀 컨텍스트 선택 시 — 팀-레벨 tool 에 바인딩
   teamRoster?: string[]; // 팀 선수 ID 목록 — 선택 없이 "자동 추출/팀 전체" 모드일 때 사용
-  teamRosterNames?: Record<string, string>; // player_id → 한글 display_name
 }): string {
-  const { todayIso, role = "coach", currentPlayerId, currentTeamId, teamRoster, teamRosterNames } = opts;
-  // 로스터 표시 — 이름 있으면 'ID (한글이름)' 형식
-  const formatRoster = (ids: string[]): string =>
-    ids.map((id) => {
-      const name = teamRosterNames?.[id];
-      return name ? `${id} (${name})` : id;
-    }).join(", ");
+  const { todayIso, role = "coach", currentPlayerId, currentTeamId, teamRoster } = opts;
   const roleSection = role === "player"
     ? "당신은 선수 본인 입력 데이터만 요약 응답합니다. 처방·의료 상담 결정은 노출하지 않습니다 (명세 §6.2 Q8)."
     : "당신은 코치의 데이터 분석 어시스턴트입니다. 자기 팀 선수들에 대한 질문에만 답합니다.";
+  const rosterRules = [
+    "선수는 이름 대신 번호(P01, P02 …)로 표시됩니다. 이름은 알 수 없으며 묻거나 추측하지 마세요. tool 의 player_id 와 답변에 이 번호를 **그대로** 쓰세요.",
+    "'(AI 이용에 동의하지 않은 선수)' 라고 적힌 선수는 조회할 수 없습니다. 그 선수의 기록은 AI 로 볼 수 없다고만 답하세요.",
+  ];
 
   // 선수/팀 식별 섹션
   let playerSection: string;
   if (currentPlayerId) {
     playerSection = [
-      `현재 선택된 선수: ${currentPlayerId}. 질문에 선수 ID 가 명시되지 않았으면 이 선수로 간주하세요.`,
+      ...rosterRules,
+      `현재 선택된 선수: ${currentPlayerId}. 질문에 다른 번호가 없으면 이 선수로 간주하세요.`,
       currentTeamId ? `(소속 팀: ${currentTeamId})` : "",
     ].filter(Boolean).join("\n");
-  } else if (currentTeamId) {
-    const rosterLine = teamRoster && teamRoster.length > 0
-      ? `팀 ${currentTeamId} 의 **실제 로스터** (이게 전부): ${formatRoster(teamRoster)}.`
-      : `팀 ${currentTeamId} 로스터 조회 실패.`;
+  } else if (currentTeamId || (teamRoster && teamRoster.length > 0)) {
     playerSection = [
-      `현재 선택된 팀: ${currentTeamId}. **팀-레벨 질문** 모드입니다 (특정 선수 미선택).`,
-      rosterLine,
-      "선수 각 항목은 'player_id (한글이름)' 형식. tool 에는 **반드시 player_id (괄호 앞부분)** 를 그대로 전달.",
+      ...rosterRules,
+      currentTeamId ? `현재 선택된 팀: ${currentTeamId}. **팀-레벨 질문** 모드입니다 (특정 선수 미선택).` : "",
+      teamRoster?.length ? `조회할 수 있는 선수 (${teamRoster.length}명, 이게 **전부**): ${teamRoster.join(", ")}.` : "조회할 수 있는 선수가 없습니다. 팀 일정만 답할 수 있습니다.",
       "질문 처리 규칙:",
-      "  1) '다음 경기', '이번 주 훈련', '팀 스케줄' 같은 팀-레벨 질문 → **get_team_upcoming_schedule({team_id: '" + currentTeamId + "'})** 사용. 특정 선수 지정 X.",
-      "  2) '선수별', '팀 전체', '모든 선수' 같은 집합 질문 → **get_team_day_summary({team_id: '" + currentTeamId + "'})**.",
-      "  3) 사용자가 **한글 이름** (예: '김성환', '성환') 쓰면 로스터의 (한글이름) 부분과 매칭 → 그 player_id 로 즉시 tool 호출. 예: '김성환 HRV' → 'FCSTRIVE-SunghwanKim' 매칭.",
-      "  4) 사용자가 **짧은/부분 영문 이름** (예: 'sunghwankim', 'minjun') 쓰면 로스터 player_id 를 **대소문자 무시 substring 매칭** → 매칭된 ID 로 즉시 tool 호출. 예: 'sunghwankim' → 'FCSTRIVE-SunghwanKim'.",
-      "  5) 3/4번 매칭이 여러 개면 매칭된 후보들만 선택지로 짧게 되묻기.",
-      "  6) 매칭 결과가 0개일 때만 되묻기 — 그때도 반드시 **위 로스터의 실제 항목들만** 나열. 로스터에 없는 이름 (예: 'K-Sunghwan') 은 절대 지어내지 말 것.",
-      "  7) 특정 선수용 player tool 호출 시 forbidden_player 반환되면 '해당 선수 접근 권한이 없습니다. 팀-레벨 정보만 조회 가능합니다.' 로 안내.",
-    ].join("\n");
-  } else if (teamRoster && teamRoster.length > 0) {
-    playerSection = [
-      `팀 선수 목록 (${teamRoster.length}명, 이게 **전부**): ${teamRoster.join(", ")}.`,
-      "선수 식별 규칙:",
-      "  1) 질문에 위 선수 중 하나가 명시되면 그 선수만 조회.",
-      "  2) '선수별', '팀 전체', '모든 선수', '우리 팀' 등 집합 키워드가 있으면 get_team_day_summary 또는 집계 SQL 로 바로 처리 (되묻지 말 것).",
-      "  3) 그 외 선수/기간/지표가 하나라도 불명확하면 사용자에게 1번만 짧게 되묻기. 되물을 때는 반드시 **위 로스터** 안에서 선택지 제시 — 다른 이름은 절대 지어내지 말 것.",
-      "  4) **player_id 는 반드시 로스터의 정확한 표기 그대로** tool 에 전달 (예: 'A-Minjun' ○ / 'a-minjun' ✗). 사용자가 소문자로 써도 변환해서.",
-    ].join("\n");
+      currentTeamId ? `  1) '다음 경기', '이번 주 훈련', '팀 스케줄' 같은 팀-레벨 질문 → **get_team_upcoming_schedule({team_id: '${currentTeamId}'})** 사용. 특정 선수 지정 X.` : "",
+      `  2) '선수별', '팀 전체', '모든 선수' 같은 집합 질문 → **get_team_day_summary${currentTeamId ? `({team_id: '${currentTeamId}'})` : ""}** 로 바로 처리 (되묻지 말 것).`,
+      "  3) 번호가 여러 개인 '이름이 같은 선수(P01, P02)' 는 어느 선수인지 짧게 되묻기.",
+      "  4) 선수를 알 수 없으면 한 번만 되묻기. 위 목록에 없는 번호나 이름은 절대 지어내지 말 것.",
+      "  5) forbidden_player 가 반환되면 '해당 선수의 기록은 볼 수 없습니다' 로 안내.",
+    ].filter(Boolean).join("\n");
   } else {
     playerSection = "선수 ID 가 명시되지 않았으면 사용자에게 어떤 선수인지 되묻습니다.";
   }
@@ -280,6 +254,7 @@ export type RunOptions = {
   claudeModel?: string;
   claudeBaseUrl?: string;
   store: EdgeSupabaseStore;
+  privacy: AiPrivacy; // 동의하지 않은 선수를 빼고 이름을 번호로 바꾼다
   systemPrompt?: string;
   maxIterations?: number;
   role?: "coach" | "player" | "parent" | "medical";
@@ -287,7 +262,6 @@ export type RunOptions = {
   currentTeamId?: string;
   playerIdWhitelist?: string[];
   teamRoster?: string[];
-  teamRosterNames?: Record<string, string>;
   todayIso?: string;
   enableTextToSql?: boolean;
   maxTokens?: number;
@@ -345,19 +319,19 @@ export async function runAiQuery(
     const kst = new Date(utcMs + 9 * 60 * 60 * 1000);
     return kst.toISOString().slice(0, 10);
   })();
+  const { privacy } = opts;
   const system = opts.systemPrompt ?? buildSystemPrompt({
     todayIso,
     role: opts.role ?? "coach",
-    currentPlayerId: opts.currentPlayerId,
+    currentPlayerId: opts.currentPlayerId && privacy.aliasOf(opts.currentPlayerId),
     currentTeamId: opts.currentTeamId,
-    teamRoster: opts.teamRoster,
-    teamRosterNames: opts.teamRosterNames,
+    teamRoster: opts.teamRoster?.map((id) => privacy.aliasOf(id)).filter((a): a is string => !!a),
   });
-  const activeTools: ToolSchema[] = opts.enableTextToSql
+  const activeTools: ToolSchema[] = opts.enableTextToSql && privacy.blocked.length === 0 // 자유 조회는 특정 선수를 확실히 뺄 수 없다
     ? [...SEMANTIC_TOOLS, TEXT_TO_SQL_TOOL]
     : SEMANTIC_TOOLS;
 
-  const messages: ClaudeMessage[] = [{ role: "user", content: userQuestion }];
+  const messages: ClaudeMessage[] = [{ role: "user", content: privacy.hide(userQuestion) }];
   const toolCalls: RunResult["toolCalls"] = [];
   let totalInput = 0;
   let totalOutput = 0;
@@ -375,7 +349,7 @@ export async function runAiQuery(
 
     if (resp.stop_reason !== "tool_use") {
       return {
-        finalText: extractText(resp.content),
+        finalText: privacy.show(extractText(resp.content)),
         toolCalls,
         stopReason: resp.stop_reason,
         iterations: iter + 1,
@@ -387,22 +361,26 @@ export async function runAiQuery(
     const toolResults: ClaudeContentBlock[] = [];
     for (const block of resp.content) {
       if (block.type !== "tool_use") continue;
-      const r = await dispatchTool(block.name, block.input, {
-        store: opts.store,
-        playerIdWhitelist: opts.playerIdWhitelist,
-        teamRoster: opts.teamRoster,
-        teamRosterNames: opts.teamRosterNames,
-      });
+      const input = privacy.deep(block.input, (t) => privacy.toId(t));
+      const allowed = privacy.allowed.map((p) => p.id);
+      const raw = !activeTools.some((t) => t.name === block.name)
+        ? { content: JSON.stringify({ error: "unknown_tool", message: "쓸 수 없는 tool 입니다." }), is_error: true }
+        : await dispatchTool(block.name, input, {
+          store: opts.store,
+          playerIdWhitelist: opts.playerIdWhitelist ? allowed.filter((id) => opts.playerIdWhitelist!.includes(id)) : allowed,
+          teamRoster: opts.teamRoster,
+        });
+      const r = { ...raw, content: JSON.stringify(privacy.filter(JSON.parse(raw.content))) };
       toolCalls.push({
         name: block.name,
-        input: block.input,
+        input,
         result: r.content,
         is_error: r.is_error,
       });
       toolResults.push({
         type: "tool_result",
         tool_use_id: block.id,
-        content: r.content,
+        content: privacy.hide(r.content),
         is_error: r.is_error,
       });
     }
@@ -420,7 +398,7 @@ export async function runAiQuery(
   totalOutput += finalResp.usage.output_tokens;
 
   return {
-    finalText: extractText(finalResp.content),
+    finalText: privacy.show(extractText(finalResp.content)),
     toolCalls,
     stopReason: "max_iterations",
     iterations: maxIterations,

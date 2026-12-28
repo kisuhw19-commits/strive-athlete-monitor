@@ -58,15 +58,6 @@ export type AiResponseError = {
   message: string;
 };
 
-// 알파 데모 fallback 로스터 — body.teamId 로 동적 조회 실패 시에만 사용.
-const KNOWN_PLAYERS_FALLBACK = [
-  "A-Minjun",
-  "B-Chanhee",
-  "C-Jihoo",
-  "D-Mongyu",
-  "E-Woosung",
-];
-
 export type HandlerEnv = {
   SUPABASE_URL: string;
   SUPABASE_ANON_KEY: string;
@@ -187,35 +178,18 @@ export async function handleAiQuery(request: Request, env: HandlerEnv): Promise<
     : crypto.randomUUID();
 
   try {
-    // 팀 로스터 — body.teamId 있으면 Supabase 에서 동적 조회, 실패 시 fallback.
-    let teamRoster = KNOWN_PLAYERS_FALLBACK;
-    let teamRosterNames: Record<string, string> = {};
-    let rosterSource: "dynamic" | "fallback" | "fallback_rpc_error" | "fallback_rpc_empty" | "fallback_no_teamid" = "fallback_no_teamid";
-    let rosterError: string | undefined;
-    if (body.teamId) {
-      rosterSource = "fallback_rpc_empty";
-      try {
-        const rosterResp = await store.getTeamRoster(body.teamId);
-        console.log(`[ai-query] roster fetch for ${body.teamId}:`, JSON.stringify(rosterResp));
-        if (rosterResp?.ok && Array.isArray(rosterResp.players) && rosterResp.players.length > 0) {
-          teamRoster = rosterResp.players.map((p) => p.id);
-          teamRosterNames = Object.fromEntries(
-            rosterResp.players
-              .filter((p) => p.display_name)
-              .map((p) => [p.id, p.display_name as string]),
-          );
-          rosterSource = "dynamic";
-        } else if (!rosterResp?.ok) {
-          rosterSource = "fallback_rpc_error";
-          rosterError = rosterResp?.error || "unknown";
-        }
-      } catch (e) {
-        rosterSource = "fallback_rpc_error";
-        rosterError = e instanceof Error ? e.message : String(e);
-        console.warn(`[ai-query] team roster fetch failed for ${body.teamId}`, e);
-      }
+    // 동의 상태를 읽지 못하면 AI 를 부르지 않는다
+    const privacy = await store.getAiPrivacy().catch(() => null);
+    if (!privacy) return json({ ok: false, error: "consent_check_failed", message: "선수의 AI 이용 동의를 확인하지 못했습니다. 잠시 뒤 다시 시도해 주세요." }, 503, cors);
+    if (body.playerId && !privacy.canUse(body.playerId)) {
+      return privacy.blocked.some((p) => p.id === body.playerId)
+        ? json({ ok: false, error: "ai_consent_required", message: "이 선수는 AI 이용에 동의하지 않아 AI 질문을 쓸 수 없습니다." }, 403, cors)
+        : json({ ok: false, error: "forbidden_player", message: "이 선수를 볼 권한이 없습니다." }, 403, cors);
     }
-    console.log(`[ai-query] teamRoster (${rosterSource}, n=${teamRoster.length}):`, teamRoster);
+    const team = body.teamId === "personal_all" ? "personal" : body.teamId;
+    const inTeam = (p: { team_id: string | null; pending?: boolean }) => !p.pending && (!team || p.team_id === team);
+    const teamRoster = privacy.allowed.filter(inTeam).map((p) => p.id);
+    const left = body.playerId ? 0 : privacy.blocked.filter(inTeam).length;
 
     const result = await runAiQuery(body.question, {
       claudeApiKey: env.ANTHROPIC_API_KEY,
@@ -226,12 +200,13 @@ export async function handleAiQuery(request: Request, env: HandlerEnv): Promise<
       currentTeamId: body.teamId || undefined,
       playerIdWhitelist: body.playerIdWhitelist,
       teamRoster,
-      teamRosterNames,
+      privacy,
       enableTextToSql: body.enableTextToSql === true,
     });
+    const finalText = result.finalText + (left ? `\n\nAI 이용에 동의하지 않은 선수 ${left}명은 이 답에 들어 있지 않습니다.` : "");
     const resp = {
       ok: true as const,
-      finalText: result.finalText,
+      finalText,
       toolCalls: result.toolCalls,
       stopReason: result.stopReason,
       iterations: result.iterations,
@@ -239,9 +214,8 @@ export async function handleAiQuery(request: Request, env: HandlerEnv): Promise<
       mode: "claude" as const,
       authContext,
       queryId,
-      rosterSource,
       rosterLen: teamRoster.length,
-      rosterError,
+      notAgreed: left,
     };
     fireAndForget(logQuery(
       { SUPABASE_URL: env.SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: env.SUPABASE_SERVICE_ROLE_KEY },
@@ -258,7 +232,7 @@ export async function handleAiQuery(request: Request, env: HandlerEnv): Promise<
         input_tokens: result.usage.input_tokens,
         output_tokens: result.usage.output_tokens,
         tool_calls: result.toolCalls,
-        final_text: result.finalText,
+        final_text: finalText,
         http_status: 200,
       },
     ));

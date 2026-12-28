@@ -12,6 +12,7 @@ import { birthUnsure, conflicts, loadContext, loadGroup, type LoadResult, mdOf, 
 import { fatigueSign, type Note, pastRx, pile, prevGps } from "./history.ts";
 import { ageOf, asymNote, deferred, evidenceSection, lastDeferred, memoOf, overSets, PURPOSE, purposeKey, type Section, sections, TEST_OLD } from "./purpose.ts";
 import { citesResearch, evidenceOf } from "./evidence.ts";
+import { type AiPrivacy, loadAiPrivacy } from "../_shared/ai-consent.ts";
 import { maxFocus, parsePick, personalItems, PERSONAL, PICK_SYSTEM, preseasonPlan, toMain } from "./preseason.ts";
 
 function corsHeaders(origin: string | null): Record<string, string> {
@@ -242,6 +243,15 @@ Deno.serve(async (req) => {
   // 동계훈련은 AI 를 못 써도 공통 루틴을 만든다
   if (!anthropicKey && !preseason) return json({ ok: false, error: "no_anthropic_key" }, 500, cors);
 
+  // AI 이용 동의. 확인하지 못하면 만들지 않는다. 동의하지 않은 선수도 동계 공통 루틴(AI 를 쓰지 않음)은 받을 수 있다
+  let privacy: AiPrivacy;
+  try { privacy = await loadAiPrivacy((fn, args) => fetchRpc(supabaseUrl, jwt, anonKey, fn, args)); } catch {
+    return json({ ok: false, error: "consent_check_failed", message: "선수의 AI 이용 동의를 확인하지 못했습니다. 잠시 뒤 다시 시도해 주세요." }, 503, cors);
+  }
+  const agreed = privacy.canUse(playerId);
+  if (!agreed && !privacy.blocked.some((p) => p.id === playerId)) return json({ ok: false, error: "forbidden_player", message: "이 선수를 볼 권한이 없습니다." }, 403, cors);
+  if (!agreed && !preseason) return json({ ok: false, error: "ai_consent_required", message: "이 선수는 AI 이용에 동의하지 않아 AI 처방을 만들 수 없습니다. 처방을 직접 만들어 주세요." }, 403, cors);
+
   // Context 수집. 하나라도 못 읽으면 처방하지 않는다 — 빠진 값을 "이상 없음"으로 읽고 처방하는 것을 막는다
   const today = todayKr(), id = encodeURIComponent(playerId);
   // 근육통의 평소 값(28일)과 가감속 누적(28일 + 그 주 월요일까지)에 쓴다
@@ -294,17 +304,17 @@ Deno.serve(async (req) => {
       else {
         // 테스트도 코치 요청도 없으면 고를 근거가 없다
         const pick = !hasTests && !userPrompt ? { focus: ["none"], reason: "최근 테스트가 없어 가동성 2개를 넣었습니다." }
-          : anthropicKey ? await pickPersonal(anthropicKey, model, maxFocus(mainType!), [
+          : anthropicKey && agreed ? await pickPersonal(anthropicKey, model, maxFocus(mainType!), privacy.hide([
             `[코치 요청]\n${userPrompt || "없음"}`, `[선수 상태]\n${statusLines({ today, rows, series: trendData?.series ?? [], injury }).join("\n")}`,
             `[직전 GPS·피로 신호]\n${[...gps.lines, ...sign.lines, ...heap.lines].join("\n")}${sign.act.length ? "\n피로 신호가 있으므로 landing 은 고르지 않는다." : ""}`, `[이전 처방 — 했는지는 알 수 없음]\n${rx.lines.join("\n")}`,
             `[최근 피지컬 테스트 — 180일]\n${testLines(testsData, today).join("\n")}`, `항목은 최대 ${maxFocus(mainType!)}개.`,
-          ].join("\n\n")) : null;
+          ].join("\n\n"))) : null;
         if (pick) {
           extra = personalItems(pick.focus, plan.items).map((i) => ({ ...i, notes: `[개인] ${i.notes}` }));
-          reason = pick.reason;
+          reason = privacy.show(pick.reason);
           personal = pick.focus.map((f) => PERSONAL[f].label).join(", ");
           plan.basis.push(`개인 보완: ${personal}`);
-        } else plan.basis.push("⚠ 개인 보완을 고르지 못했습니다. 직접 추가해 주세요.");
+        } else plan.basis.push(agreed ? "⚠ 개인 보완을 고르지 못했습니다. 직접 추가해 주세요." : "⚠ AI 이용에 동의하지 않은 선수라 개인 보완은 고르지 않았습니다. 필요하면 직접 추가해 주세요.");
       }
     }
     const all = [...plan.items, ...extra], recovery = plan.kind === "recovery";
@@ -335,9 +345,10 @@ Deno.serve(async (req) => {
   };
 
   // Claude 프롬프트 빌드 — 코치 요청문 + 선수 컨텍스트 요약
-  const finalPrompt = buildUserPrompt(playerId, testsData, trendData, userPrompt, {
+  // 이름과 선수 ID 는 번호로 바꿔 보낸다
+  const finalPrompt = privacy.hide(buildUserPrompt(privacy.aliasOf(playerId)!, testsData, trendData, userPrompt, {
     multiSession, durationWeeks, weekdays, startDate, today, matches, rows, injury, timing, load, signals, rx,
-  });
+  }));
 
   // Anthropic 호출
   let claudeRes: Response;
@@ -365,9 +376,9 @@ Deno.serve(async (req) => {
   }
   const claudeJson = await claudeRes.json();
   const text = claudeJson?.content?.[0]?.text ?? "";
-  const parsed = parseAiJson(text);
+  const parsed = privacy.deep(parseAiJson(text), (t) => privacy.show(t));
   if (!parsed) {
-    return json({ ok: false, error: "parse_failed", raw: text }, 500, cors);
+    return json({ ok: false, error: "parse_failed", raw: privacy.show(text) }, 500, cors);
   }
   const items = multiSession ? (parsed.sessions ?? []).flatMap((s: any) => s.items) : parsed.items ?? [];
   const purpose = purposeKey(parsed.purpose), put = !multiSession && deferred(purpose, mode);

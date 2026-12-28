@@ -183,8 +183,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return json({ ok: true, processed: 0, message: "no_whoop_connections" }, 200);
   }
 
+  // 동의하지 않은 선수는 수집하지 않는다 (supabase/consent.sql). 확인하지 못하면 아무도 수집하지 않는다
+  const { data: blocked, error: consentErr } = await supa.rpc("consent_blocked_players", { p_player_ids: conns.map((c) => c.player_id) });
+  if (consentErr || !Array.isArray(blocked)) return json({ ok: false, error: "consent_check_failed" }, 500);
+  const targets = (conns as WhoopConnection[]).filter((c) => !blocked.includes(c.player_id));
+
   const results = await Promise.all(
-    (conns as WhoopConnection[]).map((c) => processOne(supa, c, clientId, clientSecret, days))
+    targets.map((c) => processOne(supa, c, clientId, clientSecret, days))
   );
   const success = results.filter((r) => r.ok).length;
   return json({
@@ -192,6 +197,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     processed: results.length,
     success,
     failed: results.length - success,
+    no_consent: conns.length - targets.length,
     days_saved: results.reduce((a, r) => a + r.days, 0),
     errors: [...new Set(results.flatMap((r) => r.errors))],
   }, 200);

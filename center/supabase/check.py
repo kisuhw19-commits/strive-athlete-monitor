@@ -95,6 +95,15 @@ no('안쪽 함수 chart',q(f"select center_chart_json('{lid}',true)",A1),'permis
 for f in(f"center_member('p1','{T}')","center_library('CA')","center_save_lesson('{}')",f"center_delete_lesson('{lid}')"): no('로그인 전 '+f[:14],q('set role anon; select '+f),'permission')
 g,r=q("select string_agg(p.proname,',') from pg_proc p where p.pronamespace='public'::regnamespace and p.proname like 'center\\_%' and has_function_privilege('anon',p.oid,'execute')"); t('로그인 전에 부를 수 있는 센터 함수 0',r=='',r)
 
+# ===== 04: 동의 (자세한 시험은 supabase/install/consent-check.py) =====
+docs=lambda:json.loads(q("select get_consent_documents()")[1]); t('센터 문구는 초안이라 안 보임',docs()['audience']=='center' and docs()['items']==[])
+q("update consent_documents set body=replace(body::text,'[보관 기간을 정해야 합니다]','1년')::jsonb; update consent_documents set published_at=now() where audience='center'; update consent_settings set enforce_from=now()-interval '1 minute'")
+t('센터는 AI 항목 없이 3개',[x['item'] for x in docs()['items']]==['info','health','staff'],docs())
+m2=q("insert into coach_messages(player_id,kind,body,sent_by) values('p1','note','시험','"+C1+"') returning id")[1]
+no('동의 전 답 막힘',q(f"select center_reply('{m2}','ok')",A1),'동의'); t('동의 전에도 코치는 취소·기록',q(f"update coach_messages set cancelled_at=now() where id='{m2}'; update coach_messages set cancelled_at=null where id='{m2}'")[0])
+g,r=q("select give_my_consents('"+json.dumps([dict(item=i,version=1,agree=True) for i in('info','health','staff')])+"'::jsonb,'2000-01-01')",A1); t('센터 회원 동의',g and json.loads(r)['ok'] and not json.loads(r)['needs_consent'],r); t('동의 뒤 답',q(f"select center_reply('{m2}','ok')",A1)[0])
+q("update consent_settings set enforce_from=null")
+
 # 기본 운동 목록
 sql=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'exercises-default.sql')).read()
 no('센터 ID 를 안 바꾸면 멈춤',q(sql),'센터'); g,r=q(sql.replace("'여기에_센터_ID'","'CB'")); t('기본 운동 넣기',g,r); g,r=q(sql.replace("'여기에_센터_ID'","'CB'")); t('두 번 넣어도 같음',g and q("select count(*)=count(distinct name) and count(*)>=28 from exercises where team_id='CB'")[1]=='t',r); t('이미 있던 운동은 그대로',q("select body_areas::text from exercises where team_id='CB' and name='플랭크'")[1]=='{}')

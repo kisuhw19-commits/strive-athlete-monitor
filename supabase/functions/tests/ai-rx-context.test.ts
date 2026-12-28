@@ -63,6 +63,7 @@ describe("ai-prescribe-workout 요청 전체 흐름 (외부 호출은 가짜)", 
       const url = String(u), ok = (b: unknown) => new Response(JSON.stringify(b));
       if (fail && url.includes(fail)) return new Response("{}", { status: 500 });
       if (url.includes("anthropic")) { sent = JSON.parse(init.body); return ok({ content: [{ text: '{"title":"t","items":[{"name":"Dead Bug","sets":2,"reps":6}]}' }] }); }
+      if (url.includes("get_ai_consent")) return ok({ ok: true, players: [{ id: "v1", team_id: "vt", name: "김가상", ai: true }] });
       if (url.includes("get_personal_trend")) return ok(forbidden ? { ok: false, error: "forbidden_player" } : { ok: true, series });
       if (url.includes("get_personal_tests")) return ok({ ok: true, tests: [] });
       if (url.includes("current_user_is_coach_of")) return ok(coach);

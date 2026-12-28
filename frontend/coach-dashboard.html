@@ -13084,7 +13084,7 @@
     btn.disabled = true;
     const total = players.length;
     let createdTotal = 0, failedTotal = 0, toRecovery = 0;
-    const toCheck = [], held = [], noPersonal = [], nameOf = (id) => AI_PLAYER_STATE.all.find((p) => p.player_id === id)?.display_name || id;
+    const toCheck = [], held = [], noPersonal = [], noConsent = [], nameOf = (id) => AI_PLAYER_STATE.all.find((p) => p.player_id === id)?.display_name || id;
     try {
       for (let i = 0; i < players.length; i++) {
         const player = players[i];
@@ -13103,6 +13103,7 @@
           }),
         });
         const data = await res.json();
+        if (data.error === 'ai_consent_required') { noConsent.push(nameOf(player)); continue; }
         if (!res.ok || !data.ok) { failedTotal++; continue; }
         if (!isMulti) {
           // 단일 세션 — 선수 1명이면 편집 모달, 여러 명이면 바로 저장
@@ -13169,6 +13170,7 @@
       document.getElementById('extraAiModal').hidden = true;
       alert(`${startDate.slice(5).replace('-', '/')}${isMulti ? '부터' : ''} 총 ${createdTotal}개 처방 생성${failedTotal ? ` · 실패 ${failedTotal}` : ''} (선수 ${total}명)`
         + (toRecovery ? `\n회복이 먼저인 날이라 회복·이완 세션으로 받은 선수: ${toRecovery}명` : '')
+        + (noConsent.length ? `\nAI 이용에 동의하지 않아 만들지 않은 선수(직접 처방은 가능): ${noConsent.join(', ')}` : '')
         + (held.length ? `\n⚠ 통증·부상 확인이 먼저라 저장하지 않은 선수: ${held.join(', ')}` : '')
         + (noPersonal.length ? `\n개인 보완을 고르지 못해 공통 루틴만 저장한 선수: ${noPersonal.join(', ')}` : '')
         + (toCheck.length ? `\n조건과 맞지 않는 운동이 있을 수 있으니 확인해 주세요: ${toCheck.join(', ')}` : ''));

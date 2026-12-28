@@ -71,6 +71,7 @@ staff-roles.sql
 training-log.sql
 medical.sql
 injury-status.sql
+consent.sql
 storage-buckets.sql
 
 # 새 DB 에 넣지 않는 파일

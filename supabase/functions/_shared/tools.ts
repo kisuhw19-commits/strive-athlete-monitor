@@ -1,5 +1,5 @@
 // Claude Tool 정의 + 클라이언트 측 Text-to-SQL 가드.
-// packages/analysis/src/ai/claude-tool-use.ts 의 SEMANTIC_TOOLS / TEXT_TO_SQL_TOOL / preValidateSql 와 내용 동일.
+// packages/analysis/src/ai/claude-tool-use.ts 의 SEMANTIC_TOOLS / TEXT_TO_SQL_TOOL / preValidateSql 와 같은 구성. 선수는 번호(P01)로 부른다 (ai-consent.ts).
 // Deno 런타임 import 전용 복제본.
 
 export type ToolSchema = {
@@ -115,7 +115,7 @@ export const SEMANTIC_TOOLS: ToolSchema[] = [
     input_schema: {
       type: "object",
       properties: {
-        player_id: { type: "string", description: "선수 ID (예: A-Minjun)." },
+        player_id: { type: "string", description: "선수 번호 (예: P01)." },
         start_date: { type: "string", description: "YYYY-MM-DD" },
         end_date: { type: "string", description: "YYYY-MM-DD" },
       },
@@ -141,7 +141,7 @@ export const SEMANTIC_TOOLS: ToolSchema[] = [
     name: "get_upcoming_schedule",
     description:
       "**특정 선수** 의 앞으로 N일간 일정 조회. 다음 경기, 훈련 계획, 개별 보강 세션, 보강 처방 등 포함. " +
-      "자연어 예시: '김솔로 다음 일정 뭐야?', 'A-Minjun 이번 주 뭐 하나?'. " +
+      "자연어 예시: 'P01 다음 일정 뭐야?', 'P02 이번 주 뭐 하나?'. " +
       "반환: next_match {date, opponent, home_away, venue, kickoff, days_away}, " +
       "team_sessions [{date, session_type, title}], individual_sessions [{date, title}], " +
       "active_prescriptions [{title, from_date, to_date, weekdays, timing}]. " +
@@ -189,8 +189,7 @@ export const TEXT_TO_SQL_TOOL: ToolSchema = {
     "prescription_state text, medical_consult_recommended bool, acwr_rolling numeric, " +
     "monotony_7d numeric, hrv_vs_baseline_delta numeric, session_wellness_score numeric, has_danger_flag bool)\n" +
     "  test_events(id uuid, player_id, date, test_type text, raw_data jsonb, latest_value numeric)\n" +
-    "  players(id text pk, display_name text, team_id text, birthdate date, position text)\n" +
-    "  player_configs(player_id pk, config jsonb)\n" +
+    "  players(id text pk, team_id text, position text)\n" +
     "jsonb 필드는 ->, ->>, @>, jsonb_array_elements 로 접근. " +
     "쿼리는 player_id 를 WHERE 로 반드시 바인딩하고 ORDER BY date DESC + LIMIT 을 쓰세요.",
   input_schema: {

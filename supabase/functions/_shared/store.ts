@@ -2,6 +2,8 @@
 // packages/analysis/src/db/supabase-adapter.ts 에서 AI 쿼리에 필요한 메서드만 복제.
 // 운영 pipeline (full CRUD) 은 Node 쪽 어댑터를 그대로 사용 — 이건 질의 전용.
 
+import { loadAiPrivacy } from "./ai-consent.ts";
+
 export type SupabaseStoreConfig = {
   url: string;
   anonKey: string;
@@ -142,17 +144,11 @@ export class EdgeSupabaseStore {
     });
   }
 
-  getTeamRoster(teamId: string) {
-    return this.rpc<TeamRoster>("get_team_roster", { p_team_id: teamId });
+  /** 볼 수 있는 선수의 AI 동의 상태. 실패하면 오류 */
+  getAiPrivacy() {
+    return loadAiPrivacy((fn, args) => this.rpc(fn, args));
   }
 }
-
-export type TeamRoster = {
-  ok: boolean;
-  team_id?: string;
-  players?: Array<{ id: string; display_name: string | null }>;
-  error?: string;
-};
 
 export type TeamUpcomingSchedule = {
   ok: boolean;
