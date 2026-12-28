@@ -74,7 +74,7 @@ final class PlayerGpsService {
         guard let token = await SupabaseAuth.shared.validAccessToken() else {
             throw ServiceError.notLoggedIn
         }
-        guard let folder = SupabaseAuth.shared.session?.userId.lowercased(), !folder.isEmpty else { throw ServiceError.notLoggedIn }
+        guard let folder = await SupabaseAuth.shared.session?.userId.lowercased(), !folder.isEmpty else { throw ServiceError.notLoggedIn }
         // 2) JPEG 변환 (품질 0.6, 최대 2MB 제한)
         guard let jpeg = image.jpegData(compressionQuality: 0.6) else {
             throw ServiceError.invalidImage
