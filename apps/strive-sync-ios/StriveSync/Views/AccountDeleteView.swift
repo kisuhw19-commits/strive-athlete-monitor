@@ -22,6 +22,8 @@ struct AccountDeleteView: View {
     @State private var error: String?
     @State private var asking = false
     @State private var deleting = false
+    private enum Field { case password }
+    @FocusState private var focused: Field?
 
     var body: some View {
         NavigationStack {
@@ -33,19 +35,20 @@ struct AccountDeleteView: View {
                     row("지워지지 않는 것", "팀 전체 일정, 휴대폰 건강 앱의 원래 기록, 코치가 이미 내려받은 파일")
                 }
                 Section {
-                    SecureField("비밀번호", text: $password, prompt: hintText("비밀번호")).textContentType(.password).disabled(deleting)
+                    SecureField("비밀번호", text: $password, prompt: hintText("비밀번호")).textContentType(.password).disabled(deleting).typing($focused, .password)
                     if let error { Text(error).font(.footnote).foregroundStyle(Theme.danger) }
                 } footer: {
                     Text("본인 확인을 위해 비밀번호를 입력해 주세요.")
                 }
                 Section {
-                    Button(role: .destructive) { Keyboard.dismiss(); error = nil; asking = true } label: {
+                    Button(role: .destructive) { focused = nil; error = nil; asking = true } label: {
                         if deleting { HStack { ProgressView(); Text("삭제하는 중…") }.frame(maxWidth: .infinity) }
                         else { Text("계정과 기록 모두 삭제").fontWeight(.semibold).frame(maxWidth: .infinity) }
                     }
                     .disabled(password.isEmpty || deleting)
                 }
             }
+            .keyboardBar($focused, [.password])
             .navigationTitle("계정 삭제").themedBar().navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("취소") { dismiss() }.buttonStyle(BarButtonStyle()).disabled(deleting) }

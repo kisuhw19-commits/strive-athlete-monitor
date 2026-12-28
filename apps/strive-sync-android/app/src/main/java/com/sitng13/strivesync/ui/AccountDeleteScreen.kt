@@ -46,7 +46,7 @@ fun DeleteAccountLink(app: StriveSyncApp) {
     var open by remember { mutableStateOf(false) }
     LinkButton(onClick = { open = true }) { Text("계정 삭제", color = appColors.danger) }
     if (open) Dialog(onDismissRequest = {}, DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false, decorFitsSystemWindows = false)) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { AccountDeleteScreen(app) { open = false } }
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { KeyboardFrame { AccountDeleteScreen(app) { open = false } } }
     }
 }
 

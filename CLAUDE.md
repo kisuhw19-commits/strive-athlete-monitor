@@ -94,6 +94,7 @@
 - 선수 앱의 피로도·근육통은 선수가 답한 숫자 그대로 보인다(`11 - 서버 값`, 2026-12-26, 소유자). 코치 웹은 "높을수록 좋음" 점수를 쓴다. 오늘 답이 없으면 "아직 입력하지 않았어요"라고 하고 "좋은 하루"처럼 상태를 말하지 않는다.
 - 앱 화면에 서버 오류 원문, 영어 코드, 선수·팀 ID를 보이지 않는다. iPhone `RootView.swift`의 `UserText`와 안드로이드 `net/UserText.kt`를 거친다. 두 파일은 같은 규칙이다.
 - 앱 색은 구단 테마(`teams.theme`)를 따른다. 테마가 없는 팀과 개인 선수는 SH 기본(어두운 바탕 + 라임). 계산 기준은 `qa/app-theme/palette.js`이고 iPhone `Services/ThemeColors.swift`와 안드로이드 `theme/Palette.kt`가 같은 답을 내야 한다(기준표 `qa/fixtures/app-theme.json`). 고칠 때: 기준 → `bun qa/app-theme/palette.js` → 두 앱. 화면 코드에는 색을 직접 쓰지 않고 iPhone `Theme.*`, 안드로이드 `appColors.*`를 쓴다. iPhone 탭 첫 화면에는 `.themedHeader("제목")`, "오늘" 상단은 제목 대신 선수 이름, 아래 줄에 영문 이름·생년월일(2026-12-26, 소유자. 선수 카드는 없앰), 창과 다음 화면에는 `.themedBar()`, 창(sheet)의 맨 바깥에는 `.themed()`를 붙인다. 엠블럼은 상단 배경에 옅게 잘라 넣는다. iPhone 툴바에 그림을 넣지 않는다(iOS 26이 유리 버튼으로 감싼다). 당겨서 새로고침은 `Task { … }.value`로 감싼다(화면이 다시 그려지면 iOS가 취소한다)
+- 앱에 입력칸을 더하면 키패드 위 "이전·다음·완료" 띠에 넣는다: iPhone은 화면에 `.keyboardBar($focused, 순서)`, 칸에 `.typing($focused, .이름)`(Form 한 줄에 이름과 함께 있으면 칸에 `.focused`, 줄에 `.id`). 안드로이드는 칸에 `.typing()`, 전체 화면 창(Dialog)은 `KeyboardFrame`으로 감싼다. iPhone 시스템 키패드 툴바는 쓰지 않는다
 - 앱 "기록" 탭 지표 차트는 iPhone `Views/TrendCharts.swift`와 안드로이드 `ui/TrendCharts.kt`가 같은 규칙을 쓴다. 가로축은 달력 날짜(빠진 날도 칸 유지), 막대·점·날짜는 같은 칸 가운데. 한쪽을 고치면 다른 쪽도 고친다.
 - 비밀번호 변경·선수 초기화는 `account-password` 함수가 한다. 초기화 권한 확인과 기록은 `begin_player_password_reset`(`supabase/password-reset.sql`), 임시 비밀번호는 응답으로 한 번만 돌려주고 저장하지 않는다. 임시 비밀번호로 로그인한 계정은 `app_metadata.must_change_password` 가 true 이고, 세 화면(웹 `auth-client.js`, iPhone, 안드로이드) 모두 새 비밀번호를 정하기 전에는 못 쓴다.
 - 세션 입력은 하루에 오전·오후·야간 1건씩(`morning`·`afternoon`·`evening`, 2026-12-28, 소유자. 빌드 52). 같은 시간대에 다시 넣으면 교체된다. 화면에는 "저녁"이 아니라 "야간"이라고 쓴다. 앱이 RPE를 물어볼 때는 시작 시각 12시 전 오전, 19시 전 오후, 그 뒤 야간(2026-12-28, 소유자)으로 본다(iPhone·안드로이드 `SessionDue`가 같은 규칙). `session_heart_rates.period`는 오전·오후뿐이다.
@@ -142,7 +143,7 @@ git push -f origin HEAD:claude/app-check   # 결과는 gh run list -b claude/app
 cd apps/strive-sync-ios && xcodegen generate
 ```
 
-**다음 앱 빌드 번호는 두 앱 모두 55다. 54는 쓰지 않는다**(2026-12-28, 소유자). Xcode가 올리면서 번호를 1 올린 적이 있어 TestFlight에 이미 54가 있다. 번호를 정하기 전에 TestFlight의 마지막 번호를 확인한다.
+**코드의 빌드 번호는 두 앱 모두 55다. 54는 쓰지 않았다**(2026-12-28, 소유자). Xcode가 올리면서 번호를 1 올린 적이 있어 TestFlight에 이미 54가 있다. 번호를 정하기 전에 TestFlight의 마지막 번호를 확인한다.
 
 **앱 빌드 번호를 올리면 답변에 소유자가 Mac에서 실행할 명령을 항상 함께 적는다**(2026-12-28, 소유자). 번호를 채워 그대로 복사할 수 있게 준다.
 
