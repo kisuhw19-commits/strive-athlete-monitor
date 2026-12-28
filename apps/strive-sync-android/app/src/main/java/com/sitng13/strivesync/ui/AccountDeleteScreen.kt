@@ -36,7 +36,7 @@ private suspend fun deleteAccount(app: StriveSyncApp, password: String): String?
 
 /** 휴대폰에 남은 이 사람의 설정과 전송 기록도 지운다 */
 private fun clearPhone(context: Context) {
-    SyncScheduler.cancel(context)
+    runCatching { SyncScheduler.cancel(context) }   // 여기서 실패해도 로그아웃까지 간다. 서버에서는 이미 지워졌다
     listOf("ui", "strive_prefs", "strive_theme", "strive_gps_mapping").forEach { context.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().apply() }
 }
 
