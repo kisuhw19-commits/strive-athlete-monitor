@@ -21,6 +21,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.sitng13.strivesync.StriveSyncApp
 import com.sitng13.strivesync.config.Config
+import com.sitng13.strivesync.consent.ConsentService
 import com.sitng13.strivesync.sync.SyncScheduler
 import kotlinx.coroutines.launch
 
@@ -38,6 +39,7 @@ fun RootScreen(app: StriveSyncApp) {
     val role by app.role.info.collectAsState()
     val roleLoading by app.role.isLoading.collectAsState()
     val scope = rememberCoroutineScope()
+    val consent by app.consent.gate.collectAsState()
     var showSignup by remember { mutableStateOf(false) }
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
@@ -47,19 +49,29 @@ fun RootScreen(app: StriveSyncApp) {
             app.role.clear()
         } else {
             launch { app.role.reload() }
+            launch { app.consent.reload() }
             SyncScheduler.enqueuePeriodic(context)
+        }
+    }
+    // 알림 등록은 동의를 확인한 뒤에
+    LaunchedEffect(session?.userId, consent) {
+        if (session != null && consent == ConsentService.Gate.OK) {
             if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
             app.push.registerCurrentToken()
         }
     }
     // 귀국·출국으로 휴대폰 시간대가 바뀌면 앱을 열 때 서버에 알린다
-    OnResume { scope.launch { app.timezone.report() } }
+    OnResume { scope.launch { if (app.consent.mayCollect()) app.timezone.report() } }
 
     when {
         // 가입 도중 로그인 상태가 되므로, 선수 정보 저장이 끝날 때까지 가입 화면을 유지한다
         showSignup -> SignupScreen(app) { showSignup = false }
         session == null -> LoginScreen(app, onSignupClick = { showSignup = true })
         session?.mustChangePassword == true -> PasswordChangeScreen(app, forced = true)
+        // 선수는 동의가 먼저다. 스태프에게는 묻지 않는다
+        role?.isPlayer == true && consent == ConsentService.Gate.NEEDED -> ConsentGate(app)
+        role?.isPlayer == true && consent == ConsentService.Gate.FAILED -> Retry(app, "인터넷 연결을 확인하고 다시 시도해 주세요.") { scope.launch { app.consent.reload() } }
+        role?.isPlayer == true && consent == ConsentService.Gate.CHECKING -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         role?.isPlayerPending == true -> PendingApprovalScreen(app)
         role?.isCoach == true && Config.isCenter -> Notice(app, "웹에서 사용해 주세요", "센터 코치 화면은 휴대폰과 태블릿의 웹에서 사용합니다.", web = true)
         role?.isCoach == true -> CoachTabScreen(app)

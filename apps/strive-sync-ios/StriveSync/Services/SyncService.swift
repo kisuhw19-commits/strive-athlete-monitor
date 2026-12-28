@@ -12,12 +12,14 @@ final class SyncService {
         case networkError(String)
         case apiError(String)
         case noData
+        case noConsent
 
         var errorDescription: String? {
             switch self {
             case .notLoggedIn: return "로그인이 필요합니다."
             case .networkError(let m): return "네트워크 오류: \(m)"
             case .apiError(let m): return "서버 오류: \(m)"
+            case .noConsent: return "개인정보 이용에 동의한 뒤 보낼 수 있습니다."
             case .noData: return "보낼 데이터가 없습니다. 워치를 차고 잤는지, 수면이 건강 앱에 올라왔는지 확인해주세요."
             }
         }
@@ -38,6 +40,7 @@ final class SyncService {
         guard let token = await SupabaseAuth.shared.validAccessToken() else {
             throw SyncError.notLoggedIn
         }
+        guard await ConsentService.shared.mayCollect() else { throw SyncError.noConsent }   // 건강 기록을 읽기 전에 확인한다
         await TimezoneReporter.report()
         let reading = try await HealthKitService.shared.latestReading()
         var cal = Calendar(identifier: .gregorian)
@@ -79,6 +82,7 @@ final class SyncService {
         guard let token = await SupabaseAuth.shared.validAccessToken() else {
             throw SyncError.notLoggedIn
         }
+        guard await ConsentService.shared.mayCollect() else { throw SyncError.noConsent }   // 건강 기록을 읽기 전에 확인한다
         await TimezoneReporter.report()
         let readings = try await HealthKitService.shared.readingsForDaysBack(days)
         // 기간 전체에 수면이 하나도 없으면 권한이 꺼졌을 수 있다. 이때는 서버의 옛 값을 정리하지 않는다.

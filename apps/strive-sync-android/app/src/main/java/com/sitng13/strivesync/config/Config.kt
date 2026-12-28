@@ -30,6 +30,9 @@ object Config {
     val WEB_URL: String
         get() = "https://kisuhw19-commits.github.io/strive-athlete-monitor/" + if (isCenter) "center/index.html" else "frontend/coach-dashboard.html"
 
+    /** 개인정보 처리방침. iOS Config.swift 와 같은 주소 */
+    const val PRIVACY_URL = "https://kisuhw19-commits.github.io/strive-athlete-monitor/docs/privacy.html"
+
     // WHOOP OAuth client ID (비밀값은 서버에만 있다). iOS Config.swift 와 동일
     const val WHOOP_CLIENT_ID = "640f523e-ebbe-4686-9f4e-f878f6a342c5"
 

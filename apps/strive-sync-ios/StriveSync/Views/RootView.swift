@@ -10,6 +10,7 @@ struct RootView: View {
     @EnvironmentObject var auth: SupabaseAuth
     @StateObject private var roleService = RoleService.shared
     @ObservedObject private var theme = ThemeStore.shared
+    @ObservedObject private var consent = ConsentService.shared
 
     var body: some View {
         content
@@ -18,11 +19,19 @@ struct RootView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if auth.isLoggedIn && auth.mustChangePassword {
+        // 가입 중에는 맨 아래 LoginView(가입 창)를 그대로 둔다
+        if auth.isLoggedIn && !auth.isSigningUp && auth.mustChangePassword {
             NavigationStack { PasswordChangeView(forced: true) }
-        } else if auth.isLoggedIn {
+        } else if auth.isLoggedIn && !auth.isSigningUp {
             Group {
-                if roleService.isPlayerPending {
+                if roleService.role == .player && consent.gate != .ok {
+                    // 선수는 동의가 먼저다. 스태프에게는 묻지 않는다
+                    switch consent.gate {
+                    case .needed: ConsentGateView()
+                    case .failed: ConsentRetryView(message: "인터넷 연결을 확인하고 다시 시도해 주세요.") { await consent.reload() }
+                    default: ProgressView("계정 확인 중…")
+                    }
+                } else if roleService.isPlayerPending {
                     PendingApprovalView(
                         email: auth.session?.email ?? "",
                         onRefresh: { await roleService.reload() },

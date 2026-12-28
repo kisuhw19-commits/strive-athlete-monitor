@@ -30,6 +30,12 @@ struct SignupView: View {
     @State private var errorMsg: String?
     @State private var showSuccess = false
 
+    // 동의: 서버에 공개된 문구가 있으면 저장하기 전에 먼저 받는다
+    @State private var docs: [ConsentDoc] = []
+    @State private var agreed: [String: Bool]?
+    @State private var askConsent = false
+    @State private var under14 = false
+
     private let positions = ["GK", "CB", "FB", "MF", "WF", "CF"]
     private let positionLabels: [String: String] = [
         "GK": "GK (골키퍼)", "CB": "CB (센터백)", "FB": "FB (풀백)",
@@ -128,7 +134,7 @@ struct SignupView: View {
 
                 Section {
                     Button {
-                        Task { await submit() }
+                        Task { await start() }
                     } label: {
                         if isSubmitting {
                             ProgressView().frame(maxWidth: .infinity)
@@ -155,6 +161,7 @@ struct SignupView: View {
                 Button("확인") {
                     showSuccess = false
                     dismiss()
+                    auth.isSigningUp = false
                 }
             } message: {
                 Text("코치 승인을 기다리세요. 승인되면 푸시 알림이 와요.")
@@ -162,16 +169,44 @@ struct SignupView: View {
         }
         .id(theme.version)   // 초대 코드를 확인해 색이 바뀌면 모든 칸을 새 색으로 다시 그린다. 입력한 값은 바깥에 있어 남는다
         .themed()
+        .sheet(isPresented: $askConsent) {
+            ConsentView(docs: docs, existing: false, onExit: { askConsent = false }, onAgree: { on, _ in
+                agreed = on
+                askConsent = false
+                Task { await submit(on) }
+            })
+            .themed().presentationBackground(Theme.page)
+        }
+        .sheet(isPresented: $under14) {
+            Under14View(birth: birthdate, onBack: { under14 = false }, onExit: { under14 = false; dismiss() })
+                .themed().presentationBackground(Theme.page)
+        }
         .onDisappear { theme.endPreview() }   // 가입하지 않고 나가면 기본 색으로
     }
 
-    private func submit() async {
+    private func start() async {
         errorMsg = nil
         isSubmitting = true
+        let latest = try? await ConsentService.shared.docs()
+        isSubmitting = false
+        guard let latest else { errorMsg = UserText.load; return }
+        if latest != docs { docs = latest; agreed = nil }
+        if docs.isEmpty { await submit(nil) }
+        else if let birthdate, ConsentRule.under14(birthdate) { under14 = true }
+        else if let agreed { await submit(agreed) }   // 저장이 끊겨 다시 누른 경우
+        else { askConsent = true }
+    }
+
+    private func submit(_ answers: [String: Bool]?) async {
+        errorMsg = nil
+        isSubmitting = true
+        auth.isSigningUp = true
         defer { isSubmitting = false }
 
-        // 1. Auth signUp (성공 시 세션 세팅됨)
-        let ok = await auth.signUp(email: email, password: password)
+        // 1. Auth signUp (성공 시 세션 세팅됨). 앞에서 계정까지 만들고 끊겼으면 그 계정으로 이어서 저장한다
+        let ok: Bool
+        if let made = auth.session, made.email.lowercased() == email.trimmingCharacters(in: .whitespaces).lowercased() { ok = true }
+        else { ok = await auth.signUp(email: email, password: password) }
         if !ok || auth.session == nil {
             errorMsg = auth.errorMessage ?? "가입하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요."
             return
@@ -180,6 +215,12 @@ struct SignupView: View {
         // 2. alpha_self_register RPC (p_code=nil, p_team_id 직접 지정)
         guard let token = await auth.validAccessToken() else {
             errorMsg = "로그인이 만료됐어요. 다시 로그인해 주세요."
+            return
+        }
+        // 선수 정보를 저장하기 전에 동의부터 저장한다
+        if let answers, let fail = await ConsentService.shared.give(docs, answers, birth: birthdate) {
+            errorMsg = fail.text
+            agreed = nil
             return
         }
         guard let url = URL(string: "\(Config.supabaseURL)/rest/v1/rpc/alpha_self_register") else {

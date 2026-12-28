@@ -232,6 +232,8 @@ fun SyncScreen(app: StriveSyncApp) {
 
         WhoopCard(app)
 
+        PrivacyCard(app)
+
         // 로그아웃
         LogoutButton(Modifier.fillMaxWidth()) { SyncScheduler.cancel(context); app.auth.signOut() }
     }

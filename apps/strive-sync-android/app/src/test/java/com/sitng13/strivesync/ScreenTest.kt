@@ -11,6 +11,8 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.sitng13.strivesync.coach.GpsCsvParser
 import com.sitng13.strivesync.config.Server
+import com.sitng13.strivesync.consent.ConsentDoc
+import com.sitng13.strivesync.consent.ConsentService
 import com.sitng13.strivesync.coach.TeamRosterService
 import com.sitng13.strivesync.net.SupabaseRpc
 import com.sitng13.strivesync.schedule.ScheduleService
@@ -52,6 +54,15 @@ class ScreenTest {
     private var conditionReply = 200 to """{"ok":true,"state":"no_answer","sessions":[]}"""
     private var passwordReply = 200 to """{"ok":true}"""
 
+    private val consentReplies = mutableMapOf<String, Pair<Int, String>>()
+    private fun status(needs: Boolean, ai: Boolean = false, birth: Boolean = false) =
+        """{"ok":true,"needs_consent":$needs,"needs_birthdate":$birth,"items":[{"item":"info","required":true,"version":1,"agreed":${!needs}},{"item":"ai","required":false,"version":3,"agreed":$ai}]}"""
+    private val docsReply = 200 to """{"ok":true,"audience":"club","items":[
+        {"item":"info","version":1,"required":true,"title":"개인정보 수집·이용","summary":"이름, 생년월일, 이메일, 일정 등","body":[{"k":"쓰는 목적","v":"본인 확인, 선수 관리"}]},
+        {"item":"health","version":2,"required":true,"title":"건강정보 수집·이용","summary":"컨디션, 통증·부상, 수면, 심박, 체중, 훈련 기록","body":[{"k":"모으는 정보","v":"피로도, 근육통"}]},
+        {"item":"staff","version":1,"required":true,"title":"소속 팀 스태프 열람","summary":"코치진, 구단 관계자, 의무 트레이너가 봅니다","body":[]},
+        {"item":"ai","version":3,"required":false,"title":"AI 분석 이용","summary":"코치가 AI를 쓸 때 기록이 미국으로 전송됩니다","body":[{"k":"받는 곳","v":"Anthropic (미국)"}]}]}"""
+
     @Before fun setup() {
         app = StriveSyncApp.instance
         val fake = object : SupabaseRpc(app.auth) {
@@ -77,6 +88,7 @@ class ScreenTest {
                 val b = android.graphics.Bitmap.createBitmap(120, 90, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.WHITE) }
                 return java.io.ByteArrayOutputStream().also { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
             }
+            override suspend fun call(name: String, body: JsonObject, anon: Boolean): Pair<Int, String> { sent += name to body; return consentReplies[name] ?: (404 to "{}") }
             override suspend fun function(name: String, body: JsonObject): Pair<Int, String> { sent += name to body; return if (name == "my-condition") conditionReply else passwordReply }
         }
         app.rpc = fake
@@ -547,6 +559,92 @@ class ScreenTest {
         waitFor("퍼포먼스 센터에서 레슨받는 회원")
         assertTrue(com.sitng13.strivesync.config.Config.SUPABASE_URL == Server.CENTER.url)
         save("center-login")
+    }
+
+    @Test fun `동의 화면 - 처음엔 비어 있고 필수 셋을 고르면 저장된다`() {
+        consentReplies["get_consent_documents"] = docsReply; consentReplies["give_my_consents"] = 200 to status(false)
+        ui.setContent { AppTheme { ConsentGate(app) } }
+        waitFor("계속 쓰려면 동의가 필요해요")
+        ui.onAllNodes(isToggleable()).assertAll(isOff()); ui.onNodeWithText("필수 항목 3개가 남았어요").assertExists()
+        ui.onNodeWithText("동의하고 계속 쓰기").assertIsNotEnabled()
+        save("consent-empty")
+        listOf("개인정보 수집·이용", "건강정보 수집·이용", "소속 팀 스태프 열람").forEach { ui.onNodeWithText(it).performScrollTo().performClick() }
+        ui.onNodeWithText("선택 항목은 동의하지 않아도 됩니다").assertExists()
+        ui.onNodeWithText("본인 확인, 선수 관리").assertDoesNotExist()
+        ui.onAllNodesWithText("자세히")[0].performScrollTo().performClick(); ui.onNodeWithText("본인 확인, 선수 관리").assertExists()
+        save("consent-required")
+        ui.onNodeWithText("동의하고 계속 쓰기").assertIsEnabled().performClick()
+        ui.waitUntil(5_000) { app.consent.gate.value == ConsentService.Gate.OK }
+        val items = args("give_my_consents").single()["p_items"]!!.jsonArray.map { it.jsonObject }
+        assertEquals(listOf("info 1 true", "health 2 true", "staff 1 true", "ai 3 false"), items.map { "${it["item"]!!.jsonPrimitive.content} ${it["version"]} ${it["agree"]}" })
+        assertNull(args("give_my_consents").single()["p_birthdate"])
+    }
+
+    @Test fun `동의 화면 - 저장에 실패하면 알려주고 그대로 남는다`() {
+        consentReplies["get_consent_documents"] = docsReply; consentReplies["give_my_consents"] = 500 to "{}"
+        ui.setContent { AppTheme { ConsentGate(app) } }
+        waitFor("계속 쓰려면")
+        listOf("개인정보 수집·이용", "건강정보 수집·이용", "소속 팀 스태프 열람").forEach { ui.onNodeWithText(it).performScrollTo().performClick() }
+        ui.onNodeWithText("동의하고 계속 쓰기").performClick(); waitFor("저장하지 못했어요")
+        consentReplies["give_my_consents"] = 200 to """{"ok":false,"error":"under_14","message":"만 14세 미만은 보호자 동의가 필요합니다. 코치에게 말해 주세요."}"""
+        ui.onNodeWithText("동의하고 계속 쓰기").performClick(); waitFor("보호자 동의가 필요해요")
+        save("consent-under14")
+    }
+
+    @Test fun `동의 문구를 못 읽으면 앱으로 들어가지 않고 다시 확인한다`() {
+        consentReplies["get_consent_documents"] = 500 to "{}"
+        ui.setContent { AppTheme { ConsentGate(app) } }
+        waitFor("동의 내용을 확인하지 못했어요")
+        consentReplies["get_consent_documents"] = docsReply
+        ui.onNodeWithText("다시 확인").performClick(); waitFor("계속 쓰려면 동의가 필요해요")
+    }
+
+    @Test fun `생년월일이 없는 선수는 골라야 저장된다`() {
+        val docs = listOf(ConsentDoc("info", 1, true, "개인정보"))
+        ui.setContent { AppTheme { ConsentScreen(docs, existing = true, askBirth = true, onExit = {}) { _, _ -> } } }
+        ui.onNodeWithText("개인정보").performClick(); ui.onNodeWithText("생년월일을 골라 주세요").assertExists(); ui.onNodeWithText("동의하고 계속 쓰기").assertIsNotEnabled()
+    }
+
+    @Test fun `AI 스위치 - 끌 때 한 번 묻고 켤 때 문구를 보여준다`() {
+        login()
+        consentReplies["get_my_consents"] = 200 to status(false, ai = true); consentReplies["get_consent_documents"] = docsReply
+        kotlinx.coroutines.runBlocking { app.consent.reload() }
+        ui.setContent { AppTheme { PrivacyCard(app) } }
+        ui.onNode(isToggleable()).assertIsOn(); save("consent-switch")
+        consentReplies["set_my_ai_consent"] = 200 to status(false, ai = false)
+        ui.onNode(isToggleable()).performClick(); assertTrue(args("set_my_ai_consent").isEmpty())
+        ui.onNodeWithText("동의 거두기").performClick(); waitFor("내 기록을 AI에 보내지 않습니다.")
+        assertEquals("false", args("set_my_ai_consent").single()["p_agree"].toString())
+        consentReplies["set_my_ai_consent"] = 200 to status(false, ai = true)
+        ui.onNode(isToggleable()).performClick(); waitFor("Anthropic (미국)"); ui.onNodeWithText("동의하기").performClick(); waitFor("이름 없이 보냅니다")
+        assertEquals("3", args("set_my_ai_consent").last()["p_version"].toString())
+    }
+
+    @Test fun `센터에는 AI 스위치가 없다`() {
+        login(); consentReplies["get_my_consents"] = 200 to """{"ok":true,"needs_consent":false,"items":[{"item":"info","version":1,"agreed":true}]}"""
+        kotlinx.coroutines.runBlocking { app.consent.reload() }
+        ui.setContent { AppTheme { PrivacyCard(app) } }
+        ui.onNodeWithText("AI 분석 이용").assertDoesNotExist(); ui.onNodeWithText("개인정보 처리방침 보기").assertExists()
+    }
+
+    @Test fun `동의 전에는 모으지 않고, 인터넷이 없으면 전에 확인한 계정만 쓴다`() = kotlinx.coroutines.runBlocking {
+        login()
+        consentReplies["get_my_consents"] = 200 to status(true); assertFalse(app.consent.mayCollect()); assertEquals(ConsentService.Gate.NEEDED, app.consent.gate.value)
+        assertTrue(runCatching { app.sync.syncNow() }.exceptionOrNull() is com.sitng13.strivesync.sync.SyncService.SyncError.NoConsent)
+        consentReplies["get_my_consents"] = 500 to "{}"; assertFalse(app.consent.mayCollect())                                    // 동의가 필요하다고 알고 있으면 그대로
+        app.consent.clear(); assertFalse(app.consent.mayCollect()); assertEquals(ConsentService.Gate.FAILED, app.consent.gate.value)   // 모르면 막는다
+        consentReplies["get_my_consents"] = 200 to status(false); assertTrue(app.consent.mayCollect())
+        consentReplies["get_my_consents"] = 500 to "{}"; app.consent.clear(); assertTrue(app.consent.mayCollect())
+        login("other"); app.consent.clear(); assertFalse(app.consent.mayCollect())                                                  // 다른 계정에는 이어지지 않는다
+        consentReplies.remove("get_my_consents"); assertTrue(app.consent.mayCollect())                                             // 동의 기능이 없는 서버
+    }
+
+    /** 로그인한 상태를 만든다 (서버에 연결하지 않음) */
+    @Suppress("UNCHECKED_CAST")
+    private fun login(id: String = "u1") {
+        val f = app.auth.javaClass.getDeclaredField("_session").apply { isAccessible = true }
+        (f.get(app.auth) as kotlinx.coroutines.flow.MutableStateFlow<Any?>).value =
+            com.sitng13.strivesync.auth.AuthSession(accessToken = "t", refreshToken = "r", expiresAt = System.currentTimeMillis() + 86_400_000, userId = id, email = "a@b.c")
     }
 
     /** GitHub 에서 화면 모양을 확인할 수 있게 그림으로 남긴다 */

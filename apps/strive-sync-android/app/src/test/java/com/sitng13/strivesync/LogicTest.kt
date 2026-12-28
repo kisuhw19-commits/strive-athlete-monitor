@@ -5,6 +5,8 @@ import com.sitng13.strivesync.center.CenterText
 import com.sitng13.strivesync.center.CenterToday
 import com.sitng13.strivesync.coach.GpsCsvParser
 import com.sitng13.strivesync.config.Server
+import com.sitng13.strivesync.consent.ConsentDoc
+import com.sitng13.strivesync.consent.ConsentRule
 import com.sitng13.strivesync.coach.RosterPlayer
 import com.sitng13.strivesync.coach.matchPlayer
 import com.sitng13.strivesync.health.SleepNight
@@ -30,6 +32,16 @@ import java.time.ZoneId
 
 /** 화면·기기 없이 확인할 수 있는 계산 (iOS 와 같은 결과여야 한다) */
 class LogicTest {
+    @Test fun `동의 - 만 14세 생일부터 되고 필수만 세어 남은 수를 알려준다`() {
+        val today = java.time.LocalDate.of(2026, 12, 29)
+        assertFalse(ConsentRule.under14(java.time.LocalDate.of(2012, 12, 29), today)); assertTrue(ConsentRule.under14(java.time.LocalDate.of(2012, 12, 30), today))
+        val docs = listOf("info", "health", "staff").map { ConsentDoc(it, 1, true, it) } + ConsentDoc("ai", 1, false, "ai")
+        assertEquals("필수 항목 3개가 남았어요", ConsentRule.hint(docs, mapOf("ai" to true))); assertEquals(3, ConsentRule.left(docs, mapOf("ai" to true)))
+        val must = mapOf("info" to true, "health" to true, "staff" to true)
+        assertEquals("선택 항목은 동의하지 않아도 됩니다", ConsentRule.hint(docs, must)); assertEquals(0, ConsentRule.left(docs, must))
+        assertEquals("모두 확인했어요", ConsentRule.hint(docs, must + ("ai" to true))); assertEquals("모두 확인했어요", ConsentRule.hint(docs.dropLast(1), must))
+    }
+
     @Test fun `센터 운동 세트는 코치 화면과 같은 글로 보인다`() {
         assertEquals("82.5kg × 5회 × 2세트", CenterText.sets(listOf(listOf(82.5, 5.0), listOf(82.5, 5.0)), "kg"))
         assertEquals("2세트, 최고 85kg 5회", CenterText.sets(listOf(listOf(82.5, 5.0), listOf(85.0, 5.0)), "kg"))

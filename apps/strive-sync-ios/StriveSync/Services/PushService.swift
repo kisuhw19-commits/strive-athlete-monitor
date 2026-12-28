@@ -56,6 +56,7 @@ final class PushService: ObservableObject {
             lastError = "로그인 필요 — 토큰 등록 보류"
             return
         }
+        guard await ConsentService.shared.mayCollect() else { return }   // 동의한 뒤 StriveSyncApp 이 다시 등록한다
         guard let url = URL(string: "\(Config.supabaseURL)/rest/v1/rpc/register_device_token") else {
             lastError = "invalid URL"
             return

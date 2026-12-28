@@ -12,6 +12,8 @@ final class SupabaseAuth: ObservableObject {
     @Published var session: AuthSession?
     @Published var isAuthenticating = false
     @Published var errorMessage: String?
+    /// 가입 도중에는 계정이 생겨도 가입 화면을 닫지 않는다. 동의와 선수 정보 저장이 끝난 뒤 앱으로 넘어간다
+    @Published var isSigningUp = false
 
     private let keychainKey = "strive.sync.session"
 
@@ -167,6 +169,7 @@ final class SupabaseAuth: ObservableObject {
         session = nil
         deleteSessionFromKeychain()
         ThemeStore.shared.reset()   // 다음 사람에게 이전 구단 색이 남지 않게
+        ConsentService.shared.clear()
     }
 
     // MARK: - Valid access token (refreshes if expiring soon)

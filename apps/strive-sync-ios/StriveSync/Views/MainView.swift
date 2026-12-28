@@ -191,6 +191,8 @@ struct MainView: View {
                     }
                 }
 
+                PrivacySection()
+
                 Section("앱 정보") {
                     LabeledContent("버전") { Text(UserText.version) }
                     Text("건강 앱의 수면·심박 기록은 앱을 열 때와 하루 한 번 자동으로 전송됩니다.")

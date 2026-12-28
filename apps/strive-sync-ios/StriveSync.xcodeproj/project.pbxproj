@@ -20,6 +20,7 @@
 		3A5DEB31163DB6E8E1FF8209 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CDF9584C0FF943EF50C85A2 /* RootView.swift */; };
 		3D221B52A40EFFDF71A10A3C /* PlayerScheduleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D93A611CF2774E03C8C8B99 /* PlayerScheduleView.swift */; };
 		449C3D6B68C6C3FA810BC2F3 /* WhoopService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F4448EF37B325D71CC0F1CF /* WhoopService.swift */; };
+		C0A5E201C0A5E201C0A5E201 /* ConsentService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A5E202C0A5E202C0A5E202 /* ConsentService.swift */; };
 		B1A0C0DE00000000000000B2 /* ThemeColors.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A0C0DE00000000000000B1 /* ThemeColors.swift */; };
 		49F8850BC57188D2B3D6B9C5 /* WellnessService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76A1FF566F57AEB137786936 /* WellnessService.swift */; };
 		6114DF2F4FFF5B845718AD46 /* MappingCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = E278D353410FF34E7C3C542A /* MappingCache.swift */; };
@@ -28,6 +29,7 @@
 		A17C0DE7A17C0DE7A17C0DE7 /* RxExerciseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A17C0DE8A17C0DE8A17C0DE8 /* RxExerciseView.swift */; };
 		A17C0DE9A17C0DE9A17C0DE9 /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A17C0DEAA17C0DEAA17C0DEA /* TodayView.swift */; };
 		C3A7E501C3A7E501C3A7E501 /* CenterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3A7E502C3A7E502C3A7E502 /* CenterView.swift */; };
+		C0A5E101C0A5E101C0A5E101 /* ConsentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A5E102C0A5E102C0A5E102 /* ConsentView.swift */; };
 		79CC7D9A853F94CC3C1A06C6 /* GpsUploadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 913742BB3BC1193852122922 /* GpsUploadView.swift */; };
 		8053D1FD8940B14E13044B59 /* Config.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBD3EDD2B8288AD3A447750A /* Config.swift */; };
 		8618705C895AA8689D77FC30 /* BackgroundSyncScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AF151B1ED97F648A4513A20 /* BackgroundSyncScheduler.swift */; };
@@ -71,6 +73,7 @@
 		8F7DCF1E6BA8719A63822FEB /* SyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncService.swift; sourceTree = "<group>"; };
 		913742BB3BC1193852122922 /* GpsUploadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GpsUploadView.swift; sourceTree = "<group>"; };
 		9F4448EF37B325D71CC0F1CF /* WhoopService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhoopService.swift; sourceTree = "<group>"; };
+		C0A5E202C0A5E202C0A5E202 /* ConsentService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsentService.swift; sourceTree = "<group>"; };
 		A1984CC747EEDDB0450E3B92 /* AddScheduleSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddScheduleSheet.swift; sourceTree = "<group>"; };
 		A1F7BE803917853A8850C401 /* HealthKitService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitService.swift; sourceTree = "<group>"; };
 		A5F172B5822A5D9580A2B454 /* MainView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainView.swift; sourceTree = "<group>"; };
@@ -89,6 +92,7 @@
 		A17C0DE8A17C0DE8A17C0DE8 /* RxExerciseView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RxExerciseView.swift; sourceTree = "<group>"; };
 		A17C0DEAA17C0DEAA17C0DEA /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayView.swift; sourceTree = "<group>"; };
 		C3A7E502C3A7E502C3A7E502 /* CenterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CenterView.swift; sourceTree = "<group>"; };
+		C0A5E102C0A5E102C0A5E102 /* ConsentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsentView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -115,6 +119,7 @@
 				A17C0DE8A17C0DE8A17C0DE8 /* RxExerciseView.swift */,
 				A17C0DEAA17C0DEAA17C0DEA /* TodayView.swift */,
 				C3A7E502C3A7E502C3A7E502 /* CenterView.swift */,
+				C0A5E102C0A5E102C0A5E102 /* ConsentView.swift */,
 				2D93A611CF2774E03C8C8B99 /* PlayerScheduleView.swift */,
 				6CDF9584C0FF943EF50C85A2 /* RootView.swift */,
 				CAAE7BA71C860FC4EBDDBD58 /* SessionInputView.swift */,
@@ -144,6 +149,7 @@
 				B1A0C0DE00000000000000B1 /* ThemeColors.swift */,
 				76A1FF566F57AEB137786936 /* WellnessService.swift */,
 				9F4448EF37B325D71CC0F1CF /* WhoopService.swift */,
+				C0A5E202C0A5E202C0A5E202 /* ConsentService.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -268,6 +274,7 @@
 				A17C0DE7A17C0DE7A17C0DE7 /* RxExerciseView.swift in Sources */,
 				A17C0DE9A17C0DE9A17C0DE9 /* TodayView.swift in Sources */,
 				C3A7E501C3A7E501C3A7E501 /* CenterView.swift in Sources */,
+				C0A5E101C0A5E101C0A5E101 /* ConsentView.swift in Sources */,
 				BFF6A47C226B411555FF78AD /* PlayerGpsService.swift in Sources */,
 				3D221B52A40EFFDF71A10A3C /* PlayerScheduleView.swift in Sources */,
 				AD7C36F1DAF174807E2C257E /* PlayerStatsService.swift in Sources */,
@@ -286,6 +293,7 @@
 				B1A0C0DE00000000000000B2 /* ThemeColors.swift in Sources */,
 				49F8850BC57188D2B3D6B9C5 /* WellnessService.swift in Sources */,
 				449C3D6B68C6C3FA810BC2F3 /* WhoopService.swift in Sources */,
+				C0A5E201C0A5E201C0A5E201 /* ConsentService.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

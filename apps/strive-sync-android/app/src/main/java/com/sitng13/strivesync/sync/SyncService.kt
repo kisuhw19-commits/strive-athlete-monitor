@@ -2,6 +2,7 @@ package com.sitng13.strivesync.sync
 
 import com.sitng13.strivesync.auth.SupabaseAuth
 import com.sitng13.strivesync.config.Config
+import com.sitng13.strivesync.consent.ConsentService
 import com.sitng13.strivesync.health.HealthConnectService
 import com.sitng13.strivesync.health.SleepNight
 import io.ktor.client.*
@@ -28,7 +29,8 @@ import java.time.ZoneId
 class SyncService(
     private val auth: SupabaseAuth,
     private val health: HealthConnectService,
-    private val timezone: TimezoneReporter
+    private val timezone: TimezoneReporter,
+    private val consent: ConsentService
 ) {
 
     private val client = HttpClient(OkHttp) {
@@ -64,6 +66,7 @@ class SyncService(
 
     sealed class SyncError(message: String) : Exception(message) {
         class NotLoggedIn : SyncError("로그인이 필요합니다.")
+        class NoConsent : SyncError("개인정보 이용에 동의한 뒤 보낼 수 있습니다.")
         class NoData : SyncError("보낼 데이터가 없습니다. 워치를 차고 잤는지, 수면이 Health Connect 에 올라왔는지 확인해주세요.")
         class NotAvailable : SyncError("이 기기는 Health Connect 를 지원하지 않습니다.")
         class ApiError(msg: String) : SyncError(msg)
@@ -72,6 +75,7 @@ class SyncService(
 
     suspend fun syncNow(background: Boolean = false): SubmitResponse {
         val token = auth.validAccessToken() ?: throw SyncError.NotLoggedIn()
+        if (!consent.mayCollect()) throw SyncError.NoConsent()   // 건강 기록을 읽기 전에 확인한다
         timezone.report()
         // Health Connect 설치/권한 체크는 UI 쪽에서 선행 (여기서는 reading 시도만)
         val reading = health.latestReading()
@@ -90,6 +94,7 @@ class SyncService(
         progress: ((BackfillProgress) -> Unit)? = null
     ): BackfillResult {
         val token = auth.validAccessToken() ?: throw SyncError.NotLoggedIn()
+        if (!consent.mayCollect()) throw SyncError.NoConsent()   // 건강 기록을 읽기 전에 확인한다
         timezone.report()
         val readings = health.readingsForDaysBack(days)
         if (readings.isEmpty()) throw SyncError.NoData()

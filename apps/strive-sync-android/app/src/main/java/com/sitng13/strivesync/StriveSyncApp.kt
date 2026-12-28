@@ -6,6 +6,7 @@ import com.sitng13.strivesync.auth.SupabaseAuth
 import com.sitng13.strivesync.body.BodyCompositionService
 import com.sitng13.strivesync.center.CenterService
 import com.sitng13.strivesync.coach.TeamRosterService
+import com.sitng13.strivesync.consent.ConsentService
 import com.sitng13.strivesync.condition.ConditionService
 import com.sitng13.strivesync.health.HealthConnectService
 import com.sitng13.strivesync.net.SupabaseRpc
@@ -50,6 +51,7 @@ class StriveSyncApp : Application() {
     lateinit var condition: ConditionService
     lateinit var roster: TeamRosterService
     lateinit var center: CenterService
+    lateinit var consent: ConsentService
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -59,12 +61,13 @@ class StriveSyncApp : Application() {
 
         auth = SupabaseAuth(applicationContext)
         theme = ThemeStore(applicationContext)
-        auth.onSignedOut = theme::reset
         role = RoleService(auth, theme)
         health = HealthConnectService(applicationContext)
         rpc = SupabaseRpc(auth)
+        consent = ConsentService(applicationContext, auth) { rpc }
+        auth.onSignedOut = { theme.reset(); consent.clear() }
         timezone = TimezoneReporter(applicationContext, auth, rpc)
-        sync = SyncService(auth, health, timezone)
+        sync = SyncService(auth, health, timezone, consent)
         autoSync = AutoSync(applicationContext, health, sync)
         schedule = ScheduleService(rpc)
         whoop = WhoopService(auth, rpc)
@@ -76,7 +79,7 @@ class StriveSyncApp : Application() {
         playerGps = PlayerGpsService(auth, applicationContext)
         wellness = WellnessService(auth)
         bodyComp = BodyCompositionService(auth)
-        push = PushService(auth)
+        push = PushService(auth, consent)
 
         // 저장된 세션 복원. 로그인 뒤 할 일(역할 조회, 자동 동기화, 푸시 등록)은 RootScreen 이 한다
         appScope.launch { auth.bootstrap() }

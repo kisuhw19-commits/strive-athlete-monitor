@@ -40,6 +40,9 @@ enum Config {
         "https://kisuhw19-commits.github.io/strive-athlete-monitor/" + (isCenter ? "center/index.html" : "frontend/coach-dashboard.html")
     }
 
+    /// 개인정보 처리방침. 안드로이드 config/Config.kt 와 같은 주소
+    static let privacyURL = "https://kisuhw19-commits.github.io/strive-athlete-monitor/docs/privacy.html"
+
     // BGTaskSchedulerPermittedIdentifiers (Info.plist) 와 동일해야 함
     static let backgroundTaskIdentifier = "com.strive.athletemonitor.daily-sync"
 

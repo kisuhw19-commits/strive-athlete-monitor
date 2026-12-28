@@ -104,7 +104,7 @@ struct LoginView: View {
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.page.ignoresSafeArea())
-        .sheet(isPresented: $showSignup) {
+        .sheet(isPresented: $showSignup, onDismiss: { auth.isSigningUp = false }) {
             SignupView()
                 .environmentObject(auth)
         }

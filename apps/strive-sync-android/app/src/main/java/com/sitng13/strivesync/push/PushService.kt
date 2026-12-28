@@ -5,6 +5,7 @@ import com.google.android.gms.tasks.OnCompleteListener
 import com.google.firebase.messaging.FirebaseMessaging
 import com.sitng13.strivesync.auth.SupabaseAuth
 import com.sitng13.strivesync.config.Config
+import com.sitng13.strivesync.consent.ConsentService
 import io.ktor.client.*
 import io.ktor.client.engine.okhttp.*
 import io.ktor.client.plugins.contentnegotiation.*
@@ -22,7 +23,7 @@ import kotlin.coroutines.resume
  * FCM 토큰 관리 — Supabase device_tokens 테이블에 등록.
  * iOS PushService 패리티 (device_type='android').
  */
-class PushService(private val auth: SupabaseAuth) {
+class PushService(private val auth: SupabaseAuth, private val consent: ConsentService) {
 
     private val client = HttpClient(OkHttp) {
         install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
@@ -40,6 +41,7 @@ class PushService(private val auth: SupabaseAuth) {
             Log.i(TAG, "no session — token 보관 후 로그인 시 재등록")
             return
         }
+        if (!consent.mayCollect()) return   // 동의한 뒤 RootScreen 이 다시 등록한다
         val body = buildJsonObject {
             put("p_token", token)
             put("p_device_type", "android")

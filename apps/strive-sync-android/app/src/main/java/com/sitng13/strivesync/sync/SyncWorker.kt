@@ -37,6 +37,9 @@ class SyncWorker(
         } catch (e: SyncService.SyncError.NotLoggedIn) {
             Log.i(TAG, "not logged in → skip")
             Result.success()
+        } catch (e: SyncService.SyncError.NoConsent) {
+            Log.i(TAG, "no consent → skip")
+            Result.success()
         } catch (e: SyncService.SyncError.NoData) {
             Log.i(TAG, "no data in HealthConnect → skip")
             Result.success()

@@ -32,6 +32,9 @@ open class SupabaseRpc(private val auth: SupabaseAuth) {
         return text
     }
 
+    /** 상태 코드가 필요한 DB 함수 호출. anon 이면 로그인 없이 부른다 (가입 전 화면) */
+    open suspend fun call(name: String, body: JsonObject = JsonObject(emptyMap()), anon: Boolean = false): Pair<Int, String> = post("rest/v1/rpc/$name", body, anon)
+
     /** Edge Function 호출. 거절 사유가 본문에 오므로 상태 코드와 함께 돌려준다 */
     open suspend fun function(name: String, body: JsonObject): Pair<Int, String> = post("functions/v1/$name", body)
 
@@ -54,8 +57,8 @@ open class SupabaseRpc(private val auth: SupabaseAuth) {
         }
     }
 
-    private suspend fun post(path: String, body: JsonObject): Pair<Int, String> {
-        val token = auth.validAccessToken() ?: throw RpcException(UserText.EXPIRED)
+    private suspend fun post(path: String, body: JsonObject, anon: Boolean = false): Pair<Int, String> {
+        val token = if (anon) Config.SUPABASE_ANON_KEY else auth.validAccessToken() ?: throw RpcException(UserText.EXPIRED)
         try {
             val resp = client.post("${Config.SUPABASE_URL}/$path") {
                 header("apikey", Config.SUPABASE_ANON_KEY)

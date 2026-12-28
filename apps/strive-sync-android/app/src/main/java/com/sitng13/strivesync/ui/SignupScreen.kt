@@ -20,6 +20,8 @@ import com.sitng13.strivesync.StriveSyncApp
 import com.sitng13.strivesync.net.UserText
 import com.sitng13.strivesync.theme.TeamBrand
 import com.sitng13.strivesync.config.Config
+import com.sitng13.strivesync.consent.ConsentDoc
+import com.sitng13.strivesync.consent.ConsentRule
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp
@@ -31,6 +33,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -100,6 +103,89 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
     val jerseyInt = jerseyText.toIntOrNull() ?: 0
     val canSubmit = email.isNotBlank() && password.length >= 8 && displayName.isNotBlank() &&
             originTeam.isNotBlank() && teamId.isNotBlank() && jerseyInt in 1..99 && birthdate != null && !isSubmitting
+
+    // 동의: 서버에 공개된 문구가 있으면 저장하기 전에 먼저 받는다
+    var docs by remember { mutableStateOf<List<ConsentDoc>>(emptyList()) }
+    var agreed by remember { mutableStateOf<Map<String, Boolean>?>(null) }
+    var askConsent by remember { mutableStateOf(false) }
+    var under14 by remember { mutableStateOf(false) }
+
+    fun submit(answers: Map<String, Boolean>?) = scope.launch {
+        errorMsg = null
+        isSubmitting = true
+        try {
+            // 앞에서 계정까지 만들고 끊겼으면 그 계정으로 이어서 저장한다
+            val ok = app.auth.session.value?.email == email.trim() || app.auth.signUp(email.trim(), password)
+            if (!ok || app.auth.session.value == null) {
+                errorMsg = app.auth.error.value ?: "가입하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요."
+                return@launch
+            }
+            val token = app.auth.validAccessToken()
+            if (token == null) { errorMsg = UserText.EXPIRED; return@launch }
+            // 선수 정보를 저장하기 전에 동의부터 저장한다
+            if (answers != null) {
+                val fail = app.consent.give(docs, answers, birthdate)
+                if (fail != null) { errorMsg = fail.second; agreed = null; return@launch }
+            }
+
+            val body = buildJsonObject {
+                put("p_code", JsonNull)
+                put("p_display_name", displayName.trim())
+                put("p_origin_team", originTeam.trim())
+                put("p_age_group", ageGroup)
+                put("p_jersey", jerseyInt)
+                put("p_position", position)
+                put("p_birthdate", birthdate.toString())
+                put("p_team_id", teamId)
+                put("p_name_english", nameEnglish.trim())
+            }
+            val client = HttpClient(OkHttp) {
+                install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+            }
+            val resp = client.post("${Config.SUPABASE_URL}/rest/v1/rpc/alpha_self_register") {
+                header("apikey", Config.SUPABASE_ANON_KEY)
+                header("Authorization", "Bearer $token")
+                contentType(ContentType.Application.Json)
+                setBody(body.toString())
+            }
+            if (resp.status != HttpStatusCode.OK) {
+                errorMsg = "선수 정보를 저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요."
+                return@launch
+            }
+            val result: RegisterResponse? = runCatching { resp.body<RegisterResponse>() }.getOrNull()
+            if (result?.ok == true) {
+                app.role.reload()
+                showSuccess = true
+            } else {
+                errorMsg = if (result?.error == "already_registered") "이미 가입된 계정이에요. 로그인해 주세요."
+                    else UserText.clean(result?.hint, "선수 정보를 저장하지 못했어요. 입력한 내용을 확인하고 다시 눌러 주세요.")
+            }
+        } catch (e: Exception) {
+            errorMsg = UserText.SAVE
+        } finally {
+            isSubmitting = false
+        }
+    }
+
+    fun start() = scope.launch {
+        errorMsg = null
+        isSubmitting = true
+        val latest = try { app.consent.docs() } catch (e: CancellationException) { throw e } catch (e: Exception) { errorMsg = UserText.LOAD; null } finally { isSubmitting = false }
+        if (latest == null) return@launch
+        if (latest != docs) { docs = latest; agreed = null }
+        when {
+            docs.isEmpty() -> submit(null)
+            birthdate != null && ConsentRule.under14(birthdate) -> under14 = true
+            agreed != null -> submit(agreed)   // 저장이 끊겨 다시 누른 경우
+            else -> askConsent = true
+        }
+    }
+
+    if (under14) { Under14Screen(birthdate, onBack = { under14 = false }) { onDismiss() }; return }
+    if (askConsent) {
+        ConsentScreen(docs, existing = false, onExit = { askConsent = false }) { on, _ -> agreed = on; askConsent = false; submit(on) }
+        return
+    }
 
     Column(
         modifier = Modifier
@@ -222,20 +308,7 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
             display = { positionLabels[it] ?: it }) { position = it }
 
         Text("생년월일", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DropdownField(
-                label = "년", options = (1960..Calendar.getInstance().get(Calendar.YEAR)).toList().reversed(),
-                selected = birthYear, display = { it?.toString() ?: "선택" }, modifier = Modifier.weight(1.2f)
-            ) { birthYear = it }
-            DropdownField(
-                label = "월", options = (1..12).toList(),
-                selected = birthMonth, display = { if (it == null) "선택" else "${it}월" }, modifier = Modifier.weight(1f)
-            ) { birthMonth = it }
-            DropdownField(
-                label = "일", options = (1..31).toList(),
-                selected = birthDay, display = { if (it == null) "선택" else "${it}일" }, modifier = Modifier.weight(1f)
-            ) { birthDay = it }
-        }
+        BirthFields(birthYear, birthMonth, birthDay, { birthYear = it }, { birthMonth = it }, { birthDay = it })
         if (birthdate == null) Text(
             if (birthYear != null && birthMonth != null && birthDay != null) "생년월일을 다시 확인해 주세요." else "생년월일을 골라야 가입할 수 있어요.",
             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -248,56 +321,7 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
         Spacer(Modifier.height(6.dp))
         Button(
             onClick = {
-                scope.launch {
-                    errorMsg = null
-                    isSubmitting = true
-                    try {
-                        val ok = app.auth.signUp(email.trim(), password)
-                        if (!ok || app.auth.session.value == null) {
-                            errorMsg = app.auth.error.value ?: "가입하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요."
-                            return@launch
-                        }
-                        val token = app.auth.validAccessToken()
-                        if (token == null) { errorMsg = UserText.EXPIRED; return@launch }
-
-                        val body = buildJsonObject {
-                            put("p_code", JsonNull)
-                            put("p_display_name", displayName.trim())
-                            put("p_origin_team", originTeam.trim())
-                            put("p_age_group", ageGroup)
-                            put("p_jersey", jerseyInt)
-                            put("p_position", position)
-                            put("p_birthdate", birthdate.toString())
-                            put("p_team_id", teamId)
-                            put("p_name_english", nameEnglish.trim())
-                        }
-                        val client = HttpClient(OkHttp) {
-                            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
-                        }
-                        val resp = client.post("${Config.SUPABASE_URL}/rest/v1/rpc/alpha_self_register") {
-                            header("apikey", Config.SUPABASE_ANON_KEY)
-                            header("Authorization", "Bearer $token")
-                            contentType(ContentType.Application.Json)
-                            setBody(body.toString())
-                        }
-                        if (resp.status != HttpStatusCode.OK) {
-                            errorMsg = "선수 정보를 저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요."
-                            return@launch
-                        }
-                        val result: RegisterResponse? = runCatching { resp.body<RegisterResponse>() }.getOrNull()
-                        if (result?.ok == true) {
-                            app.role.reload()
-                            showSuccess = true
-                        } else {
-                            errorMsg = if (result?.error == "already_registered") "이미 가입된 계정이에요. 로그인해 주세요."
-                                else UserText.clean(result?.hint, "선수 정보를 저장하지 못했어요. 입력한 내용을 확인하고 다시 눌러 주세요.")
-                        }
-                    } catch (e: Exception) {
-                        errorMsg = UserText.SAVE
-                    } finally {
-                        isSubmitting = false
-                    }
-                }
+                start()
             },
             enabled = canSubmit,
             modifier = Modifier.fillMaxWidth()
@@ -324,6 +348,18 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
                 LinkButton(onClick = { showSuccess = false; onDismiss() }) { Text("확인") }
             }
         )
+    }
+}
+
+@Composable
+internal fun BirthFields(year: Int?, month: Int?, day: Int?, onYear: (Int?) -> Unit, onMonth: (Int?) -> Unit, onDay: (Int?) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        DropdownField(
+            label = "년", options = (1960..Calendar.getInstance().get(Calendar.YEAR)).toList().reversed(),
+            selected = year, display = { it?.toString() ?: "선택" }, modifier = Modifier.weight(1.2f), onSelect = onYear
+        )
+        DropdownField(label = "월", options = (1..12).toList(), selected = month, display = { if (it == null) "선택" else "${it}월" }, modifier = Modifier.weight(1f), onSelect = onMonth)
+        DropdownField(label = "일", options = (1..31).toList(), selected = day, display = { if (it == null) "선택" else "${it}일" }, modifier = Modifier.weight(1f), onSelect = onDay)
     }
 }
 
