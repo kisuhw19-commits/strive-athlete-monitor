@@ -274,7 +274,7 @@ enum UserText {
     }
 }
 
-// MARK: - 키보드 닫기
+// MARK: - 키패드
 
 enum Keyboard {
     @MainActor
@@ -283,18 +283,78 @@ enum Keyboard {
     }
 }
 
-extension View {
-    /// 숫자 키패드에는 닫는 키가 없어 하단 탭을 가린다. "완료" 버튼과 화면 밀기로 닫게 한다.
-    /// NavigationStack 안의 ScrollView·Form 에 화면당 한 번만 붙인다.
-    func keyboardDismissable() -> some View {
-        self
-            .scrollDismissesKeyboard(.immediately)
-            .toolbar {
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("완료") { Keyboard.dismiss() }
-                        .fontWeight(.semibold)
+/// 키패드 위의 띠: 이전 / 다음 / 완료. 입력칸을 고르면 띠와 키패드에 가리지 않게 화면을 올린다.
+/// 시스템 키패드 툴바는 쓰지 않는다. iOS 26 은 띠 없이 유리 버튼만 띄워서 뒤의 입력칸을 덮는다.
+private struct KeyboardBar<Field: Hashable>: ViewModifier {
+    @FocusState.Binding var focus: Field?
+    let order: [Field]
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { proxy in
+            content
+                .scrollDismissesKeyboard(.immediately)
+                .onSubmit { step(1, proxy) }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if focus != nil { bar(proxy) }
                 }
+                .onChange(of: focus) { _, field in
+                    guard let field else { return }
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 300_000_000)   // 키패드가 다 올라온 뒤에 맞춘다
+                        if focus == field { withAnimation { proxy.scrollTo(field, anchor: .center) } }
+                    }
+                }
+        }
+    }
+
+    private func neighbor(_ by: Int) -> Field? {
+        guard let focus, let i = order.firstIndex(of: focus), order.indices.contains(i + by) else { return nil }
+        return order[i + by]
+    }
+
+    private func step(_ by: Int, _ proxy: ScrollViewProxy) {
+        guard let next = neighbor(by) else { focus = nil; return }
+        proxy.scrollTo(next, anchor: .center)   // 화면 밖의 칸은 먼저 그려져야 고를 수 있다
+        focus = next
+    }
+
+    private func bar(_ proxy: ScrollViewProxy) -> some View {
+        HStack(spacing: 0) {
+            if order.count > 1 {
+                button("이전", enabled: neighbor(-1) != nil) { step(-1, proxy) }
+                button("다음", enabled: neighbor(1) != nil) { step(1, proxy) }
             }
+            Spacer()
+            button("완료", enabled: true) { focus = nil }
+        }
+        .padding(.horizontal, 8)
+        .background(Theme.card)
+        .overlay(alignment: .top) { Rectangle().fill(Theme.input).frame(height: 1) }
+    }
+
+    private func button(_ label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(label).font(.body.weight(.semibold))
+                .foregroundStyle(enabled ? Theme.link : Theme.muted.opacity(0.5))
+                .padding(.horizontal, 12)
+                .frame(minWidth: 56, minHeight: 48)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .accessibilityIdentifier("keyboard-\(label)")
+    }
+}
+
+extension View {
+    /// 글자를 넣는 화면마다 ScrollView·Form 에 한 번 붙인다. order 는 화면에 보이는 입력칸을 위에서 아래로.
+    /// 입력칸에는 .typing(_:_:) 을 붙인다. Form 의 한 줄 안에 이름과 함께 있는 칸은 칸에 .focused, 줄(HStack)에 .id 를 따로 붙인다.
+    /// (줄 안쪽의 id 로는 화면이 가운데로 올라가지 않는다)
+    func keyboardBar<Field: Hashable>(_ focus: FocusState<Field?>.Binding, _ order: [Field]) -> some View {
+        modifier(KeyboardBar(focus: focus, order: order))
+    }
+
+    func typing<Field: Hashable>(_ focus: FocusState<Field?>.Binding, _ field: Field) -> some View {
+        self.focused(focus, equals: field).id(field)
     }
 }

@@ -18,6 +18,10 @@ struct AddScheduleSheet: View {
     @State private var durationText: String = ""
     @State private var note: String = ""
 
+    private enum Field { case duration, title, location, note }
+    @FocusState private var focused: Field?
+    private var fields: [Field] { (kind == .rest ? [] : [.duration]) + [.title, .location, .note] }
+
     @State private var isSubmitting = false
     @State private var errorMsg: String?
 
@@ -53,28 +57,30 @@ struct AddScheduleSheet: View {
                                 .keyboardType(.numberPad)
                                 .multilineTextAlignment(.trailing)
                                 .frame(width: 100)
+                                .focused($focused, equals: .duration)
                         }
+                        .id(Field.duration)
                     }
                 }
 
                 Section(kind == .match ? "경기 정보" : "제목 / 장소") {
                     if kind == .match {
-                        TextField("상대팀", text: $opponent, prompt: hintText("상대팀"))
+                        TextField("상대팀", text: $opponent, prompt: hintText("상대팀")).typing($focused, .title)
                     } else {
-                        TextField("제목 (예: 웨이트, 러닝)", text: $title, prompt: hintText("제목 (예: 웨이트, 러닝)"))
+                        TextField("제목 (예: 웨이트, 러닝)", text: $title, prompt: hintText("제목 (예: 웨이트, 러닝)")).typing($focused, .title)
                     }
-                    TextField("장소 (선택)", text: $location, prompt: hintText("장소 (선택)"))
+                    TextField("장소 (선택)", text: $location, prompt: hintText("장소 (선택)")).typing($focused, .location)
                 }
 
                 Section("메모 (선택)") {
-                    TextField("", text: $note, axis: .vertical).lineLimit(2...5)
+                    TextField("", text: $note, axis: .vertical).lineLimit(2...5).typing($focused, .note)
                 }
 
                 if let errorMsg {
                     Section { Text(errorMsg).font(.caption).foregroundStyle(Theme.danger) }
                 }
             }
-            .keyboardDismissable()
+            .keyboardBar($focused, fields)
             .navigationTitle("일정 추가")
             .themedBar()
             .navigationBarTitleDisplayMode(.inline)

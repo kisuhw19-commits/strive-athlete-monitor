@@ -58,7 +58,14 @@ struct SessionInputView: View {
     @State private var gpsUploading = false
     @State private var gpsResult: String? = nil
 
-    @FocusState private var noteFocused: Bool
+    private enum Field: Hashable { case painDetail, weight, wellnessNote, note, gps(String) }
+    @FocusState private var focused: Field?
+    private static let gpsLabels = ["시간", "총 거리", "고속 주행", "스프린트", "가속", "감속", "최고 속도"]
+    /// 지금 화면에 보이는 입력칸. 위에서 아래로
+    private var fields: [Field] {
+        if mode == .wellness { return (wPain == true ? [.painDetail] : []) + (showMore ? [.weight, .wellnessNote] : []) }
+        return [.note] + (gpsOpen && gpsMode == .manual ? Self.gpsLabels.map { .gps($0) } : [])
+    }
 
     private var askDuration: Bool { SessionTime.shouldAsk(teamId: myTeam, gps: todayGps, period: period?.rawValue) }
     private var canSubmit: Bool { period != nil && rpe > 0 && (!askDuration || durationMin != nil) && !isSubmitting }
@@ -92,7 +99,7 @@ struct SessionInputView: View {
                 .padding(.vertical, 16)
             }
             .background(Theme.page)
-            .keyboardDismissable()
+            .keyboardBar($focused, fields)
             .task { await refreshDeviceSleep() }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { Task { await refreshDeviceSleep() } }
@@ -191,6 +198,7 @@ struct SessionInputView: View {
                     .keyboardType(.decimalPad)
                     .padding(10)
                     .background(RoundedRectangle(cornerRadius: 8).fill(Theme.input))
+                    .typing($focused, .weight)
                 Text("특이사항").font(.subheadline).foregroundStyle(Theme.muted)
                 TextField("", text: $wNote,
                     prompt: Text("몸 상태에 대한 메모").foregroundStyle(Theme.muted),
@@ -198,6 +206,7 @@ struct SessionInputView: View {
                     .lineLimit(2...5)
                     .padding(10)
                     .background(RoundedRectangle(cornerRadius: 8).fill(Theme.input))
+                    .typing($focused, .wellnessNote)
             }
             .padding(.top, 12)
         } label: {
@@ -292,6 +301,7 @@ struct SessionInputView: View {
                     .lineLimit(2...5)
                     .padding(10)
                     .background(RoundedRectangle(cornerRadius: 8).fill(Theme.input))
+                    .typing($focused, .painDetail)
             }
         }
     }
@@ -431,7 +441,7 @@ struct SessionInputView: View {
                                 RoundedRectangle(cornerRadius: 8)
                                     .fill(Theme.input)
                             )
-                            .focused($noteFocused)
+                            .typing($focused, .note)
                     }
 
                     // ──────────── ⑤ GPS 데이터 (선택) ────────────
@@ -440,7 +450,7 @@ struct SessionInputView: View {
                     // ──────────── 저장 ────────────
                     VStack(spacing: 8) {
                         Button {
-                            noteFocused = false
+                            focused = nil
                             Task { await submit() }
                         } label: {
                             HStack {
@@ -725,6 +735,7 @@ struct SessionInputView: View {
                 .multilineTextAlignment(.trailing)
                 .padding(.vertical, 8).padding(.horizontal, 10)
                 .background(RoundedRectangle(cornerRadius: 8).fill(Theme.input))
+                .typing($focused, .gps(label))
             Text(unit).font(.caption).foregroundStyle(Theme.muted)
                 .frame(width: 40, alignment: .leading)
         }

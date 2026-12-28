@@ -104,6 +104,6 @@ private fun PasswordField(label: String, value: String, onChange: (String) -> Un
         value = value, onValueChange = onChange, label = { Text(label) },
         visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-        singleLine = true, modifier = Modifier.fillMaxWidth()
+        singleLine = true, modifier = Modifier.fillMaxWidth().typing()
     )
 }

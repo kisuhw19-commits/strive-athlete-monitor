@@ -376,6 +376,31 @@ class ScreenTest {
         save("signup")
     }
 
+    @Test fun `키보드 위의 이전과 다음은 입력칸만 순서대로 오간다`() {
+        ui.setContent { AppTheme { KeyboardFrame(open = true) { SignupScreen(app) {} } } }
+        ui.onNodeWithText("완료").assertDoesNotExist()   // 칸을 고르기 전에는 띠가 없다
+        val order = listOf("이메일", "비밀번호 (8자 이상)", "이름 (한글)", "영문 이름 (예: Minjun Kim)", "원 소속팀 (예: 우리FC U18)", "예: TEAM-2026", "등번호 (1-99)")
+        ui.onNodeWithText(order.first()).performClick()
+        ui.onNodeWithText("이전").assertIsNotEnabled()
+        for (label in order.drop(1)) {
+            ui.onNodeWithText("다음").performClick()
+            ui.onNodeWithText(label).assertIsFocused().assertIsDisplayed()
+        }
+        save("signup-keyboard")
+        ui.onNodeWithText("다음").assertIsNotEnabled()
+        ui.onNodeWithText("이전").performClick()
+        ui.onNodeWithText("예: TEAM-2026").assertIsFocused()
+        ui.onNodeWithText("완료").performClick()
+        ui.onNodeWithText("완료").assertDoesNotExist()
+    }
+
+    @Test fun `입력칸이 하나인 화면에는 완료만 나온다`() {
+        ui.setContent { AppTheme { KeyboardFrame(open = true) { Column(Modifier.verticalScroll(rememberScrollState())) { WellnessForm(app, WellnessFormState().apply { pain = true }) } } } }
+        ui.onNode(hasSetTextAction()).performScrollTo().performClick()
+        ui.onNodeWithText("완료").assertExists()
+        ui.onNodeWithText("다음").assertDoesNotExist()
+    }
+
     @Test fun `글자를 크게 해도 일정과 점수 버튼이 보인다`() {
         org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
         ui.setContent { AppTheme { Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) { WeekScheduleSection(app, 0) } } }

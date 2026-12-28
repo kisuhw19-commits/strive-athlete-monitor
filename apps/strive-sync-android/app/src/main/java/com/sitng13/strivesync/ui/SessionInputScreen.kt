@@ -181,7 +181,7 @@ fun SessionInputScreen(app: StriveSyncApp, start: ConditionMode, onClose: () -> 
                 value = note,
                 onValueChange = { note = it },
                 placeholder = { Text("통증 및 특이사항을 입력하세요") },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().typing(),
                 minLines = 3,
                 maxLines = 6
             )
@@ -581,7 +581,7 @@ private fun GpsMetricRow(
             onValueChange = onChange,
             keyboardOptions = KeyboardOptions(keyboardType = keyboard),
             singleLine = true,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f).typing()
         )
         Spacer(Modifier.width(8.dp))
         Text(unit, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(40.dp))

@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import com.sitng13.strivesync.ui.AppTheme
+import com.sitng13.strivesync.ui.KeyboardFrame
 import com.sitng13.strivesync.ui.RootScreen
 
 class MainActivity : ComponentActivity() {
@@ -14,7 +15,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val app = StriveSyncApp.instance
             val brand by app.theme.brand.collectAsState()
-            AppTheme(brand) { RootScreen(app) }
+            AppTheme(brand) { KeyboardFrame { RootScreen(app) } }
         }
     }
 }

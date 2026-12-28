@@ -36,6 +36,9 @@ struct SignupView: View {
     @State private var askConsent = false
     @State private var under14 = false
 
+    private enum Field: CaseIterable { case email, password, code, name, english, origin, jersey }
+    @FocusState private var focused: Field?
+
     private let positions = ["GK", "CB", "FB", "MF", "WF", "CF"]
     private let positionLabels: [String: String] = [
         "GK": "GK (골키퍼)", "CB": "CB (센터백)", "FB": "FB (풀백)",
@@ -58,8 +61,10 @@ struct SignupView: View {
                         .textContentType(.emailAddress)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                        .typing($focused, .email)
                     SecureField("비밀번호 (8자 이상)", text: $password, prompt: hintText("비밀번호 (8자 이상)"))
                         .textContentType(.newPassword)
+                        .typing($focused, .password)
                 }
 
                 Section(Config.isCenter ? "센터 초대 코드" : "팀 초대 코드") {
@@ -71,12 +76,14 @@ struct SignupView: View {
                                 if !teamId.isEmpty { theme.endPreview() }
                                 teamId = ""; teamLabel = ""; codeResolveError = nil
                             }
+                            .focused($focused, equals: .code)
                         if codeResolving { ProgressView() }
                         Button("확인") {
                             Task { await resolveCode() }
                         }
                         .disabled(inviteCode.isEmpty || codeResolving)
                     }
+                    .id(Field.code)
                     if !teamLabel.isEmpty {
                         HStack {
                             TeamEmblem()
@@ -94,9 +101,12 @@ struct SignupView: View {
 
                 Section("선수 정보") {
                     TextField("이름 (한글)", text: $displayName, prompt: hintText("이름 (한글)"))
+                        .typing($focused, .name)
                     TextField("영문 이름 (예: Minjun Kim)", text: $nameEnglish, prompt: hintText("영문 이름 (예: Minjun Kim)"))
                         .textInputAutocapitalization(.words)
+                        .typing($focused, .english)
                     TextField("원 소속팀 (예: 우리FC U18)", text: $originTeam, prompt: hintText("원 소속팀 (예: 우리FC U18)"))
+                        .typing($focused, .origin)
                     HStack {
                         Text("등번호")
                         Spacer()
@@ -104,7 +114,9 @@ struct SignupView: View {
                             .keyboardType(.numberPad)
                             .multilineTextAlignment(.trailing)
                             .frame(width: 80)
+                            .focused($focused, equals: .jersey)
                     }
+                    .id(Field.jersey)
                     Picker("포지션", selection: $position) {
                         ForEach(positions, id: \.self) { p in
                             Text(positionLabels[p] ?? p).tag(p)
@@ -148,7 +160,7 @@ struct SignupView: View {
                         .font(.caption)
                 }
             }
-            .keyboardDismissable()
+            .keyboardBar($focused, Field.allCases)
             .navigationTitle("회원가입")
             .themedBar()
             .navigationBarTitleDisplayMode(.inline)

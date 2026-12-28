@@ -222,7 +222,7 @@ private fun PainCard(s: WellnessFormState) {
             OutlinedTextField(
                 value = s.painDetail, onValueChange = { s.painDetail = it },
                 placeholder = { Text("예: 오른쪽, 빠르게 뛸 때 당겨요") },
-                minLines = 2, maxLines = 5, modifier = Modifier.fillMaxWidth()
+                minLines = 2, maxLines = 5, modifier = Modifier.fillMaxWidth().typing()
             )
         }
     }
@@ -259,11 +259,11 @@ private fun MoreCard(s: WellnessFormState) {
             OutlinedTextField(
                 value = s.weight, onValueChange = { s.weight = it }, label = { Text("체중 (kg)") }, placeholder = { Text("예: 68.5") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                singleLine = true, modifier = Modifier.fillMaxWidth()
+                singleLine = true, modifier = Modifier.fillMaxWidth().typing()
             )
             OutlinedTextField(
                 value = s.note, onValueChange = { s.note = it }, label = { Text("특이사항") }, placeholder = { Text("몸 상태에 대한 메모") },
-                minLines = 2, maxLines = 5, modifier = Modifier.fillMaxWidth()
+                minLines = 2, maxLines = 5, modifier = Modifier.fillMaxWidth().typing()
             )
         }
     }

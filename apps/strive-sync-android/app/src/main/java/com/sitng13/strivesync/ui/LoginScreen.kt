@@ -1,7 +1,9 @@
 package com.sitng13.strivesync.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -28,6 +30,7 @@ fun LoginScreen(app: StriveSyncApp, onSignupClick: () -> Unit = {}) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 48.dp),
         verticalArrangement = Arrangement.Center
     ) {
@@ -61,7 +64,7 @@ fun LoginScreen(app: StriveSyncApp, onSignupClick: () -> Unit = {}) {
             label = { Text("이메일") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             singleLine = true,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().typing()
         )
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(
@@ -70,7 +73,7 @@ fun LoginScreen(app: StriveSyncApp, onSignupClick: () -> Unit = {}) {
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             singleLine = true,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().typing()
         )
 
         if (error != null) {
