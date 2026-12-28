@@ -36,12 +36,13 @@
     --p-on-top: #F2F4F7;
     --p-on-page: #F2F4F7;
     --p-mute-card: rgba(255,255,255,0.55);
-    --p-nav: rgba(255,255,255,0.6);
+    --p-nav-on: #F2F4F7;
+    --p-nav-muted: #A9AEB7;
     --p-top: #14161C;
     --p-topbar-border: #C6F432;
     --p-brand-bar: #C6F432;
     --p-section-bar: #C6F432;
-    --p-active-tab: #C6F432;
+    --p-nav-bar: #C6F432;
     --p-player-accent: #C6F432;
     --p-button-bg: #C6F432;
     --p-button-on: #0A0B0F;
@@ -62,24 +63,15 @@
     border-left: 3px solid var(--p-brand-bar);
     padding-left: 8px;
   }
-  .tp-brand-sub { opacity: 0.6; font-size: 11px; margin-left: 4px; }
-  .tp-tab {
-    font-size: 11px; padding: 6px 8px; color: var(--p-nav); cursor: default;
-  }
-  .tp-tab-active {
-    color: var(--p-active-tab);
-    border-bottom: 2px solid var(--p-active-tab);
-    font-weight: 700;
-  }
-  .tp-nav { background: var(--p-card); padding: 0 12px; display: flex; gap: 4px; }
+  /* 대시보드와 같은 한 줄 탑바: 탭은 탑바 색 위에, 선택한 탭은 아래 막대 (theme-colors.js 의 nav) */
+  .tp-nav { display: flex; align-self: stretch; margin: -10px 0; }
+  .tp-tab { position: relative; display: flex; align-items: center; font-size: 11px; font-weight: 700; padding: 0 7px; color: var(--p-nav-muted); cursor: default; }
+  .tp-tab-active { color: var(--p-nav-on); }
+  .tp-tab-active::after { content: ''; position: absolute; left: 4px; right: 4px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--p-nav-bar); }
   .tp-body { background: var(--p-bg); color: var(--p-on-page); padding: 12px; }
-  /* 대시보드처럼 탑바와 탭 줄 오른쪽 끝에 엠블럼을 옅게 */
-  .bg-emblem .tp-top, .bg-emblem .tp-nav { position: relative; }
-  .bg-emblem .tp-top::after, .bg-emblem .tp-nav::after {
-    content: ''; position: absolute; inset: 0; pointer-events: none;
-    background: var(--p-emblem) right -36px bottom -65px / 170px 170px no-repeat; opacity: 0.18;
-  }
-  .bg-emblem .tp-nav::after { background-position: right -36px top -107px; }
+  /* 대시보드처럼 탑바 오른쪽 끝에 엠블럼을 옅게 */
+  .bg-emblem .tp-top { position: relative; overflow: hidden; padding-right: 92px; }
+  .bg-emblem .tp-top::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: var(--p-emblem) right 10px center / 80px 80px no-repeat; opacity: 0.18; }
   .tp-section-head h4 {
     margin: 0 0 8px; font-size: 12.5px;
     border-left: 3px solid var(--p-section-bar);
@@ -254,9 +246,9 @@
       <div class="tp-preview" id="tmPreview">
         <div class="tp-top">
           <div class="tp-logo"><img src="sh-logo.png" alt="" /></div>
-          <div style="flex:1;"><span class="tp-brand">—</span><span class="tp-brand-sub">(코치 대시보드)</span></div>
+          <div><span class="tp-brand">—</span></div>
+          <div class="tp-nav"><span class="tp-tab tp-tab-active">HOME</span><span class="tp-tab">TRAINING</span><span class="tp-tab">MEDICAL</span></div>
         </div>
-        <div class="tp-nav"><span class="tp-tab tp-tab-active">HOME</span><span class="tp-tab">TRAINING</span><span class="tp-tab">MEDICAL</span></div>
         <div class="tp-body">
           <div class="tp-section-head"><h4>📋 이번 주 일정</h4></div>
           <div class="tp-card">
@@ -359,9 +351,9 @@
       <div class="tp-preview" id="ctPreview">
         <div class="tp-top">
           <div class="tp-logo"><img src="sh-logo.png" alt="" /></div>
-          <div style="flex:1;"><span class="tp-brand">FC 이름</span><span class="tp-brand-sub">(코치 대시보드)</span></div>
+          <div><span class="tp-brand">FC 이름</span></div>
+          <div class="tp-nav"><span class="tp-tab tp-tab-active">HOME</span><span class="tp-tab">TRAINING</span><span class="tp-tab">MEDICAL</span></div>
         </div>
-        <div class="tp-nav"><span class="tp-tab tp-tab-active">HOME</span><span class="tp-tab">TRAINING</span><span class="tp-tab">MEDICAL</span></div>
         <div class="tp-body">
           <div class="tp-section-head"><h4>📋 이번 주 일정</h4></div>
           <div class="tp-card">
@@ -415,7 +407,7 @@
 </div>
 
 <script src="./staff-role.js?v=2"></script>
-<script src="./theme-colors.js?v=3"></script>
+<script src="./theme-colors.js?v=4"></script>
 <script src="./team-emblem.js?v=1"></script>
 <script>
 const SUPABASE_URL = 'https://zxmminqdsmyoafpudtqr.supabase.co';
@@ -450,14 +442,14 @@ function paintPreview(elId, { brand, logo, theme }) {
   // 흐린 글자·버튼 테두리는 대시보드와 같은 계산을 쓴다 (theme-colors.js)
   const shades = StriveTheme.vars(theme);
   el.style.setProperty('--p-mute-card', shades['--slate-500']);
-  el.style.setProperty('--p-nav', shades['--slate-600']);
   el.style.setProperty('--p-button-border', StriveTheme.buttonBorder(theme));
   // slot
   el.style.setProperty('--p-top', theme.topbar_bg);
   el.style.setProperty('--p-topbar-border', theme.topbar_border);
   el.style.setProperty('--p-brand-bar', theme.brand_bar);
   el.style.setProperty('--p-section-bar', theme.section_bar);
-  el.style.setProperty('--p-active-tab', theme.active_tab);
+  const nav = StriveTheme.nav({ topbar: theme.topbar_bg, text: theme.topbar_text, active: theme.active_tab, button: theme.button_bg });
+  Object.entries(nav).forEach(([k, v]) => el.style.setProperty('--p' + k.slice(1), v));
   el.style.setProperty('--p-player-accent', theme.player_accent);
   el.style.setProperty('--p-button-bg', theme.button_bg);
   el.style.setProperty('--p-button-on', _onColor(theme.button_bg));

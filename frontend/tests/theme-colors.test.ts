@@ -30,3 +30,20 @@ test("테마가 없으면 아무것도 바꾸지 않는다", () => {
   expect(T.vars(null)).toEqual({});
   expect(T.vars({ topbar_bg: "#112233" })).toEqual({});
 });
+test("상단 탭은 어떤 구단 색에서도 읽히고 선택 막대가 묻히지 않는다", () => {
+  const cases = [
+    { topbar: "#7a0c1e", text: "#ffffff", active: "#1d3fbb", button: "#8a1024" },   // 막대 후보가 모두 묻히는 구단
+    { topbar: "#14161c", text: undefined, active: "#c6f432", button: "#c6f432" },
+    { topbar: "#ffffff", text: "#9aa4b2", active: "#ffe600", button: "#0b5fff" },   // 저장된 글자색이 흐리다
+    { topbar: "#f5e642", text: "#111111", active: "#111111", button: "#d00000" },
+  ];
+  for (const c of cases) {
+    const v = T.nav(c);
+    expect(T.contrast(v["--nav-on"], c.topbar)).toBeGreaterThanOrEqual(4.5);
+    expect(T.contrast(v["--nav-muted"], c.topbar)).toBeGreaterThanOrEqual(4.5);
+    expect(T.contrast(v["--nav-bar"], c.topbar)).toBeGreaterThanOrEqual(3);
+  }
+  expect(T.nav(cases[0])["--nav-bar"]).toBe("#ffffff");
+  expect(T.nav(cases[1])["--nav-bar"]).toBe("#c6f432");
+  expect([T.nav(cases[2])["--nav-on"], T.nav(cases[2])["--nav-bar"]]).toEqual(["#0A0B0F", "#0b5fff"]);
+});
