@@ -3,7 +3,7 @@ name: Center check
 # 배포가 아니며 운영 DB 에 연결하지 않는다.
 on:
   push:
-    branches: ["main", "claude/center-screen"]
+    branches: ["main"]
     paths: ["center/**", "supabase/*.sql", "supabase/install/**", "frontend/morning-check.js", "frontend/acwr-table.js", ".github/workflows/center-check.yml"]
   workflow_dispatch:
 permissions:

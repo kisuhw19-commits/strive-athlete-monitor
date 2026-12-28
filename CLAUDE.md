@@ -26,7 +26,7 @@
 | `packages/analysis/` | 일일 분석, 처방, CSV 파싱, 파이프라인 |
 | `agents/sports-science-advisor.md` | 공식·임계값의 단일 기준 문서 |
 | `qa/fixtures/*.yaml` | 공식·처방 회귀 테스트 기준값 |
-| `center/` | 퍼포먼스 센터용(메인 세션 담당). DB·계정을 구단용과 나눈다. 구단용 운영 DB에 `center/supabase/*.sql`을 실행하지 않는다. 화면은 `claude/center-screen` 가지에만 두고, `main`에 합치면 GitHub Pages로 공개되므로 소유자 승인 뒤에 합친다. 안내는 `center/README.md`, 시험은 `bash center/supabase/check.sh` |
+| `center/` | 퍼포먼스 센터용(메인 세션 담당). DB·계정을 구단용과 나눈다. 구단용 운영 DB에 `center/supabase/*.sql`을 실행하지 않는다. 화면은 GitHub Pages로 공개돼 있다(`center/index.html`, 2026-12-28 소유자 승인). 지금은 가상 회원만 나오고 저장되지 않는다. **`center/config.js`에 주소와 키를 넣는 일은 소유자 승인 뒤에만 한다.** 안내는 `center/README.md`, 시험은 `bash center/supabase/check.sh` |
 | `apps-script/` | 구글 시트 웰니스 → Supabase 동기화 |
 | `.github/workflows/` | 파이프라인 매시간(전체 선수, 어제+오늘), WHOOP 수동 재수집. GitHub 예약은 수 시간 늦게 돌 수 있음. `app-check.yml`: 두 앱 빌드 확인 |
 

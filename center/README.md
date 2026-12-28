@@ -5,7 +5,8 @@
 
 - 센터용 화면과 SQL 에 구단용 DB 주소를 넣지 않는다. 주소가 없으면 가상 회원으로만 작동하고 아무것도 저장하지 않는다.
 - 실제 회원 이름, 건강정보, 키를 이 저장소에 넣지 않는다. 공개 저장소다.
-- **화면(`center/index.html`)은 `claude/center-screen` 가지에만 있다.** `main` 에 넣으면 GitHub Pages 가 바로 인터넷 주소로 공개하므로, 성환이 승인한 뒤 합친다.
+- 화면 주소: https://kisuhw19-commits.github.io/strive-athlete-monitor/center/index.html (2026-12-28 성환 승인). 주소를 아는 사람은 누구나 볼 수 있다. 지금은 가상 회원만 나오고 저장되지 않는다.
+- `main` 에 올리면 바로 이 주소에 반영된다. `config.js` 에 주소와 키를 넣는 일은 성환이 승인한 뒤에만 한다.
 
 ## 파일
 
