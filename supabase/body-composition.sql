@@ -64,7 +64,7 @@ begin
     'ok',         true,
     'player_id',  v_player_id,
     'date',       to_char(p_date, 'YYYY-MM-DD'),
-    'fields',     jsonb_object_keys(v_body)
+    'fields',     (select jsonb_agg(k) from jsonb_object_keys(v_body) k)
   );
 exception
   when others then
@@ -112,11 +112,9 @@ begin
       ) order by di.date desc
     ), '[]'::jsonb)
   ) into v_result
-  from public.daily_inputs di
-  where di.player_id = v_player_id
-    and di.payload->'body_composition' is not null
-  order by di.date desc
-  limit greatest(p_limit, 1);
+  from (select date, payload from public.daily_inputs
+         where player_id = v_player_id and payload->'body_composition' is not null
+         order by date desc limit greatest(p_limit, 1)) di;
 
   return v_result;
 end;

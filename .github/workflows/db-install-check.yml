@@ -25,3 +25,4 @@ jobs:
       - run: bash supabase/install/check.sh
       - run: python3 supabase/install/consent-check.py
       - run: python3 supabase/install/account-delete-check.py
+      - run: python3 supabase/install/signup-check.py

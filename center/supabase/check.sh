@@ -11,3 +11,4 @@ for f in 01-tables.sql 02-functions.sql 03-more-functions.sql 04-consent.sql; do
 done
 python3 check.py
 python3 ../../supabase/install/account-delete-check.py
+python3 ../../supabase/install/signup-check.py

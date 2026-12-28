@@ -57,18 +57,18 @@ begin
 
   -- 분기: p_code 있으면 초대 코드 검증, 없으면 p_team_id 로 직접 가입
   if p_code is not null and trim(p_code) <> '' then
-    select * into v_invite_row from public.team_invite_codes where code = upper(p_code);
+    select * into v_invite_row from public.team_invite_codes where code = upper(trim(p_code)) and is_active for update;
     if v_invite_row.code is null then
-      return jsonb_build_object('ok', false, 'error', 'invalid_code');
+      return jsonb_build_object('ok', false, 'error', 'invalid_code', 'hint', '초대 코드를 확인해 주세요.');
     end if;
-    if v_invite_row.revoked then
-      return jsonb_build_object('ok', false, 'error', 'code_revoked');
+    if coalesce(v_invite_row.role, 'player') <> 'player' then
+      return jsonb_build_object('ok', false, 'error', 'coach_code_not_allowed', 'hint', '스태프용 코드입니다. 선수용 코드를 받아 주세요.');
     end if;
     if v_invite_row.expires_at < now() then
-      return jsonb_build_object('ok', false, 'error', 'code_expired');
+      return jsonb_build_object('ok', false, 'error', 'code_expired', 'hint', '기한이 지난 코드입니다. 코치에게 새 코드를 받아 주세요.');
     end if;
-    if v_invite_row.used_count >= v_invite_row.max_uses then
-      return jsonb_build_object('ok', false, 'error', 'code_exhausted');
+    if v_invite_row.uses_count >= v_invite_row.max_uses then
+      return jsonb_build_object('ok', false, 'error', 'code_exhausted', 'hint', '사용 인원이 찬 코드입니다. 코치에게 새 코드를 받아 주세요.');
     end if;
     v_team_id := v_invite_row.team_id;
     v_use_code := true;
@@ -77,7 +77,14 @@ begin
     if coalesce(trim(p_team_id), '') = '' then
       return jsonb_build_object('ok', false, 'error', 'missing_team_id');
     end if;
-    v_team_id := trim(p_team_id);
+    v_team_id := lower(trim(p_team_id));
+    -- 코드를 보내지 않는 앱(빌드 54 까지)도 쓸 수 있는 선수 코드가 있는 구단으로만 신청한다
+    if not exists (select 1 from public.team_invite_codes c join public.teams t on t.team_id = c.team_id
+                    where c.team_id = v_team_id and c.is_active and coalesce(c.role, 'player') = 'player'
+                      and (c.expires_at is null or c.expires_at > now())
+                      and (c.max_uses is null or c.uses_count < c.max_uses)) then
+      return jsonb_build_object('ok', false, 'error', 'no_active_code', 'hint', '지금 쓸 수 있는 초대 코드가 없습니다. 코치에게 새 코드를 받아 주세요.');
+    end if;
   end if;
 
   -- 입력 검증
@@ -117,13 +124,15 @@ begin
     select count(*) into v_match_count
       from public.players p
      where p.team_id = v_team_id
-       and regexp_replace(coalesce(p.display_name, ''), '\s+', '', 'g') = v_name_clean;
+       and regexp_replace(coalesce(p.display_name, ''), '\s+', '', 'g') = v_name_clean
+       and not exists (select 1 from public.team_members m where m.player_id = p.id and m.role = 'player');  -- 이미 가입한 동명이인은 다른 사람으로 본다
 
     if v_match_count = 1 then
       select p.id into v_matched_id
         from public.players p
        where p.team_id = v_team_id
          and regexp_replace(coalesce(p.display_name, ''), '\s+', '', 'g') = v_name_clean
+         and not exists (select 1 from public.team_members m where m.player_id = p.id and m.role = 'player')
        limit 1;
     elsif v_match_count > 1 then
       -- 동명이인 복수 — 코치가 수동 매핑하거나 origin_team 명시 가입 필요
@@ -197,22 +206,16 @@ begin
       v_display := v_name_clean;
     end if;
 
-    -- player_id = <AGE_GROUP>-<이름>-<원소속팀> (동명이인 방지).
-    -- origin_team 없으면 기존 <AGE_GROUP>-<이름> 유지. 중복 시 -2, -3 suffix.
-    declare
-      v_age_clean   text := upper(regexp_replace(trim(p_age_group), '[^a-zA-Z0-9가-힣]+', '', 'g'));
-      v_base        text;
-    begin
-      v_base := v_age_clean || '-' || v_name_clean
-             || (case when v_origin_clean = '' then '' else '-' || v_origin_clean end);
-      v_player_id := v_base;
-      loop
-        select exists(select 1 from public.players where id = v_player_id) into v_exists;
-        exit when not v_exists;
-        v_suffix := v_suffix + 1;
-        v_player_id := v_base || '-' || v_suffix;
-      end loop;
-    end;
+    -- player_id = <AGE_GROUP>-<이름> (중복 시 -2, -3). origin_team 은 config 에만 저장.
+    v_player_id := upper(regexp_replace(trim(p_age_group), '[^a-zA-Z0-9가-힣]+', '', 'g'))
+                   || '-' || v_name_clean;
+    loop
+      select exists(select 1 from public.players where id = v_player_id) into v_exists;
+      exit when not v_exists;
+      v_suffix := v_suffix + 1;
+      v_player_id := upper(regexp_replace(trim(p_age_group), '[^a-zA-Z0-9가-힣]+', '', 'g'))
+                     || '-' || v_name_clean || '-' || v_suffix;
+    end loop;
 
     insert into public.players (id, display_name, team_id, position, birthdate, pending_approval)
     values (v_player_id, v_display, v_team_id, p_position, p_birthdate, true);
@@ -236,7 +239,7 @@ begin
 
   -- 코드 사용 수 +1 (코드 경로일 때만)
   if v_invite_row.code is not null then
-    update public.team_invite_codes set used_count = used_count + 1 where code = v_invite_row.code;
+    update public.team_invite_codes set uses_count = uses_count + 1 where code = v_invite_row.code;
   end if;
 
   return jsonb_build_object(

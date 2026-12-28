@@ -96,6 +96,7 @@ grant execute on function public.submit_my_schedule(date, text, text, time, int,
 -- =========================================================================
 -- 2) update_my_schedule
 -- =========================================================================
+drop function if exists public.update_my_schedule(bigint, text, date, text, time, integer, text, text, text);  -- 이름이 같은 옛 함수가 남으면 API 가 고르지 못한다
 drop function if exists public.update_my_schedule(text, text, date, text, time, int, text, text, text);
 
 create function public.update_my_schedule(
@@ -177,6 +178,7 @@ grant execute on function public.update_my_schedule(text, text, date, text, time
 -- =========================================================================
 -- 3) delete_my_schedule
 -- =========================================================================
+drop function if exists public.delete_my_schedule(bigint, text);
 drop function if exists public.delete_my_schedule(text, text);
 
 create function public.delete_my_schedule(
