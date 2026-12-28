@@ -111,7 +111,7 @@ fun ConsentScreen(
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Checkbox(on[doc.item] == true, onCheckedChange = null, colors = CheckboxDefaults.colors(checkedColor = c.accent, checkmarkColor = c.onAccent, uncheckedColor = c.muted))
-                                Text(doc.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                Text(doc.title, fontSize = 16.sp, color = c.text, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                                 Text(
                                     if (doc.required) "필수" else "선택", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (doc.required) c.onAccent else c.text,
                                     modifier = Modifier.background(if (doc.required) c.accent else c.input, RoundedCornerShape(50)).padding(horizontal = 9.dp, vertical = 3.dp)
@@ -127,7 +127,7 @@ fun ConsentScreen(
                 }
                 if (askBirth) Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("생년월일", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Text("생년월일", fontSize = 16.sp, color = c.text, fontWeight = FontWeight.SemiBold)
                         Text("만 14세 이상인지 확인하는 데 씁니다.", fontSize = 14.sp, color = c.muted)
                         BirthFields(y, m, d, { y = it }, { m = it }, { d = it })
                     }
@@ -158,8 +158,8 @@ internal fun ConsentRows(rows: List<ConsentRow>, modifier: Modifier = Modifier) 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         rows.forEach {
             Column {
-                Text(it.k, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text(it.v, fontSize = 14.sp, lineHeight = 21.sp)
+                Text(it.k, fontSize = 14.sp, color = appColors.text, fontWeight = FontWeight.SemiBold)
+                Text(it.v, fontSize = 14.sp, color = appColors.text, lineHeight = 21.sp)
             }
         }
     }
@@ -173,10 +173,10 @@ fun Under14Screen(birth: LocalDate?, onBack: (() -> Unit)?, onExit: suspend () -
     ScreenColumn("보호자 동의가 필요해요", 14.dp) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("만 14세 미만은 보호자가 동의해야 쓸 수 있어요.", fontSize = 17.sp, lineHeight = 25.sp, fontWeight = FontWeight.SemiBold)
-                Text("앱에서는 보호자 동의를 받지 않습니다. 담당 코치에게 말해 주세요.", fontSize = 15.sp, lineHeight = 23.sp)
+                Text("만 14세 미만은 보호자가 동의해야 쓸 수 있어요.", fontSize = 17.sp, color = appColors.text, lineHeight = 25.sp, fontWeight = FontWeight.SemiBold)
+                Text("앱에서는 보호자 동의를 받지 않습니다. 담당 코치에게 말해 주세요.", fontSize = 15.sp, color = appColors.text, lineHeight = 23.sp)
                 Text(if (birth != null) "지금까지 입력한 내용은 저장하지 않았습니다." else "지금까지의 기록은 그대로 있습니다.", fontSize = 14.sp, color = appColors.muted)
-                birth?.let { Text("입력한 생년월일: ${it.year}년 ${it.monthValue}월 ${it.dayOfMonth}일", fontSize = 15.sp) }
+                birth?.let { Text("입력한 생년월일: ${it.year}년 ${it.monthValue}월 ${it.dayOfMonth}일", fontSize = 15.sp, color = appColors.text) }
             }
         }
         if (onBack != null) Button(onClick = onBack, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text("생년월일 다시 고르기") }
@@ -217,7 +217,7 @@ fun PrivacyCard(app: StriveSyncApp) {
                         }
                     }, verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("AI 분석 이용", fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    Text("AI 분석 이용", fontSize = 15.sp, color = c.text, modifier = Modifier.weight(1f))
                     Switch(ai.agreed, onCheckedChange = null, enabled = !saving)
                 }
                 Text(if (ai.agreed) "코치가 AI를 쓸 때 내 기록을 이름 없이 보냅니다." else "내 기록을 AI에 보내지 않습니다.", fontSize = 12.sp, color = c.muted)
