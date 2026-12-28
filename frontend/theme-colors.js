@@ -69,6 +69,12 @@
     const on = bg === text && contrast(card, text) >= 4.5 ? card : contrast('#0A0B0F', bg) >= contrast('#FFFFFF', bg) ? '#0A0B0F' : '#FFFFFF';
     return { '--th-today-bg': bg, '--th-today-on': on };
   }
+  // 상단 탭. 선택 막대는 활성 탭 색 → 버튼색 가운데 탑바에서 구분되는(대비 3) 첫 색, 없으면 글자색.
+  // 글자는 저장된 탑바 글자색이 읽히면(대비 4.5) 그대로, 아니면 흰색과 검은색 중 잘 보이는 쪽
+  function nav({ topbar, text, active, button }) {
+    const on = text && contrast(text, topbar) >= 4.5 ? text : contrast('#FFFFFF', topbar) >= contrast('#0A0B0F', topbar) ? '#FFFFFF' : '#0A0B0F';
+    return { '--nav-on': on, '--nav-muted': muted(on, topbar, 0.68), '--nav-bar': [active, button].find((c) => c && contrast(c, topbar) >= 3) || on };
+  }
   // 버튼색이 카드색과 거의 같으면 테두리를 둘러 버튼인 것이 보이게 한다. 고른 색은 바꾸지 않는다
   function buttonBorder(theme) {
     const btn = theme?.button_bg;
@@ -76,5 +82,5 @@
     return `1px solid ${mix(lum(btn) > 0.3 ? '#0F172A' : '#F8FAFC', btn, 0.55)}`;
   }
 
-  globalThis.StriveTheme = { vars, buttonBorder, contrast, mix, muted, ink };
+  globalThis.StriveTheme = { vars, nav, buttonBorder, contrast, mix, muted, ink };
 })();
