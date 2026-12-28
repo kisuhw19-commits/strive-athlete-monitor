@@ -1,5 +1,5 @@
 // Strive Monitor — send-push Edge Function
-// 코치가 호출: 미입력 선수들에게 iOS APNs 푸시 발송.
+// 코치가 호출: 선수 휴대폰에 화면 알림을 보낸다. iPhone 은 APNs, 안드로이드는 FCM (_shared/fcm.ts).
 //
 // 환경변수 (Supabase secrets):
 //   APNS_TEAM_ID       — Apple Developer Team ID (10자, 예: TPPUDML9SA)
@@ -8,6 +8,7 @@
 //   APNS_BUNDLE_ID     — 앱 Bundle ID (com.sitng13.StriveSync2026)
 //   APNS_HOST          — api.push.apple.com (Production, 기본)
 //                       또는 api.sandbox.push.apple.com (Sandbox)
+//   FCM_SERVICE_ACCOUNT_JSON      ← 안드로이드. morning-sync-push 와 같은 값
 //   SUPABASE_URL                  ← 자동 주입
 //   SUPABASE_SERVICE_ROLE_KEY     ← 자동 주입 (RPC 호출용)
 //
@@ -25,6 +26,7 @@
 //   5. 결과 집계
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.46.1";
+import { fcmSender } from "../_shared/fcm.ts";
 
 // ─────────────────────────────────────────────────────────────
 // APNs JWT (ES256)
@@ -212,9 +214,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
   if (!supabaseUrl || !serviceKey) {
     return json({ ok: false, error: "missing_supabase_env" }, 500, corsHeaders);
   }
-  if (!apnsTeamId || !apnsKeyId || !apnsP8) {
-    return json({ ok: false, error: "missing_apns_env" }, 500, corsHeaders);
-  }
 
   // Body
   let body: {
@@ -261,8 +260,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
     targets = (data.targets ?? []) as SendTarget[];
   }
 
-  // iOS 만 (지금은)
-  targets = targets.filter((t) => t.device_type === "ios");
 
   if (body.dry_run) {
     return json({
@@ -280,9 +277,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
   // APNs 설정
   const cfg: ApnsConfig = {
     host: apnsHost,
-    teamId: apnsTeamId,
-    keyId: apnsKeyId,
-    p8Pem: apnsP8,
+    teamId: apnsTeamId ?? "",
+    keyId: apnsKeyId ?? "",
+    p8Pem: apnsP8 ?? "",
     bundleId: apnsBundle,
   };
 
@@ -301,10 +298,18 @@ Deno.serve(async (req: Request): Promise<Response> => {
   // 병렬 발송 (한 번에 최대 20개씩 배치)
   const BATCH = 20;
   const results: SendResult[] = [];
+  // 한쪽 설정이 없거나 틀려도 다른 쪽 휴대폰에는 보낸다
+  const apnsReady = !!(apnsTeamId && apnsKeyId && apnsP8);
+  const android = await fcmSender(Deno.env.get("FCM_SERVICE_ACCOUNT_JSON"));
+  const sendOne = async (t: SendTarget): Promise<SendResult> => {
+    const who = { player_id: t.player_id, display_name: t.display_name };
+    if (t.device_type === "android") return { ...who, ...await android(t.token, title, alertBody) };
+    return apnsReady ? await sendOneApns(cfg, t, apnsPayload) : { ...who, ok: false, reason: "missing_apns_env" };
+  };
   for (let i = 0; i < targets.length; i += BATCH) {
     const chunk = targets.slice(i, i + BATCH);
     const chunkResults = await Promise.all(
-      chunk.map((t) => sendOneApns(cfg, t, apnsPayload))
+      chunk.map(sendOne)
     );
     results.push(...chunkResults);
   }

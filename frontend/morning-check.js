@@ -432,7 +432,7 @@
     renderDay(d);
     const at = new Intl.DateTimeFormat('ko-KR', { timeZone: SEOUL, month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
     document.getElementById('mcMeta').textContent = `${at} 기준`;
-    if (!d.all.length) { body.innerHTML = '<div class="mc-empty">등록된 선수가 없습니다.</div>'; return; }
+    if (!d.all.length) { body.innerHTML = `<div class="mc-empty">등록된 선수가 없습니다. 초대 코드를 선수에게 보내면 앱에서 가입할 수 있습니다.<br><button type="button" class="btn-theme" data-write style="margin-top:10px; padding:10px 16px; border-radius:8px; cursor:pointer;" onclick="document.getElementById('btnInviteCode').click()">초대 코드 발급</button></div>`; return; }
     const miss = d.missing.map((p) => `<span class="mc-chip"><a href="./player-detail.html?team=${encodeURIComponent(p.team)}&player=${encodeURIComponent(p.id)}">${esc(p.name)}${p.device?.received ? `<i>${esc(p.device.label)} 있음</i>` : ''}</a><button type="button" data-write data-proxy="${esc(p.id)}" aria-label="${esc(p.name)} 대신 입력">대신 입력</button></span>`).join('');
     body.innerHTML = `
       <p class="mc-lead">${headline(d)} <span>응답 ${d.answered}/${d.all.length}명</span></p>

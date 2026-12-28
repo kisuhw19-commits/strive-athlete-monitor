@@ -1383,6 +1383,19 @@
     .gps-svg .empty-text  { font-size: 12px; fill: var(--slate-400); }
 
     /* GPS 평균 테이블 */
+    /* PLAYERS 탭: 휴대폰에서는 선수마다 카드로 */
+    @media (max-width: 700px) {
+      .pm-head { flex-wrap: wrap; } .pm-head #pmSearch { flex: 1; width: auto !important; min-width: 0; min-height: 44px; }
+      #icTable { display: block; overflow-x: auto; white-space: nowrap; }
+      #inviteCodesBlock input, #inviteCodesBlock select { width: 100% !important; min-height: 44px; }
+      #pmTable, #pmTable tbody { display: block; } #pmTable colgroup, #pmTable thead { display: none; }
+      #pmTable tr { display: grid; grid-template-columns: auto auto 1fr; gap: 2px 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--slate-200); }
+      #pmTable td { display: block; border: 0; padding: 2px 0; text-align: left !important; font-size: 13px !important; min-width: 0; }
+      #pmTable td:nth-child(3) { grid-column: 1 / 3; order: -2; font-size: 15px !important; } #pmTable td:nth-child(1) { order: -1; text-align: right !important; }
+      #pmTable td:nth-child(2), #pmTable td:nth-child(7) { display: none; }
+      #pmTable td:nth-child(8), #pmTable td:nth-child(9), #pmTable td.gps-table-empty { grid-column: 1 / -1; white-space: normal !important; }
+      #pmTable td .link { min-height: 40px; min-width: 40px; font-size: 13px !important; }
+    }
     .gps-table-wrap {
       margin-top: 14px;
       background: var(--bg-card); border: 1px solid var(--slate-200); border-radius: 10px;
@@ -3287,7 +3300,7 @@
     bar.addEventListener('pointerup', drop); bar.addEventListener('pointercancel', drop);
   })();
 </script>
-<script src="./morning-check.js?v=11"></script>
+<script src="./morning-check.js?v=12"></script>
 <script src="./medical.js?v=2"></script>
 <script src="./rx-days.js?v=1"></script>
 <script src="./training-log.js?v=1"></script>
@@ -4497,7 +4510,7 @@
         </div>
       </details>
 
-      <div style="display:flex; align-items:center; gap:12px; margin-bottom:14px;">
+      <div class="pm-head" style="display:flex; align-items:center; gap:12px; margin-bottom:14px;">
         <h2 style="margin:0; font-size:16px;">👥 선수 관리</h2>
         <div style="flex:1; font-size:12px; color:var(--slate-500);" id="pmSub">
           선수 명단
@@ -7969,12 +7982,28 @@
     tbody.querySelectorAll('.pm-pw-btn').forEach((b) => b.addEventListener('click', () => pmResetPassword(b.dataset.pid, b)));
     tbody.querySelectorAll('.pm-del-btn').forEach((b) => b.addEventListener('click', () => pmDelete(b.dataset.pid)));
   }
+  const PM_ERROR = { not_coach: '이 팀의 코치만 할 수 있습니다.', not_coach_of_team: '이 팀의 코치만 할 수 있습니다.', player_not_found: '이미 삭제된 선수입니다. 새로고침해 주세요.', not_authenticated: '로그인이 만료됐습니다. 다시 로그인해 주세요.' };
+  const pmFail = (what, e) => alert(`${what}하지 못했습니다. ${PM_ERROR[e.message] || '잠시 뒤 다시 시도해 주세요.'}`);
+  const pmName = (pid) => PM_STATE.players.find((x) => x.player_id === pid)?.display_name || '이 선수';
+  // 가입 승인을 선수 휴대폰에 알린다. HOME 카드와 PLAYERS 탭이 함께 쓴다. 알림이 안 가도 승인은 끝난 것이다
+  async function notifyApproved(teamId, pid) {
+    if (!PUSH_ENDPOINT || !teamId) return;
+    try {
+      await fetch(PUSH_ENDPOINT, {
+        method: 'POST',
+        headers: { apikey: LIVE_ANON_KEY, Authorization: `Bearer ${window.STRIVE_USER_JWT}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ team_id: teamId, target: [pid], title: '🎉 가입 승인 완료', body: '코치가 가입을 승인했어요. 앱을 열어 시작해 보세요.' }),
+      });
+    } catch { /* 알림 실패는 승인과 상관없다 */ }
+  }
   async function pmApprove(pid, approve) {
-    if (!approve && !confirm(`${pid} 가입을 거절할까요? (선수 레코드 삭제)`)) return;
+    if (!approve && !confirm(`${pmName(pid)} 선수의 가입을 거절할까요? 가입하면서 적은 정보가 지워집니다.`)) return;
+    const teamId = PM_STATE.players.find((x) => x.player_id === pid)?.team_id;
     try {
       await liveRpc('alpha_approve_player', { p_player_id: pid, p_approve: approve });
+      if (approve) notifyApproved(teamId, pid);
       await loadPlayersManage();
-    } catch (e) { alert('실패: ' + e.message); }
+    } catch (e) { pmFail(approve ? '승인' : '거절', e); }
   }
   async function pmToggleActive(pid, newActive) {
     try {
@@ -8008,11 +8037,18 @@
     dlg.showModal();
   }
   async function pmDelete(pid) {
-    if (!confirm(`${pid} 를 완전 삭제할까요? (daily_inputs · player_configs · team_members 모두 제거)`)) return;
+    const p = PM_STATE.players.find((x) => x.player_id === pid), name = pmName(pid);
+    const what = `${name} 선수를 완전히 삭제할까요?\n\n컨디션, 통증·부상, 수면·심박, GPS, 체력 측정, 운동 처방이 모두 지워지고 되돌릴 수 없습니다.\n잠시 쉬는 선수라면 "비활성"을 쓰세요.`;
+    if (p?.user_email) {
+      // 앱에 가입한 선수는 이름을 직접 적어야 지운다
+      const typed = prompt(`${what}\n\n앱에 가입한 선수입니다. 지우려면 선수 이름을 그대로 적어 주세요.`);
+      if (typed == null) return;
+      if (typed.replace(/\s+/g, '') !== name.replace(/\s+/g, '')) { alert('이름이 달라서 지우지 않았습니다.'); return; }
+    } else if (!confirm(what)) return;
     try {
-      await liveRpc('coach_delete_player', { p_player_id: pid });
+      await liveRpc('coach_delete_player', { p_player_id: pid, p_confirm: true });
       await loadPlayersManage();
-    } catch (e) { alert('실패: ' + e.message); }
+    } catch (e) { pmFail('삭제', e); }
   }
   function pmOpenEdit(pid) {
     const p = PM_STATE.players.find((x) => x.player_id === pid);
@@ -8414,37 +8450,7 @@
               if (approve && typeof loadLiveOverview === 'function' && document.getElementById('liveToggle').checked) {
                 loadLiveOverview({ allowFallback: true });
               }
-              // 승인 완료 → 선수에게 푸시 알림 발송 (디바이스 토큰 등록된 경우에만)
-              if (approve && PUSH_ENDPOINT) {
-                const teamCtx = window.STRIVE_CURRENT_CONTEXT?.teamId;
-                if (teamCtx) {
-                  try {
-                    const pushResp = await fetch(PUSH_ENDPOINT, {
-                      method: 'POST',
-                      headers: {
-                        apikey: LIVE_ANON_KEY,
-                        Authorization: `Bearer ${jwt}`,
-                        'Content-Type': 'application/json',
-                      },
-                      body: JSON.stringify({
-                        team_id: teamCtx,
-                        target: [pid],
-                        title: '🎉 가입 승인 완료',
-                        body: '코치가 가입을 승인했어요. 앱에 로그인해서 시작해보세요.',
-                      }),
-                    });
-                    const pushJ = await pushResp.json();
-                    if (pushJ?.ok && pushJ.sent > 0) {
-                      console.log(`[approve-push] sent to ${pid}`);
-                    } else if (pushJ?.target_count === 0) {
-                      // 선수가 아직 앱 로그인 안해서 토큰 없음 — 무해
-                      console.log(`[approve-push] no device token yet for ${pid}`);
-                    }
-                  } catch (pushErr) {
-                    console.warn('[approve-push] failed', pushErr);
-                  }
-                }
-              }
+              if (approve) notifyApproved(ctx.teamId, pid);
             } catch (e) {
               alert(`${label} 실패: ${e.message}`);
               btn.disabled = false; btn.textContent = approve ? '✓ 승인' : '✗ 거절';
@@ -8705,11 +8711,14 @@
     document.getElementById('wsBarText').textContent = `${pct}% (${sub}/${total})`;
 
     const stats = [];
+    // 3문항 답에는 합계가 없어 항목 평균을 보여준다 (10점 만점, 높을수록 좋음)
+    const mean = (k) => { const v = (data.players || []).filter((p) => p.has_input && p.total == null && p[k] != null).map((p) => Number(p[k])); return v.length ? (v.reduce((a, b) => a + b, 0) / v.length).toFixed(1) : null; };
+    for (const [k, label] of [['fatigue', '피로'], ['soreness', '근육통']]) { const m = mean(k); if (m) stats.push(`<span class="ss-stat-item">평균 ${label} <b>${m}</b> <span style="color:var(--slate-500)">/ 10</span></span>`); }
     if (data.avg_total != null) stats.push(`<span class="ss-stat-item">평균 합계 <b>${data.avg_total}</b> <span style="color:var(--slate-500)">(${data.min_total || '-'}~${data.max_total || '-'}) / 50</span></span>`);
     if (data.avg_weight != null) stats.push(`<span class="ss-stat-item">평균 체중 <b>${data.avg_weight}</b> kg</span>`);
     if (data.low_count > 0) stats.push(`<span class="ss-stat-item alert">⚠ 저조 (합계&lt;25) <b>${data.low_count}</b></span>`);
     if (total - sub > 0) stats.push(`<span class="ss-stat-item" style="color:var(--slate-500)">미입력 <b style="color:var(--slate-700)">${total - sub}</b></span>`);
-    document.getElementById('wsStatsRow').innerHTML = stats.join('') || '<span style="color:var(--slate-500)">오늘 아직 제출 없음</span>';
+    document.getElementById('wsStatsRow').innerHTML = (sub === 0 ? '<span style="color:var(--slate-500)">오늘 아직 제출 없음</span>' : '') + stats.join('');
 
     const grid = document.getElementById('wsPlayersGrid');
     const players = data.players || [];
@@ -8788,7 +8797,7 @@
     }
     document.getElementById('notifyResult').textContent = '';
     document.getElementById('notifyResult').style.color = '';
-    document.getElementById('notifyPreview').textContent = `대상: ${ctx.teamId} · 미입력 선수들 (iOS 토큰 등록된 선수만)`;
+    document.getElementById('notifyPreview').textContent = `대상: ${ctx.teamId} · 미입력 선수들 (앱 알림을 켠 선수만)`;
     document.getElementById('notifyDryRun').checked = false;
     document.getElementById('notifyModal').classList.add('active');
   }
