@@ -2,6 +2,7 @@ package com.sitng13.strivesync.net
 
 import com.sitng13.strivesync.auth.SupabaseAuth
 import com.sitng13.strivesync.config.Config
+import com.sitng13.strivesync.config.Server
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.request.get
@@ -34,6 +35,17 @@ open class SupabaseRpc(private val auth: SupabaseAuth) {
 
     /** 상태 코드가 필요한 DB 함수 호출. anon 이면 로그인 없이 부른다 (가입 전 화면) */
     open suspend fun call(name: String, body: JsonObject = JsonObject(emptyMap()), anon: Boolean = false): Pair<Int, String> = post("rest/v1/rpc/$name", body, anon)
+
+    /** 서버를 정해서 로그인 없이 부른다 (초대 코드가 어느 서버의 것인지 찾을 때) */
+    open suspend fun ask(server: Server, name: String, body: JsonObject): Pair<Int, String> {
+        val resp = client.post("${server.url}/rest/v1/rpc/$name") {
+            header("apikey", server.anonKey)
+            header("Authorization", "Bearer ${server.anonKey}")
+            contentType(ContentType.Application.Json)
+            setBody(body.toString())
+        }
+        return resp.status.value to resp.bodyAsText()
+    }
 
     /** Edge Function 호출. 거절 사유가 본문에 오므로 상태 코드와 함께 돌려준다 */
     open suspend fun function(name: String, body: JsonObject): Pair<Int, String> = post("functions/v1/$name", body)

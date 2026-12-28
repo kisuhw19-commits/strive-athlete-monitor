@@ -60,8 +60,9 @@ class PlayerGpsService(
         val token = auth.validAccessToken()
             ?: return SessionInputResponse(ok = false, error = "not_logged_in", message = "로그인이 필요합니다.")
 
-        val playerId = fetchMyPlayerId(token)
-            ?: return SessionInputResponse(ok = false, error = "no_player_id", message = "팀에 등록된 선수를 찾지 못했어요. 담당 코치에게 문의해 주세요.")
+        // 폴더는 계정 ID. 선수 ID 에는 한글이 있어 저장 공간이 받지 않는다 (supabase/player-gps-submit.sql)
+        val folder = auth.session.value?.userId?.lowercase()?.takeIf { it.isNotBlank() }
+            ?: return SessionInputResponse(ok = false, error = "not_logged_in", message = "로그인이 필요합니다.")
 
         // JPEG 변환 (품질 60%)
         val bitmap = contentResolverBitmap(imageUri)
@@ -77,7 +78,7 @@ class PlayerGpsService(
         val f = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getDefault() }
         val dateStr = f.format(Date())
         val fileName = "$dateStr-${UUID.randomUUID().toString().take(8)}.jpg"
-        val objectPath = "$playerId/$fileName"
+        val objectPath = "$folder/$fileName"
 
         // Storage upload
         val uploadResp = client.post("${Config.SUPABASE_URL}/storage/v1/object/gps-screenshots/$objectPath") {
@@ -139,18 +140,6 @@ class PlayerGpsService(
             return SessionInputResponse(ok = false, error = "server", message = "status ${resp.status.value} ${b.take(200)}")
         }
         return resp.body()
-    }
-
-    private suspend fun fetchMyPlayerId(token: String): String? {
-        val resp = client.post("${Config.SUPABASE_URL}/rest/v1/rpc/get_my_player_id") {
-            header("apikey", Config.SUPABASE_ANON_KEY)
-            header("Authorization", "Bearer $token")
-            contentType(ContentType.Application.Json)
-            setBody("{}")
-        }
-        if (resp.status.value != 200) return null
-        val text = resp.bodyAsText().trim().trim('"').trim()
-        return if (text.isBlank() || text == "null") null else text
     }
 
     private fun contentResolverBitmap(uri: Uri): Bitmap? {

@@ -44,4 +44,10 @@ r = j("select submit_my_schedule(current_date,'training','웨이트','10:00',60)
 sid = q("select id from training_plan where title='웨이트'")[1]
 r = j(f"select update_my_schedule('{sid}','training',current_date,'러닝','11:00',30)", U[0]); t('일정 수정', r.get('ok') and q(f"select title from training_plan where id='{sid}'")[1] == '러닝', r); t('다른 선수는 수정 못 함', not j(f"select update_my_schedule('{sid}','training',current_date,'x')", U[1]).get('ok'))
 t('일정 삭제', j(f"select delete_my_schedule('{sid}','training')", U[0]).get('ok') and q(f"select count(*) from training_plan where id='{sid}'")[1] == '0'); t('일정 함수는 하나씩', q("select count(*) from pg_proc where proname in ('update_my_schedule','delete_my_schedule')")[1] == '2')
+# GPS 사진
+q("insert into teams(team_id,team_name) values('sg3','다른팀')"); q(f"insert into team_members(user_id,team_id,role,staff_role) values('{U[18]}','sg3','coach','coach'),('{U[17]}','sg1','official','club_official')")
+put = lambda u, folder: q(f"insert into storage.objects(bucket_id,name) values('gps-screenshots','{folder}/2026-12-29-a.jpg')", u)[0]
+see = lambda u: q("select count(*) from storage.objects where bucket_id='gps-screenshots'", u)[1]
+t('자기 폴더에 올림', put(U[0], U[0])); t('남의 폴더에는 못 올림', not put(U[1], U[0])); t('선수가 아닌 계정은 못 올림', not put(U[9], U[9]))
+t('사진은 본인과 그 팀 코치만 봄', [see(U[0]), see(U[19]), see(U[1]), see(U[18]), see(U[17]), see(U[9])] == ['1', '1', '0', '0', '0', '0'], [see(U[i]) for i in (0, 19, 1, 18, 17, 9)])
 print('가입 시험: 통과', P, '실패', F); sys.exit(1 if F else 0)

@@ -7,6 +7,7 @@ import com.sitng13.strivesync.body.BodyCompositionService
 import com.sitng13.strivesync.center.CenterService
 import com.sitng13.strivesync.coach.TeamRosterService
 import com.sitng13.strivesync.consent.ConsentService
+import com.sitng13.strivesync.signup.InviteService
 import com.sitng13.strivesync.condition.ConditionService
 import com.sitng13.strivesync.health.HealthConnectService
 import com.sitng13.strivesync.net.SupabaseRpc
@@ -52,6 +53,7 @@ class StriveSyncApp : Application() {
     lateinit var roster: TeamRosterService
     lateinit var center: CenterService
     lateinit var consent: ConsentService
+    lateinit var invites: InviteService
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -65,6 +67,7 @@ class StriveSyncApp : Application() {
         health = HealthConnectService(applicationContext)
         rpc = SupabaseRpc(auth)
         consent = ConsentService(applicationContext, auth) { rpc }
+        invites = InviteService { rpc }
         auth.onSignedOut = { theme.reset(); consent.clear() }
         timezone = TimezoneReporter(applicationContext, auth, rpc)
         sync = SyncService(auth, health, timezone, consent)

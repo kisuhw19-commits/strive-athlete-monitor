@@ -1,10 +1,14 @@
 package com.sitng13.strivesync
 
+import com.sitng13.strivesync.config.Server
+import com.sitng13.strivesync.signup.InviteAnswer
+import com.sitng13.strivesync.signup.InviteMatch
+import com.sitng13.strivesync.signup.InviteResult
+import com.sitng13.strivesync.signup.InviteRule
 import com.sitng13.strivesync.center.CenterMessage
 import com.sitng13.strivesync.center.CenterText
 import com.sitng13.strivesync.center.CenterToday
 import com.sitng13.strivesync.coach.GpsCsvParser
-import com.sitng13.strivesync.config.Server
 import com.sitng13.strivesync.consent.ConsentDoc
 import com.sitng13.strivesync.consent.ConsentRule
 import com.sitng13.strivesync.coach.RosterPlayer
@@ -203,5 +207,20 @@ class LogicTest {
         assertEquals("evening", due(listOf(s("19:00")), "21:00", "morning")); assertEquals("야간", com.sitng13.strivesync.condition.SessionDue.name("evening"))
         assertEquals("""{"rpe":4,"session_period":"evening"}""", SessionInputService.payload(SessionPeriod.EVENING, 4, null, null)["internal_load"].toString())
         assertEquals(null, due(listOf(s("10:00", tz = "Asia/Kuala_Lumpur")), "11:30")); assertEquals("morning", due(listOf(s("10:00", tz = "Asia/Kuala_Lumpur")), "12:00"))
+    }
+
+    @Test fun `초대 코드 답을 합친다`() {
+        val brand = com.sitng13.strivesync.theme.TeamBrand("용인FC")
+        val club = InviteAnswer.Match(InviteMatch(Server.CLUB, "yfc", "YFC", brand)); val center = InviteAnswer.Match(InviteMatch(Server.CENTER, "lab", "LAB", brand))
+        val none = InviteAnswer.Refused("invalid_code"); val off = InviteAnswer.Unreachable
+        fun text(vararg a: InviteAnswer, account: Server? = null) = (InviteRule.decide(a.toList(), account) as InviteResult.Fail).text
+        assertEquals(club.match, (InviteRule.decide(listOf(club, off)) as InviteResult.Found).match)
+        assertEquals(2, (InviteRule.decide(listOf(club, center)) as InviteResult.Choose).matches.size)
+        assertEquals(club.match, (InviteRule.decide(listOf(club, center), Server.CLUB) as InviteResult.Found).match)
+        assertEquals(InviteRule.INVALID, text(none, none)); assertEquals(InviteRule.UNREACHABLE, text(none, off)); assertEquals(InviteRule.UNREACHABLE, text(none, InviteAnswer.Refused("unknown")))
+        assertTrue(text(none, InviteAnswer.Refused("code_exhausted")).startsWith("사용 인원이 찬")); assertTrue(text(InviteAnswer.Refused("expired_code"), off).startsWith("기한이 지난"))
+        assertTrue(text(none, center, account = Server.CLUB).startsWith("센터 코드입니다"))
+        assertEquals("용인FC로 가입됩니다", InviteRule.joins("용인FC", false)); assertEquals("서울로 가입됩니다", InviteRule.joins("서울", false)); assertEquals("대전으로 가입됩니다", InviteRule.joins("대전", false))
+        assertEquals("SH LAB 센터로 가입됩니다", InviteRule.joins("SH LAB", true)); assertEquals("강남센터로 가입됩니다", InviteRule.joins("강남센터", true))
     }
 }

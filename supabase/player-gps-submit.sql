@@ -125,46 +125,36 @@ grant execute on function public.submit_my_gps_session(date, text, text, jsonb, 
 -- 아래 정책 SQL Editor 에서 실행
 -- =========================================================================
 
--- 1) 선수: 자기 player_id 폴더에만 업로드 가능
---    경로 규약: {player_id}/{yyyy-mm-dd}-{uuid}.jpg
+-- 경로 규약: {로그인 계정 ID}/{yyyy-mm-dd}-{uuid}.jpg
+-- 선수 ID 에는 한글이 있어 저장 공간이 폴더 이름으로 받지 않는다. 그래서 계정 ID 를 쓴다.
+
+-- 이 사진을 볼 수 있는가: 본인, 그 선수 팀의 코치
+create or replace function public.can_read_gps_photo(p_path text)
+returns boolean
+language sql stable security definer set search_path = public as $$
+  select auth.uid() is not null and (
+    split_part(p_path, '/', 1) = auth.uid()::text
+    or exists (select 1 from public.team_members m join public.team_members c on c.team_id = m.team_id
+                where m.user_id::text = split_part(p_path, '/', 1) and m.role = 'player'
+                  and c.user_id = auth.uid() and c.role = 'coach'));
+$$;
+revoke all on function public.can_read_gps_photo(text) from public, anon;
+grant execute on function public.can_read_gps_photo(text) to authenticated;
+
+-- 1) 선수: 자기 폴더에만 올린다 (팀에 등록된 선수만)
 drop policy if exists "gps_screenshots_player_insert" on storage.objects;
-create policy "gps_screenshots_player_insert"
-  on storage.objects for insert
-  to authenticated
-  with check (
-    bucket_id = 'gps-screenshots'
-    and (storage.foldername(name))[1] = public.get_my_player_id()
-  );
+create policy "gps_screenshots_player_insert" on storage.objects for insert to authenticated
+  with check (bucket_id = 'gps-screenshots' and (storage.foldername(name))[1] = auth.uid()::text and public.get_my_player_id() is not null);
 
--- 2) 선수: 자기 폴더 조회
+-- 2) 보기: 본인과 그 팀의 코치
 drop policy if exists "gps_screenshots_player_select" on storage.objects;
-create policy "gps_screenshots_player_select"
-  on storage.objects for select
-  to authenticated
-  using (
-    bucket_id = 'gps-screenshots'
-    and (
-      (storage.foldername(name))[1] = public.get_my_player_id()
-      -- 코치는 자기 팀 선수 전체 조회
-      or exists(
-        select 1
-          from public.players p
-          join public.team_members tm on tm.team_id = p.team_id and tm.role = 'coach'
-         where p.id = (storage.foldername(name))[1]
-           and tm.user_id = auth.uid()
-      )
-    )
-  );
+create policy "gps_screenshots_player_select" on storage.objects for select to authenticated
+  using (bucket_id = 'gps-screenshots' and public.can_read_gps_photo(name));
 
--- 3) 선수: 자기 폴더 삭제 (업로드 취소 용)
+-- 3) 선수: 자기 사진 삭제 (업로드 취소용)
 drop policy if exists "gps_screenshots_player_delete" on storage.objects;
-create policy "gps_screenshots_player_delete"
-  on storage.objects for delete
-  to authenticated
-  using (
-    bucket_id = 'gps-screenshots'
-    and (storage.foldername(name))[1] = public.get_my_player_id()
-  );
+create policy "gps_screenshots_player_delete" on storage.objects for delete to authenticated
+  using (bucket_id = 'gps-screenshots' and (storage.foldername(name))[1] = auth.uid()::text);
 
 -- =========================================================================
 -- 코치: 선수 자가 업로드 승인 (payload.gps_sessions[i].verified_at = now())

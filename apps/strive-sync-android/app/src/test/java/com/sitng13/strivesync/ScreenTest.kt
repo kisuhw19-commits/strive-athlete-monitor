@@ -54,6 +54,9 @@ class ScreenTest {
     private var conditionReply = 200 to """{"ok":true,"state":"no_answer","sessions":[]}"""
     private var passwordReply = 200 to """{"ok":true}"""
 
+    private val invites = mutableMapOf<Server, Pair<Int, String>>()
+    private val noCode = 200 to """{"ok":false,"error":"invalid_code"}"""
+    private fun team(id: String, name: String) = 200 to """{"ok":true,"team_id":"$id","team_name":"$name","brand_name":null,"logo_url":null,"theme":null,"age_group":"${id.uppercase()}"}"""
     private val consentReplies = mutableMapOf<String, Pair<Int, String>>()
     private fun status(needs: Boolean, ai: Boolean = false, birth: Boolean = false) =
         """{"ok":true,"needs_consent":$needs,"needs_birthdate":$birth,"items":[{"item":"info","required":true,"version":1,"agreed":${!needs}},{"item":"ai","required":false,"version":3,"agreed":$ai}]}"""
@@ -89,6 +92,7 @@ class ScreenTest {
                 return java.io.ByteArrayOutputStream().also { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
             }
             override suspend fun call(name: String, body: JsonObject, anon: Boolean): Pair<Int, String> { sent += name to body; return consentReplies[name] ?: (404 to "{}") }
+            override suspend fun ask(server: Server, name: String, body: JsonObject): Pair<Int, String> { sent += "$name ${server.key}" to body; return invites[server] ?: throw java.io.IOException("offline") }
             override suspend fun function(name: String, body: JsonObject): Pair<Int, String> { sent += name to body; return if (name == "my-condition") conditionReply else passwordReply }
         }
         app.rpc = fake
@@ -369,17 +373,54 @@ class ScreenTest {
 
     @Test fun `생년월일을 고르지 않으면 가입할 수 없다`() {
         ui.setContent { AppTheme { SignupScreen(app) {} } }
-        ui.onNodeWithText("생년월일을 골라야 가입할 수 있어요.").performScrollTo().assertExists()
+        ui.onNodeWithText("생년월일을 골라야 가입할 수 있어요.").performScrollTo().assertExists(); save("signup")
         ui.onAllNodesWithText("선택").assertCountEquals(3)
-        ui.onNodeWithText("가입 완료").performScrollTo().assertIsNotEnabled()
-        ui.onNodeWithText("비밀번호 (8자 이상)").assertExists()
-        save("signup")
+        ui.onNodeWithText("가입 완료").performScrollTo().performClick()
+        ui.onNodeWithText("아직 채우지 않은 칸이 있어요: 이메일, 비밀번호(8자 이상), 초대 코드, 이름, 원 소속팀, 등번호, 생년월일").assertExists()
+        assertTrue(sent.isEmpty())
+    }
+
+    private fun code(text: String) { ui.onNodeWithText("예: TEAM-2026").performScrollTo().performTextReplacement(text); ui.onNodeWithText("확인").performClick() }
+
+    @Test fun `코드가 구단용과 센터용을 정한다`() {
+        ui.setContent { AppTheme { SignupScreen(app) {} } }
+        invites[Server.CLUB] = noCode; invites[Server.CENTER] = team("shlab", "SH LAB")
+        code("abc"); waitFor("SH LAB 센터로 가입됩니다"); assertEquals(Server.CENTER, com.sitng13.strivesync.config.Config.server); save("signup-code")
+        assertEquals("ABC", args("resolve_invite_code club").single()["p_code"]!!.jsonPrimitive.content)
+        ui.onNodeWithText("ABC").performTextReplacement("ABCD"); ui.waitUntil(5_000) { com.sitng13.strivesync.config.Config.server == Server.CLUB }   // 코드를 고치면 되돌린다
+        invites[Server.CLUB] = team("yfc", "용인FC"); ui.onNodeWithText("확인").performClick(); waitFor("같은 코드를 쓰는 곳이 두 곳이에요")
+        ui.onNodeWithText("용인FC (구단)").performClick(); waitFor("용인FC로 가입됩니다"); assertEquals(Server.CLUB, com.sitng13.strivesync.config.Config.server)
+        invites[Server.CLUB] = noCode; invites.remove(Server.CENTER); code("X"); waitFor("코드를 확인하지 못했어요")
+        invites[Server.CENTER] = noCode; ui.onNodeWithText("확인").performClick(); waitFor("유효하지 않은 코드입니다")
+    }
+
+    @Test fun `끊긴 가입 - 확인을 누르지 않아도 이어서 다시 신청한다`() {
+        login(); invites[Server.CLUB] = team("yfc", "용인FC"); invites[Server.CENTER] = noCode
+        ui.setContent { AppTheme { SignupScreen(app) {} } }
+        ui.onNodeWithText("다시 신청하기").assertExists(); ui.onNodeWithText("이메일").assertDoesNotExist()
+        fun put(label: String, v: String) = ui.onNodeWithText(label).performScrollTo().performTextInput(v)
+        put("예: TEAM-2026", "yong-1"); put("이름 (한글)", "가나다"); put("원 소속팀 (예: 우리FC U18)", "가고교"); put("등번호 (1-99)", "7")
+        listOf("2008년" to "2008", "1월" to "1월", "2일" to "2일").forEachIndexed { i, (_, pick) ->
+            ui.onAllNodesWithText("선택")[0].performScrollTo().performClick(); ui.onNode(hasText(pick) and hasClickAction()).performScrollTo().performClick(); ui.waitForIdle()
+        }
+        consentReplies["alpha_self_register"] = 200 to """{"ok":false,"error":"code_exhausted","hint":"사용 인원이 찬 코드입니다. 코치에게 새 코드를 받아 주세요."}"""
+        ui.onNodeWithText("다시 신청").performScrollTo().performClick(); waitFor("사용 인원이 찬 코드입니다")
+        val sentBody = args("alpha_self_register").single()
+        assertEquals(listOf("YONG-1", "yfc", "YFC", "2008-01-02"), listOf("p_code", "p_team_id", "p_age_group", "p_birthdate").map { sentBody[it]!!.jsonPrimitive.content })
+        consentReplies["alpha_self_register"] = 200 to """{"ok":true}"""
+        ui.onNodeWithText("다시 신청").performScrollTo().performClick(); waitFor("코치 승인을 기다리세요")
+    }
+
+    @Test fun `등록되지 않은 계정은 다시 신청할 수 있다`() {
+        var applied = false
+        ui.setContent { AppTheme { Notice(app, "팀에 등록되지 않은 계정입니다", "초대 코드로 다시 신청할 수 있습니다.", canDelete = true, onApply = { applied = true }) } }
+        ui.onNodeWithText("초대 코드로 다시 신청").performClick(); assertTrue(applied); save("reapply")
     }
 
     @Test fun `키보드 위의 이전과 다음은 입력칸만 순서대로 오간다`() {
         ui.setContent { AppTheme { KeyboardFrame(open = true) { SignupScreen(app) {} } } }
         ui.onNodeWithText("완료").assertDoesNotExist()   // 칸을 고르기 전에는 띠가 없다
-        val order = listOf("이메일", "비밀번호 (8자 이상)", "이름 (한글)", "영문 이름 (예: Minjun Kim)", "원 소속팀 (예: 우리FC U18)", "예: TEAM-2026", "등번호 (1-99)")
+        val order = listOf("예: TEAM-2026", "이메일", "비밀번호 (8자 이상)", "이름 (한글)", "영문 이름 (예: Minjun Kim)", "원 소속팀 (예: 우리FC U18)", "등번호 (1-99)")
         ui.onNodeWithText(order.first()).performClick()
         ui.onNodeWithText("이전").assertIsNotEnabled()
         for (label in order.drop(1)) {
@@ -389,7 +430,7 @@ class ScreenTest {
         save("signup-keyboard")
         ui.onNodeWithText("다음").assertIsNotEnabled()
         ui.onNodeWithText("이전").performClick()
-        ui.onNodeWithText("예: TEAM-2026").assertIsFocused()
+        ui.onNodeWithText("원 소속팀 (예: 우리FC U18)").assertIsFocused()
         ui.onNodeWithText("완료").performClick()
         ui.onNodeWithText("완료").assertDoesNotExist()
     }

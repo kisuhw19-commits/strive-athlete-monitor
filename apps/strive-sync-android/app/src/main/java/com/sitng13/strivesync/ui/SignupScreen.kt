@@ -1,5 +1,6 @@
 package com.sitng13.strivesync.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -18,32 +19,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sitng13.strivesync.StriveSyncApp
 import com.sitng13.strivesync.net.UserText
-import com.sitng13.strivesync.theme.TeamBrand
 import com.sitng13.strivesync.config.Config
 import com.sitng13.strivesync.consent.ConsentDoc
 import com.sitng13.strivesync.consent.ConsentRule
-import io.ktor.client.HttpClient
-import io.ktor.client.call.body
-import io.ktor.client.engine.okhttp.OkHttp
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.client.request.header
-import io.ktor.client.request.post
-import io.ktor.client.request.setBody
-import io.ktor.http.ContentType
-import io.ktor.http.HttpStatusCode
-import io.ktor.http.contentType
-import io.ktor.serialization.kotlinx.json.json
+import com.sitng13.strivesync.signup.InviteMatch
+import com.sitng13.strivesync.signup.InviteResult
+import com.sitng13.strivesync.signup.InviteRule
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
-import io.ktor.client.statement.bodyAsText
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.time.LocalDate
 import java.util.Calendar
@@ -63,8 +49,9 @@ internal fun birthdateOf(y: Int?, m: Int?, d: Int?): LocalDate? =
     else runCatching { LocalDate.of(y, m, d) }.getOrNull()?.takeIf { it.isBefore(LocalDate.now()) }
 
 /**
- * iOS SignupView 패리티 — 자가가입 폼.
- * Supabase Auth signUp → alpha_self_register RPC → 승인 대기.
+ * iOS SignupView 와 같은 동작. 초대 코드가 서버(구단용·센터용)와 팀을 정한다.
+ * 계정 만들기 → 동의 저장 → alpha_self_register → 승인 대기.
+ * 이미 로그인한 계정으로 열면(가입이 끊기거나 거절된 선수) 이메일·비밀번호 없이 다시 신청한다.
  */
 @Composable
 fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
@@ -73,9 +60,11 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
     var displayName by remember { mutableStateOf("") }
     var nameEnglish by remember { mutableStateOf("") }
     var originTeam by remember { mutableStateOf("") }
-    var ageGroup by remember { mutableStateOf("") }
-    var teamId by remember { mutableStateOf("") }
-    var teamLabel by remember { mutableStateOf("") }
+    val existing = remember { app.auth.session.value != null }
+    val serverBefore = remember { Config.server }
+    var match by remember { mutableStateOf<InviteMatch?>(null) }
+    var choices by remember { mutableStateOf<List<InviteMatch>>(emptyList()) }
+    var goOn by remember { mutableStateOf(false) }   // 코드를 고른 뒤 가입을 이어서 한다
     var inviteCode by remember { mutableStateOf("") }
     var codeResolving by remember { mutableStateOf(false) }
     var codeResolveError by remember { mutableStateOf<String?>(null) }
@@ -93,6 +82,14 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
 
     val scope = rememberCoroutineScope()
     DisposableEffect(Unit) { onDispose { app.theme.endPreview() } }   // 가입하지 않고 나가면 기본 색으로
+    /** 정했던 서버와 색을 되돌린다. 계정을 이미 만들었으면 그 계정의 서버를 그대로 둔다 */
+    suspend fun forget() {
+        if (match != null) app.theme.endPreview()
+        match = null
+        if (app.auth.session.value == null) app.auth.chooseServer(serverBefore)
+    }
+    fun close() { scope.launch { forget(); onDismiss() } }
+    BackHandler { if (!isSubmitting) close() }
 
     val positions = listOf("GK", "CB", "FB", "MF", "WF", "CF")
     val positionLabels = mapOf(
@@ -101,8 +98,6 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
     )
 
     val jerseyInt = jerseyText.toIntOrNull() ?: 0
-    val canSubmit = email.isNotBlank() && password.length >= 8 && displayName.isNotBlank() &&
-            originTeam.isNotBlank() && teamId.isNotBlank() && jerseyInt in 1..99 && birthdate != null && !isSubmitting
 
     // 동의: 서버에 공개된 문구가 있으면 저장하기 전에 먼저 받는다
     var docs by remember { mutableStateOf<List<ConsentDoc>>(emptyList()) }
@@ -115,61 +110,82 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
         isSubmitting = true
         try {
             // 앞에서 계정까지 만들고 끊겼으면 그 계정으로 이어서 저장한다
-            val ok = app.auth.session.value?.email == email.trim() || app.auth.signUp(email.trim(), password)
+            val ok = existing || app.auth.session.value?.email == email.trim() || app.auth.signUp(email.trim(), password)
             if (!ok || app.auth.session.value == null) {
                 errorMsg = app.auth.error.value ?: "가입하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요."
                 return@launch
             }
-            val token = app.auth.validAccessToken()
-            if (token == null) { errorMsg = UserText.EXPIRED; return@launch }
             // 선수 정보를 저장하기 전에 동의부터 저장한다
             if (answers != null) {
                 val fail = app.consent.give(docs, answers, birthdate)
                 if (fail != null) { errorMsg = fail.second; agreed = null; return@launch }
             }
 
+            val team = match ?: return@launch
             val body = buildJsonObject {
-                put("p_code", JsonNull)
+                put("p_code", inviteCode.trim())
                 put("p_display_name", displayName.trim())
                 put("p_origin_team", originTeam.trim())
-                put("p_age_group", ageGroup)
+                put("p_age_group", team.ageGroup)
                 put("p_jersey", jerseyInt)
                 put("p_position", position)
                 put("p_birthdate", birthdate.toString())
-                put("p_team_id", teamId)
+                put("p_team_id", team.teamId)
                 put("p_name_english", nameEnglish.trim())
             }
-            val client = HttpClient(OkHttp) {
-                install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
-            }
-            val resp = client.post("${Config.SUPABASE_URL}/rest/v1/rpc/alpha_self_register") {
-                header("apikey", Config.SUPABASE_ANON_KEY)
-                header("Authorization", "Bearer $token")
-                contentType(ContentType.Application.Json)
-                setBody(body.toString())
-            }
-            if (resp.status != HttpStatusCode.OK) {
-                errorMsg = "선수 정보를 저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요."
+            val (status, text) = app.rpc.call("alpha_self_register", body)
+            if (status != 200) {
+                errorMsg = UserText.clean(text, "선수 정보를 저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.")
                 return@launch
             }
-            val result: RegisterResponse? = runCatching { resp.body<RegisterResponse>() }.getOrNull()
+            val result: RegisterResponse? = runCatching { app.rpc.json.decodeFromString<RegisterResponse>(text) }.getOrNull()
             if (result?.ok == true) {
-                app.role.reload()
                 showSuccess = true
             } else {
                 errorMsg = if (result?.error == "already_registered") "이미 가입된 계정이에요. 로그인해 주세요."
                     else UserText.clean(result?.hint, "선수 정보를 저장하지 못했어요. 입력한 내용을 확인하고 다시 눌러 주세요.")
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            errorMsg = UserText.SAVE
+            errorMsg = UserText.clean(e.message, UserText.SAVE)
         } finally {
             isSubmitting = false
         }
     }
 
-    fun start() = scope.launch {
-        errorMsg = null
+    suspend fun use(m: InviteMatch) {
+        // 동의 문구는 서버마다 다르다. 코드로 서버가 정해진 뒤에 새로 받는다
+        docs = emptyList(); agreed = null
+        app.auth.chooseServer(m.server)
+        match = m
+        app.theme.preview(m.brand)   // 코드를 확인하는 순간 그 구단의 색과 엠블럼으로 바뀐다
+    }
+
+    suspend fun resolve() {
+        codeResolving = true; codeResolveError = null
+        val asked = inviteCode
+        val result = app.invites.find(asked, if (app.auth.session.value != null) Config.server else null)
+        codeResolving = false
+        if (asked != inviteCode) return   // 확인하는 사이 코드를 고쳤다
+        when (result) {
+            is InviteResult.Found -> use(result.match)
+            is InviteResult.Choose -> choices = result.matches
+            is InviteResult.Fail -> codeResolveError = result.text
+        }
+    }
+
+    fun start(): Job = scope.launch {
+        errorMsg = InviteRule.missing(existing, email, password, inviteCode, displayName, originTeam, jerseyInt, birthdate != null)
+        if (errorMsg != null) return@launch
         isSubmitting = true
+        // "확인"을 누르지 않았으면 먼저 확인하고 이어서 한다. 코드 확인이 동의보다 먼저다
+        if (match == null) {
+            goOn = true
+            resolve()
+            if (match == null) { isSubmitting = false; if (choices.isEmpty()) { goOn = false; errorMsg = codeResolveError }; return@launch }
+            goOn = false
+        }
         val latest = try { app.consent.docs() } catch (e: CancellationException) { throw e } catch (e: Exception) { errorMsg = UserText.LOAD; null } finally { isSubmitting = false }
         if (latest == null) return@launch
         if (latest != docs) { docs = latest; agreed = null }
@@ -181,7 +197,7 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
         }
     }
 
-    if (under14) { Under14Screen(birthdate, onBack = { under14 = false }) { onDismiss() }; return }
+    if (under14) { Under14Screen(birthdate, onBack = { under14 = false }) { close() }; return }
     if (askConsent) {
         ConsentScreen(docs, existing = false, onExit = { askConsent = false }) { on, _ -> agreed = on; askConsent = false; submit(on) }
         return
@@ -196,31 +212,58 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            LinkButton(onClick = onDismiss) { Text("취소") }
+            LinkButton(onClick = { close() }, enabled = !isSubmitting) { Text("취소") }
             Spacer(Modifier.weight(1f))
-            Text("회원가입", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(if (existing) "다시 신청하기" else "회원가입", fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
             Spacer(Modifier.width(60.dp))
         }
 
-        Text("계정", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-        OutlinedTextField(
-            value = email, onValueChange = { email = it },
-            label = { Text("이메일") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().typing()
-        )
-        OutlinedTextField(
-            value = password, onValueChange = { password = it },
-            label = { Text("비밀번호 (8자 이상)") },
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().typing()
-        )
+        // 초대 코드가 먼저다. 어디로 가입하는지가 여기서 정해진다
+        Text("초대 코드", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = inviteCode,
+                onValueChange = { inviteCode = it.uppercase(); codeResolveError = null; if (match != null) scope.launch { forget() } },
+                label = { Text("예: TEAM-2026") },
+                singleLine = true,
+                modifier = Modifier.weight(1f).typing()
+            )
+            Button(onClick = { scope.launch { resolve() } }, enabled = inviteCode.isNotBlank() && !codeResolving && !isSubmitting) {
+                if (codeResolving) CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                else Text("확인")
+            }
+        }
+        match?.let {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Emblem(Modifier.size(32.dp))
+                Text("✓ ${it.joins}", fontSize = 14.sp, color = appColors.good)
+            }
+        }
+        codeResolveError?.let { Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.error) }
+        if (match == null) Text("코치에게 받은 코드를 넣으면 어느 팀이나 센터로 가입하는지 알려드려요.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         Spacer(Modifier.height(6.dp))
+        if (!existing) {
+            Text("계정", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            OutlinedTextField(
+                value = email, onValueChange = { email = it },
+                label = { Text("이메일") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().typing()
+            )
+            OutlinedTextField(
+                value = password, onValueChange = { password = it },
+                label = { Text("비밀번호 (8자 이상)") },
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().typing()
+            )
+
+            Spacer(Modifier.height(6.dp))
+        }
         Text("선수 정보", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
         OutlinedTextField(
             value = displayName, onValueChange = { displayName = it },
@@ -237,67 +280,6 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
             label = { Text("원 소속팀 (예: 우리FC U18)") },
             singleLine = true, modifier = Modifier.fillMaxWidth().typing()
         )
-        // 팀 초대 코드 입력
-        Text(if (Config.isCenter) "센터 초대 코드" else "팀 초대 코드", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
-                value = inviteCode,
-                onValueChange = { inviteCode = it.uppercase(); if (teamId.isNotEmpty()) app.theme.endPreview(); teamId = ""; teamLabel = ""; codeResolveError = null },
-                label = { Text("예: TEAM-2026") },
-                singleLine = true,
-                modifier = Modifier.weight(1f).typing()
-            )
-            Button(
-                onClick = {
-                    scope.launch {
-                        codeResolving = true; codeResolveError = null
-                        try {
-                            val client = HttpClient(OkHttp) {
-                                install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
-                            }
-                            val resp = client.post("${Config.SUPABASE_URL}/rest/v1/rpc/resolve_invite_code") {
-                                header("apikey", Config.SUPABASE_ANON_KEY)
-                                header("Authorization", "Bearer ${Config.SUPABASE_ANON_KEY}")
-                                contentType(ContentType.Application.Json)
-                                setBody(buildJsonObject { put("p_code", inviteCode.trim()) }.toString())
-                            }
-                            val body = resp.bodyAsText()
-                            val root = Json.parseToJsonElement(body).jsonObject
-                            if (root["ok"]?.jsonPrimitive?.booleanOrNull == true) {
-                                teamId = root["team_id"]?.jsonPrimitive?.content ?: ""
-                                ageGroup = root["age_group"]?.jsonPrimitive?.content ?: ""
-                                teamLabel = root["brand_name"]?.jsonPrimitive?.contentOrNull
-                                    ?: root["team_name"]?.jsonPrimitive?.contentOrNull ?: "우리 팀"
-                                // 코드를 확인하는 순간 그 구단의 색과 엠블럼으로 바뀐다
-                                app.theme.preview(TeamBrand(logo_url = root["logo_url"]?.jsonPrimitive?.contentOrNull, theme = root["theme"]))
-                            } else {
-                                codeResolveError = when (root["error"]?.jsonPrimitive?.content) {
-                                    "empty_code" -> "코드를 입력하세요"
-                                    "invalid_code" -> "유효하지 않은 코드입니다"
-                                    "expired_code" -> "만료된 코드입니다"
-                                    "code_exhausted" -> "사용 횟수가 초과된 코드입니다"
-                                    "coach_code_not_allowed" -> "스태프용 코드입니다. 선수용 코드를 받아 주세요"
-                                    else -> "코드를 확인하지 못했어요. 다시 눌러 주세요"
-                                }
-                            }
-                        } catch (e: Exception) {
-                            codeResolveError = UserText.LOAD
-                        } finally { codeResolving = false }
-                    }
-                },
-                enabled = inviteCode.isNotBlank() && !codeResolving
-            ) {
-                if (codeResolving) CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                else Text("확인")
-            }
-        }
-        if (teamLabel.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Emblem(Modifier.size(32.dp))
-            Text("✓ $teamLabel 로 가입됩니다", fontSize = 13.sp, color = appColors.good)
-        }
-        codeResolveError?.let { Text("❌ $it", fontSize = 11.sp, color = MaterialTheme.colorScheme.error) }
-        Text(if (Config.isCenter) "담당 코치에게 받은 센터 코드를 입력하고 '확인'을 누르세요." else "코치가 공유한 팀 코드를 입력하고 '확인'을 누르세요. 센터 회원은 앞 화면에서 \"센터\"를 먼저 골라 주세요.",
-             fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedTextField(
             value = jerseyText, onValueChange = { jerseyText = it.filter(Char::isDigit).take(2) },
             label = { Text("등번호 (1-99)") },
@@ -323,29 +305,44 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
             onClick = {
                 start()
             },
-            enabled = canSubmit,
+            enabled = !isSubmitting && !codeResolving,
             modifier = Modifier.fillMaxWidth()
         ) {
             if (isSubmitting) {
                 CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.width(8.dp))
             }
-            Text(if (isSubmitting) "가입 중…" else "가입 완료", fontWeight = FontWeight.SemiBold)
+            Text(if (isSubmitting) "가입 중…" else if (existing) "다시 신청" else "가입 완료", fontWeight = FontWeight.SemiBold)
         }
         Text(
-            "가입 즉시 자동 로그인됩니다. 코치가 승인하면 앱에서 데이터 입력이 활성화됩니다.",
+            "코치가 승인하면 알림을 받고 앱을 쓸 수 있어요.",
             fontSize = 11.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 
+    if (choices.isNotEmpty()) AlertDialog(
+        onDismissRequest = { choices = emptyList(); goOn = false },
+        title = { Text("어디로 가입하나요?") },
+        text = { Text("같은 코드를 쓰는 곳이 두 곳이에요. 코드를 준 곳을 골라 주세요.") },
+        confirmButton = {
+            Column(horizontalAlignment = Alignment.End) {
+                choices.forEach { m ->
+                    LinkButton(onClick = { choices = emptyList(); scope.launch { use(m); if (goOn) { goOn = false; start() } } }) { Text("${m.name} (${m.server.label})") }
+                }
+            }
+        },
+        dismissButton = { LinkButton(onClick = { choices = emptyList(); goOn = false }) { Text("취소") } }
+    )
+
+    val finish: () -> Unit = { showSuccess = false; scope.launch { app.role.reload(); onDismiss() } }
     if (showSuccess) {
         AlertDialog(
-            onDismissRequest = { showSuccess = false; onDismiss() },
+            onDismissRequest = finish,
             title = { Text("가입 완료 ⏳") },
             text = { Text("코치 승인을 기다리세요. 승인되면 알림을 받습니다.") },
             confirmButton = {
-                LinkButton(onClick = { showSuccess = false; onDismiss() }) { Text("확인") }
+                LinkButton(onClick = finish) { Text("확인") }
             }
         )
     }

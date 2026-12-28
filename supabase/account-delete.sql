@@ -28,7 +28,7 @@ begin
   select coalesce(jsonb_agg(jsonb_build_object('bucket', bucket, 'path', path)), '[]') into v_files from (
     select o.bucket_id as bucket, o.name as path
       from storage.objects o
-     where o.bucket_id = 'gps-screenshots' and (storage.foldername(o.name))[1] = any(v_ids)
+     where o.bucket_id = 'gps-screenshots' and (storage.foldername(o.name))[1] = p_user::text
     union
     -- 이 선수의 개인 일정에만 붙은 훈련일지 사진. 다른 일정에도 붙어 있으면 남긴다
     select 'training-logs', x.path

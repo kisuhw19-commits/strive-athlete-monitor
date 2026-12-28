@@ -70,11 +70,11 @@ final class PlayerGpsService {
         image: UIImage,
         metrics: PlayerGpsMetrics
     ) async throws -> SessionInputResponse {
-        // 1) 선수 playerId 조회 (Storage 폴더명)
+        // 1) 폴더는 계정 ID. 선수 ID 에는 한글이 있어 저장 공간이 받지 않는다 (supabase/player-gps-submit.sql)
         guard let token = await SupabaseAuth.shared.validAccessToken() else {
             throw ServiceError.notLoggedIn
         }
-        let playerId = try await fetchMyPlayerId(token: token)
+        guard let folder = SupabaseAuth.shared.session?.userId.lowercased(), !folder.isEmpty else { throw ServiceError.notLoggedIn }
         // 2) JPEG 변환 (품질 0.6, 최대 2MB 제한)
         guard let jpeg = image.jpegData(compressionQuality: 0.6) else {
             throw ServiceError.invalidImage
@@ -87,7 +87,7 @@ final class PlayerGpsService {
         fmt.timeZone = TimeZone.current
         let dateStr = fmt.string(from: date)
         let fileName = "\(dateStr)-\(UUID().uuidString.prefix(8)).jpg"
-        let objectPath = "\(playerId)/\(fileName)"
+        let objectPath = "\(folder)/\(fileName)"
 
         // 3) Storage upload
         try await uploadToStorage(token: token, path: objectPath, data: jpeg)
@@ -147,31 +147,6 @@ final class PlayerGpsService {
             throw ServiceError.apiError(b.prefix(200).description)
         }
         return try JSONDecoder().decode(SessionInputResponse.self, from: data)
-    }
-
-    private func fetchMyPlayerId(token: String) async throws -> String {
-        guard let url = URL(string: "\(Config.supabaseURL)/rest/v1/rpc/get_my_player_id") else {
-            throw ServiceError.networkError("invalid URL")
-        }
-        var req = URLRequest(url: url)
-        req.httpMethod = "POST"
-        req.setValue(Config.anonKey, forHTTPHeaderField: "apikey")
-        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.httpBody = "{}".data(using: .utf8)
-        let (data, resp) = try await URLSession.shared.data(for: req)
-        guard let http = resp as? HTTPURLResponse, http.statusCode == 200 else {
-            throw ServiceError.networkError("player_id 조회 실패")
-        }
-        // RPC 는 string 반환
-        if let s = try? JSONDecoder().decode(String.self, from: data) {
-            return s
-        }
-        if let str = String(data: data, encoding: .utf8)?
-            .trimmingCharacters(in: .init(charactersIn: " \n\t\"")) {
-            return str
-        }
-        throw ServiceError.networkError("player_id 파싱 실패")
     }
 
     private func uploadToStorage(token: String, path: String, data: Data) async throws {

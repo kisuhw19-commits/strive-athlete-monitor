@@ -32,7 +32,7 @@
   // ───── 회원 초대와 가입 승인 ─────
   async function openInvite() { set({ invite: S.invite || {}, msg: null }); try { const r = await api.invites(); if (S.invite) set({ invite: r }); } catch (e) { if (S.invite) set({ invite: { err: e.message } }); } }
   const inviteDo = (name, fn, ok) => run(name, fn, async () => { await openInvite(); loadHome(true); if (ok) Object.assign(S, tell(ok)); });
-  const inviteText = (code) => `[SH PERFORMANCE LAB 센터 가입]\n1. 앱 첫 화면에서 "센터"를 고르세요.\n2. "회원가입"을 누르고 센터 초대 코드에 ${code} 를 넣고 "확인"을 누르세요.\n3. 가입하면 코치가 승인합니다.`;
+  const inviteText = (code) => `[SH PERFORMANCE LAB 센터 가입]\n1. 앱에서 "회원가입"을 누르세요.\n2. 초대 코드에 ${code} 를 넣고 "확인"을 누르세요.\n3. 가입하면 코치가 승인합니다.`;
   const askSure = (t, yes, go) => set({ sure: { t, yes, go } });
   let homeSeq = 0;
   async function loadHome(quiet) {
@@ -399,7 +399,7 @@
         S.msg && h('p', { cls: S.msg.bad ? 'badbox' : 'warnbox', role: 'status' }, S.msg.t),
         v.err ? [h('p', { cls: 'badbox' }, v.err), btn('다시 불러오기', openInvite)] : !v.pending ? h('p', {}, '불러오는 중…') : [
           h('h3', {}, '초대 코드'), v.code ? h('div', { cls: 'code' }, h('b', { cls: 'num' }, v.code), btn('안내 글 복사', async () => { try { await navigator.clipboard.writeText(inviteText(v.code)); set(tell('복사했습니다. 회원에게 보내 주세요.')); } catch { set(tell(`복사하지 못했습니다. 코드 ${v.code} 를 직접 알려 주세요.`, true)); } })) : btn('초대 코드 만들기', () => inviteDo('code', () => api.makeCode()), 'dark'),
-          h('p', { cls: 'g' }, '회원은 앱 첫 화면에서 "센터"를 고르고 회원가입할 때 이 코드를 넣습니다.'),
+          h('p', { cls: 'g' }, '회원은 앱의 회원가입에서 이 코드를 넣습니다.'),
           h('h3', {}, `승인을 기다리는 회원 ${v.pending.length}명`), !v.pending.length && h('p', { cls: 'g' }, '새로 가입한 회원이 없습니다.'),
           v.pending.map((p) => h('div', { cls: 'wait', key: p.id }, h('p', {}, h('b', {}, p.name), h('span', { cls: 'g' }, [p.position, p.birthdate, p.email].filter(Boolean).join(' · '))),
             btn('승인', () => inviteDo('approve', () => api.approve(p.id, true), `${p.name} 회원을 승인했습니다.`), 'dark'), btn('거절', () => askSure(`${p.name} 회원의 가입 신청을 거절합니다. 신청 정보는 지워지고 되돌릴 수 없습니다.`, '거절', () => inviteDo('approve', () => api.approve(p.id, false), '거절했습니다.')))))]], close);

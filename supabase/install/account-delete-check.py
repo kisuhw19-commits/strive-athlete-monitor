@@ -59,7 +59,7 @@ one = lambda s: q(s)[1]
 ok, e = q(f"""insert into gps_raw_uploads(team_id,date,csv_player_name,metrics,matched_player_id) values('DT',current_date,'하 늘봄','{{}}',null),('DT2',current_date,'하늘봄','{{}}',null),('DT',current_date,'박동명','{{}}',null);
 insert into ai_query_log(question,final_text) values('하늘봄 어때?','좋음'),('팀 요약','하 늘봄 선수는 확인'),('팀 요약','이남음 선수는 확인');
 insert into training_plan(team_id,plan_date,session_type,title,player_id,log_paths) values('DT',current_date,'training','개인','{A_ID}',array['DT/only.jpg','DT/both.jpg']),('DT',current_date,'training','팀',null,array['DT/both.jpg']);
-insert into storage.objects(bucket_id,name) values('gps-screenshots','{A_ID}/a.jpg'),('gps-screenshots','{B_ID}/b.jpg'),('training-logs','DT/only.jpg'),('training-logs','DT/both.jpg');
+insert into storage.objects(bucket_id,name) values('gps-screenshots','{A}/a.jpg'),('gps-screenshots','{B}/b.jpg'),('training-logs','DT/only.jpg'),('training-logs','DT/both.jpg');
 update workout_prescriptions set prescribed_by='{C}';
 insert into consent_documents(audience,item,version,required,sort,title,summary,body,published_at) values('club','info',99,true,1,'t','s','[]',now()) on conflict do nothing;
 insert into player_consents(user_id,audience,item,version,action) values('{A}','club','info',99,'agree'),('{B}','club','info',99,'agree');""")
@@ -79,7 +79,7 @@ q(f"insert into team_members(user_id,team_id,role,player_id,staff_role) values('
 t('없는 계정', dele(X).get('error') == 'no_account')
 
 # 3) 파일 목록
-p = plan(A); t('지울 파일', sorted((x['bucket'], x['path']) for x in p.get('files', [])) == [('gps-screenshots', A_ID + '/a.jpg'), ('training-logs', 'DT/only.jpg')], p); t('WHOOP 연결 정보', len(p.get('whoop', [])) == 1)
+p = plan(A); t('지울 파일', sorted((x['bucket'], x['path']) for x in p.get('files', [])) == [('gps-screenshots', A + '/a.jpg'), ('training-logs', 'DT/only.jpg')], p); t('WHOOP 연결 정보', len(p.get('whoop', [])) == 1)
 
 # 4) 중간에 실패하면 모두 그대로
 snap = lambda pid: {tb: one(f"select count(*) from {tb} where {c}='{pid}'") for tb, c in player_cols.items()}

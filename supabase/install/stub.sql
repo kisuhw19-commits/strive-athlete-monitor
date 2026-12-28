@@ -9,7 +9,7 @@ create function auth.jwt() returns jsonb language sql stable as $$select jsonb_b
 create table storage.buckets(id text primary key,name text,public bool,file_size_limit bigint,allowed_mime_types text[]);
 create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text,owner uuid);
 create function storage.foldername(t text) returns text[] language sql as $$select string_to_array(t,'/')$$;
-alter table storage.objects enable row level security;
+alter table storage.objects enable row level security;  grant select,insert,update,delete on storage.objects to authenticated;
 create table vault.secrets(name text primary key, decrypted_secret text); create view vault.decrypted_secrets as select * from vault.secrets;
 create function vault.create_secret(a text,b text,c text default '') returns uuid language sql as $$insert into vault.secrets values(b,a); select gen_random_uuid()$$;
 create function net.http_post(url text,body jsonb default '{}',params jsonb default '{}',headers jsonb default '{}',timeout_milliseconds int default 0) returns bigint language sql as $$select 1::bigint$$;

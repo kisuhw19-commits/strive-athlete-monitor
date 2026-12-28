@@ -11,11 +11,14 @@ struct RootView: View {
     @StateObject private var roleService = RoleService.shared
     @ObservedObject private var theme = ThemeStore.shared
     @ObservedObject private var consent = ConsentService.shared
+    @State private var reapply = false
 
     var body: some View {
         content
             .themed()
             .background(Theme.page.ignoresSafeArea())
+            // 코드를 확인하면 색이 바뀌며 아래 화면을 다시 그린다. 창이 닫히지 않게 바깥에 둔다
+            .sheet(isPresented: $reapply) { SignupView(existing: true).environmentObject(auth) }
     }
 
     @ViewBuilder private var content: some View {
@@ -54,7 +57,7 @@ struct RootView: View {
                             ProgressView("계정 확인 중…")
                                 .task { await roleService.reload() }
                         } else {
-                            RoleUnmappedView(onLogout: { auth.signOut() })
+                            RoleUnmappedView(onApply: { reapply = true }, onLogout: { auth.signOut() })
                         }
                     }
                 }
@@ -153,6 +156,7 @@ struct MainTabView: View {
 
 /// 선수/코치 역할이 team_members 에 없을 때
 struct RoleUnmappedView: View {
+    let onApply: () -> Void
     let onLogout: () -> Void
 
     var body: some View {
@@ -162,11 +166,13 @@ struct RoleUnmappedView: View {
                 .foregroundStyle(Theme.warn)
             Text("팀에 등록되지 않은 계정입니다")
                 .font(.title2).fontWeight(.bold)
-            Text("이 계정은 아직 팀에 등록되지 않았어요.\n코치에게 등록을 요청하거나 다른 계정으로 로그인하세요.")
+            Text("가입이 끝나지 않았거나 코치가 신청을 거절한 계정이에요.\n초대 코드로 다시 신청할 수 있습니다.")
                 .font(.subheadline)
                 .foregroundStyle(Theme.muted)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
+            Button(action: onApply) { Text("초대 코드로 다시 신청") }
+                .buttonStyle(ThemeButtonStyle())
             LogoutButton(action: onLogout)
                 .buttonStyle(.bordered)
                 .padding(.top, 10)
