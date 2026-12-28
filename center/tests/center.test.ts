@@ -41,20 +41,28 @@ describe("컨디션 상태", () => {
 
 describe("제안 규칙", () => {
   const LOWER = ["트랩바 데드리프트", "힙 쓰러스트", "고블릿 스쿼트", "박스 점프", "옆으로 점프", "20m 스프린트", "Nordic"];
-  it("햄스트링 통증: 훈련·보강·회복 어디에도 하체 고중량, 점프, 스프린트, Nordic 이 없다", async () => {
+  it("햄스트링 통증: 어느 종류에도 하체 고중량, 점프, 스프린트, Nordic 이 없다", async () => {
     const m = await by("b"); expect(propose(m).t).toBe("boost");
-    for (const t of ["train", "boost", "rest"]) { const n = propose(m, t).items.map((x) => x.n); expect(n.length).toBeGreaterThan(0); for (const bad of [...LOWER, "햄스트링 스트레칭", "맨몸 스쿼트", "가벼운 자전거"]) expect(n).not.toContain(bad); }
+    for (const t of ["train", "boost", "act", "rest"]) { const n = propose(m, t).items.map((x) => x.n); expect(n.length).toBeGreaterThan(0); for (const bad of [...LOWER, "햄스트링 스트레칭", "맨몸 스쿼트", "가벼운 자전거"]) expect(n).not.toContain(bad); }
   });
   it("모든 통증 부위와 종류에서 통증 확인이 필요한 운동은 제안하지 않는다", async () => {
     const m = await by("a");
-    for (const a of [...Object.keys(S.AREAS), "unknown"]) for (const t of ["train", "boost", "rest"]) for (const x of propose(m, t, null, { pain: [a], part: "가상" }).items) expect(S.risk([a], ex(x.n).areas, ex(x.n).load)).toBe(null);
+    for (const a of [...Object.keys(S.AREAS), "unknown"]) for (const t of ["train", "boost", "act", "rest"]) for (const x of propose(m, t, null, { pain: [a], part: "가상" }).items) expect(S.risk([a], ex(x.n).areas, ex(x.n).load)).toBe(null);
   });
-  it("경기 2일 전 보강, 전날·당일 회복, 어제 60분 이상 뛰면 회복만", async () => {
-    const m = await by("a"), adv = (o: object) => propose(m, undefined, null, o).t;
-    expect(adv({})).toBe("train"); expect(adv({ md: 3 })).toBe("train"); expect(adv({ md: 2 })).toBe("boost"); expect(adv({ md: 1 })).toBe("rest"); expect(adv({ md: 0 })).toBe("rest"); expect(adv({ played: true })).toBe("rest"); expect(adv({ tired: true })).toBe("rest"); expect(adv({ md: undefined })).toBe("train");
+  it("경기 2일 전 보강, 전날·당일 액티베이션, 피곤하면 회복, 어제 60분 이상 뛰면 회복만", async () => {
+    const m = await by("a"), adv = (o: object) => propose(m, undefined, null, o).t, pain = { pain: ["ham"], part: "햄스트링" };
+    expect(adv({})).toBe("train"); expect(adv({ md: 3 })).toBe("train"); expect(adv({ md: undefined })).toBe("train"); expect(adv({ md: 2 })).toBe("boost"); expect(adv({ played: true })).toBe("rest"); expect(adv({ tired: true })).toBe("rest"); expect(adv(pain)).toBe("boost");
+    for (const md of [0, 1]) {
+      expect(adv({ md })).toBe("act"); expect(adv({ md, away: true })).toBe("act"); expect(adv({ md, tired: true })).toBe("rest"); expect(adv({ md, played: true })).toBe("rest"); expect(adv({ md, ...pain })).toBe("act"); expect(adv({ md, tired: true, ...pain })).toBe("rest");
+      for (const t of ["train", "boost"]) expect(propose(m, t, null, { md }).items).toEqual([]);
+      const act = propose(m, "act", null, { md }).items; expect(act.length).toBe(6); expect(act.every((x) => !ex(x.n).load && x.k !== "kg")).toBe(true); expect(propose(m, "rest", null, { md }).items.length).toBeGreaterThan(3);
+      expect(S.reason({ ...C.context(m, T), md, matchText: md ? "내일 경기" : "오늘 경기" })).toContain("액티베이션 정도만");
+    }
     for (const x of propose(m, "boost", null, { md: 2 }).items) expect(ex(x.n).load).toBe(null);
-    for (const t of ["train", "boost"]) expect(propose(m, t, null, { played: true }).items).toEqual([]);
+    for (const t of ["train", "boost", "act"]) expect(propose(m, t, null, { played: true }).items).toEqual([]);
+    expect(adv({ played: true, ...pain })).toBe("rest"); // 통증이 있어도 어제 뛰었으면 비어 있는 보강을 추천하지 않는다
     expect(C.context(await by("g"), T).played).toBe(true); expect(propose(await by("g")).t).toBe("rest");
+    expect(propose(await by("c")).t).toBe("act"); expect(propose(await by("q")).t).toBe("act"); // 내일 경기, 오늘 경기인 가상 회원
   });
   it("떨어져 있는 회원: 고중량, 점프, 강한 이심성 운동을 뺀다. 코치는 직접 넣을 수 있다", async () => {
     const m = await by("i"); for (const t of ["train", "boost"]) for (const x of propose(m, t).items) expect(ex(x.n).load).toBe(null);

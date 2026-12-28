@@ -1,7 +1,7 @@
 // 센터에 처음 넣어 주는 운동 목록. 운동, 세트, 부담 부위, 설명은 성환이 확인하지 않은 예시다.
 // 가상 회원 화면과 center/supabase/exercises-default.sql 이 함께 쓴다. 고치면 다시 만든다:
 //   node center/tools/build-exercises.cjs
-// types: train 훈련 / boost 보강 / rest 회복. areas: 부담이 가는 부위. load: heavy 고중량 / jump 점프·스프린트 / eccentric 강한 이심성
+// types: train 훈련 / boost 보강 / act 액티베이션(경기 전날·당일) / rest 회복. areas: 부담이 가는 부위. load: heavy 고중량 / jump 점프·스프린트 / eccentric 강한 이심성
 (function (root) {
   const reps = (n, ...v) => Array.from({ length: n }, () => [...v]);
   const x = (name, kind, types, group, areas, load, sets, video, how_to) => ({ name, kind, types: types.split(' '), group, areas: areas ? areas.split(' ') : [], load: load || null, sets, video, how_to });
@@ -18,13 +18,19 @@
     x('옆으로 점프', 'reps', 'train', '점프', 'knee groin ankle foot', 'jump', reps(3, 5), 'lateral bound exercise', '한 발로 옆으로 뛰어 반대 발로 착지하고, 멈춘 뒤 다시 뜁니다.'),
     x('20m 스프린트', 'run', 'train', '스피드', 'ham calf foot', 'jump', reps(4, 20, 3.4), '20m sprint technique', '상체를 앞으로 기울여 출발하고 점점 세웁니다.'),
     x('플랭크', 'time', 'train boost', '코어', 'shoulder', '', reps(2, 30), 'front plank', '팔꿈치를 어깨 아래에 두고 머리부터 발목까지 곧게 유지합니다.'),
-    x('데드버그', 'reps', 'boost', '코어', '', '', reps(2, 8), 'dead bug exercise', '허리를 바닥에 붙인 채 반대쪽 팔과 다리를 천천히 뻗습니다.'),
+    x('데드버그', 'reps', 'boost act', '코어', '', '', reps(2, 8), 'dead bug exercise', '허리를 바닥에 붙인 채 반대쪽 팔과 다리를 천천히 뻗습니다.'),
     x('밴드 팔로프 프레스', 'reps', 'boost', '코어', '', '', reps(2, 10), 'pallof press', '몸통이 돌아가지 않게 버티며 밴드를 앞으로 밉니다.'),
     x('사이드 플랭크', 'time', 'boost', '코어', 'shoulder', '', reps(2, 20), 'side plank', '팔꿈치를 어깨 아래에 두고 몸을 옆으로 곧게 버팁니다.'),
     x('코펜하겐 짧게', 'time', 'boost', '부상 예방', 'groin knee', '', reps(2, 20), 'short lever copenhagen plank', '위쪽 무릎을 벤치에 대고 옆으로 버팁니다. 발목을 대는 방법보다 쉽습니다.'),
     x('Nordic', 'reps', 'boost', '부상 예방', 'ham knee', 'eccentric', reps(2, 4), 'nordic hamstring curl', '발목을 고정하고 무릎부터 어깨까지 곧게 편 채 천천히 내려갑니다. 버티기 어려우면 손으로 짚습니다.'),
     x('카프 레이즈', 'reps', 'boost', '부상 예방', 'calf ankle foot', '', reps(2, 10), 'calf raise', '발끝으로 천천히 올라가고 천천히 내려옵니다.'),
     x('밴드 풀어파트', 'reps', 'boost', '상체', '', '', reps(2, 12), 'band pull apart', '팔을 편 채 밴드를 양옆으로 벌리며 어깨뼈를 모읍니다.'),
+    x('벽 앞 무릎 밀기', 'reps', 'act', '가동성', 'calf ankle', '', reps(1, 8), 'knee to wall ankle mobility', '발을 바닥에 붙인 채 무릎을 벽 쪽으로 천천히 밉니다. 좌우 각각 합니다.'),
+    x('네발 자세 흉추 회전', 'reps', 'act', '가동성', 'shoulder', '', reps(1, 6), 'quadruped thoracic rotation', '네발 자세에서 한 손을 머리 뒤에 두고 가슴을 옆으로 엽니다. 좌우 각각 합니다.'),
+    x('런지 자세 몸통 돌리기', 'reps', 'act', '가동성', 'quad groin knee back', '', reps(1, 4), 'lunge with thoracic rotation', '런지 자세로 앉아 앞다리 쪽으로 몸통을 천천히 돌립니다. 좌우 각각 합니다.'),
+    x('밴드 옆으로 걷기', 'reps', 'act', '활성화', 'glute knee', '', reps(2, 10), 'mini band lateral walk', '무릎을 살짝 굽히고 밴드가 느슨해지지 않게 옆으로 걷습니다. 좌우 각각 합니다.'),
+    x('한 발 글루트 브리지', 'reps', 'act', '활성화', 'ham glute', '', reps(2, 6), 'single leg glute bridge', '한 발로 바닥을 밀어 엉덩이를 올립니다. 허리를 젖히지 않습니다. 좌우 각각 합니다.'),
+    x('A 마치', 'reps', 'act', '활성화', 'quad calf foot', '', reps(2, 10), 'A march drill', '무릎을 골반 높이까지 올리며 걷습니다. 뛰지 않습니다. 좌우 각각 셉니다.'),
     x('가벼운 자전거', 'min', 'rest', '가벼운 유산소', 'ham quad knee calf ankle', '', reps(1, 15), 'easy recovery cycling', '옆 사람과 편하게 말할 수 있는 세기로 탑니다.'),
     x('폼롤러 허벅지 앞', 'time', 'rest', '폼롤러', 'quad', '', reps(1, 60), 'foam roll quads', '아프지 않은 세기로 천천히 굴립니다.'),
     x('폼롤러 종아리', 'time', 'rest', '폼롤러', 'calf', '', reps(1, 60), 'foam roll calves', '아프지 않은 세기로 천천히 굴립니다.'),

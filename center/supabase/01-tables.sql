@@ -8,7 +8,7 @@ create table public.exercises (
   team_id text not null references public.teams(team_id) on delete cascade,
   name text not null check (btrim(name) <> ''),
   record_kind text not null check (record_kind in ('kg','reps','time','min','run')),
-  program_types text[] not null default '{}' check (program_types <@ array['train','boost','rest']),
+  program_types text[] not null default '{}' check (program_types <@ array['train','boost','act','rest']),
   group_name text,
   body_areas text[] check (body_areas <@ array['ham','quad','groin','glute','knee','calf','ankle','foot','back','shoulder']),
   load_type text check (load_type in ('heavy','jump','eccentric')),

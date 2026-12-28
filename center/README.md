@@ -20,7 +20,7 @@
 | `suggest.js` | 제안 규칙, 통증 확인. AI 를 부르지 않는다 |
 | `member.js` | 컨디션 상태, 일정, ACWR, 통증 이력. "챙길 차례" 기준은 `CARE_DAYS` |
 | `tests/` | 화면 규칙 시험 |
-| `exercises.js` | 처음 넣어 줄 운동 28개. **성환이 확인하지 않은 예시** |
+| `exercises.js` | 처음 넣어 줄 운동 34개. **성환이 확인하지 않은 예시** |
 | `tools/build-exercises.cjs` | 위 목록을 `supabase/exercises-default.sql` 로 바꾼다 |
 | `supabase/01-tables.sql` | 센터용 표 11개와 읽기 권한 |
 | `supabase/02-functions.sql` | 저장, 보내기, 확인, 회원 앱 함수 |

@@ -2,14 +2,16 @@
 // 기준: 프로젝트 문서 strive-센터용-기획.md 3-2절과 시안. 통증 확인(risk, areaCode)은 서버의 center_risk, center_area_code 와 같은 답을 낸다.
 // 시험: bun test ./center/tests, 서버와의 비교는 center/supabase/check.py
 (function (root) {
-  const TYPES = { train: '훈련', boost: '보강', rest: '회복' };
+  const TYPES = { train: '훈련', boost: '보강', act: '액티베이션', rest: '회복' };
   // 종류마다 묶음과 그 묶음에서 제안하는 운동 수
   const GROUPS = {
     train: { 근력: 2, 점프: 1, 스피드: 1, 코어: 1 },
     boost: { 코어: 3, '부상 예방': 2, 상체: 2 },
+    act: { 가동성: 2, 활성화: 3, 코어: 1 },
     rest: { '가벼운 유산소': 1, 폼롤러: 2, 스트레칭: 2, 요가: 2 },
   };
   const NEAR = 2;       // 경기 며칠 전부터 가볍게 하나
+  const LAST = 1;       // 경기 전날과 당일: 액티베이션까지만 (2026-12-28 성환). 피곤하거나 어제 뛰었으면 회복
   const FRESH = 2;      // 레슨 기록이 이보다 적으면 "막 시작한 회원"
   const PLAYED = 60;    // 어제 경기에서 이 시간(분) 이상 뛰면 회복만
   const AREAS = { ham: '허벅지 뒤', quad: '허벅지 앞', groin: '사타구니', glute: '엉덩이', knee: '무릎', calf: '종아리', ankle: '발목', foot: '발', back: '허리', shoulder: '어깨' };
@@ -40,16 +42,17 @@
   // c = { away, md(경기까지 남은 날, 모르면 undefined), pain[], part, quote, tired, tiredText, played, playedMin, fresh, ask, okText, matchText }
   const hurts = (c) => c.pain && c.pain.length > 0;
   const near = (c) => c.md !== undefined && c.md <= NEAR;
-  const advise = (c) => (hurts(c) ? 'boost' : c.tired || c.played || (c.md !== undefined && c.md <= 1) ? 'rest' : near(c) || c.away ? 'boost' : 'train');
+  const last = (c) => c.md !== undefined && c.md <= LAST;
+  const heavy = (type) => type === 'train' || type === 'boost';
+  const advise = (c) => (c.played || (last(c) && c.tired) ? 'rest' : last(c) ? 'act' : hurts(c) ? 'boost' : c.tired ? 'rest' : near(c) || c.away ? 'boost' : 'train');
   function reason(c) {
-    if (hurts(c)) return `${c.part} 통증이 있어 부담이 가지 않는 코어와 상체 보강을 추천합니다.`;
-    if (c.tired) return `${c.tiredText || '많이 피곤하다고 답했습니다.'} 회복을 추천합니다.`;
+    if (hurts(c)) return `${c.part} 통증이 있어 ${{ boost: '부담이 가지 않는 코어와 상체 보강을', act: `부담이 가지 않는 액티베이션만`, rest: '부담이 가지 않는 회복 운동을' }[advise(c)]} 추천합니다.${last(c) ? ` ${c.matchText}입니다.` : ''}`;
+    if (c.tired) return `${c.tiredText || '많이 피곤하다고 답했습니다.'}${last(c) ? ` ${c.matchText}라 액티베이션 대신` : ''} 회복을 추천합니다.`;
     if (c.played) return `어제 경기에서 ${c.playedMin}분 뛰었습니다. 회복을 추천합니다.`;
-    if (c.md === 0) return '오늘 경기가 있습니다. 가볍게 풀기만 추천합니다.';
-    if (c.md === 1) return '내일 경기입니다. 회복을 추천합니다.';
+    if (last(c)) return `${c.md ? '내일' : '오늘'} 경기입니다. 액티베이션 정도만 추천합니다. 몸이 무거워 보이면 회복으로 바꾸세요.`;
     return `${c.okText}${near(c) ? ' 경기가 가까워 보강을 추천합니다.' : c.away ? ' 오늘 레슨이 없어 혼자 할 수 있는 보강을 추천합니다.' : ''}`;
   }
-  const groupsFor = (c, type) => (type === 'train' ? ['근력', '점프', '코어'] : type === 'boost' ? (hurts(c) ? ['코어', '상체'] : ['코어', '부상 예방']) : Object.keys(GROUPS.rest));
+  const groupsFor = (c, type) => (type === 'train' ? ['근력', '점프', '코어'] : type === 'boost' ? (hurts(c) ? ['코어', '상체'] : ['코어', '부상 예방']) : Object.keys(GROUPS[type]));
   // 훈련과 보강에 모두 쓰는 상체 운동(푸시업)은 훈련에서는 근력으로 본다
   const groupOf = (e, type) => (type === 'train' && e.group === '상체' ? '근력' : e.group);
 
@@ -60,6 +63,8 @@
     if (risk(c.pain, e.areas, e.load)) return '아픈 부위에 부담';
     if (type === 'rest') return null;
     if (c.played) return '어제 경기를 뜀';
+    if (last(c) && heavy(type)) return '경기 전날·당일, 액티베이션까지만';
+    if (type === 'act') return e.load ? `액티베이션에 맞지 않음, ${LOAD[e.load]}` : null;
     if (near(c) && e.load) return `경기가 가까움, ${LOAD[e.load]}`;
     if (near(c) && !has && groupOf(e, type) !== '코어') return '경기가 가까움, 처음 하는 운동';
     if (e.load && c.tired) return `많이 피곤함, ${LOAD[e.load]}`;
@@ -141,8 +146,9 @@
       return `${c.md === undefined ? '요즘 훈련은 어때요?' : `${c.matchText} 준비는 잘 되고 있어요?`} 불편한 곳이 있으면 언제든 알려 주세요.`;
     }
     if (c.tired) return '많이 피곤하다고 해서 오늘은 가볍게 준비했어요. 무리하지 마세요.';
-    if (c.md === 0) return '오늘 경기 전에 가볍게 풀어 주세요. 잘하고 와요.';
-    if (c.md) return `${c.matchText}까지 ${c.md}일 남았어요. 오늘은 ${{ train: '운동', boost: '보강', rest: '회복 운동' }[type]}만 짧게 하고 컨디션을 유지해요.`;
+    if (c.md === 0) return `오늘 경기 전에 가볍게 ${type === 'act' ? '몸을 깨워' : '풀어'} 주세요. 잘하고 와요.`;
+    if (c.md === 1) return `내일 경기네요. 오늘은 ${type === 'act' ? '몸을 깨우는 운동' : '가볍게 푸는 운동'}만 짧게 하고 푹 쉬세요.`;
+    if (c.md) return `${c.matchText}까지 ${c.md}일 남았어요. 오늘은 ${{ train: '운동', boost: '보강', act: '가벼운 활성화 운동', rest: '회복 운동' }[type]}만 짧게 하고 컨디션을 유지해요.`;
     return '오늘은 짧게 이것만 해 봐요.';
   }
   // 코치가 직접 넣은 운동이 있으면 "부담이 가지 않는 운동만 골랐어요" 라고 말하지 않는다
@@ -150,8 +156,10 @@
 
   // 제안 아래에 보여주는 "무엇을 뺐는지"
   function cutText(c, type, coachRisky) {
+    if (heavy(type) && !coachRisky && last(c) && !c.played) return `${c.matchText}라 액티베이션과 회복만 제안합니다. 필요하면 "+ 운동 추가"로 직접 넣으세요.`;
     if (hurts(c)) return coachRisky ? '코치가 넣은 운동 중에 아픈 부위를 확인해야 하는 운동이 있습니다. 아프면 멈추게 하세요.' : '아픈 부위에 부담이 가는 운동은 뺐습니다. 하는 동안 아프면 멈추세요.';
     if (type === 'rest') return '';
+    if (type === 'act' && !c.played) return '몸을 깨우는 정도로만 합니다. 끝났을 때 힘든 정도가 10점 중 3~4를 넘지 않게 하세요.';
     if (c.played) return '어제 경기를 60분 이상 뛰어 오늘은 회복만 제안합니다.';
     if (c.tired) return '점프, 고중량, 강한 이심성 운동을 빼고 세트를 줄였습니다.';
     if (near(c)) return '경기가 가까워 고중량, 점프, 강한 이심성 운동, 처음 하는 운동(코어 제외)을 뺐습니다.';

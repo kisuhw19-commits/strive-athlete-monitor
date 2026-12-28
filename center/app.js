@@ -216,7 +216,7 @@
     if (c.ask) return ['none', c.silent == null ? '아직 컨디션을 답한 적이 없습니다. 통증부터 물어보세요.' : c.silent > 1 ? `${c.silent}일째 답이 없습니다. 통증부터 물어보세요.` : '오늘 컨디션 답이 없습니다. 통증부터 물어보세요.'];
     if (c.tired) return ['tired', `${st.text}. 상태를 물어보세요.`];
     if (c.played) return ['tired', `어제 경기에서 ${c.playedMin}분 뛰었습니다.`];
-    if (wk.md === 0 || wk.md === 1) return ['tired', `${wk.md ? '내일' : '오늘'} 경기입니다. 무거운 하체 운동과 새 운동은 피하는 것이 좋습니다.`];
+    if (wk.md === 0 || wk.md === 1) return ['tired', `${wk.md ? '내일' : '오늘'} 경기입니다. 액티베이션 정도만 하고, 몸이 무거워 보이면 회복으로 바꾸세요.`];
     return null;
   }
 
