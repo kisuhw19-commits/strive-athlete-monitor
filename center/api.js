@@ -10,7 +10,7 @@
   // 거절 규칙은 center/supabase 의 함수와 같게 둔다
   function demo(store) {
     const S = store, api = { mode: 'demo', role: 'coach', delay: 0, failNext: null }, all = (id) => S.members.find((m) => m.id === id);
-    let n = 0;
+    let n = 0, code = null; const wait = [{ id: 'new1', name: '한가입', position: 'MF', birthdate: '2008-05-02', email: 'example@example.com' }];
     const id = () => `n${++n}`, stamp = () => new Date(Date.now() + n++).toISOString();
     const step = async (write) => { if (api.delay) await new Promise((r) => setTimeout(r, api.delay)); if (api.failNext) { const e = api.failNext; api.failNext = null; throw e; } if (write && api.role !== 'coach') throw fail('이 회원을 관리할 권한이 없습니다.', 'auth'); };
     const need = (pid) => { const m = all(pid); if (!m) throw fail('회원을 찾지 못했습니다.'); return m; };
@@ -20,7 +20,10 @@
     Object.assign(api, {
       async init() { return { teams: [S.team], team: S.team, email: null }; },
       today: () => S.today,
-      async home() { await step(); return clone({ canEdit: api.role === 'coach', members: S.members.map(common) }); },
+      async home() { await step(); return clone({ canEdit: api.role === 'coach', pending: api.role === 'coach' ? wait.length : 0, members: S.members.map(common) }); },
+      async invites() { await step(true); return clone({ code, pending: wait }); },
+      async makeCode() { await step(true); code = 'CENTER-7K2M'; },
+      async approve(pid, ok) { await step(true); const i = wait.findIndex((x) => x.id === pid); if (i < 0) throw fail('가입 신청을 찾지 못했습니다.'); const [x] = wait.splice(i, 1); if (ok) S.members.push({ id: x.id, name: x.name, position: x.position, lesson_count: 0, plan_days: [], events: [], acked: false, med: { pending: null, injuries: [], watch: null }, inputs: [], lessons: [], sent: null, messages: [] }); },
       async member(pid) {
         await step(); const m = need(pid), out = clone({ ...common(m), can_edit: api.role === 'coach', inputs: m.inputs, lessons: m.lessons, sent: m.sent, messages: m.messages, coming_lessons: m.events.filter((e) => e.kind === 'lesson' && e.date >= S.today).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).map((e) => ({ ...e, recorded: m.lessons.some((l) => l.plan_id === e.id) })) });
         if (api.role !== 'coach') for (const l of [...out.lessons, out.sent].filter(Boolean)) { delete l.memo; delete l.next_plan; }
@@ -103,6 +106,8 @@
     const dayStart = (t) => `${t}T00:00:00+09:00`;
     const hurtOf = (ms) => { const x = (ms || []).find((m) => ['hurt', 'bad'].includes(m.reply)); return x ? x.reply : null; };
     let meds = null;
+    const waiting = async () => { const j = await rpc('get_pending_players', { p_team_id: team.id }); return (j?.players || []).map((p) => ({ id: p.player_id, name: p.display_name || '이름 없음', position: p.position, birthdate: p.birthdate, email: p.user_email })); };
+    const done = (j, msg) => { if (!j?.ok) throw fail(j?.error === 'not_coach' || j?.error === 'not_coach_for_team' ? '코치만 할 수 있습니다.' : msg); return j; };
     Object.assign(api, {
       today,
       async init() {
@@ -122,16 +127,17 @@
       async home() {
         const t = today();
         // 카드 내용은 center_home, 컨디션 판정은 구단용과 같은 기간(57일)과 같은 열
-        const [cards, rows, inj, past, rec, bad, lib] = await Promise.all([
+        const [cards, rows, inj, past, rec, bad, lib, wait] = await Promise.all([
           rpc('center_home', { p_team: team.id, p_date: t }),
           pages(`daily_inputs?select=player_id,date,injury:injury_reported,wellness:payload->wellness_self_report,whoop:payload->whoop,apple_health:payload->apple_health,samsung_health:payload->samsung_health,garmin:payload->garmin,pain:payload->pain_areas,pain_detail:payload->pain_detail,sessions:payload->rpe_sessions,players!inner(team_id)&players.team_id=eq.${q(team.id)}&date=gte.${M.addDays(t, -(M.FAR_DAYS + 1))}&order=player_id,date`),
           board(), oldRows(t),
           pages(`workouts?select=player_id,players!inner(team_id)&players.team_id=eq.${q(team.id)}&channel=eq.lesson&status=eq.saved&workout_date=eq.${t}&order=player_id`),
           pages(`coach_messages?select=player_id,reply,players!inner(team_id)&players.team_id=eq.${q(team.id)}&cancelled_at=is.null&reply=in.(hurt,bad)&replied_at=gte.${q(dayStart(t))}&order=replied_at.desc`),
-          rpc('center_library', { p_team: team.id }),
+          rpc('center_library', { p_team: team.id }), waiting().catch(() => []),
         ]);
         meds = inj; const of = (xs, id) => xs.filter((r) => r.player_id === id);
-        return { canEdit: lib.can_edit, members: cards.map((c) => ({ id: c.id, name: c.name || c.id, position: c.position, plan_days: c.plan_days || [], events: c.events || [], next_lesson: c.next_lesson, acked: c.acked, last_care: c.last_care, message: c.message, med: inj ? inj.get(c.id) || { pending: null, injuries: [], watch: null } : undefined, rows: [...of(past, c.id), ...of(rows, c.id)], recorded: of(rec, c.id).length > 0, hurt: of(bad, c.id)[0]?.reply || null })) };
+        const out = new Set(wait.map((w) => w.id)); // 승인 전인 회원은 카드에 넣지 않는다
+        return { canEdit: lib.can_edit, pending: wait.length, members: cards.filter((c) => !out.has(c.id)).map((c) => ({ id: c.id, name: c.name || c.id, position: c.position, plan_days: c.plan_days || [], events: c.events || [], next_lesson: c.next_lesson, acked: c.acked, last_care: c.last_care, message: c.message, med: inj ? inj.get(c.id) || { pending: null, injuries: [], watch: null } : undefined, rows: [...of(past, c.id), ...of(rows, c.id)], recorded: of(rec, c.id).length > 0, hurt: of(bad, c.id)[0]?.reply || null })) };
       },
       async member(pid) {
         const t = today(), [m, inj, past] = await Promise.all([rpc('center_member', { p_player: pid, p_date: t }), board(), oldRows(t)]);
@@ -140,6 +146,13 @@
         return { ...m, name: m.name || m.id, med: meds ? meds.get(pid) || { pending: null, injuries: [], watch: null } : undefined, rows: [...past.filter((r) => r.player_id === pid), ...m.inputs.filter((i) => C.gap(i.date, t) <= M.FAR_DAYS + 1).map(C.slim)], next_lesson: nl, acked: false, hurt: hurtOf(m.messages.filter((x) => x.replied_at >= new Date(dayStart(t)).toISOString() || !x.replied_at)), message: m.messages[0] || null, recorded: m.lessons.some((l) => l.date === t), last_care: m.lessons[0]?.date || null };
       },
       library: () => rpc('center_library', { p_team: team.id }),
+      async invites() {
+        const [j, pending] = await Promise.all([rpc('coach_list_invite_codes'), waiting()]), now = Date.now();
+        const c = (done(j, '초대 코드를 불러오지 못했습니다.').codes || []).find((x) => x.team_id === team.id && x.is_active && (!x.expires_at || Date.parse(x.expires_at) > now) && (x.max_uses == null || x.uses_count < x.max_uses));
+        return { code: c?.code || null, pending };
+      },
+      makeCode: async () => { done(await rpc('coach_issue_invite_code', { p_team_id: team.id }), '초대 코드를 만들지 못했습니다. 다시 눌러 주세요.'); },
+      approve: async (pid, ok) => { done(await rpc('alpha_approve_player', { p_player_id: pid, p_approve: ok }), '처리하지 못했습니다. 새로 불러온 뒤 다시 해 주세요.'); },
       ack: (pid) => rpc('center_ack', { p_player: pid, p_date: today() }),
       saveWorkout: (p) => rpc('center_save_workout', { p }),
       cancelWorkout: (pid, wid) => rpc('center_cancel_workout', { p_id: wid }),

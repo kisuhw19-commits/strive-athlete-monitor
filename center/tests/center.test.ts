@@ -131,6 +131,11 @@ describe("저장 (가상 회원용은 서버와 같은 규칙으로 거절한다
   });
   it("확인했어요: 답이 없거나 통증이 있으면 거절", async () => { const api = demo(); expect(await why(api.ack("d"))).toContain("답이 없습니다"); expect(await why(api.ack("b"))).toContain("살펴봐"); expect(await why(api.ack("a"))).toBe(""); });
   it("열람 전용은 저장할 수 없고 메모를 받지 않는다", async () => { const api = demo(); api.role = "official"; expect(await code(api.ack("a"))).toBe("auth"); expect(await code(api.saveLesson({ player_id: "a", date: T, time: "10:00" }))).toBe("auth"); const m = await by("a", api); expect(m.can_edit).toBe(false); expect("memo" in m.lessons[0] || "next_plan" in m.lessons[0]).toBe(false); });
+  it("초대 코드와 가입 승인: 승인하면 회원이 되고, 열람 전용은 못 한다", async () => {
+    const api = demo(); expect((await api.home()).pending).toBe(1); expect((await api.invites()).code).toBe(null); await api.makeCode(); const v = await api.invites(); expect(v.code).toMatch(/^CENTER-/); const n = (await api.home()).members.length;
+    await api.approve(v.pending[0].id, true); const h = await api.home(); expect([h.members.length, h.pending]).toEqual([n + 1, 0]); const m = await by(v.pending[0].id, api); expect(C.status(m, api.today()).tag).toBe("답 없음"); expect(await why(api.approve("x", true))).toContain("찾지 못");
+    const r = demo(); await r.approve("new1", false); expect((await r.home()).members.length).toBe(n); r.role = "official"; expect(await code(r.invites())).toBe("auth"); expect((await r.home()).pending).toBe(0);
+  });
   it("저장한 프로그램에 무게를 남기지 않는다", async () => { const api = demo(); await api.saveProgram("시험", [{ exercise_id: ex("힙 쓰러스트").id, sets: [[60, 8]] }]); expect((await api.library()).programs.at(-1).items[0].sets).toEqual([[null, 8]]); expect(await why(api.saveProgram("시험", []))).toContain("같은 이름"); });
 });
 
@@ -143,6 +148,11 @@ describe("Supabase 연결 준비", () => {
     const calls = wire((p) => { const n = p.split("?")[0]; if (n === "rpc/get_coach_contexts") return [200, [{ team_id: "C1", team_name: "가상", is_personal: false }]]; if (n === "rpc/center_library") return [200, { can_edit: true, exercises: lib, programs: [] }]; if (n === "rpc/get_medical_board") return [200, { ok: true, players: [{ player_id: "b", ...m.med }] }]; if (n === "rpc/center_home") return [200, [{ id: "b", name: "이예시", position: "WF", plan_days: null, events: m.events, next_lesson: m.next_lesson, acked: false, last_care: null, message: null }]]; if (n === "rpc/center_member") return [200, { ...m, rows: undefined, med: undefined }]; if (n === "daily_inputs") return [200, /date=lt/.test(p) ? [] : m.rows.map((r: any) => ({ ...r, player_id: "b" }))]; return [200, []]; });
     const api = A.live(cfg); await api.init(); const h = await api.home(); expect(C.status(h.members[0], api.today()).tag).toBe("통증"); const x = await api.member("b"); expect(C.context(x, api.today()).pain).toEqual(["ham"]); expect(C.acwr(x, api.today()).rpe.v).toBeCloseTo(C.acwr(raw, T).rpe.v, 1);
     expect(calls.every(([p]) => !/service_role/.test(p))).toBe(true); await api.saveWorkout({ player_id: "b" }); expect(calls.at(-1)).toEqual(["rpc/center_save_workout", { p: { player_id: "b" } }]);
+  });
+  it("서버: 승인 전인 회원은 카드에 없고, 쓸 수 있는 초대 코드만 보인다", async () => {
+    const calls = wire((p) => { const n = p.split("?")[0]; if (n === "rpc/get_coach_contexts") return [200, [{ team_id: "C1", team_name: "가상" }]]; if (n === "rpc/center_library") return [200, { can_edit: true, exercises: [], programs: [] }]; if (n === "rpc/center_home") return [200, [{ id: "a", name: "가" }, { id: "w", name: "나" }]]; if (n === "rpc/get_pending_players") return [200, { ok: true, players: [{ player_id: "w", display_name: "나" }] }];
+      if (n === "rpc/coach_list_invite_codes") return [200, { ok: true, codes: [{ code: "OLD", team_id: "C1", is_active: true, expires_at: "2020-01-01T00:00:00Z" }, { code: "OTHER", team_id: "C2", is_active: true }, { code: "FULL", team_id: "C1", is_active: true, max_uses: 1, uses_count: 1 }, { code: "GOOD", team_id: "C1", is_active: true, max_uses: null }] }]; if (n === "rpc/alpha_approve_player") return [200, { ok: false, error: "not_coach" }]; return [200, []]; });
+    const api = A.live(cfg); await api.init(); const h = await api.home(); expect([h.pending, h.members.map((m: any) => m.id).join()]).toEqual([1, "a"]); expect((await api.invites()).code).toBe("GOOD"); expect(await api.approve("w", true).catch((e: any) => e.message)).toBe("코치만 할 수 있습니다."); expect(calls.at(-1)).toEqual(["rpc/alpha_approve_player", { p_player_id: "w", p_approve: true }]);
   });
   it("오류는 쉬운 말로 바꾸고, 영어 원문과 코드는 보이지 않는다", async () => {
     const api = A.live(cfg), get = async (s: number, j: unknown) => { wire(() => [s, j]); return api.ack("b").then(() => null, (e: any) => [e.code, e.message]); };

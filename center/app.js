@@ -3,7 +3,7 @@
   const { h, draw } = window.CenterUI, C = window.CenterMember, G = window.CenterSuggest, M = window.StriveMorning;
   const box = document.getElementById('app'), api = window.CenterApi.create(window.CENTER_CONFIG, new URLSearchParams(location.search).has('demo'));
   const PLAN_ASK = '이번 주 소속팀 훈련과 경기를 앱에 입력해 주세요. 경기 날에 맞춰 운동을 준비할게요.';
-  const S = { me: null, home: null, lib: null, view: 'home', id: null, m: null, who: 'all', sort: 'need', fact: null, tab: 'write', open: null, sel: null, raw: null, picks: false, media: null, peek: false, sure: null, lesson: null, busy: null, msg: null, drafts: {}, fatal: null, login: null };
+  const S = { me: null, home: null, lib: null, view: 'home', id: null, m: null, who: 'all', sort: 'need', fact: null, tab: 'write', open: null, sel: null, raw: null, picks: false, media: null, peek: false, sure: null, lesson: null, busy: null, msg: null, drafts: {}, fatal: null, login: null, invite: null };
   window.CenterApp = { S, api, draw: () => paint() }; // 시험에서 쓴다
   const set = (o) => { Object.assign(S, o); paint(); };
   const today = () => api.today(), tell = (t, bad, act) => ({ msg: t ? { t, bad: !!bad, act: act || null } : null });
@@ -29,6 +29,10 @@
       set(tell(e.message || '처리하지 못했습니다. 다시 눌러 주세요.', true, act)); return false;
     }
   }
+  // ───── 회원 초대와 가입 승인 ─────
+  async function openInvite() { set({ invite: S.invite || {}, msg: null }); try { const r = await api.invites(); if (S.invite) set({ invite: r }); } catch (e) { if (S.invite) set({ invite: { err: e.message } }); } }
+  const inviteDo = (name, fn, ok) => run(name, fn, async () => { await openInvite(); loadHome(true); if (ok) Object.assign(S, tell(ok)); });
+  const inviteText = (code) => `[SH PERFORMANCE LAB 센터 가입]\n1. 앱 첫 화면에서 "센터"를 고르세요.\n2. "회원가입"을 누르고 센터 초대 코드에 ${code} 를 넣고 "확인"을 누르세요.\n3. 가입하면 코치가 승인합니다.`;
   const askSure = (t, yes, go) => set({ sure: { t, yes, go } });
   let homeSeq = 0;
   async function loadHome(quiet) {
@@ -156,6 +160,7 @@
     const { all, shown } = homeList();
     return h('main', { cls: 'home', key: 'home', 'data-home': '1', 'aria-label': '전체 회원' },
       h('div', { cls: 'bar' }, h('h2', {}, `회원 ${all.length}명`), h('p', { cls: 'cnt' }, `아침 답 ${all.filter((y) => y.st.a.answered).length}/${all.length}명`),
+        S.home.canEdit && btn(S.home.pending ? `가입 승인 ${S.home.pending}` : '회원 초대', openInvite, S.home.pending ? 'dark' : ''),
         h('select', { 'aria-label': '순서', value: S.sort, onChange: (e) => set({ sort: e.target.value }) }, h('option', { value: 'need' }, '확인 필요한 순'), h('option', { value: 'lesson' }, '다음 레슨 빠른 순'), h('option', { value: 'name' }, '이름 순')),
         h('div', { cls: 'chips', role: 'group', 'aria-label': '골라 보기' }, FILTERS.map(([k, l, f]) => h('button', { type: 'button', cls: 'chip', 'aria-pressed': String(S.who === k), onClick: () => set({ who: k }) }, `${l} ${all.filter(f).length}`)))),
       S.msg && h('p', { cls: S.msg.bad ? 'badbox' : 'warnbox', role: 'status' }, S.msg.t),
@@ -388,6 +393,17 @@
   function overlay() {
     const veil = (label, inner, close, cls) => h('div', { cls: 'veil', key: label, onClick: (e) => { if (e.target === e.currentTarget && close) close(); } }, h('div', { cls: cls || 'dlg', role: 'dialog', 'aria-modal': 'true', 'aria-label': label }, inner));
     if (S.sure) return veil('확인', [h('p', { cls: 'lead', style: 'padding-top:10px;font-size:16px' }, S.sure.t), h('div', { cls: 'two' }, btn('취소', () => set({ sure: null }), '', { 'data-first': '1', disabled: false }), btn(S.sure.yes, () => { const g = S.sure.go; S.sure = null; g(); paint(); }, 'danger', { disabled: false }))], () => set({ sure: null }));
+    if (S.invite) {
+      const v = S.invite, close = () => set({ invite: null, msg: null });
+      return veil('회원 초대', [h('div', { cls: 'hdr' }, h('h2', {}, '회원 초대와 승인'), txt('닫기', close, { 'data-first': '1' })),
+        S.msg && h('p', { cls: S.msg.bad ? 'badbox' : 'warnbox', role: 'status' }, S.msg.t),
+        v.err ? [h('p', { cls: 'badbox' }, v.err), btn('다시 불러오기', openInvite)] : !v.pending ? h('p', {}, '불러오는 중…') : [
+          h('h3', {}, '초대 코드'), v.code ? h('div', { cls: 'code' }, h('b', { cls: 'num' }, v.code), btn('안내 글 복사', async () => { try { await navigator.clipboard.writeText(inviteText(v.code)); set(tell('복사했습니다. 회원에게 보내 주세요.')); } catch { set(tell(`복사하지 못했습니다. 코드 ${v.code} 를 직접 알려 주세요.`, true)); } })) : btn('초대 코드 만들기', () => inviteDo('code', () => api.makeCode()), 'dark'),
+          h('p', { cls: 'g' }, '회원은 앱 첫 화면에서 "센터"를 고르고 회원가입할 때 이 코드를 넣습니다.'),
+          h('h3', {}, `승인을 기다리는 회원 ${v.pending.length}명`), !v.pending.length && h('p', { cls: 'g' }, '새로 가입한 회원이 없습니다.'),
+          v.pending.map((p) => h('div', { cls: 'wait', key: p.id }, h('p', {}, h('b', {}, p.name), h('span', { cls: 'g' }, [p.position, p.birthdate, p.email].filter(Boolean).join(' · '))),
+            btn('승인', () => inviteDo('approve', () => api.approve(p.id, true), `${p.name} 회원을 승인했습니다.`), 'dark'), btn('거절', () => askSure(`${p.name} 회원의 가입 신청을 거절합니다. 신청 정보는 지워지고 되돌릴 수 없습니다.`, '거절', () => inviteDo('approve', () => api.approve(p.id, false), '거절했습니다.')))))]], close);
+    }
     if (S.media) { const e = S.lib.exercises.find((z) => (S.media.id ? z.id === S.media.id : z.name === S.media.n)), close = () => set({ media: null }); return veil(`${S.media.n} 자세`, [h('div', { cls: 'hdr' }, h('h2', {}, S.media.n), txt('닫기', close, { 'data-first': '1' })), e?.how_to && h('p', { style: 'font-size:16px' }, e.how_to), h('a', { cls: 'b', href: `https://www.youtube.com/results?search_query=${encodeURIComponent(e?.video || S.media.n)}`, target: '_blank', rel: 'noopener noreferrer' }, '유튜브에서 영상 찾기')], close); }
     if (S.peek && S.m) {
       const m = S.m, x = calc(), msg = m.messages[0], items = msg?.kind === 'workout' && m.sent ? m.sent.items : [], close = () => set({ peek: false }), rep = (r) => { api.demoReply(S.id, r); reload(); }, a = C.answer(m.rows, today());
@@ -442,7 +458,7 @@
     was = { over, view: S.view, key, id: S.id };
   }
   window.addEventListener('resize', () => paint());
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (S.sure || S.media || S.peek)) set(S.sure ? { sure: null } : S.media ? { media: null } : { peek: false }); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (S.sure || S.media || S.peek || S.invite)) set(S.sure ? { sure: null } : S.invite ? { invite: null, msg: null } : S.media ? { media: null } : { peek: false }); });
   // 홈을 보고 있을 때만 3분마다, 그리고 다시 볼 때 새로 읽는다. 차트에 입력 중일 때는 건드리지 않는다
   const seen = () => document.visibilityState === 'visible' && S.view === 'home' && S.home && !S.busy && !S.sure;
   setInterval(() => { if (seen()) loadHome(true); }, 180000);

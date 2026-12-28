@@ -12,6 +12,11 @@ a{color:var(--olive)}
 #app{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;position:relative}
 .boot{margin:auto;font-weight:600}
 div.boot{display:grid;gap:12px;padding:20px;text-align:center}
+.code{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.code b{font-size:26px;letter-spacing:.03em}
+.wait{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:12px}
+.wait p{flex:1;min-width:0;display:grid}
+.wait .b{flex-shrink:0}
 .login{margin:auto;width:min(380px,calc(100% - 32px));display:grid;gap:14px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:24px}
 .login h1{font:700 22px/1.2 var(--num)}
 .login p{color:var(--sub)}
