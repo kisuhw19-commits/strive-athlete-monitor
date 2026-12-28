@@ -47,11 +47,11 @@ fun ConsentGate(app: StriveSyncApp) {
     }
     val d = docs
     when {
-        under14 -> Under14Screen(null, onBack = null) { app.auth.signOut() }
+        under14 -> Under14Screen(null, onBack = null, extra = { DeleteAccountLink(app) }) { app.auth.signOut() }
         d == null && error == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         d.isNullOrEmpty() -> Retry(app, error ?: UserText.LOAD) { docs = null; attempt++; scope.launch { app.consent.reload() } }
         else -> key(d) {
-            ConsentScreen(d, existing = true, askBirth = status?.needs_birthdate == true, saving = saving, error = error, onExit = { scope.launch { app.auth.signOut() } }) { on, birth ->
+            ConsentScreen(d, existing = true, askBirth = status?.needs_birthdate == true, saving = saving, error = error, extra = { DeleteAccountLink(app) }, onExit = { scope.launch { app.auth.signOut() } }) { on, birth ->
                 scope.launch {
                     saving = true; error = null
                     val fail = app.consent.give(d, on, birth)
@@ -86,7 +86,7 @@ internal fun Retry(app: StriveSyncApp, body: String, onRetry: () -> Unit) {
 @Composable
 fun ConsentScreen(
     docs: List<ConsentDoc>, existing: Boolean, askBirth: Boolean = false, saving: Boolean = false, error: String? = null,
-    onExit: () -> Unit, onAgree: (Map<String, Boolean>, LocalDate?) -> Unit
+    extra: @Composable () -> Unit = {}, onExit: () -> Unit, onAgree: (Map<String, Boolean>, LocalDate?) -> Unit
 ) {
     val c = appColors
     val on = remember { mutableStateMapOf<String, Boolean>() }
@@ -133,6 +133,7 @@ fun ConsentScreen(
                     }
                 }
                 PrivacyLink()
+                extra()
             }
         }
         Column(
@@ -167,7 +168,7 @@ internal fun ConsentRows(rows: List<ConsentRow>, modifier: Modifier = Modifier) 
 
 /** birth 를 주면 가입 중(저장하기 전), 없으면 이미 가입한 선수 */
 @Composable
-fun Under14Screen(birth: LocalDate?, onBack: (() -> Unit)?, onExit: suspend () -> Unit) {
+fun Under14Screen(birth: LocalDate?, onBack: (() -> Unit)?, extra: @Composable () -> Unit = {}, onExit: suspend () -> Unit) {
     val scope = rememberCoroutineScope()
     if (onBack != null) BackHandler { onBack() }
     ScreenColumn("보호자 동의가 필요해요", 14.dp) {
@@ -181,6 +182,7 @@ fun Under14Screen(birth: LocalDate?, onBack: (() -> Unit)?, onExit: suspend () -
         }
         if (onBack != null) Button(onClick = onBack, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text("생년월일 다시 고르기") }
         LinkButton(onClick = { scope.launch { onExit() } }, modifier = Modifier.fillMaxWidth()) { Text(if (onBack != null) "가입하지 않고 나가기" else "로그아웃") }
+        extra()
     }
 }
 
@@ -224,6 +226,7 @@ fun PrivacyCard(app: StriveSyncApp) {
                 error?.let { Text(it, fontSize = 12.sp, color = c.danger) }
             }
             PrivacyLink()
+            DeleteAccountLink(app)
         }
     }
     if (askOff && ai != null) ConfirmDialog(

@@ -119,6 +119,7 @@ struct PendingApprovalView: View {
 
             LogoutButton(action: onLogout)
                 .buttonStyle(.bordered)
+            DeleteAccountLink()
         }
         .padding()
     }
@@ -169,6 +170,7 @@ struct RoleUnmappedView: View {
             LogoutButton(action: onLogout)
                 .buttonStyle(.bordered)
                 .padding(.top, 10)
+            DeleteAccountLink()
         }
         .padding()
     }

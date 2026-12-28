@@ -66,6 +66,9 @@ struct LoginView: View {
                 .font(.caption)
                 .foregroundStyle(Theme.muted)
 
+            if let notice = auth.notice, auth.errorMessage == nil {
+                Text(notice).font(.subheadline).foregroundStyle(Theme.good).multilineTextAlignment(.center)
+            }
             if let error = auth.errorMessage {
                 Text(error)
                     .font(.caption)

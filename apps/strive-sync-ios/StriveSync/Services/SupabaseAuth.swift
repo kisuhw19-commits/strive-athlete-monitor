@@ -12,6 +12,8 @@ final class SupabaseAuth: ObservableObject {
     @Published var session: AuthSession?
     @Published var isAuthenticating = false
     @Published var errorMessage: String?
+    /// 로그인 화면에 한 번 보여줄 안내 (계정 삭제 완료)
+    @Published var notice: String?
     /// 가입 도중에는 계정이 생겨도 가입 화면을 닫지 않는다. 동의와 선수 정보 저장이 끝난 뒤 앱으로 넘어간다
     @Published var isSigningUp = false
 
@@ -139,10 +141,34 @@ final class SupabaseAuth: ObservableObject {
 
     /// 성공하면 nil, 실패하면 화면에 보여줄 문구. 임시 비밀번호로 로그인한 상태에서는 current 가 필요 없다.
     func changePassword(current: String?, new: String) async -> String? {
-        guard let token = await validAccessToken() else { return "로그인이 만료됐습니다. 다시 로그인해 주세요." }
-        guard let url = URL(string: "\(Config.supabaseURL)/functions/v1/account-password") else { return "잘못된 URL 설정" }
         var body: [String: Any] = ["action": "change", "new_password": new]
         if let current { body["current_password"] = current }
+        if let fail = await accountCall("account-password", body, fallback: "비밀번호를 바꾸지 못했습니다.") { return fail }
+        if var s = session {
+            s.mustChangePassword = false
+            session = s
+            saveSessionToKeychain(s)
+        }
+        return nil
+    }
+
+    /// 성공하면 nil, 실패하면 화면에 보여줄 문구. 지우는 일은 서버 함수 account-delete 가 한다
+    func deleteAccount(password: String) async -> String? {
+        await accountCall("account-delete", ["password": password], fallback: "삭제하지 못했습니다. 잠시 뒤 다시 시도해 주세요.")
+    }
+
+    /// 휴대폰에 남은 이 사람의 설정과 전송 기록도 지우고 로그인 화면으로 간다
+    func accountDeleted() {
+        let server = Config.server
+        if let id = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: id) }
+        Config.server = server
+        signOut()
+        notice = "계정과 기록을 모두 삭제했습니다."
+    }
+
+    private func accountCall(_ name: String, _ body: [String: Any], fallback: String) async -> String? {
+        guard let token = await validAccessToken() else { return "로그인이 만료됐습니다. 다시 로그인해 주세요." }
+        guard let url = URL(string: "\(Config.supabaseURL)/functions/v1/\(name)") else { return "잘못된 URL 설정" }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
         req.setValue(Config.anonKey, forHTTPHeaderField: "apikey")
@@ -153,19 +179,13 @@ final class SupabaseAuth: ObservableObject {
             return "인터넷 연결을 확인하고 다시 시도해 주세요."
         }
         let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-        guard let ok = json?["ok"] as? Bool else { return "처리하지 못했습니다. 다시 시도해 주세요." }
-        guard ok else { return json?["message"] as? String ?? "비밀번호를 바꾸지 못했습니다." }
-        if var s = session {
-            s.mustChangePassword = false
-            session = s
-            saveSessionToKeychain(s)
-        }
-        return nil
+        return json?["ok"] as? Bool == true ? nil : json?["message"] as? String ?? fallback
     }
 
     // MARK: - Sign out
 
     func signOut() {
+        notice = nil
         session = nil
         deleteSessionFromKeychain()
         ThemeStore.shared.reset()   // 다음 사람에게 이전 구단 색이 남지 않게

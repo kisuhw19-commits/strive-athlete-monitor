@@ -95,6 +95,7 @@ struct ConsentView: View {
                     ForEach(docs) { card($0) }
                     if askBirth { birthCard }
                     PrivacyPolicyLink().font(.subheadline)
+                    if existing { DeleteAccountLink().font(.subheadline) }
                 }
                 .padding(16)
             }
@@ -225,6 +226,7 @@ struct Under14View: View {
                     }
                     Button(onBack == nil ? "로그아웃" : "가입하지 않고 나가기", action: onExit)
                         .foregroundStyle(Theme.link).frame(maxWidth: .infinity, minHeight: 44)
+                    if onBack == nil { DeleteAccountLink().frame(maxWidth: .infinity) }
                 }
                 .padding(16)
             }
@@ -283,6 +285,7 @@ struct PrivacySection: View {
                 }
             }
             PrivacyPolicyLink()
+            DeleteAccountLink()
         }
     }
 

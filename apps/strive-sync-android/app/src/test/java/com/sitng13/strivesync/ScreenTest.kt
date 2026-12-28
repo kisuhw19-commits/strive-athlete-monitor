@@ -624,7 +624,7 @@ class ScreenTest {
         login(); consentReplies["get_my_consents"] = 200 to """{"ok":true,"needs_consent":false,"items":[{"item":"info","version":1,"agreed":true}]}"""
         kotlinx.coroutines.runBlocking { app.consent.reload() }
         ui.setContent { AppTheme { PrivacyCard(app) } }
-        ui.onNodeWithText("AI 분석 이용").assertDoesNotExist(); ui.onNodeWithText("개인정보 처리방침 보기").assertExists()
+        ui.onNodeWithText("AI 분석 이용").assertDoesNotExist(); ui.onNodeWithText("개인정보 처리방침 보기").assertExists(); ui.onNodeWithText("계정 삭제").assertExists(); save("privacy-card")
     }
 
     @Test fun `동의 전에는 모으지 않고, 인터넷이 없으면 전에 확인한 계정만 쓴다`() = kotlinx.coroutines.runBlocking {
@@ -637,6 +637,40 @@ class ScreenTest {
         consentReplies["get_my_consents"] = 500 to "{}"; app.consent.clear(); assertTrue(app.consent.mayCollect())
         login("other"); app.consent.clear(); assertFalse(app.consent.mayCollect())                                                  // 다른 계정에는 이어지지 않는다
         consentReplies.remove("get_my_consents"); assertTrue(app.consent.mayCollect())                                             // 동의 기능이 없는 서버
+    }
+
+    @Test fun `계정 삭제 - 비밀번호를 넣고 한 번 더 확인해야 지운다`() {
+        login(); app.getSharedPreferences("strive_prefs", 0).edit().putString("x", "1").commit()
+        ui.setContent { AppTheme { AccountDeleteScreen(app) {} } }
+        val button = ui.onNodeWithText("계정과 기록 모두 삭제")
+        button.performScrollTo().assertIsNotEnabled(); save("account-delete")
+        ui.onNode(hasSetTextAction()).performTextInput("bad-pass")
+        passwordReply = 400 to """{"ok":false,"error":"wrong_password","message":"비밀번호가 맞지 않습니다."}"""
+        button.performScrollTo().performClick(); assertTrue(args("account-delete").isEmpty())
+        ui.onNodeWithText("삭제").performClick(); waitFor("비밀번호가 맞지 않습니다."); assertNotNull(app.auth.session.value)
+        passwordReply = 404 to "{}"
+        button.performScrollTo().performClick(); ui.onNodeWithText("삭제").performClick(); waitFor("삭제하지 못했습니다"); assertNotNull(app.auth.session.value)
+        passwordReply = 200 to """{"ok":true}"""
+        button.performScrollTo().performClick(); ui.onNodeWithText("삭제").performClick()
+        ui.waitUntil(5_000) { app.auth.session.value == null }
+        assertEquals("""{"password":"bad-pass"}""", args("account-delete").last().toString())
+        assertFalse(app.getSharedPreferences("strive_prefs", 0).contains("x"))
+        assertEquals("계정과 기록을 모두 삭제했습니다.", app.auth.notice.value)
+    }
+
+    @Test fun `삭제한 뒤 로그인 화면에서 끝났다고 알려준다`() {
+        login(); kotlinx.coroutines.runBlocking { app.auth.accountDeleted() }
+        ui.setContent { AppTheme { RootScreen(app) } }
+        waitFor("계정과 기록을 모두 삭제했습니다."); save("account-deleted")
+    }
+
+    @Test fun `승인 대기와 동의 전 화면에서도 계정을 삭제할 수 있다`() {
+        login(); consentReplies["get_consent_documents"] = docsReply
+        val pending = androidx.compose.runtime.mutableStateOf(true)
+        ui.setContent { AppTheme { if (pending.value) PendingApprovalScreen(app) else ConsentGate(app) } }
+        ui.onNodeWithText("계정 삭제").performClick(); ui.onNodeWithText("계정과 기록 모두 삭제").assertExists(); ui.onNodeWithText("취소").performScrollTo().performClick()
+        ui.onNodeWithText("계정과 기록 모두 삭제").assertDoesNotExist()
+        pending.value = false; waitFor("계속 쓰려면"); ui.onNodeWithText("계정 삭제").assertExists()
     }
 
     /** 로그인한 상태를 만든다 (서버에 연결하지 않음) */

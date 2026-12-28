@@ -34,3 +34,7 @@ verify_jwt = false
 # 선수 앱 컨디션 점수 — 로그인 토큰을 함수 안에서 검증
 [functions.my-condition]
 verify_jwt = false
+
+# 앱 안 계정 삭제 — 로그인 토큰과 비밀번호를 함수 안에서 검증
+[functions.account-delete]
+verify_jwt = false

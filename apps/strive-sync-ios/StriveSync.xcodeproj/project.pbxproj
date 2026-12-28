@@ -30,6 +30,7 @@
 		A17C0DE9A17C0DE9A17C0DE9 /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A17C0DEAA17C0DEAA17C0DEA /* TodayView.swift */; };
 		C3A7E501C3A7E501C3A7E501 /* CenterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3A7E502C3A7E502C3A7E502 /* CenterView.swift */; };
 		C0A5E101C0A5E101C0A5E101 /* ConsentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A5E102C0A5E102C0A5E102 /* ConsentView.swift */; };
+		DE1E7E01DE1E7E01DE1E7E01 /* AccountDeleteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE1E7E02DE1E7E02DE1E7E02 /* AccountDeleteView.swift */; };
 		79CC7D9A853F94CC3C1A06C6 /* GpsUploadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 913742BB3BC1193852122922 /* GpsUploadView.swift */; };
 		8053D1FD8940B14E13044B59 /* Config.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBD3EDD2B8288AD3A447750A /* Config.swift */; };
 		8618705C895AA8689D77FC30 /* BackgroundSyncScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AF151B1ED97F648A4513A20 /* BackgroundSyncScheduler.swift */; };
@@ -93,6 +94,7 @@
 		A17C0DEAA17C0DEAA17C0DEA /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayView.swift; sourceTree = "<group>"; };
 		C3A7E502C3A7E502C3A7E502 /* CenterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CenterView.swift; sourceTree = "<group>"; };
 		C0A5E102C0A5E102C0A5E102 /* ConsentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsentView.swift; sourceTree = "<group>"; };
+		DE1E7E02DE1E7E02DE1E7E02 /* AccountDeleteView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountDeleteView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -120,6 +122,7 @@
 				A17C0DEAA17C0DEAA17C0DEA /* TodayView.swift */,
 				C3A7E502C3A7E502C3A7E502 /* CenterView.swift */,
 				C0A5E102C0A5E102C0A5E102 /* ConsentView.swift */,
+				DE1E7E02DE1E7E02DE1E7E02 /* AccountDeleteView.swift */,
 				2D93A611CF2774E03C8C8B99 /* PlayerScheduleView.swift */,
 				6CDF9584C0FF943EF50C85A2 /* RootView.swift */,
 				CAAE7BA71C860FC4EBDDBD58 /* SessionInputView.swift */,
@@ -275,6 +278,7 @@
 				A17C0DE9A17C0DE9A17C0DE9 /* TodayView.swift in Sources */,
 				C3A7E501C3A7E501C3A7E501 /* CenterView.swift in Sources */,
 				C0A5E101C0A5E101C0A5E101 /* ConsentView.swift in Sources */,
+				DE1E7E01DE1E7E01DE1E7E01 /* AccountDeleteView.swift in Sources */,
 				BFF6A47C226B411555FF78AD /* PlayerGpsService.swift in Sources */,
 				3D221B52A40EFFDF71A10A3C /* PlayerScheduleView.swift in Sources */,
 				AD7C36F1DAF174807E2C257E /* PlayerStatsService.swift in Sources */,

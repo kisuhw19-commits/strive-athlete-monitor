@@ -80,5 +80,6 @@ fun PendingApprovalScreen(app: StriveSyncApp) {
 
         Spacer(Modifier.height(8.dp))
         LogoutButton(Modifier.fillMaxWidth()) { app.auth.signOut(); app.role.clear() }
+        DeleteAccountLink(app)
     }
 }

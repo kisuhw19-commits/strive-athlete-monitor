@@ -48,6 +48,10 @@ class SupabaseAuth(private val appContext: Context) {
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error
 
+    /** 로그인 화면에 한 번 보여줄 안내 (계정 삭제 완료) */
+    private val _notice = MutableStateFlow<String?>(null)
+    val notice: StateFlow<String?> = _notice
+
     private val _isAuthenticating = MutableStateFlow(false)
     val isAuthenticating: StateFlow<Boolean> = _isAuthenticating
 
@@ -162,7 +166,13 @@ class SupabaseAuth(private val appContext: Context) {
         _session.value = s
     }
 
+    suspend fun accountDeleted() {
+        signOut()
+        _notice.value = "계정과 기록을 모두 삭제했습니다."
+    }
+
     suspend fun signOut() {
+        _notice.value = null
         clearSession()
         _session.value = null
     }

@@ -80,12 +80,12 @@ fun RootScreen(app: StriveSyncApp) {
         role == null -> Notice(app, "계정을 확인하지 못했습니다", "인터넷 연결을 확인하고 다시 시도해 주세요.")
         role?.usesWeb == true -> Notice(app, "컴퓨터에서 사용해 주세요", "이 계정은 컴퓨터 웹 화면에서 사용합니다.", web = true)
         role?.isUnsupported == true -> Notice(app, "앱을 사용할 수 없는 계정입니다", "담당 코치에게 문의하거나 다른 계정으로 로그인해 주세요.")
-        else -> Notice(app, "팀에 등록되지 않은 계정입니다", "코치에게 등록을 요청하거나 다른 계정으로 로그인해 주세요.")
+        else -> Notice(app, "팀에 등록되지 않은 계정입니다", "코치에게 등록을 요청하거나 다른 계정으로 로그인해 주세요.", canDelete = true)
     }
 }
 
 @Composable
-internal fun Notice(app: StriveSyncApp, title: String, body: String, web: Boolean = false) {
+internal fun Notice(app: StriveSyncApp, title: String, body: String, web: Boolean = false, canDelete: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     Column(
@@ -105,6 +105,7 @@ internal fun Notice(app: StriveSyncApp, title: String, body: String, web: Boolea
             }) { Text("주소 보내기") }
         } else Button(onClick = { scope.launch { app.role.reload() } }) { Text("다시 확인") }
         LogoutButton { app.auth.signOut() }
+        if (canDelete) DeleteAccountLink(app)
     }
 }
 

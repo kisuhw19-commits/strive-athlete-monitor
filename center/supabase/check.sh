@@ -10,3 +10,4 @@ for f in 01-tables.sql 02-functions.sql 03-more-functions.sql 04-consent.sql; do
   psql -X -q -v ON_ERROR_STOP=1 -d strive_install_check -1 -f "$f" >/dev/null || { echo "실패: $f"; exit 1; }
 done
 python3 check.py
+python3 ../../supabase/install/account-delete-check.py

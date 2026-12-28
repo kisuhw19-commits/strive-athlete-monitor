@@ -23,6 +23,7 @@ fun LoginScreen(app: StriveSyncApp, onSignupClick: () -> Unit = {}) {
     val server = Config.server
     val isAuthing by app.auth.isAuthenticating.collectAsState()
     val error by app.auth.error.collectAsState()
+    val notice by app.auth.notice.collectAsState()
     val scope = rememberCoroutineScope()
 
     Column(
@@ -73,6 +74,7 @@ fun LoginScreen(app: StriveSyncApp, onSignupClick: () -> Unit = {}) {
             modifier = Modifier.fillMaxWidth()
         )
 
+        notice?.takeIf { error == null }?.let { Text(it, color = appColors.good, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp)) }
         if (error != null) {
             Spacer(Modifier.height(12.dp))
             Text(
