@@ -18,7 +18,7 @@ struct BodyCompositionView: View {
     @State private var isLoadingHistory = false
 
     @FocusState private var focused: Field?
-    private enum Field { case weight, height, fatMass, fatPct, muscle, note }
+    private enum Field: CaseIterable { case weight, height, fatMass, fatPct, muscle, note }
 
     private var canSubmit: Bool {
         let anyFilled = !weightKg.isEmpty || !heightCm.isEmpty || !fatMassKg.isEmpty
@@ -41,7 +41,7 @@ struct BodyCompositionView: View {
             .padding(16)
         }
         .background(Theme.page)
-        .keyboardDismissable()
+        .keyboardBar($focused, Field.allCases)
         .navigationTitle("신체 기록")
         .navigationBarTitleDisplayMode(.inline)
         .themedBar()
@@ -93,7 +93,7 @@ struct BodyCompositionView: View {
                     .lineLimit(2...4)
                     .padding(10)
                     .background(RoundedRectangle(cornerRadius: 8).fill(Theme.input))
-                    .focused($focused, equals: .note)
+                    .typing($focused, .note)
             }
         }
         .padding(16)
@@ -112,7 +112,7 @@ struct BodyCompositionView: View {
                 .frame(maxWidth: 120)
                 .padding(.vertical, 8).padding(.horizontal, 10)
                 .background(RoundedRectangle(cornerRadius: 8).fill(Theme.input))
-                .focused($focused, equals: field)
+                .typing($focused, field)
             Text(unit).font(.caption).foregroundStyle(Theme.muted).frame(width: 30, alignment: .leading)
         }
     }

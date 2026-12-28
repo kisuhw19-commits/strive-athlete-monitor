@@ -27,12 +27,13 @@ fun MainTabScreen(app: StriveSyncApp) {
 
     var selectedTab by remember { mutableStateOf(0) }
     var inputOpen by remember { mutableStateOf(false) }
+    val typing = LocalTyping.current?.open == true   // 키보드가 올라와 있으면 탭을 숨겨 자리를 넓힌다
     val model = remember { StatsModel { app.stats.fetch() } }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),   // 위쪽 여백은 각 화면의 맨 위 띠가 갖는다
         bottomBar = {
-            if (!inputOpen) NavigationBar {
+            if (!inputOpen && !typing) NavigationBar {
                 tabs.forEachIndexed { idx, tab ->
                     NavigationBarItem(
                         selected = selectedTab == idx,

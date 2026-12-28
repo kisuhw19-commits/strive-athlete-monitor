@@ -41,8 +41,9 @@ import java.time.ZoneId
 @Composable
 fun CoachTabScreen(app: StriveSyncApp) {
     var tab by remember { mutableStateOf(0) }
+    val typing = LocalTyping.current?.open == true
     Scaffold(contentWindowInsets = WindowInsets(0), bottomBar = {
-        NavigationBar {
+        if (!typing) NavigationBar {
             NavigationBarItem(tab == 0, { tab = 0 }, { Icon(Icons.Filled.UploadFile, null) }, label = { Text("GPS 업로드") })
             NavigationBarItem(tab == 1, { tab = 1 }, { Icon(Icons.Filled.Settings, null) }, label = { Text("설정") })
         }
@@ -128,7 +129,7 @@ private fun GpsUploadScreen(app: StriveSyncApp) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SESSION_TYPES.forEach { (k, label) -> FilterChip(selected = type == k, onClick = { type = k }, label = { Text(label) }) }
         }
-        OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("메모 (선택)") }, maxLines = 4, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("메모 (선택)") }, maxLines = 4, modifier = Modifier.fillMaxWidth().typing())
         LineButton(onClick = { pick.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) {
             Text(if (result == null) "CSV 파일 선택" else "다른 파일 선택")
         }

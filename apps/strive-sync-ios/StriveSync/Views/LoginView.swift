@@ -9,8 +9,22 @@ struct LoginView: View {
     @State private var password = ""
     @State private var showSignup = false
     @State private var server = Config.server
+    private enum Field: CaseIterable { case email, password }
+    @FocusState private var focused: Field?
 
     var body: some View {
+        GeometryReader { g in
+            ScrollView { form.frame(maxWidth: .infinity, minHeight: g.size.height) }
+                .keyboardBar($focused, Field.allCases)
+        }
+        .background(Theme.page.ignoresSafeArea())
+        .sheet(isPresented: $showSignup, onDismiss: { auth.isSigningUp = false }) {
+            SignupView()
+                .environmentObject(auth)
+        }
+    }
+
+    private var form: some View {
         VStack(spacing: 24) {
             Spacer()
 
@@ -54,12 +68,14 @@ struct LoginView: View {
                     .padding()
                     .background(Theme.input)
                     .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .typing($focused, .email)
 
                 SecureField("비밀번호", text: $password, prompt: hintText("비밀번호"))
                     .textContentType(.password)
                     .padding()
                     .background(Theme.input)
                     .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .typing($focused, .password)
             }
 
             Text("비밀번호를 잊었다면 담당 코치에게 초기화를 요청해 주세요.")
@@ -105,12 +121,6 @@ struct LoginView: View {
             Spacer()
         }
         .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.page.ignoresSafeArea())
-        .sheet(isPresented: $showSignup, onDismiss: { auth.isSigningUp = false }) {
-            SignupView()
-                .environmentObject(auth)
-        }
     }
 }
 
@@ -128,15 +138,17 @@ struct PasswordChangeView: View {
     @State private var error: String?
     @State private var saving = false
     @State private var done = false
+    private enum Field { case current, new, confirm }
+    @FocusState private var focused: Field?
 
     var body: some View {
         ThemedForm {
             Section {
                 if !forced {
-                    SecureField("현재 비밀번호", text: $current, prompt: hintText("현재 비밀번호")).textContentType(.password)
+                    SecureField("현재 비밀번호", text: $current, prompt: hintText("현재 비밀번호")).textContentType(.password).typing($focused, .current)
                 }
-                SecureField("새 비밀번호 (8자 이상)", text: $new, prompt: hintText("새 비밀번호 (8자 이상)")).textContentType(.newPassword)
-                SecureField("새 비밀번호 확인", text: $confirm, prompt: hintText("새 비밀번호 확인")).textContentType(.newPassword)
+                SecureField("새 비밀번호 (8자 이상)", text: $new, prompt: hintText("새 비밀번호 (8자 이상)")).textContentType(.newPassword).typing($focused, .new)
+                SecureField("새 비밀번호 확인", text: $confirm, prompt: hintText("새 비밀번호 확인")).textContentType(.newPassword).typing($focused, .confirm)
             } footer: {
                 Text(forced ? "임시 비밀번호로 로그인했습니다. 앞으로 쓸 비밀번호를 정해 주세요."
                             : "바꾸면 다른 기기에서는 로그아웃됩니다. 현재 비밀번호를 잊었다면 담당 코치에게 초기화를 요청해 주세요.")
@@ -157,6 +169,7 @@ struct PasswordChangeView: View {
                 }
             }
         }
+        .keyboardBar($focused, forced ? [.new, .confirm] : [.current, .new, .confirm])
         .navigationTitle(forced ? "새 비밀번호 정하기" : "비밀번호 변경")
         .themedBar()
         .navigationBarTitleDisplayMode(.inline)

@@ -91,7 +91,7 @@ fun BodyCompositionScreen(app: StriveSyncApp, onClose: () -> Unit) {
                 label = { Text("특이사항 (선택)") },
                 placeholder = { Text("측정 시각·조건 등") },
                 minLines = 2, maxLines = 4,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().typing()
             )
         }
 
@@ -213,7 +213,7 @@ private fun NumericRow(label: String, unit: String, text: String, onChange: (Str
             onValueChange = { v -> onChange(v.filter { it.isDigit() || it == '.' }.take(6)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            modifier = Modifier.width(130.dp)
+            modifier = Modifier.width(130.dp).typing()
         )
         Spacer(Modifier.width(6.dp))
         Text(unit, fontSize = 12.sp,

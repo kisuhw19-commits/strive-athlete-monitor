@@ -227,14 +227,14 @@ private fun AddScheduleForm(app: StriveSyncApp, day: LocalDate, onClose: () -> U
         }
         if (kind != ScheduleKind.REST) OutlinedTextField(
             value = duration, onValueChange = { duration = it.filter(Char::isDigit).take(3) }, label = { Text("소요 시간 (분)") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done), singleLine = true, modifier = Modifier.fillMaxWidth()
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done), singleLine = true, modifier = Modifier.fillMaxWidth().typing()
         )
         OutlinedTextField(
-            value = name, onValueChange = { name = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            value = name, onValueChange = { name = it }, singleLine = true, modifier = Modifier.fillMaxWidth().typing(),
             label = { Text(if (kind == ScheduleKind.MATCH) "상대팀" else "제목 (예: 웨이트, 러닝)") }
         )
-        OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text("장소 (선택)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("메모 (선택)") }, maxLines = 4, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text("장소 (선택)") }, singleLine = true, modifier = Modifier.fillMaxWidth().typing())
+        OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("메모 (선택)") }, maxLines = 4, modifier = Modifier.fillMaxWidth().typing())
         error?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             LineButton(onClick = onClose, enabled = !saving) { Text("취소") }

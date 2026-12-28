@@ -13,6 +13,8 @@ struct GpsUploadView: View {
     @State private var sessionDate = Date()
     @State private var sessionType: SessionType = .training
     @State private var note = ""
+    private enum Field { case note }
+    @FocusState private var focused: Field?
 
     @State private var showFilePicker = false
     @State private var parseResult: GpsParseResult?
@@ -48,6 +50,7 @@ struct GpsUploadView: View {
                     }
                     TextField("메모 (선택)", text: $note, prompt: hintText("메모 (선택)"), axis: .vertical)
                         .lineLimit(2...4)
+                        .typing($focused, .note)
                 }
 
                 Section("CSV 파일") {
@@ -85,6 +88,7 @@ struct GpsUploadView: View {
                     }
                 }
             }
+            .keyboardBar($focused, [.note])
             .themedHeader("GPS 업로드")
             .fileImporter(
                 isPresented: $showFilePicker,

@@ -209,7 +209,7 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
             label = { Text("이메일") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             singleLine = true,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().typing()
         )
         OutlinedTextField(
             value = password, onValueChange = { password = it },
@@ -217,7 +217,7 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             singleLine = true,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().typing()
         )
 
         Spacer(Modifier.height(6.dp))
@@ -225,17 +225,17 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
         OutlinedTextField(
             value = displayName, onValueChange = { displayName = it },
             label = { Text("이름 (한글)") },
-            singleLine = true, modifier = Modifier.fillMaxWidth()
+            singleLine = true, modifier = Modifier.fillMaxWidth().typing()
         )
         OutlinedTextField(
             value = nameEnglish, onValueChange = { nameEnglish = it },
             label = { Text("영문 이름 (예: Minjun Kim)") },
-            singleLine = true, modifier = Modifier.fillMaxWidth()
+            singleLine = true, modifier = Modifier.fillMaxWidth().typing()
         )
         OutlinedTextField(
             value = originTeam, onValueChange = { originTeam = it },
             label = { Text("원 소속팀 (예: 우리FC U18)") },
-            singleLine = true, modifier = Modifier.fillMaxWidth()
+            singleLine = true, modifier = Modifier.fillMaxWidth().typing()
         )
         // 팀 초대 코드 입력
         Text(if (Config.isCenter) "센터 초대 코드" else "팀 초대 코드", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -245,7 +245,7 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
                 onValueChange = { inviteCode = it.uppercase(); if (teamId.isNotEmpty()) app.theme.endPreview(); teamId = ""; teamLabel = ""; codeResolveError = null },
                 label = { Text("예: TEAM-2026") },
                 singleLine = true,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).typing()
             )
             Button(
                 onClick = {
@@ -302,7 +302,7 @@ fun SignupScreen(app: StriveSyncApp, onDismiss: () -> Unit) {
             value = jerseyText, onValueChange = { jerseyText = it.filter(Char::isDigit).take(2) },
             label = { Text("등번호 (1-99)") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            singleLine = true, modifier = Modifier.fillMaxWidth()
+            singleLine = true, modifier = Modifier.fillMaxWidth().typing()
         )
         DropdownField(label = "포지션", options = positions, selected = position,
             display = { positionLabels[it] ?: it }) { position = it }
