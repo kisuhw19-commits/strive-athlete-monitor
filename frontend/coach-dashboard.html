@@ -3297,7 +3297,7 @@
 <script src="./rx-days.js?v=1"></script>
 <script src="./training-log.js?v=1"></script>
 <script src="./sessions.js?v=3"></script>
-<script src="./session-hr.js?v=4"></script>
+<script src="./session-hr.js?v=5"></script>
 <script src="./gps-report.js?v=2"></script>
 <script src="./sched-range.js?v=2"></script>
 <script src="./week-entry.js?v=1"></script>
@@ -11529,7 +11529,7 @@
       }
       keepOneHrvDevice(data);
       // 활동별 심박 구간. 못 읽어도 나머지 지표는 보여준다 (null = 불러오지 못함)
-      if (StriveStaff.sessionHr(StriveStaff.role())) data.hr_sessions = await pgrstRequest('GET', 'session_heart_rates', `?select=source,date,period,local_start,started_at,ended_at,sport,zone_sec,avg_hr,max_hr,recorded_pct&player_id=eq.${encodeURIComponent(player)}&date=gte.${data.from_date}&date=lte.${data.to_date}`)
+      if (StriveStaff.sessionHr(StriveStaff.role())) data.hr_sessions = await pgrstRequest('GET', 'session_heart_rates', `?select=source,date,period,local_start,started_at,ended_at,sport,zone_sec,avg_hr,max_hr,recorded_pct,distance_m,moving_sec,hr_max_guess&player_id=eq.${encodeURIComponent(player)}&date=gte.${data.from_date}&date=lte.${data.to_date}`)
         .catch((e) => { console.warn('[personal] 심박 구간 조회 실패', e); return null; });
       if (PERSONAL_STATE.player !== player) return; // 그 사이 다른 선수로 바꿈
       PERSONAL_STATE.data = data;

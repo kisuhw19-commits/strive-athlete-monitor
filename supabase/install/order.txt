@@ -75,6 +75,7 @@ injury-status.sql
 consent.sql
 workout-requests.sql
 training-data.sql
+session-activity.sql
 account-delete.sql
 storage-buckets.sql
 

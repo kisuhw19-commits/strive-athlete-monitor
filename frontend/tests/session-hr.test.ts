@@ -89,6 +89,35 @@ describe("운동 종류: WHOOP 에 적힌 것만 쓰고 추측하지 않는다",
   });
 });
 
+describe("워치 운동: 거리와 심박 (모두 가상 값)", () => {
+  const D = "2030-01-07";
+  const w = (o: object = {}) => row({ source: "apple", sport: "running", local_start: "07:00:00", started_at: `${D}T07:00:00Z`, ended_at: `${D}T07:42:00Z`, moving_sec: 2400, distance_m: 6200, zone_sec: [0, 300, 900, 900, 300, 0], avg_hr: 148, recorded_pct: 95, hr_max_guess: true, ...o });
+  const T = (rows: any[], dates = [D]) => H.tableRows(dates, rows, "x"), plain = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  it("거리는 러닝에만, 멈춘 시간은 빼고, 접어도 거리 줄은 남는다", () => {
+    const h = T([w()]); expect(plain(h)).toContain("40분 평균 148"); expect(plain(h)).toContain("거리 6.2km"); expect(h).toContain("최대 심박은 추정");
+    H.setFolded(true); expect(T([w()]).split("<tr").find((r) => r.includes("6.2km"))).not.toMatch(/^[^>]* hidden/); H.setFolded(false);
+    expect(T([w({ sport: "weightlifting" })])).not.toContain("거리</td>"); expect(H.html([w()])).toContain("40분 · 6.2km");
+  });
+  it("심박이 없어도 거리와 시간은 보여준다. 0으로 적지 않는다", () => {
+    for (const z of [null, [0, 0, 0, 0, 0, 0]]) {
+      const h = T([w({ zone_sec: z, avg_hr: null })]); expect(plain(h)).toContain("40분 심박 없음"); expect(plain(h)).toContain("6.2km"); expect(h).not.toContain("NaN"); expect(plain(h)).toContain("ZONE 5 —"); expect(H.html([w({ zone_sec: z, avg_hr: null })])).toContain("심박 기록 없음");
+    }
+  });
+  it("WHOOP 과 워치를 함께 차면 한 활동: 심박은 더 잡힌 쪽, 거리는 워치", () => {
+    const p = row({ sport: "running", local_start: "07:01:00", started_at: `${D}T07:01:00Z`, ended_at: `${D}T07:41:00Z`, zone_sec: [0, 0, 0, 2400, 0, 0], recorded_pct: 99 });
+    const [v, ...rest] = H.list([w(), p]); expect(rest).toHaveLength(0); expect(v).toMatchObject({ source: "WHOOP", distance: 6200, distSource: "Apple Watch", length: 40 });
+    expect(H.list([w({ recorded_pct: 99 }), p])[0].source).toBe("WHOOP"); expect(H.list([w({ recorded_pct: 100 }), p])[0].source).toBe("Apple Watch");
+    expect(H.list([w(), row({ ...p, sport: "activity" })])[0].sport).toBe("러닝");
+    expect(H.list([w(), row({ ...p, started_at: `${D}T07:30:00Z`, ended_at: `${D}T08:30:00Z` })])).toHaveLength(2); // 12분만 겹침
+    expect(H.list([w(), w({ external_id: "b" })])).toHaveLength(2); // 같은 기기끼리는 합치지 않는다
+  });
+  it("하루 러닝 두 번은 합계, 웨이트와 섞이지 않는다", () => {
+    const h = T([w(), w({ local_start: "18:00", started_at: `${D}T18:00:00Z`, ended_at: `${D}T18:30:00Z`, moving_sec: 1800, distance_m: 5000 }), w({ sport: "weightlifting", local_start: "20:00", started_at: `${D}T20:00:00Z`, ended_at: `${D}T20:45:00Z`, moving_sec: null, distance_m: null })]);
+    expect(plain(h)).toContain("70분"); expect(plain(h)).toContain("11.2km"); expect(plain(h)).toContain("45분"); expect(h.match(/>거리<\/td>/g)).toHaveLength(1);
+  });
+  it("WHOOP 만 있으면 워치 안내와 거리 줄이 없다", () => { const h = T([row()]); expect(h).not.toContain("워치"); expect(h).not.toContain("거리</td>"); });
+});
+
 it("훈련이 아닌 활동 목록이 예약(morning-schedule.sql)과 같다", async () => {
   const js = (await Bun.file(new URL("../session-hr.js", import.meta.url)).text()).match(/NOT_TRAINING = new Set\(\[([^\]]+)\]/)![1];
   const sql = (await Bun.file(new URL("../../supabase/morning-schedule.sql", import.meta.url)).text()).match(/lower\(coalesce\(h\.sport, ''\)\) not in \(([^)]+)\)/)![1];

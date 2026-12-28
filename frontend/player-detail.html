@@ -149,7 +149,7 @@
 <script src="./staff-role.js?v=3"></script>
 <script src="./rx-days.js?v=1"></script>
 <script src="./sessions.js?v=3"></script>
-<script src="./session-hr.js?v=4"></script>
+<script src="./session-hr.js?v=5"></script>
 </head>
 <body>
 
@@ -807,7 +807,7 @@ async function loadSessionHr() {
   const body = document.getElementById('hrBody');
   try {
     const { data, error } = await sb.from('session_heart_rates')
-      .select('source, date, period, local_start, started_at, ended_at, sport, zone_sec, avg_hr, max_hr, recorded_pct')
+      .select('source, date, period, local_start, started_at, ended_at, sport, zone_sec, avg_hr, max_hr, recorded_pct, distance_m, moving_sec, hr_max_guess')
       .eq('player_id', playerId).gte('date', addDays(playerToday(), -29)).order('started_at', { ascending: false }).limit(100);
     if (error) throw new Error(error.message);
     body.innerHTML = `<style>${StriveSessionHr.CSS}</style>${StriveSessionHr.html(data)}`;
