@@ -5,8 +5,8 @@
 
 - 센터용 화면과 SQL 에 구단용 DB 주소를 넣지 않는다. 주소가 없으면 가상 회원으로만 작동하고 아무것도 저장하지 않는다.
 - 실제 회원 이름, 건강정보, 키를 이 저장소에 넣지 않는다. 공개 저장소다.
-- 화면 주소: https://kisuhw19-commits.github.io/strive-athlete-monitor/center/index.html (2026-12-28 성환 승인). 주소를 아는 사람은 누구나 볼 수 있다. 지금은 가상 회원만 나오고 저장되지 않는다.
-- `main` 에 올리면 바로 이 주소에 반영된다. `config.js` 에 주소와 키를 넣는 일은 성환이 승인한 뒤에만 한다.
+- 화면 주소: https://kisuhw19-commits.github.io/strive-athlete-monitor/center/index.html (2026-12-28 성환 승인). 주소를 아는 사람은 누구나 볼 수 있다. 로그인해야 회원이 보인다(2026-12-28 성환 승인). 주소 끝에 `?demo`를 붙이면 가상 회원으로 연습하는 화면이고 저장되지 않는다.
+- `main` 에 올리면 바로 이 주소에 반영된다. `config.js` 의 주소와 키를 바꾸는 일은 성환이 승인한 뒤에만 한다.
 
 ## 파일
 
@@ -14,7 +14,7 @@
 |---|---|
 | `index.html`, `app.js`, `center.css` | 코치 화면: 홈(전체 회원 카드)과 회원 차트 |
 | `ui.js` | 작은 화면 그리기 도구. 글은 모두 텍스트로만 넣는다 |
-| `config.js` | 센터용 주소와 공개 키. **지금은 비어 있다** |
+| `config.js` | 센터용 주소와 공개 키(publishable). 비밀 키는 넣지 않는다 |
 | `api.js` | 읽기·저장. 가상 회원용과 Supabase용이 같은 이름의 함수를 가진다 |
 | `demo-data.js` | 시안의 가상 회원 24명. 오늘은 2026-12-29 로 고정 |
 | `suggest.js` | 제안 규칙, 통증 확인. AI 를 부르지 않는다 |
@@ -31,7 +31,7 @@
 
 ```bash
 python3 -m http.server 8000      # 저장소 맨 위 폴더에서
-# → http://localhost:8000/center/index.html
+# → http://localhost:8000/center/index.html?demo   (가상 회원)
 ```
 
 컨디션 판정과 ACWR 은 `frontend/morning-check.js`, `sessions.js`, `acwr-table.js` 를 그대로 불러온다. 복사하지 않으므로 구단용과 기준이 달라지지 않는다. 화면을 올릴 때는 `center/` 만 따로 떼지 말고 `frontend/` 와 함께 올린다.
@@ -52,7 +52,7 @@ bash center/supabase/check.sh
 
 ## 새 Supabase 프로젝트에 설치하는 순서
 
-**2026-12-28 센터용 프로젝트 `sh-center`(서울, 무료)를 만들고 아래 1·2번을 끝냈다**(성환 승인, 커밋 `298e61f` 기준). 시험 DB와 함수 169개·권한 규칙·표 권한이 같다. 3~5번은 아직이고 회원 자료는 없다. **구단용 프로젝트에는 아래 파일을 하나도 실행하지 않는다.**
+**2026-12-28 센터용 프로젝트 `sh-center`(서울, 무료)를 만들고 아래 1·2번을 끝냈다**(성환 승인, 커밋 `298e61f` 기준). 시험 DB와 함수 169개·권한 규칙·표 권한이 같다. 센터 `shlab`(SH PERFORMANCE LAB)을 만들고 5번 화면 연결도 했다. 코치 계정 연결과 4번 기본 운동은 아직이고 회원 자료는 없다. **구단용 프로젝트에는 아래 파일을 하나도 실행하지 않는다.**
 
 1. 공통 SQL: `supabase/install/order.txt` 순서대로. **단 `analysis-schedule.sql` 과 `morning-schedule.sql` 은 건너뛴다.**
    두 파일에는 구단용 서버 함수 주소가 적혀 있어, 그대로 넣으면 센터용 DB 가 5분마다 구단용 함수를 부른다. 두 파일을 빼도 나머지와 센터용 SQL 이 모두 설치되는 것을 확인했다(2026-12-28).
@@ -61,7 +61,7 @@ bash center/supabase/check.sh
 2. `center/supabase/01-tables.sql` → `02-functions.sql` → `03-more-functions.sql`. 한 번만 실행한다(다시 실행하면 "이미 있음" 오류로 멈춘다).
 3. 센터 만들기: 관리자 화면의 새 팀 만들기와 같은 함수(`admin_create_team`)로 만든다. 센터마다 팀 하나다.
 4. `center/supabase/exercises-default.sql`: 파일 안의 `여기에_센터_ID` 를 바꾼 뒤 실행한다. 예시 운동이므로 실제 회원에게 쓰기 전에 확인한다.
-5. 화면 설정: `center/config.js` 에 센터용 주소와 공개 키(anon)를 넣는다. service_role 키는 넣지 않는다.
+5. 화면 설정: `center/config.js` 에 센터용 주소와 공개 키(publishable)를 넣는다. service_role 키는 넣지 않는다.
 
 **알아 둘 점**
 - 공통 SQL 여러 파일에 관리자 이메일이 적혀 있어 센터용 DB 에도 같은 사람이 모든 센터의 관리자가 된다. 바꾸는 일은 따로 승인받는다.

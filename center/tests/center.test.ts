@@ -153,7 +153,12 @@ describe("Supabase 연결 준비", () => {
 
 describe("파일", () => {
   const files = ["config.js", "api.js", "app.js", "demo-data.js", "suggest.js", "member.js", "exercises.js", "ui.js", "index.html"];
-  it("서버 주소와 키가 없고, 설정이 비어 있다", () => { for (const f of files) expect(read(`../${f}`)).not.toMatch(/supabase\.co|eyJ[A-Za-z0-9_-]{20}|sb_(secret|publishable)/); expect(read("../config.js")).toContain("url: '', anonKey: ''"); });
+  it("서버 주소는 config.js 한 곳에만 있고, 구단용 주소와 비밀 키가 없다", () => {
+    const club = read("../../supabase/morning-schedule.sql").match(/https:\/\/(\w+)\.supabase\.co/)![1];
+    for (const f of files) { expect(read(`../${f}`)).not.toContain(club); expect(read(`../${f}`)).not.toMatch(/sb_secret|eyJ[A-Za-z0-9_-]{20}/); if (f !== "config.js") expect(read(`../${f}`)).not.toMatch(/supabase\.co|sb_publishable/); }
+    expect(read("../config.js")).toMatch(/url: 'https:\/\/\w+\.supabase\.co', anonKey: 'sb_publishable_/);
+  });
+  it("?demo 로 열면 서버 설정이 있어도 가상 회원으로 연다", () => { const c = { url: "https://x", anonKey: "k" }; expect(A.create(c, true).mode).toBe("demo"); expect(A.create(c, false).mode).toBe("live"); expect(A.create({ url: "", anonKey: "" }).mode).toBe("demo"); });
   it("화면에 AI 라고 쓰지 않고, 운동 사진 저장소와 HTML 넣기를 쓰지 않는다", () => { expect(read("../app.js")).not.toMatch(/['"`>][^'"`]*\bAI\b/); for (const f of files) expect(read(`../${f}`)).not.toMatch(/free-exercise-db|innerHTML|insertAdjacentHTML|document\.write/); });
   it("기본 운동 SQL 이 운동 목록과 같다", () => { expect(spawnSync("node", [new URL("../tools/build-exercises.cjs", import.meta.url).pathname, "--check"]).status).toBe(0); });
 });

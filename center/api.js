@@ -70,7 +70,7 @@
   }
 
   // ───── Supabase ─────
-  // 아직 연결하지 않았다. 센터용 프로젝트를 만들고 config.js 를 채우면 이쪽을 쓴다
+  // config.js 에 주소가 있으면 이쪽을 쓴다. 주소 끝이 ?demo 면 가상 회원으로 연다
   function live(cfg) {
     const api = { mode: 'live' }; let team = null;
     const token = async () => { const s = await root.StriveAuth.getSession(); if (!s) throw fail('로그인이 만료됐습니다. 다시 로그인해 주세요.', 'auth'); return s.access_token; };
@@ -107,11 +107,16 @@
       today,
       async init() {
         root.STRIVE_SUPABASE_URL = cfg.url; root.STRIVE_SUPABASE_ANON_KEY = cfg.anonKey;
-        if (!root.StriveAuth) await import(new URL('../frontend/auth-client.js', root.location.href).href);
+        if (!root.StriveAuth) try { await import(new URL('../frontend/auth-client.js', root.location.href).href); } catch { throw fail('로그인 화면을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 열어 주세요.', 'net'); }
+        if (!(await root.StriveAuth.getSession())) throw fail('로그인이 필요합니다.', 'login');
         const s = await root.StriveAuth.ensureSession(), list = await rpc('get_coach_contexts');
         const rows = (Array.isArray(list) ? list : list?.contexts || []).filter((c) => c.team_id && !c.is_personal), teams = [...new Map(rows.map((c) => [c.team_id, { id: c.team_id, name: c.team_name || c.team_id }])).values()];
         if (!teams.length) throw fail('연결된 센터가 없습니다. 관리자에게 문의해 주세요.', 'auth');
         team = teams[0]; return { teams, team, email: s.user?.email || null };
+      },
+      async signIn(email, password) {
+        const { error } = await root.StriveAuth.supabase.auth.signInWithPassword({ email, password });
+        if (error) throw fail(error.code === 'invalid_credentials' || /invalid login/i.test(error.message) ? '이메일이나 비밀번호가 맞지 않습니다.' : error.status === 429 ? '여러 번 시도했습니다. 잠시 뒤 다시 해 주세요.' : '로그인하지 못했습니다. 인터넷 연결을 확인하고 다시 해 주세요.', 'login');
       },
       useTeam(t) { team = t; old = null; meds = null; },
       async home() {
@@ -150,5 +155,5 @@
     return api;
   }
 
-  root.CenterApi = { demo, live, create: (cfg) => (cfg?.url && cfg?.anonKey ? live(cfg) : demo(root.centerDemo())) };
+  root.CenterApi = { demo, live, create: (cfg, practice) => (!practice && cfg?.url && cfg?.anonKey ? live(cfg) : demo(root.centerDemo())) };
 })(typeof window === 'undefined' ? globalThis : window);

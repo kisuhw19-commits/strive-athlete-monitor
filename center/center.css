@@ -11,6 +11,14 @@ a{color:var(--olive)}
 :focus-visible{outline:3px solid #7FB200;outline-offset:2px}
 #app{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;position:relative}
 .boot{margin:auto;font-weight:600}
+div.boot{display:grid;gap:12px;padding:20px;text-align:center}
+.login{margin:auto;width:min(380px,calc(100% - 32px));display:grid;gap:14px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:24px}
+.login h1{font:700 22px/1.2 var(--num)}
+.login p{color:var(--sub)}
+.login .err{color:var(--red);font-weight:600;min-height:1.5em}
+.login label{display:grid;gap:6px;font-weight:600}
+.login input{height:48px;padding:0 12px;border:1px solid var(--ctl);border-radius:8px;background:#fff;font-size:16px;font-weight:400}
+.login .b{width:100%;display:flex;align-items:center;justify-content:center;text-decoration:none}
 .num{font-family:var(--num)}
 
 .demo{flex-shrink:0;background:var(--lime);color:var(--ink);padding:4px 16px;font-size:13px;font-weight:700;text-align:center}

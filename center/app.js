@@ -1,9 +1,9 @@
 // 센터 코치 화면. 홈(전체 회원 카드) → 회원 차트. 계산은 member.js·suggest.js, 읽기·저장은 api.js 에 있다.
 (function () {
   const { h, draw } = window.CenterUI, C = window.CenterMember, G = window.CenterSuggest, M = window.StriveMorning;
-  const box = document.getElementById('app'), api = window.CenterApi.create(window.CENTER_CONFIG);
+  const box = document.getElementById('app'), api = window.CenterApi.create(window.CENTER_CONFIG, new URLSearchParams(location.search).has('demo'));
   const PLAN_ASK = '이번 주 소속팀 훈련과 경기를 앱에 입력해 주세요. 경기 날에 맞춰 운동을 준비할게요.';
-  const S = { me: null, home: null, lib: null, view: 'home', id: null, m: null, who: 'all', sort: 'need', fact: null, tab: 'write', open: null, sel: null, raw: null, picks: false, media: null, peek: false, sure: null, lesson: null, busy: null, msg: null, drafts: {}, fatal: null };
+  const S = { me: null, home: null, lib: null, view: 'home', id: null, m: null, who: 'all', sort: 'need', fact: null, tab: 'write', open: null, sel: null, raw: null, picks: false, media: null, peek: false, sure: null, lesson: null, busy: null, msg: null, drafts: {}, fatal: null, login: null };
   window.CenterApp = { S, api, draw: () => paint() }; // 시험에서 쓴다
   const set = (o) => { Object.assign(S, o); paint(); };
   const today = () => api.today(), tell = (t, bad, act) => ({ msg: t ? { t, bad: !!bad, act: act || null } : null });
@@ -159,7 +159,7 @@
         h('select', { 'aria-label': '순서', value: S.sort, onChange: (e) => set({ sort: e.target.value }) }, h('option', { value: 'need' }, '확인 필요한 순'), h('option', { value: 'lesson' }, '다음 레슨 빠른 순'), h('option', { value: 'name' }, '이름 순')),
         h('div', { cls: 'chips', role: 'group', 'aria-label': '골라 보기' }, FILTERS.map(([k, l, f]) => h('button', { type: 'button', cls: 'chip', 'aria-pressed': String(S.who === k), onClick: () => set({ who: k }) }, `${l} ${all.filter(f).length}`)))),
       S.msg && h('p', { cls: S.msg.bad ? 'badbox' : 'warnbox', role: 'status' }, S.msg.t),
-      h('div', { cls: 'grid' }, shown.map(card)), !shown.length && h('p', { cls: 'lead' }, '해당하는 회원이 없습니다.'),
+      h('div', { cls: 'grid' }, shown.map(card)), !shown.length && h('p', { cls: 'lead' }, S.home.members.length ? '해당하는 회원이 없습니다.' : '아직 등록된 회원이 없습니다.'),
       h('p', { cls: 'legend' }, '검은 칸은 경기, 회색 칸은 소속팀 훈련입니다. 회원이 앱에서 입력합니다. 연두색 줄은 코치가 등록한 레슨입니다.'));
   }
 
@@ -403,13 +403,28 @@
   // ───── 그리기 ─────
   const narrow = () => window.innerWidth < 700;
   let was = {}, homeTop = 0, backTo = null;
+  // 비밀번호는 입력칸에만 두고 화면 상태나 저장 공간에 남기지 않는다
+  function loginView() {
+    const L = S.login, go = async (e) => {
+      e.preventDefault(); if (L.busy) return;
+      const f = e.target.elements, mail = f.email.value.trim(), pw = f.password.value;
+      if (!mail || !pw) return set({ login: { err: '이메일과 비밀번호를 적어 주세요.' } });
+      set({ login: { busy: true } });
+      try { await api.signIn(mail, pw); } catch (x) { return set({ login: { err: x.message } }); }
+      start();
+    };
+    return h('form', { cls: 'login', key: 'login', onSubmit: go, novalidate: true }, h('h1', {}, 'SH PERFORMANCE LAB'), h('p', {}, '센터 코치 화면'),
+      h('label', {}, '이메일', h('input', { name: 'email', type: 'email', autocomplete: 'username', autocapitalize: 'none' })), h('label', {}, '비밀번호', h('input', { name: 'password', type: 'password', autocomplete: 'current-password' })),
+      h('p', { cls: 'err', role: 'alert' }, L.err || ''), h('button', { type: 'submit', cls: 'b dark', disabled: !!L.busy }, L.busy ? '확인하는 중…' : '로그인'), h('a', { cls: 'b', href: '?demo' }, '가상 회원으로 연습하기'));
+  }
   function paint() {
-    if (S.fatal) return draw(box, h('div', { cls: 'boot' }, h('p', {}, S.fatal), btn('다시 열기', () => location.reload(), 'dark')));
+    if (S.login) return draw(box, loginView());
+    if (S.fatal) return draw(box, h('div', { cls: 'boot' }, h('p', {}, S.fatal), btn('다시 열기', () => location.reload(), 'dark'), api.mode === 'live' && btn('로그아웃', () => { wipe(); api.signOut(); })));
     if (!S.me) return;
     const hm = document.querySelector('[data-home]'); if (hm) homeTop = hm.scrollTop;
     const t = today(), home = S.view === 'home', over = overlay(), left = S.home ? S.home.members.filter((m) => C.lessonToday(m, t)) : [], phoneChart = narrow() && !home, active = document.activeElement;
     draw(box,
-      api.mode === 'demo' && h('p', { cls: 'demo', role: 'note', key: 'demo' }, '가상 회원 · 저장되지 않음'),
+      api.mode === 'demo' && h('p', { cls: 'demo', role: 'note', key: 'demo' }, '가상 회원 · 저장되지 않음 (연습용)'),
       !phoneChart && h('header', { cls: 'top', key: 'top' }, h('h1', {}, `${C.kdate(t)} ${C.dow(t)}요일`), h('div', { cls: 'nav', role: 'group', 'aria-label': '화면' }, [['home', '홈'], ['detail', '회원 차트']].map(([k, l]) => h('button', { type: 'button', 'aria-pressed': String(S.view === k), onClick: () => go(k, k === 'detail' ? S.id || homeList().all.find((y) => y.les)?.m.id || S.home?.members[0]?.id : undefined) }, l))),
         S.me.teams.length > 1 && h('select', { 'aria-label': '센터', value: S.me.team.id, onChange: (e) => { S.me.team = S.me.teams.find((z) => z.id === e.target.value); api.useTeam(S.me.team); Object.assign(S, { home: null, lib: null, m: null, id: null, drafts: {}, view: 'home' }); paint(); loadHome(); } }, S.me.teams.map((z) => h('option', { value: z.id }, z.name))),
         S.home && h('p', {}, `레슨 ${left.length}`, h('em', {}, `기록 남음 ${left.filter((m) => !m.recorded).length}`)), api.mode === 'live' && h('button', { type: 'button', onClick: () => askSure('로그아웃하면 저장하지 않은 입력은 지워집니다.', '로그아웃', () => { wipe(); api.signOut(); }) }, '로그아웃')),
@@ -433,9 +448,11 @@
   setInterval(() => { if (seen()) loadHome(true); }, 180000);
   document.addEventListener('visibilitychange', () => { if (seen()) loadHome(true); });
 
-  (async () => {
-    try { S.me = await api.init(); } catch (e) { return set({ fatal: e.message || '화면을 열지 못했습니다.' }); }
+  async function start() {
+    try { S.me = await api.init(); } catch (e) { return set(e.code === 'login' ? { login: {} } : { login: null, fatal: /[가-힣]/.test(e.message || '') ? e.message : '화면을 열지 못했습니다. 다시 열어 주세요.' }); }
+    S.login = null;
     const id = fromHash(); if (id) { S.view = 'detail'; S.id = id; }
     paint(); await loadHome(); if (id) loadMember(id);
-  })();
+  }
+  start();
 })();
