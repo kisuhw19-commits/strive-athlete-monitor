@@ -3231,6 +3231,7 @@
     body.state-ink .mc-dlg button.save { background: var(--th-button-bg); color: var(--th-button-on); border: var(--th-button-border, 0); }
   </style>
 <link rel="stylesheet" href="./medical.css?v=3" />
+<link rel="stylesheet" href="./gps-report.css?v=1">
 </head>
 <body>
 
@@ -3278,6 +3279,7 @@
 <script src="./training-log.js?v=1"></script>
 <script src="./sessions.js?v=2"></script>
 <script src="./session-hr.js?v=4"></script>
+<script src="./gps-report.js?v=1"></script>
 <script src="./sched-range.js?v=1"></script>
 <script src="./acwr-table.js?v=2"></script>
 
@@ -3590,6 +3592,7 @@
           <button type="button" class="gps-sub-tab" data-subtab="match">MATCH</button>
           <button type="button" class="gps-sub-tab" data-subtab="periodisation">PERIODISATION</button>
           <button type="button" class="gps-sub-tab" data-subtab="acwr">ACWR</button>
+          <button type="button" class="gps-sub-tab" data-subtab="report">REPORT</button>
           <button type="button" class="gps-sub-tab" data-subtab="upload" data-write>📂 UPLOAD</button>
           <button type="button" class="gps-sub-tab" data-subtab="manage" data-write>🛠 관리</button>
         </div>
@@ -3786,6 +3789,8 @@
       </div>
 
       <!-- ACWR 뷰: 선수 × 최근 14일 -->
+      <div id="gpsReport" hidden></div>
+
       <div class="gps-period" id="gpsAcwr" hidden>
         <div class="gm-section-head">
           <span>선수별 ACWR <small id="gacwrSub" style="font-weight:500; color:var(--slate-500);"></small></span>
@@ -7769,6 +7774,7 @@
           if (!matchHidden && typeof loadGpsMatches === 'function') loadGpsMatches();
           else if (!periodHidden && typeof loadGpsPeriodisation === 'function') loadGpsPeriodisation();
           else if (document.getElementById('gpsAcwr')?.hidden === false) loadGpsAcwr();
+          else if (document.getElementById('gpsReport')?.hidden === false) openGpsReport();
           else if (!uploadHidden && typeof initGpsUpload === 'function') initGpsUpload();
           else if (!manageHidden && typeof initGpsManage === 'function') initGpsManage();
           else if (typeof loadGpsTrend === 'function') loadGpsTrend();
@@ -9151,6 +9157,7 @@
       if (!matchHidden && typeof loadGpsMatches === 'function') loadGpsMatches();
       else if (!periodHidden && typeof loadGpsPeriodisation === 'function') loadGpsPeriodisation();
       else if (document.getElementById('gpsAcwr')?.hidden === false) loadGpsAcwr();
+      else if (document.getElementById('gpsReport')?.hidden === false) openGpsReport();
       else if (!uploadHidden && typeof initGpsUpload === 'function') initGpsUpload();
       else if (!manageHidden && typeof initGpsManage === 'function') initGpsManage();
       else if (typeof loadGpsTrend === 'function') loadGpsTrend();
@@ -9194,6 +9201,7 @@
       if (!document.getElementById('gpsMatch').hidden) loadGpsMatches();
       else if (!document.getElementById('gpsPeriod').hidden) loadGpsPeriodisation();
       else if (!document.getElementById('gpsAcwr').hidden) loadGpsAcwr();
+      else if (!document.getElementById('gpsReport').hidden) openGpsReport();
       else loadGpsTrend();
     }
     // HOME 섹션 재로드
@@ -9975,16 +9983,38 @@
       document.getElementById('gpsMatch').hidden  = kind !== 'match';
       document.getElementById('gpsPeriod').hidden = kind !== 'periodisation';
       document.getElementById('gpsAcwr').hidden = kind !== 'acwr';
+      document.getElementById('gpsReport').hidden = kind !== 'report';
       document.getElementById('gpsUpload').hidden = kind !== 'upload';
       const gmEl = document.getElementById('gpsManage');
       if (gmEl) gmEl.hidden = kind !== 'manage';
       if (kind === 'match')         loadGpsMatches();
       if (kind === 'periodisation') loadGpsPeriodisation();
       if (kind === 'acwr')          loadGpsAcwr();
+      if (kind === 'report')        openGpsReport();
       if (kind === 'upload')        initGpsUpload();
       if (kind === 'manage')        initGpsManage();
     });
   });
+
+  // ───── GPS > REPORT (데일리·위클리, gps-report.js) ───── 읽기만 한다
+  function openGpsReport() {
+    if (!window.STRIVE_CURRENT_CONTEXT?.teamId || !window.STRIVE_USER_JWT) return;
+    const id = () => rxTeamId(window.STRIVE_CURRENT_CONTEXT);
+    StriveGpsReport.open(document.getElementById('gpsReport'), {
+      today: todayIsoKr,
+      team: () => { const c = (window.STRIVE_COACH_CONTEXTS || []).find((x) => x.team_id === id()); return { id: id(), name: c?.brand_name || c?.team_name || 'SH PERFORMANCE LAB', logo: c?.logo_url || '' }; },
+      load: async (from, to) => {
+        const team = encodeURIComponent(id()), personal = sePersonal();
+        const [players, inputs, plans, matches] = await Promise.all([
+          pgrstAll('players', `?select=id,display_name,position&team_id=eq.${team}&order=id`),
+          pgrstAll('daily_inputs', `?select=player_id,date,gps_sessions:payload->gps_sessions,gps:payload->gps,players!inner(team_id)&players.team_id=eq.${team}&date=gte.${from}&date=lte.${to}&order=player_id,date`),
+          pgrstAll('training_plan', `?select=id,plan_date,session_type,session_time,duration_min,player_id&team_id=eq.${team}&plan_date=gte.${from}&plan_date=lte.${to}&order=id`),
+          pgrstAll('match_schedule', `?select=id,match_date,kickoff_time,opponent,competition,venue,result,owner_player_id&team_id=eq.${team}&match_date=gte.${from}&match_date=lte.${to}&order=id`),
+        ]);
+        return { players, inputs, plans, matches, personal };
+      },
+    });
+  }
 
   // ───── GPS > ACWR (선수 × 최근 14일) ─────
   // 저장된 분석에는 지난 날의 EWMA 값이 없어 원본 기록으로 계산한다. 계산은 자동 분석과 같은 코드(acwr-table.js, 명세 §5.5)다.
