@@ -68,7 +68,7 @@
 
   // ───── 어제 훈련 ─────
   function dayLoad(inputs, d) {
-    const p = inputs.find((i) => i.date === d)?.payload, gps = Array.isArray(p?.gps_sessions) ? p.gps_sessions : [];
+    const p = inputs.find((i) => i.date === d)?.payload, gps = S.counted(p?.gps_sessions);
     const t = S.day(S.list(p?.rpe_sessions, gps)), n = (k, f) => { const v = gps.map((g) => Number(g?.[k])).filter((x) => x > 0); return v.length ? f(v) : null; }, sum = (v) => v.reduce((a, b) => a + b, 0);
     return { min: t.duration_min ?? n('duration_min', sum), rpe: t.rpe, km: n('total_distance_m', sum) == null ? null : n('total_distance_m', sum) / 1000, hsr: n('hsr_distance_m', sum), top: n('max_velocity_kmh', (v) => Math.max(...v)) };
   }

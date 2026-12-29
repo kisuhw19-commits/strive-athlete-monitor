@@ -25,7 +25,7 @@ as $$
              (s->>'rpe')::numeric     as rpe,
              case when s->>'duration_min' ~ '^\d+(\.\d+)?$' then nullif((s->>'duration_min')::numeric, 0) end as own_min,
              (select nullif(sum((g->>'duration_min')::numeric), 0)
-                from jsonb_array_elements(public.gps_sessions_from_payload(p_payload)) g
+                from jsonb_array_elements(public.gps_sessions_counted(p_payload)) g
                where g->>'period' = nullif(s->>'period', '') and g->>'duration_min' ~ '^\d+(\.\d+)?$') as gps_min
         from jsonb_array_elements(case when jsonb_typeof(p_payload->'rpe_sessions') = 'array' then p_payload->'rpe_sessions' else '[]'::jsonb end)
              with ordinality as t(s, n)

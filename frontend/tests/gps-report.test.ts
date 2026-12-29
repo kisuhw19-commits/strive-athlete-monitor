@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import "../sessions.js";
 import "../gps-report.js";
 
 // 모두 가상 선수와 가상 값

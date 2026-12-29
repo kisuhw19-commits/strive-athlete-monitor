@@ -448,13 +448,29 @@ class InMemoryPlayerDataStore {
   }
 }
 
+var KEYS = ["total_distance_m", "hsr_distance_m", "sprint_distance_m", "accel_b3_efforts", "decel_b3_efforts", "max_velocity_kmh", "duration_min"];
+var num = (v) => v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v);
+var byPlayer = (s) => String(s.source ?? "").startsWith("player_");
+function sameValues(a, b) {
+  if (num(a.total_distance_m) == null || num(b.total_distance_m) == null)
+    return false;
+  return KEYS.every((k) => {
+    const x = num(a[k]), y = num(b[k]);
+    return x == null || y == null || Math.abs(x - y) <= 0.5;
+  });
+}
+function countedGps(sessions) {
+  const coach = sessions.filter((s) => !byPlayer(s));
+  return sessions.filter((s) => !byPlayer(s) || !coach.some((c) => s.period && c.period ? s.period === c.period : sameValues(s, c)));
+}
+
 function obj(v) {
   return v != null && typeof v === "object" && !Array.isArray(v) ? v : null;
 }
 function objs(v) {
   return Array.isArray(v) ? v.map(obj).filter((o) => o != null) : [];
 }
-function num(v) {
+function num2(v) {
   if (typeof v === "number")
     return Number.isFinite(v) ? v : null;
   if (typeof v === "string" && v.trim() !== "") {
@@ -464,27 +480,27 @@ function num(v) {
   return null;
 }
 function sumOf(rows, key) {
-  const vals = rows.map((r) => num(r[key])).filter((v) => v != null);
+  const vals = rows.map((r) => num2(r[key])).filter((v) => v != null);
   return vals.length > 0 ? vals.reduce((a, b) => a + b, 0) : null;
 }
 function maxOf(rows, key) {
-  const vals = rows.map((r) => num(r[key])).filter((v) => v != null);
+  const vals = rows.map((r) => num2(r[key])).filter((v) => v != null);
   return vals.length > 0 ? Math.max(...vals) : null;
 }
 function readWearable(payload, source) {
   const b = obj(payload?.[source]);
   if (b == null)
     return null;
-  const hrv = num(b.hrv_value_ms) ?? num(b.hrv_rmssd_ms) ?? num(b.hrv_sdnn_ms) ?? num(b.hrv_ms);
-  const rhr = num(b.resting_hr_bpm);
-  const strain = num(b.day_strain);
+  const hrv = num2(b.hrv_value_ms) ?? num2(b.hrv_rmssd_ms) ?? num2(b.hrv_sdnn_ms) ?? num2(b.hrv_ms);
+  const rhr = num2(b.resting_hr_bpm);
+  const strain = num2(b.day_strain);
   const out = {
     hrv_value_ms: hrv != null && hrv > 0 ? hrv : null,
     resting_hr_bpm: rhr != null && rhr > 0 ? rhr : null,
-    recovery_score: num(b.recovery_score),
+    recovery_score: num2(b.recovery_score),
     day_strain: source === "whoop" && strain != null && strain >= 0 && strain <= 21 ? strain : null,
-    sleep_performance: num(b.sleep_performance),
-    workout_duration_min: num(b.workout_duration_min)
+    sleep_performance: num2(b.sleep_performance),
+    workout_duration_min: num2(b.workout_duration_min)
   };
   const hasData = out.hrv_value_ms != null || out.resting_hr_bpm != null || out.recovery_score != null || out.day_strain != null || out.sleep_performance != null;
   return hasData ? { ...out, source } : null;
@@ -496,23 +512,23 @@ function normalizeWellness(payload) {
   const w = obj(payload.wellness_self_report);
   if (w == null)
     return null;
-  const sleep_hours = num(w.sleep_hours);
+  const sleep_hours = num2(w.sleep_hours);
   let mood;
   let muscle_soreness;
   let stress;
   const isApp = "mood_1_10" in w || "soreness_1_10" in w || "stress_1_10" in w;
-  if (w.source === "google_sheets_webapp" || !isApp && num(w.total) != null) {
-    mood = tenToFive(num(w.mood));
-    muscle_soreness = tenToFive(flipTen(num(w.muscle_soreness)));
-    stress = tenToFive(flipTen(num(w.stress)));
+  if (w.source === "google_sheets_webapp" || !isApp && num2(w.total) != null) {
+    mood = tenToFive(num2(w.mood));
+    muscle_soreness = tenToFive(flipTen(num2(w.muscle_soreness)));
+    stress = tenToFive(flipTen(num2(w.stress)));
   } else if (isApp) {
-    mood = tenToFive(num(w.mood_1_10));
-    muscle_soreness = tenToFive(num(w.soreness_1_10));
-    stress = tenToFive(num(w.stress_1_10));
+    mood = tenToFive(num2(w.mood_1_10));
+    muscle_soreness = tenToFive(num2(w.soreness_1_10));
+    stress = tenToFive(num2(w.stress_1_10));
   } else {
-    mood = oneToFive(num(w.mood));
-    muscle_soreness = oneToFive(num(w.muscle_soreness));
-    stress = oneToFive(num(w.stress));
+    mood = oneToFive(num2(w.mood));
+    muscle_soreness = oneToFive(num2(w.muscle_soreness));
+    stress = oneToFive(num2(w.stress));
   }
   if ([sleep_hours, mood, muscle_soreness, stress].every((v) => v == null))
     return null;
@@ -521,30 +537,30 @@ function normalizeWellness(payload) {
 function normalizeLoad(payload) {
   const sessions = objs(payload.gps_sessions);
   const legacy = obj(payload.gps);
-  const gps = sessions.length > 0 ? sessions : legacy != null ? [legacy] : [];
+  const gps = countedGps(sessions.length > 0 ? sessions : legacy != null ? [legacy] : []);
   const ext = obj(payload.external_load);
   const external = {
-    session_duration_min: sumOf(gps, "duration_min") ?? num(ext?.session_duration_min),
-    total_distance_m: sumOf(gps, "total_distance_m") ?? num(ext?.total_distance_m),
-    hsr_distance_m: sumOf(gps, "hsr_distance_m") ?? num(ext?.hsr_distance_m),
-    sprint_distance_m: sumOf(gps, "sprint_distance_m") ?? num(ext?.sprint_distance_m),
-    peak_velocity_kmh: maxOf(gps, "max_velocity_kmh") ?? num(ext?.peak_velocity_kmh),
-    acd_load: num(ext?.acd_load)
+    session_duration_min: sumOf(gps, "duration_min") ?? num2(ext?.session_duration_min),
+    total_distance_m: sumOf(gps, "total_distance_m") ?? num2(ext?.total_distance_m),
+    hsr_distance_m: sumOf(gps, "hsr_distance_m") ?? num2(ext?.hsr_distance_m),
+    sprint_distance_m: sumOf(gps, "sprint_distance_m") ?? num2(ext?.sprint_distance_m),
+    peak_velocity_kmh: maxOf(gps, "max_velocity_kmh") ?? num2(ext?.peak_velocity_kmh),
+    acd_load: num2(ext?.acd_load)
   };
   const hasExternal = external.total_distance_m != null || external.hsr_distance_m != null || external.sprint_distance_m != null || external.acd_load != null;
   const internal = obj(payload.internal_load);
   const session = obj(payload.session);
   const gpsMin = (period) => period != null ? sumOf(gps.filter((g) => g.period === period), "duration_min") : null;
-  const entered = num(internal?.duration_min) ?? num(session?.duration_min);
+  const entered = num2(internal?.duration_min) ?? num2(session?.duration_min);
   const dayDuration = entered != null ? gpsMin(internal?.session_period ?? session?.session_period) ?? entered : external.session_duration_min;
-  const dayRpe = num(internal?.rpe) ?? num(session?.rpe);
-  const rated = objs(payload.rpe_sessions).filter((s) => num(s.rpe) != null);
+  const dayRpe = num2(internal?.rpe) ?? num2(session?.rpe);
+  const rated = objs(payload.rpe_sessions).filter((s) => num2(s.rpe) != null);
   let rpe = dayRpe;
   let duration = dayDuration;
   if (rated.length > 1) {
     const parts = rated.map((s) => ({
-      rpe: num(s.rpe),
-      min: gpsMin(s.period) ?? num(s.duration_min)
+      rpe: num2(s.rpe),
+      min: gpsMin(s.period) ?? num2(s.duration_min)
     }));
     if (parts.every((p) => p.min != null && p.min > 0)) {
       const total = parts.reduce((a, p) => a + p.min, 0);
@@ -564,7 +580,7 @@ function normalizeDailyInput(row, source) {
     whoop: source != null ? readWearable(payload, source) : null,
     wellness_self_report: normalizeWellness(payload),
     injury_reported: row.injury_reported === true,
-    nordic_imbalance_pct: num(row.nordic_imbalance_pct),
+    nordic_imbalance_pct: num2(row.nordic_imbalance_pct),
     is_test_day: row.is_test_day === true
   };
 }
@@ -593,7 +609,7 @@ function acwrTable(rows, schedule, today, days = 14) {
       const s = prepareAcwrSeries(series, date, missing ? rest.map((r, i) => r || i === last) : rest, true);
       const values = missing && s.values.length > 0 ? [...s.values.slice(0, -1), null] : s.values;
       const r = computeAcwr(values);
-      out[metric].push({ date, acwr: r.acwr_ewma, ewma7: r.ewma_a, ewma28: r.ewma_c, load, rest: rest[last], as_of: s.as_of, missing: r.missing_7, days: s.days });
+      out[metric].push({ date, acwr: r.acwr_ewma, ewma7: r.ewma_a, ewma28: r.ewma_c, load, rest: rest[last], as_of: s.as_of, missing: r.missing_7, days: s.days, zero: s.days === 0 && series.some((v) => v != null) });
     }
   }
   return out;

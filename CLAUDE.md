@@ -73,6 +73,7 @@
 
 - 공식·임계값 변경 순서: `agents/sports-science-advisor.md` → `qa/fixtures` → 코드 → 테스트. 코드만 바꾸지 않는다.
 - ACWR은 EWMA(명세 §5.5 D-07·D-08). 1.3·1.5 초과는 "확인" 표시만 하고 자동으로 줄이지 않는다. "위험"·"부상 위험"이라고 쓰지 않는다. 오늘 기록 전에는 어제 기준, 훈련 일정이 등록된 주의 빈 날은 부하 0. 입력 준비는 `packages/analysis/src/acwr-series.ts`.
+- **같은 날 같은 시간대에 코치 GPS가 있으면 선수가 올린 GPS는 합계에서 뺀다**(명세 §5.5 D-10, 2026-12-30, 소유자). 원본은 지우지 않고, 코치 기록이 없으면 승인 전 선수 GPS도 넣는다. 같은 규칙이 `packages/analysis/src/gps-sessions.ts`, `frontend/sessions.js`의 `counted()`, `supabase/gps-submit.sql`의 `gps_sessions_counted` 세 곳에 있다. 고치면 `qa/fixtures/gps-overlap.json`부터 고치고 셋을 함께 맞춘다. GPS를 더하는 화면을 새로 만들면 `gps_sessions`를 바로 더하지 말고 이 함수를 거친다. 시험은 `bun test ./frontend/tests/gps-overlap.test.ts`, `python3 supabase/install/gps-overlap-check.py`
 - PHYSICAL > GPS > ACWR 표(선수 × 14일)는 화면이 원본 기록으로 계산한다. `frontend/acwr-table.js`는 `packages/analysis/src/acwr-table.ts`를 묶은 자동 생성 파일이다. ACWR 공식이나 `acwr-series.ts`를 고치면 `bun packages/analysis/scripts/build-acwr-table.ts`로 다시 묶는다(시험이 어긋남을 잡는다).
 - Tier는 입력 데이터로 매일 자동 판정: T1 GPS+웨어러블+테스트, T2 웨어러블, T3 자가입력, T4 RPE+시간.
 - 처방은 권고이며, 의료 상담 배너는 코치에게만 보인다.

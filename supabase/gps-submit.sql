@@ -169,6 +169,37 @@ as $$
 $$;
 
 -- =========================================================================
+-- Helper — 합계에 넣을 세션 (명세 §5.5 D-10). 같은 시간대에 코치 기록이 있으면 선수가 올린 기록을 뺀다.
+--   시간대를 모르면 총거리가 둘 다 있고, 둘 다 있는 값이 모두 같을 때만(반올림 차이 0.5) 같은 기록으로 본다.
+--   저장된 원본은 바꾸지 않는다. 수정·삭제하는 함수는 gps_sessions_from_payload(원본)를 쓴다.
+--   같은 규칙: packages/analysis/src/gps-sessions.ts, frontend/sessions.js. 기준값 qa/fixtures/gps-overlap.json
+-- =========================================================================
+create or replace function public.gps_sessions_counted(p_payload jsonb)
+returns jsonb
+language sql
+immutable
+set search_path = public
+as $$
+  with x as (
+    select s, n, coalesce(s->>'source', '') like 'player\_%' as own, nullif(s->>'period', '') as period
+      from jsonb_array_elements(public.gps_sessions_from_payload(p_payload)) with ordinality t(s, n)
+  )
+  select coalesce(jsonb_agg(a.s order by a.n), '[]'::jsonb)
+    from x a
+   where not a.own or not exists (
+     select 1 from x c
+      where not c.own
+        and case when a.period is not null and c.period is not null then a.period = c.period
+            else nullif(a.s->>'total_distance_m', '') is not null and nullif(c.s->>'total_distance_m', '') is not null
+             and not exists (
+               select 1 from unnest(array['total_distance_m','hsr_distance_m','sprint_distance_m','accel_b3_efforts','decel_b3_efforts','max_velocity_kmh','duration_min']) k
+                where abs(nullif(a.s->>k, '')::numeric - nullif(c.s->>k, '')::numeric) > 0.5)
+            end)
+$$;
+
+grant execute on function public.gps_sessions_counted(jsonb) to authenticated, service_role, anon;
+
+-- =========================================================================
 -- Helper — 세션 배열 → 일일 집계
 --   SUM: total_distance_m, hsr_distance_m, sprint_distance_m, hsr_plus_sprint_m,
 --        player_load, duration_min, accel_b3_efforts, decel_b3_efforts, rhie_bouts
@@ -182,7 +213,7 @@ immutable
 as $$
   with s as (
     select value as sess
-      from jsonb_array_elements(public.gps_sessions_from_payload(p_payload))
+      from jsonb_array_elements(public.gps_sessions_counted(p_payload))
   ),
   nums as (
     select

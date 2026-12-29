@@ -3282,11 +3282,11 @@
 <script src="./medical.js?v=2"></script>
 <script src="./rx-days.js?v=1"></script>
 <script src="./training-log.js?v=1"></script>
-<script src="./sessions.js?v=2"></script>
+<script src="./sessions.js?v=3"></script>
 <script src="./session-hr.js?v=4"></script>
-<script src="./gps-report.js?v=1"></script>
+<script src="./gps-report.js?v=2"></script>
 <script src="./sched-range.js?v=1"></script>
-<script src="./acwr-table.js?v=2"></script>
+<script src="./acwr-table.js?v=3"></script>
 
 <div class="app">
 
@@ -9611,8 +9611,7 @@
       // 세션별 bucket (period 기준)
       const sessionBuckets = new Map();  // period → [{player_id, metrics}]
       for (const r of rowsOfDay) {
-        const sessions = Array.isArray(r.gps_sessions) ? r.gps_sessions : [];
-        for (const s of sessions) {
+        for (const s of StriveSessions.counted(r.gps_sessions)) { // 하루 값(agg_gps_day)과 같은 기록만
           const period = s.period || '__noperiod__';
           if (!sessionBuckets.has(period)) sessionBuckets.set(period, []);
           sessionBuckets.get(period).push({
@@ -10084,7 +10083,7 @@
     const cell = (c) => {
       const t = c.date === today ? ' today' : '';
       if (c.acwr == null) {
-        const why = c.days === 0 ? '—' : c.days < StriveAcwr.MIN_DAYS ? `${c.days}/${StriveAcwr.MIN_DAYS}일` : '기록 부족';
+        const why = c.zero && metric === 'hsr_total' ? '고속 0m' : c.days === 0 ? '—' : c.days < StriveAcwr.MIN_DAYS ? `${c.days}/${StriveAcwr.MIN_DAYS}일` : '기록 부족';
         return `<td class="null${t}">${why}</td>`;
       }
       // 고속 합계는 평소처럼 훈련해도 경기일마다 크게 올라 색을 칠하지 않는다 (명세 D-07)
@@ -12044,7 +12043,7 @@
         const dow = ['일','월','화','수','목','금','토'][isoDayOfWeek(d)];
         const cls = d === todayIso ? 'date today' : 'date';
         const r = byDate.get(d);
-        const sessions = (r && r.gps_sessions) || [];
+        const sessions = StriveSessions.counted(r?.gps_sessions);
         let badge = '';
         let tip = '';
         if (sessions.length > 1) {

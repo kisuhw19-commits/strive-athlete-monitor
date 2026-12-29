@@ -8,10 +8,12 @@
 //   웨어러블  payload.whoop / apple_health / samsung_health / garmin / oura / wearable → whoop(표준 필드)
 //             두 기기 이상이면 WHOOP → Apple → Galaxy 순. 분석에는 한 기기만 사용 (§4.5.6 — 기기가 섞이면 HRV baseline 이 깨짐)
 //   GPS       gps_sessions[] (없으면 레거시 gps) 합산 → external_load. 기존 external_load 는 폴백
+//             코치 기록과 겹친 선수 기록은 뺀다 (§5.5 D-10, gps-sessions.ts)
 //   sRPE      rpe_sessions[] 의 세션별 RPE × 시간 합. 시간이 없으면 같은 period 의 GPS 시간 사용
 //   웰니스    시트(1~10, 높을수록 좋음) / 앱(*_1_10, 근육통·스트레스는 높을수록 나쁨) → 1~5 표준 (§5.5 W-01)
 
 import type { FullReportResult, WearableInput } from "../types.js";
+import { countedGps } from "../gps-sessions.js";
 import { shiftDate } from "./date-util.js";
 import type { DailyInputPayload } from "./port.js";
 
@@ -157,7 +159,7 @@ function normalizeLoad(
 ): Pick<DailyInputPayload, "internal_load" | "external_load"> {
   const sessions = objs(payload.gps_sessions);
   const legacy = obj(payload.gps);
-  const gps = sessions.length > 0 ? sessions : legacy != null ? [legacy] : [];
+  const gps = countedGps(sessions.length > 0 ? sessions : legacy != null ? [legacy] : []);
   const ext = obj(payload.external_load);
 
   const external = {

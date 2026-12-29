@@ -2,6 +2,8 @@
 // 시험: bun test supabase/functions/tests/ai-rx-context.test.ts
 // deno-lint-ignore-file no-explicit-any
 
+import { countedGps } from "../../../packages/analysis/src/gps-sessions.ts";
+
 export type Timing = "before" | "after" | "separate" | null;
 export const toTiming = (v: unknown): Timing => (v === "before" || v === "after" || v === "separate" ? v : null);
 
@@ -113,7 +115,8 @@ export function loadGroup(day: string, birthdate: string | null | undefined, pic
   return age >= 19 ? "adult" : age >= 16 ? "u18" : "none";
 }
 
-export const gpsOf = (r: any): any[] => (Array.isArray(r?.gps_sessions) && r.gps_sessions.length ? r.gps_sessions : r?.gps ? [r.gps] : []);
+/** 코치 기록과 겹친 선수 기록은 뺀다 (명세 §5.5 D-10) */
+export const gpsOf = (r: any): any[] => countedGps(Array.isArray(r?.gps_sessions) && r.gps_sessions.length ? r.gps_sessions : r?.gps ? [r.gps] : []);
 const sum = (ss: any[], f: (s: any) => number | null) => {
   const v = ss.map(f).filter((x): x is number => x != null);
   return v.length ? v.reduce((a, b) => a + b, 0) : null;

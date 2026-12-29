@@ -51,7 +51,7 @@
 
   // ── 저장된 기록 ──
   const PER = ['morning', 'afternoon', 'evening', ''];
-  const sessionsOf = (row) => { const l = Array.isArray(row.gps_sessions) && row.gps_sessions.length ? row.gps_sessions : row.gps ? [row.gps] : []; return l.filter((s) => s && KNOWN.some((m) => toNum(s[m.f]) != null)); };
+  const sessionsOf = (row) => { const l = root.StriveSessions.counted(Array.isArray(row.gps_sessions) && row.gps_sessions.length ? row.gps_sessions : [row.gps]); return l.filter((s) => KNOWN.some((m) => toNum(s[m.f]) != null)); };
   const perOf = (s) => (PER.includes(s.period) ? s.period : '');
   const periods = (inputs, date) => PER.filter((p) => inputs.some((r) => r.date === date && sessionsOf(r).some((s) => perOf(s) === p)));
   const isGk = (p) => /^(gk|goalkeeper|골키퍼)$/i.test(String(p?.position || '').trim());
