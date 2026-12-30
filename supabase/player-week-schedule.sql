@@ -172,6 +172,7 @@ begin
              when bool_or(c.item->>'kind' = 'training' and not c.rx) then 'training'
              when bool_or(c.item->>'kind' = 'recovery' and not c.rx) then 'recovery'
              when bool_or(c.rx)                                      then 'training'
+             when bool_or(c.item->>'kind' = 'other')                 then 'other'
              else 'rest'
            end as day_type
       from days
