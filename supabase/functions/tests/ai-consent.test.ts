@@ -107,7 +107,7 @@ beforeAll(async () => {
 });
 const make = async (body: object) => { const r = await rx(new Request("https://x.test", { method: "POST", headers: { authorization: "Bearer j" }, body: JSON.stringify(body) })); return { status: r.status, body: await r.json() as any }; };
 const day = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
-const rxRows = { players: [{ team_id: "T1", birthdate: "2010-01-01", player_configs: { config: {} } }], get_personal_tests: { tests: [{ meta: { metrics: [] }, history: [{ date: day, raw_data: {} }] }] }, get_personal_trend: { ok: true, series: [] }, get_injury_status: null };
+const rxRows = { players: [{ team_id: "T1", birthdate: "2010-01-01", player_configs: { config: {} } }], get_personal_tests: { tests: [{ meta: { metrics: [] }, history: [{ date: day, raw_data: {} }] }] }, get_personal_trend: { ok: true, series: [] }, get_injury_status: { open: false } };
 const answer = { content: [{ type: "text", text: JSON.stringify({ title: "P01 하체", purpose: "strength", description: "P01 은 정상", items: [{ name: "Squat", sets: 3, reps: 5 }], reasoning: "x" }) }] };
 
 test("AI 처방: 번호만 보내고 결과는 이름으로", async () => {

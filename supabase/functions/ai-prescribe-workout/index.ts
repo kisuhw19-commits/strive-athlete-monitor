@@ -13,6 +13,7 @@ import { fatigueSign, type Note, pastRx, pile, prevGps } from "./history.ts";
 import { ageOf, asymNote, deferred, evidenceSection, lastDeferred, memoOf, overSets, PURPOSE, purposeKey, type Section, sections, TEST_OLD } from "./purpose.ts";
 import { citesResearch, evidenceOf } from "./evidence.ts";
 import { type AiPrivacy, loadAiPrivacy } from "../_shared/ai-consent.ts";
+import { areaRules, type Day, dayKind, painOf, postponed, screen, strict } from "../_shared/rx-areas.ts";
 import { maxFocus, parsePick, personalItems, PERSONAL, PICK_SYSTEM, preseasonPlan, toMain } from "./preseason.ts";
 
 function corsHeaders(origin: string | null): Record<string, string> {
@@ -344,6 +345,15 @@ Deno.serve(async (req) => {
     rules: tired ? [...sign.rules, ...heap.rules] : [], act: tired ? [...sign.act, ...heap.act] : [],
   };
 
+  // 통증·부상 부위와 그날 종류(명세 §6.8). 부위를 모르거나 상태를 읽지 못하면 AI 를 부르지 않는다
+  const pain = painOf(injury, rows.find((r) => r.date === today));
+  if (pain.hold) {
+    return json({ ok: false, error: "pain_hold", hold: pain.hold, message: `${pain.hold}: 통증 확인이 먼저라 자동으로 만들지 않았습니다. MEDICAL에서 확인한 뒤 다시 만들거나, 운동을 직접 넣어 주세요.` }, 409, cors);
+  }
+  const dayRule: Day = { pain, mode, md: mdOf(startDate, matches), multi: multiSession, before: timing === "before" };
+  signals.rules.push(...areaRules(dayRule));
+  if (dayKind(dayRule) === "act") signals.act.push("→ 경기 전날·당일이라 액티베이션까지만 넣도록 했습니다. 더 필요하면 직접 추가해 주세요.");
+
   // Claude 프롬프트 빌드 — 코치 요청문 + 선수 컨텍스트 요약
   // 이름과 선수 ID 는 번호로 바꿔 보낸다
   const finalPrompt = privacy.hide(buildUserPrompt(privacy.aliasOf(playerId)!, testsData, trendData, userPrompt, {
@@ -380,16 +390,25 @@ Deno.serve(async (req) => {
   if (!parsed) {
     return json({ ok: false, error: "parse_failed", raw: privacy.show(text) }, 500, cors);
   }
-  const items = multiSession ? (parsed.sessions ?? []).flatMap((s: any) => s.items) : parsed.items ?? [];
-  const purpose = purposeKey(parsed.purpose), put = !multiSession && deferred(purpose, mode);
-  const plan = sections({ purpose, ask: userPrompt, mode, sign: sign.sign, multi: multiSession, md: mdOf(startDate, matches), timing, injury, acts: [...load.basis, ...signals.act], testAge, items, waiting });
+  // AI 가 고른 운동을 다시 확인한다. 넣을 수 없는 운동은 코치에게 보내기 전에 뺀다
+  const cut: string[] = [];
+  let filled = 0;
+  const check = (list: any[]) => { const r = screen(list, dayRule); cut.push(...r.cut); filled += r.filled; return r.items; };
+  if (multiSession) parsed.sessions = (parsed.sessions ?? []).map((s: any) => ({ ...s, items: check(s.items) })).filter((s: any) => s.items.length);
+  else parsed.items = check(parsed.items ?? []);
+  const items = multiSession ? parsed.sessions.flatMap((s: any) => s.items) : parsed.items;
+  if (strict(dayRule) && !items.length) return json({ ok: false, error: "pain_hold", hold: `${pain.names.join("·")} 통증`, message: "아픈 부위를 빼면 넣을 수 있는 운동이 없습니다. 운동을 직접 넣어 주세요." }, 409, cors);
+  if (cut.length) signals.basis.push(`⚠ 뺀 운동: ${[...new Set(cut)].join(", ")}`);
+  if (filled) signals.basis.push(`⚠ 남은 운동이 적어 ${filled}개는 규칙으로 채웠습니다. 확인해 주세요.`);
+  const purpose = purposeKey(parsed.purpose), late = multiSession ? null : postponed(purpose, dayRule), put = !multiSession && (deferred(purpose, mode) || !!late);
+  const plan = sections({ purpose, ask: userPrompt, mode, sign: sign.sign, multi: multiSession, md: mdOf(startDate, matches), timing, injury, acts: [...load.basis, ...signals.act], testAge, items, waiting, late });
   if (citesResearch(parsed.description, parsed.reasoning)) signals.basis.push("⚠ AI 설명에 연구를 언급한 문장이 있습니다. 확인된 근거가 아니니 저장 전에 지워 주세요.");
   // 피로가 조금 생겼을 수 있는 날은 이심성·착지·급감속의 세트도 확인한다
   const over = tired && mode === "normal" && sign.sign === "maybe" ? overSets(items) : [];
   return json({
     ok: true, ...parsed, model, purpose, sections: plan,
     description: [parsed.description, memoOf(plan, put)].filter(Boolean).join("\n\n"),
-    load_group: group, load_mode: mode, load_basis: [...signals.basis, ...load.basis, ...signals.act, ...rx.basis], load_conflicts: [...conflicts(parsed.items ?? [], mode), ...over],
+    load_group: group, load_mode: mode, load_basis: [...signals.basis, ...load.basis, ...signals.act, ...rx.basis], load_conflicts: [...conflicts(parsed.items ?? [], mode), ...over], cut: [...new Set(cut)],
   }, 200, cors);
 });
 

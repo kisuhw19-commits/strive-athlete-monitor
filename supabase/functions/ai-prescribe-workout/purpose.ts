@@ -56,9 +56,10 @@ export interface Section { label: string; text: string; links?: { text: string; 
 export interface PlanInput {
   purpose: string; ask: string; mode: LoadResult["mode"]; sign: Sign; multi: boolean; md: string | null; timing: Timing; injury: Injury | null;
   acts: string[]; testAge: number | null; items: any[]; waiting: { date: string; label: string }[];
+  late?: string | null; // 통증이나 경기 전날이라 목적을 미룬 이유 (_shared/rx-areas.ts)
 }
 export function sections(x: PlanInput): Section[] {
-  const put = !x.multi && deferred(x.purpose, x.mode), name = PURPOSE[x.purpose];
+  const put = !x.multi && (deferred(x.purpose, x.mode) || !!x.late), name = PURPOSE[x.purpose];
   const near = ["MD-2", "MD-1", "MD(경기 당일)"].includes(x.md ?? ""); // ruleLines 의 경기 2일 전 제한과 같은 날
   const ev = evidenceOf(x.items, [...(["maybe", "worn"].includes(x.sign ?? "") && !x.multi && x.mode !== "recovery" ? ["decel" as const] : []), ...(!x.multi && x.mode !== "recovery" && (near || (x.md === "MD-3" && x.mode === "lower")) ? ["beforeMatch" as const] : [])]);
   const why = [
@@ -70,7 +71,7 @@ export function sections(x: PlanInput): Section[] {
   const waiting = x.waiting.filter((w) => w.label !== name).map((w) => `${w.label}(${w.date.slice(5).replace("-", "/")})`);
   return [
     { label: "목적", text: [`${name}${x.ask ? ` — 코치 요청 "${x.ask.length > 40 ? `${x.ask.slice(0, 40)}…` : x.ask}"` : ""}`,
-      put ? (x.mode === "recovery" ? "오늘은 회복이 먼저라 다음으로 미뤘습니다." : "오늘은 하체 고강도를 빼서 다음으로 미뤘습니다. 할 수 있는 부분만 넣었습니다.") : "",
+      put ? (x.late && x.mode !== "recovery" ? `${x.late} 다음으로 미뤘습니다. 할 수 있는 부분만 넣었습니다.` : x.mode === "recovery" ? "오늘은 회복이 먼저라 다음으로 미뤘습니다." : "오늘은 하체 고강도를 빼서 다음으로 미뤘습니다. 할 수 있는 부분만 넣었습니다.") : "",
       waiting.length ? `지난번에 미룬 목적이 남아 있습니다: ${waiting.join(", ")}` : ""].filter(Boolean).join("\n") },
     { label: "오늘의 양", text: x.multi ? "기간 처방이라 날마다의 상태는 반영하지 못했습니다. 그날 상태를 보고 조절해 주세요." : why.length ? why.join("\n") : "조절할 이유가 없어 요청한 대로 처방했습니다." },
     evidenceSection(ev),

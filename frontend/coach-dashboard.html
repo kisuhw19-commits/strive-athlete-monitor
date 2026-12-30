@@ -13181,6 +13181,10 @@
         });
         const data = await res.json();
         if (data.error === 'ai_consent_required') { noConsent.push(nameOf(player)); continue; }
+        if (data.error === 'pain_hold') { // 통증 부위를 모르거나 넣을 운동이 없는 경우 (명세 §6.8)
+          if (players.length === 1) { alert(data.message); return; }
+          held.push(nameOf(player)); continue;
+        }
         if (!res.ok || !data.ok) { failedTotal++; continue; }
         if (!isMulti) {
           // 단일 세션 — 선수 1명이면 편집 모달, 여러 명이면 바로 저장
@@ -13220,7 +13224,7 @@
             if (data.hold) { held.push(nameOf(player)); continue; }
             if (data.personal_missing) noPersonal.push(nameOf(player));
             if (data.load_mode === 'recovery' && !(pre && f.timing.value === 'after')) toRecovery++;
-            if ((data.load_conflicts || []).length) toCheck.push(nameOf(player));
+            if ((data.load_conflicts || []).length || (data.cut || []).length) toCheck.push(nameOf(player));
             try {
               const r = await fetch(`${url}/rest/v1/rpc/create_workout_prescription`, {
                 method: 'POST',
