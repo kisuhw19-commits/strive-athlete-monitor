@@ -12,7 +12,7 @@
 .gm-chart-head > *, .gps-table-head > *, .panel-header > * { min-width: 0; }
 .gm-combined-legend, .combo-legend, .gm-section-head, .gper-metric-tabs { flex-wrap: wrap; } .gm-section-head { gap: 8px 12px; } .gm-section-head > span { white-space: nowrap; }
 .gm-manage { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; }
-#gmPlayerList .avatar, #gmPlayerList .pos-chip, .gps-table .type-chip, #personalTTHead .type-chip, .wk-md-tag, .wk-item-owner, .gm-combined-legend .axis-tag, .combo-legend-item .cur, .load-table small, .load-table th small, .filter-indicator, .gm-agg-table .filter-indicator, .gper-table .n, #gpsDateList span, #gacwrSub, #gacwrTable small, #personalComboLegend span { font-size: 11px !important; }
+#gmPlayerList .avatar, #gmPlayerList .pos-chip, .gps-table .type-chip, #personalTTHead .type-chip, .wk-md-tag, .wk-item-owner, .combo-legend-item .cur, .load-table small, .load-table th small, .filter-indicator, .gm-agg-table .filter-indicator, .gper-table .n, #gpsDateList span, #gacwrSub, #gacwrTable small, #personalComboLegend span { font-size: 11px !important; }
 .wk-item .wk-item-head { flex-wrap: wrap; } .wk-item-owner { overflow-wrap: anywhere; }
 h2, h3, h4, .psum-card, .sub, .gps-chart-title { word-break: keep-all; } .sched-modal-header h3, .sched-modal-header button { white-space: nowrap; } .sched-modal-header { flex-wrap: wrap; gap: 8px; } .pcard-head { flex-wrap: wrap; gap: 8px; }
 .sched-chip { white-space: normal; overflow-wrap: anywhere; }

@@ -1549,11 +1549,6 @@
     }
     .gm-combined-legend .lgd-item { display: inline-flex; align-items: center; gap: 6px; }
     .gm-combined-legend .swatch { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
-    .gm-combined-legend .axis-tag {
-      font-size: 10px; color: var(--slate-500); margin-left: 2px;
-      padding: 1px 5px; background: var(--bg-card); border-radius: 3px;
-      border: 1px solid var(--border-subtle);
-    }
     .gm-chart-card {
       background: var(--bg-card); border: 1px solid var(--slate-200); border-radius: 10px;
       padding: 10px 12px;
@@ -3243,7 +3238,7 @@
   </style>
 <link rel="stylesheet" href="./medical.css?v=3" />
 <link rel="stylesheet" href="./gps-report.css?v=1">
-<link rel="stylesheet" href="./fit.css?v=1">
+<link rel="stylesheet" href="./fit.css?v=2">
 </head>
 <body>
 
@@ -3765,9 +3760,9 @@
             <svg class="gm-chart-svg" id="gperChartSvg" viewBox="0 0 1200 340" preserveAspectRatio="xMidYMid meet"></svg>
           </div>
           <div class="gm-combined-legend">
-            <span class="lgd-item"><span class="swatch" style="background:#10B981"></span>TD<span class="axis-tag">좌축 0~13,000</span></span>
-            <span class="lgd-item"><span class="swatch" style="background:#F59E0B"></span>HSR<span class="axis-tag">우축 0~1,300</span></span>
-            <span class="lgd-item"><span class="swatch" style="background:#E11D48"></span>Sprint<span class="axis-tag">우축 0~1,300</span></span>
+            <span class="lgd-item"><span class="swatch" style="background:#10B981"></span>TD</span>
+            <span class="lgd-item"><span class="swatch" style="background:#F59E0B"></span>HSR</span>
+            <span class="lgd-item"><span class="swatch" style="background:#E11D48"></span>Sprint</span>
           </div>
         </div>
 
@@ -10852,9 +10847,9 @@
         <svg class="gm-chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${parts.join('')}</svg>
       </div>
       <div class="gm-combined-legend">
-        <span class="lgd-item"><span class="swatch" style="background:${GM_METRIC_COLOR.td_m}"></span>TD<span class="axis-tag">좌축 0~13,000</span></span>
-        <span class="lgd-item"><span class="swatch" style="background:${GM_METRIC_COLOR.hsr_m}"></span>HSR<span class="axis-tag">우축 0~1,300</span></span>
-        <span class="lgd-item"><span class="swatch" style="background:${GM_METRIC_COLOR.sprint_m}"></span>Sprint<span class="axis-tag">우축 0~1,300</span></span>
+        <span class="lgd-item"><span class="swatch" style="background:${GM_METRIC_COLOR.td_m}"></span>TD</span>
+        <span class="lgd-item"><span class="swatch" style="background:${GM_METRIC_COLOR.hsr_m}"></span>HSR</span>
+        <span class="lgd-item"><span class="swatch" style="background:${GM_METRIC_COLOR.sprint_m}"></span>Sprint</span>
       </div>
     </div>`;
   }
