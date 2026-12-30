@@ -21,9 +21,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -34,6 +39,7 @@ import com.sitng13.strivesync.schedule.ScheduleInput
 import com.sitng13.strivesync.schedule.ScheduleKind
 import com.sitng13.strivesync.schedule.SessionItem
 import com.sitng13.strivesync.schedule.WeekData
+import com.sitng13.strivesync.schedule.WeekRule
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -43,7 +49,7 @@ private fun typeColor(type: String?): Color = when (type) {
     "match" -> colorRed; "training" -> colorMint; "recovery" -> colorBlue; "other" -> colorOrange; else -> Color.Gray
 }
 
-/** 주간 일정 (일~토). 요일을 누르면 상세와 일정 추가가 열린다. todayOnly 는 "오늘" 탭용으로 오늘 하루만 — iOS PlayerScheduleCompactSection 과 동일. */
+/** 주간 일정 (구단 월~일, 센터 일~토. schedule/WeekRule.kt). 요일을 누르면 상세와 일정 추가가 열린다. todayOnly 는 "오늘" 탭용으로 오늘 하루만 — iOS PlayerScheduleCompactSection 과 동일. */
 @Composable
 fun WeekScheduleSection(app: StriveSyncApp, refreshToken: Int, todayOnly: Boolean = false, openAll: () -> Unit = {}, onLoaded: (WeekData) -> Unit = {}) {
     var offset by remember { mutableStateOf(0) }
@@ -57,7 +63,7 @@ fun WeekScheduleSection(app: StriveSyncApp, refreshToken: Int, todayOnly: Boolea
     LaunchedEffect(offset, refreshToken, tick) {
         error = null
         try {
-            val w = app.schedule.week(offset)
+            val w = app.schedule.week(offset, known = week?.today)
             if (w.ok) {
                 if (w.week_start != week?.week_start) selected = w.days.firstOrNull { it.date == w.today }?.date
                 week = w
@@ -108,9 +114,10 @@ fun WeekScheduleSection(app: StriveSyncApp, refreshToken: Int, todayOnly: Boolea
                 // 한 줄에 7칸이라 휴대폰 글자를 크게 해도 여기는 1.15배까지만 키운다. 더 크면 날짜가 잘린다
                 val density = LocalDensity.current
                 CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.15f))) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    // 기타 내용이 두 줄인 날이 있어도 7칸의 높이와 날짜 줄을 맞춘다
+                    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         w.days.forEach { d ->
-                            DayCard(d, d.date == w.today, d.date == selected, Modifier.weight(1f)) {
+                            DayCard(d, d.date == w.today, d.date == selected, Modifier.weight(1f).fillMaxHeight()) {
                                 selected = if (selected == d.date) null else d.date
                                 addOn = null
                             }
@@ -132,12 +139,13 @@ private fun short(iso: String?): String = if (iso != null && iso.length >= 10) i
 
 @Composable
 private fun DayCard(d: DayData, today: Boolean, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val color = typeColor(d.type)
+    val shown = d.shown; val color = typeColor(shown.kind)
     Column(
         modifier.clip(RoundedCornerShape(8.dp))
             .background(if (selected) color.copy(alpha = 0.22f).compositeOver(appColors.input) else appColors.input)
             .border(1.5.dp, if (selected) appColors.visible(color) else Color.Transparent, RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick).padding(vertical = 8.dp),
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = "${d.dowLabel}요일 ${d.date.takeLast(2)}일${if (today) ", 오늘" else ""}, ${shown.read}"; this.selected = selected }.padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Text(d.dowLabel, fontSize = 12.sp, color = when (d.dow) {
@@ -148,11 +156,31 @@ private fun DayCard(d: DayData, today: Boolean, selected: Boolean, modifier: Mod
             contentAlignment = Alignment.Center
         ) { Text(d.date.takeLast(2), fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, color = if (today) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface) }
         // 색은 배경으로만 쓰고 글자는 기본 글자색 (대비 4.5 이상)
-        Text(
-            d.typeLabel, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false,
-            modifier = Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.18f)).padding(horizontal = 5.dp, vertical = 1.dp)
-        )
+        when (shown.kind) {
+            "none" -> Text(shown.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 1.dp))
+            "other" -> OtherLabel(shown.label, color)
+            else -> Text(
+                shown.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.18f)).padding(horizontal = 5.dp, vertical = 1.dp)
+            )
+        }
     }
+}
+
+/** 기타 일정의 내용. 띄어쓰기에서 나눠 두 줄까지, 넘치면 글씨를 9까지 줄이고 그래도 넘치면 … */
+@Composable
+private fun OtherLabel(label: String, color: Color) {
+    val text = WeekRule.wrapped(label)
+    var size by remember(text) { mutableStateOf(12) }
+    Text(
+        text, fontSize = size.sp, lineHeight = (size + 3).sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface,
+        textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        onTextLayout = { l ->
+            val cut = l.hasVisualOverflow || (0 until l.lineCount - 1).any { text[l.getLineEnd(it) - 1] != ' ' }
+            if (cut && size > 9) size--
+        },
+        modifier = Modifier.padding(horizontal = 2.dp).clip(RoundedCornerShape(8.dp)).background(color.copy(alpha = 0.18f)).padding(horizontal = 3.dp, vertical = 1.dp)
+    )
 }
 
 @Composable
@@ -162,7 +190,7 @@ private fun DayDetail(app: StriveSyncApp, d: DayData, adding: Boolean, onAdd: ()
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text("${d.date.replace('-', '.')} (${d.dowLabel})", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        if (d.sessions.isEmpty()) Text("예정된 세션 없음 — 휴식일", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (d.sessions.isEmpty()) Text(if (d.shown.kind == "none") "등록된 일정 없음" else "예정된 세션 없음 — 휴식일", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         d.sessions.forEach { SessionRow(app, it, d.date) }
         if (!adding) LineButton(onClick = onAdd, modifier = Modifier.fillMaxWidth()) { Text("+ 일정 추가") }
     }
@@ -175,7 +203,7 @@ private fun SessionRow(app: StriveSyncApp, s: SessionItem, date: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.padding(top = 5.dp).size(8.dp).clip(CircleShape).background(appColors.visible(typeColor(s.kind))))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            val name = s.title?.takeIf { it.isNotEmpty() } ?: s.opponent?.let { "vs $it" }
+            val name = s.title?.takeIf { it.isNotEmpty() } ?: s.opponent?.let { "vs $it" } ?: if (s.kind == "rest") "휴식" else null
             Text(
                 listOfNotNull(s.timeLabel(date), name, if (s.is_individual == true) "[개별]" else null).joinToString("  "),
                 fontSize = 14.sp, fontWeight = FontWeight.SemiBold

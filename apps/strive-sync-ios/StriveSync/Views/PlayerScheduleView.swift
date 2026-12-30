@@ -1,4 +1,4 @@
-// PlayerScheduleView.swift — 선수 주간 일정 (일~토).
+// PlayerScheduleView.swift — 선수 주간 일정 (구단 월~일, 센터 일~토. Services/WeekRule.swift).
 // 각 요일 작은 카드 + 탭하면 세션 시간/장소 상세 노출.
 // "일정" 탭은 주간 전체, "오늘" 탭은 오늘 하루만 (todayOnly).
 
@@ -98,11 +98,13 @@ struct PlayerScheduleCompactSection: View {
 
     @ViewBuilder
     private func dayGrid(_ week: WeekData) -> some View {
-        HStack(spacing: 5) {
+        // 기타 내용이 두 줄인 날이 있어도 7칸의 높이와 날짜 줄을 맞춘다
+        HStack(alignment: .top, spacing: 5) {
             ForEach(Array(week.days.enumerated()), id: \.offset) { idx, day in
                 dayCard(idx: idx, day: day, isToday: day.date == week.today)
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder
@@ -125,16 +127,29 @@ struct PlayerScheduleCompactSection: View {
                     .frame(width: 24, height: 24)
                     .background(isToday ? Theme.accent : Color.clear)
                     .clipShape(Circle())
-                Text(day.typeLabel)
-                    .font(.system(size: 12, weight: .semibold))
-                    .lineLimit(1).fixedSize()
-                    .padding(.horizontal, 5).padding(.vertical, 2)
-                    .background(day.typeColor.opacity(0.18))
-                    .foregroundStyle(Theme.text)
-                    .clipShape(Capsule())
+                if day.shown.kind == "none" {
+                    Text(day.shown.label).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.muted).padding(.vertical, 2)
+                } else if day.shown.kind == "other" {
+                    Text(WeekRule.wrapped(day.shown.label))
+                        .font(.system(size: 12, weight: .semibold))
+                        .lineLimit(2).minimumScaleFactor(0.75).multilineTextAlignment(.center)
+                        .padding(.horizontal, 3).padding(.vertical, 2)
+                        .background(day.typeColor.opacity(0.18))
+                        .foregroundStyle(Theme.text)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .padding(.horizontal, 2)
+                } else {
+                    Text(day.shown.label)
+                        .font(.system(size: 12, weight: .semibold))
+                        .lineLimit(1).fixedSize()
+                        .padding(.horizontal, 5).padding(.vertical, 2)
+                        .background(day.typeColor.opacity(0.18))
+                        .foregroundStyle(Theme.text)
+                        .clipShape(Capsule())
+                }
             }
-            .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(isSelected ? day.typeColor.opacity(0.22) : Theme.input)
             .overlay(
                 RoundedRectangle(cornerRadius: 8)
@@ -143,6 +158,9 @@ struct PlayerScheduleCompactSection: View {
             .cornerRadius(8)
         }
         .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(day.korDowShort)요일 \(day.dayOfMonth)일\(isToday ? ", 오늘" : ""), \(day.shown.read)")
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
     @ViewBuilder
@@ -151,14 +169,18 @@ struct PlayerScheduleCompactSection: View {
             HStack {
                 Text(day.detailTitle).font(.subheadline).fontWeight(.semibold)
                 Spacer()
-                Text(day.typeLabel)
-                    .font(.caption).fontWeight(.semibold)
-                    .padding(.horizontal, 7).padding(.vertical, 2)
-                    .background(day.typeColor.opacity(0.18))
-                    .foregroundStyle(Theme.text)
-                    .clipShape(Capsule())
+                if day.shown.kind != "none" {
+                    Text(day.shown.label)
+                        .font(.caption).fontWeight(.semibold)
+                        .padding(.horizontal, 7).padding(.vertical, 2)
+                        .background(day.typeColor.opacity(0.18))
+                        .foregroundStyle(Theme.text)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                }
             }
-            if day.sessions.isEmpty {
+            if day.shown.kind == "none" {
+                Text("등록된 일정 없음").font(.caption).foregroundStyle(Theme.muted)
+            } else if day.sessions.isEmpty {
                 HStack(spacing: 6) {
                     Image(systemName: "moon.zzz").font(.caption)
                     Text("예정된 세션 없음 — 휴식일")
@@ -214,6 +236,8 @@ struct PlayerScheduleCompactSection: View {
                         Text(title).font(.subheadline).fontWeight(.semibold)
                     } else if let opponent = s.opponent {
                         Text("vs \(opponent)").font(.subheadline).fontWeight(.semibold)
+                    } else if s.kind == "rest" {
+                        Text("휴식").font(.subheadline).fontWeight(.semibold)
                     }
                     if s.isIndividual {
                         Text("개별")
@@ -256,7 +280,8 @@ struct PlayerScheduleCompactSection: View {
         }
     }
 
-    private func reload() async {
+    /// base: 오늘 날짜. 휴대폰 날짜로 먼저 부르고, 서버가 아는 오늘(선수 활동 지역)이 그 주에 없으면 그날로 한 번 더 부른다
+    private func reload(base: String? = nil) async {
         isLoading = true
         errorMessage = nil
         defer { isLoading = false }
@@ -273,23 +298,10 @@ struct PlayerScheduleCompactSection: View {
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
-        let body: [String: Any]
-        if weekOffset == 0 {
-            body = [:]
-        } else {
-            let calendar = Calendar(identifier: .gregorian)
-            var comp = DateComponents()
-            comp.day = 7 * weekOffset
-            let today = Date()
-            let targetDate = calendar.date(byAdding: comp, to: today) ?? today
-            let dow = calendar.component(.weekday, from: targetDate)
-            var sundayComp = DateComponents()
-            sundayComp.day = -(dow - 1)
-            let sunday = calendar.date(byAdding: sundayComp, to: targetDate) ?? targetDate
-            let fmt = DateFormatter()
-            fmt.dateFormat = "yyyy-MM-dd"
-            body = ["p_week_start": fmt.string(from: sunday)]
-        }
+        let offset = weekOffset
+        let today = base ?? (offset == 0 ? nil : week?.today) ?? WeekRule.iso(Date())
+        let start = WeekRule.start(today: today, offset: offset, center: Config.isCenter)
+        let body: [String: Any] = start.map { ["p_week_start": $0] } ?? [:]
         req.httpBody = try? JSONSerialization.data(withJSONObject: body)
 
         do {
@@ -298,7 +310,11 @@ struct PlayerScheduleCompactSection: View {
                 errorMessage = UserText.load; return
             }
             let w = try JSONDecoder().decode(WeekData.self, from: data)
+            guard offset == weekOffset else { return }     // 읽는 사이 다른 주로 넘긴 경우
             if w.ok {
+                if offset == 0, base == nil, let now = w.today, !w.days.contains(where: { $0.date == now }) {
+                    await reload(base: now); return
+                }
                 self.week = w
                 onLoaded(w)
                 self.selectedIdx = w.days.firstIndex(where: { $0.date == w.today })
@@ -379,18 +395,11 @@ struct DayData: Codable, Identifiable {
         date.count >= 10 ? String(date.suffix(2)) : date
     }
 
-    var typeLabel: String {
-        switch type {
-        case "match":    return "경기"
-        case "training": return "훈련"
-        case "recovery": return "회복"
-        case "other":    return "기타"
-        default:         return "휴식"
-        }
-    }
+    /// 화면에 보일 종류와 글 (Services/WeekRule.swift)
+    var shown: WeekRule.Day { WeekRule.Day(type: type, sessions: sessions.map { ($0.kind, $0.title) }, center: Config.isCenter) }
 
     var typeColor: Color {
-        switch type {
+        switch shown.kind {
         case "match":    return .red
         case "training": return .mint
         case "recovery": return .blue

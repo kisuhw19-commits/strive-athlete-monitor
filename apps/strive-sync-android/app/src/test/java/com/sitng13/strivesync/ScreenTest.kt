@@ -52,6 +52,7 @@ class ScreenTest {
     private var whoopLink = """{"ok":true,"state":"x"}"""
     private var centerToday = """{"date":"2026-12-20","acked":true,"messages":[]}"""
     private var thursday = "[]"
+    private var weekReply: ((JsonObject) -> String)? = null
     private var brand = TeamBrand()
     private var conditionReply = 200 to """{"ok":true,"state":"no_answer","sessions":[]}"""
     private var passwordReply = 200 to """{"ok":true}"""
@@ -74,7 +75,7 @@ class ScreenTest {
             override suspend fun rpc(name: String, body: JsonObject): String {
                 sent += name to body
                 return when (name) {
-                    "get_my_week_schedule" -> """{"ok":true,"week_start":"2026-12-20","week_end":"2026-12-26","today":"2026-12-23","days":[
+                    "get_my_week_schedule" -> weekReply?.invoke(body) ?: """{"ok":true,"week_start":"2026-12-20","week_end":"2026-12-26","today":"2026-12-23","days":[
                         {"date":"2026-12-20","dow":"sun","type":"rest","sessions":[]},
                         {"date":"2026-12-21","dow":"mon","type":"recovery","sessions":[]},{"date":"2026-12-22","dow":"tue","type":"rest","sessions":[]},
                         {"date":"2026-12-23","dow":"wed","type":"training","sessions":[{"kind":"training","time":"10:00","title":"기술 훈련","venue":"구장","duration_min":90,"planned_rpe":6,"timezone":null,"log_paths":["t/a.jpg","t/b.jpg"],"extra":1},{"kind":"training","title":"일지 없는 훈련","log_paths":[]}]},
@@ -405,14 +406,14 @@ class ScreenTest {
         code("abc"); waitFor("SH LAB 센터로 가입됩니다"); assertEquals(Server.CENTER, com.sitng13.strivesync.config.Config.server); save("signup-code")
         assertEquals("ABC", args("resolve_invite_code club").single()["p_code"]!!.jsonPrimitive.content)
         ui.onNodeWithText("ABC").performTextReplacement("ABCD"); ui.waitUntil(5_000) { com.sitng13.strivesync.config.Config.server == Server.CLUB }   // 코드를 고치면 되돌린다
-        invites[Server.CLUB] = team("yfc", "용인FC"); ui.onNodeWithText("확인").performClick(); waitFor("같은 코드를 쓰는 곳이 두 곳이에요")
-        ui.onNodeWithText("용인FC (구단)").performClick(); waitFor("용인FC로 가입됩니다"); assertEquals(Server.CLUB, com.sitng13.strivesync.config.Config.server)
+        invites[Server.CLUB] = team("vfc", "가상FC"); ui.onNodeWithText("확인").performClick(); waitFor("같은 코드를 쓰는 곳이 두 곳이에요")
+        ui.onNodeWithText("가상FC (구단)").performClick(); waitFor("가상FC로 가입됩니다"); assertEquals(Server.CLUB, com.sitng13.strivesync.config.Config.server)
         invites[Server.CLUB] = noCode; invites.remove(Server.CENTER); code("X"); waitFor("코드를 확인하지 못했어요")
         invites[Server.CENTER] = noCode; ui.onNodeWithText("확인").performClick(); waitFor("유효하지 않은 코드입니다")
     }
 
     @Test fun `끊긴 가입 - 확인을 누르지 않아도 이어서 다시 신청한다`() {
-        login(); invites[Server.CLUB] = team("yfc", "용인FC"); invites[Server.CENTER] = noCode
+        login(); invites[Server.CLUB] = team("vfc", "가상FC"); invites[Server.CENTER] = noCode
         ui.setContent { AppTheme { SignupScreen(app) {} } }
         ui.onNodeWithText("다시 신청하기").assertExists(); ui.onNodeWithText("이메일").assertDoesNotExist()
         fun put(label: String, v: String) = ui.onNodeWithText(label).performScrollTo().performTextInput(v)
@@ -463,12 +464,49 @@ class ScreenTest {
         org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
         ui.setContent { AppTheme { Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) { WeekScheduleSection(app, 0) } } }
         waitFor("10:00  기술 훈련"); save("schedule-large")
-        for (t in listOf("20", "23", "26", "휴식", "훈련", "경기")) {       // 7칸 안에서 잘리지 않는다
+        for (t in listOf("20", "23", "26", "–", "훈련", "경기")) {       // 7칸 안에서 잘리지 않는다
             val layout = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
             ui.onAllNodesWithText(t, useUnmergedTree = true)[0].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layout) }
             val l = layout.single(); val end = l.getBoundingBox(t.length - 1)
             assertTrue("$t 줄 ${l.lineCount} 칸 ${l.size} 마지막 글자 $end", l.lineCount == 1 && end.right <= l.size.width + 1 && end.bottom <= l.size.height + 1)
         }
+    }
+
+    /** 서버처럼 받은 날짜부터 7일을 준다 */
+    private fun serverWeek(today: String, sessions: Map<String, Pair<String, String>>) = { body: JsonObject ->
+        val start = java.time.LocalDate.parse(body["p_week_start"]!!.jsonPrimitive.content)
+        val days = (0L..6L).map { start.plusDays(it) }.joinToString(",") { d ->
+            val (type, list) = sessions[d.toString()] ?: ("rest" to "[]")
+            "{\"date\":\"$d\",\"dow\":\"${d.dayOfWeek.name.take(3).lowercase()}\",\"type\":\"$type\",\"sessions\":$list}"
+        }
+        "{\"ok\":true,\"week_start\":\"$start\",\"week_end\":\"${start.plusDays(6)}\",\"today\":\"$today\",\"days\":[$days]}"
+    }
+
+    @Test fun `구단 일정은 월요일부터, 빈 날과 휴식과 기타를 구분한다`() {
+        // 서버의 오늘은 해를 넘기는 주의 일요일. 휴대폰 날짜와 달라도 오늘이 든 주를 보여준다
+        weekReply = serverWeek("2027-01-03", mapOf(
+            "2026-12-28" to ("other" to """[{"kind":"other","time":"09:00","title":"원정 이동"}]"""), "2026-12-29" to ("rest" to """[{"kind":"rest","title":null}]"""),
+            "2026-12-30" to ("rest" to """[{"kind":"other","title":"스폰서 사인회 행사"}]"""), "2027-01-03" to ("match" to """[{"kind":"match","opponent":"가상 시티","time":"14:00"}]""")))
+        ui.setContent { AppTheme { Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) { WeekScheduleSection(app, 0) } } }
+        waitFor("12.28 ~ 01.03"); waitFor("vs 가상 시티"); save("week-club")
+        assertEquals("2026-12-28", args("get_my_week_schedule").last()["p_week_start"]!!.jsonPrimitive.content)
+        ui.onNodeWithContentDescription("일요일 03일, 오늘, 경기").assertIsSelected()
+        ui.onNodeWithContentDescription("목요일 31일, 등록된 일정 없음").performClick(); ui.onNodeWithText("등록된 일정 없음").assertExists()
+        ui.onNodeWithContentDescription("화요일 29일, 휴식").performClick(); ui.onNodeWithText("등록된 일정 없음").assertDoesNotExist()
+        ui.onNodeWithContentDescription("수요일 30일, 스폰서 사인회 행사").performClick(); ui.onNodeWithText("스폰서 사인회 행사").assertExists()
+        ui.onNodeWithContentDescription("월요일 28일, 원정 이동").performClick(); ui.onNodeWithText("09:00  원정 이동").assertExists()
+        val tall = ui.onAllNodes(hasContentDescription("요일 ", substring = true)).fetchSemanticsNodes().map { it.size.height }
+        assertEquals(7, tall.size); assertEquals("7칸 높이 $tall", 1, tall.toSet().size)
+        ui.onNodeWithContentDescription("다음 주").performClick(); waitFor("01.04 ~ 01.10")
+        ui.onNodeWithContentDescription("이전 주").performClick(); waitFor("12.28 ~ 01.03")
+        ui.onNodeWithContentDescription("이전 주").performClick(); waitFor("12.21 ~ 12.27")
+    }
+
+    @Test fun `센터 일정은 전과 같이 서버 기본 주를 쓴다`() {
+        com.sitng13.strivesync.config.Config.server = Server.CENTER
+        ui.setContent { AppTheme { WeekScheduleSection(app, 0) } }
+        waitFor("12.20 ~ 12.26")
+        assertTrue(args("get_my_week_schedule").none { "p_week_start" in it }); ui.onNodeWithContentDescription("일요일 20일, 휴식").assertExists()
     }
 
     @Test fun `점수 버튼은 44 이상`() {

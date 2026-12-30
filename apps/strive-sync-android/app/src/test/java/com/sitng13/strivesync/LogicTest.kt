@@ -187,6 +187,19 @@ class LogicTest {
         }
     }
 
+    @Test fun `일정 한 주와 하루 표시는 기준표와 같다`() {
+        val t = kotlinx.serialization.json.Json.parseToJsonElement(java.io.File("../../../qa/fixtures/app-week.json").readText()).jsonObject
+        fun kotlinx.serialization.json.JsonElement?.text() = this?.takeIf { it !is kotlinx.serialization.json.JsonNull }?.jsonPrimitive?.content
+        for (r in t["start"]!!.jsonArray.map { it.jsonArray }) {
+            val got = com.sitng13.strivesync.schedule.WeekRule.start(java.time.LocalDate.parse(r[0].text()), r[1].text()!!.toInt(), r[2].text() == "true")
+            assertEquals(r.toString(), r[3].text(), got?.toString())
+        }
+        for (r in t["day"]!!.jsonArray.map { it.jsonObject }) {
+            val d = com.sitng13.strivesync.schedule.WeekRule.day(r["type"].text()!!, r["sessions"]!!.jsonArray.map { it.jsonArray }.map { it[0].text() to it[1].text() }, r["center"].text() == "true")
+            assertEquals(r.toString(), listOf(r["kind"].text(), r["label"].text(), r["read"].text()), listOf(d.kind, d.label, d.read))
+        }
+    }
+
     @Test fun `끝난 훈련에만 RPE 를 물어본다`() {
         val seoul = java.time.ZoneId.of("Asia/Seoul")
         fun s(time: String?, kind: String = "training", min: Double? = 60.0, tz: String? = null, rx: Boolean = false) = com.sitng13.strivesync.schedule.SessionItem(
@@ -210,7 +223,7 @@ class LogicTest {
     }
 
     @Test fun `초대 코드 답을 합친다`() {
-        val brand = com.sitng13.strivesync.theme.TeamBrand("용인FC")
+        val brand = com.sitng13.strivesync.theme.TeamBrand("가상FC")
         val club = InviteAnswer.Match(InviteMatch(Server.CLUB, "yfc", "YFC", brand)); val center = InviteAnswer.Match(InviteMatch(Server.CENTER, "lab", "LAB", brand))
         val none = InviteAnswer.Refused("invalid_code"); val off = InviteAnswer.Unreachable
         fun text(vararg a: InviteAnswer, account: Server? = null) = (InviteRule.decide(a.toList(), account) as InviteResult.Fail).text
@@ -220,7 +233,7 @@ class LogicTest {
         assertEquals(InviteRule.INVALID, text(none, none)); assertEquals(InviteRule.UNREACHABLE, text(none, off)); assertEquals(InviteRule.UNREACHABLE, text(none, InviteAnswer.Refused("unknown")))
         assertTrue(text(none, InviteAnswer.Refused("code_exhausted")).startsWith("사용 인원이 찬")); assertTrue(text(InviteAnswer.Refused("expired_code"), off).startsWith("기한이 지난"))
         assertTrue(text(none, center, account = Server.CLUB).startsWith("센터 코드입니다"))
-        assertEquals("용인FC로 가입됩니다", InviteRule.joins("용인FC", false)); assertEquals("서울로 가입됩니다", InviteRule.joins("서울", false)); assertEquals("대전으로 가입됩니다", InviteRule.joins("대전", false))
+        assertEquals("가상FC로 가입됩니다", InviteRule.joins("가상FC", false)); assertEquals("서울로 가입됩니다", InviteRule.joins("서울", false)); assertEquals("대전으로 가입됩니다", InviteRule.joins("대전", false))
         assertEquals("SH LAB 센터로 가입됩니다", InviteRule.joins("SH LAB", true)); assertEquals("강남센터로 가입됩니다", InviteRule.joins("강남센터", true))
     }
 }

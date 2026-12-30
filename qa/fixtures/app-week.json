@@ -1,0 +1,20 @@
+{
+  "설명": "선수 앱 일정: 한 주의 시작 날짜와 하루 표시. 두 앱이 같은 답을 내야 한다 (안드로이드 LogicTest, iPhone qa/app-week/check.swift). today, offset(주), center 여부 -> 서버에 보내는 날짜",
+  "start": [
+    ["2026-12-31", 0, false, "2026-12-28"], ["2027-01-03", 0, false, "2026-12-28"], ["2027-01-04", 0, false, "2027-01-04"],
+    ["2027-01-03", 1, false, "2027-01-04"], ["2027-01-03", -1, false, "2026-12-21"], ["2028-02-29", 0, false, "2028-02-28"],
+    ["2026-12-31", 1, true, "2027-01-03"], ["2026-12-27", 1, true, "2027-01-03"], ["2026-12-26", -1, true, "2026-12-13"], ["2026-12-31", 0, true, null]
+  ],
+  "day": [
+    { "type": "rest", "sessions": [], "kind": "none", "label": "–", "read": "등록된 일정 없음" },
+    { "type": "rest", "sessions": [["rest", "휴식"]], "kind": "rest", "label": "휴식", "read": "휴식" },
+    { "type": "rest", "sessions": [["other", "팀 미팅"]], "kind": "other", "label": "팀 미팅", "read": "팀 미팅" },
+    { "type": "other", "sessions": [["other", " "], ["other", "저녁 식사"]], "kind": "other", "label": "기타", "read": "기타" },
+    { "type": "other", "sessions": [["rest", null], ["other", "원정 이동"]], "kind": "other", "label": "원정 이동", "read": "원정 이동" },
+    { "type": "training", "sessions": [["training", "SSG"], ["other", "단체 식사"]], "kind": "training", "label": "훈련", "read": "훈련" },
+    { "type": "match", "sessions": [["match", null]], "kind": "match", "label": "경기", "read": "경기" },
+    { "type": "recovery", "sessions": [["recovery", null]], "kind": "recovery", "label": "회복", "read": "회복" },
+    { "center": true, "type": "rest", "sessions": [], "kind": "rest", "label": "휴식", "read": "휴식" },
+    { "center": true, "type": "other", "sessions": [["other", "팀 미팅"]], "kind": "other", "label": "기타", "read": "기타" }
+  ]
+}

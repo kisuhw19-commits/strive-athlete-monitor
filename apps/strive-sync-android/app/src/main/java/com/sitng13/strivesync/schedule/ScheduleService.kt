@@ -1,5 +1,6 @@
 package com.sitng13.strivesync.schedule
 
+import com.sitng13.strivesync.config.Config
 import com.sitng13.strivesync.net.SupabaseRpc
 import com.sitng13.strivesync.net.UserText
 import kotlinx.serialization.Serializable
@@ -34,8 +35,8 @@ data class DayData(
 ) {
     val dowLabel: String
         get() = mapOf("sun" to "일", "mon" to "월", "tue" to "화", "wed" to "수", "thu" to "목", "fri" to "금", "sat" to "토")[dow] ?: dow
-    val typeLabel: String
-        get() = when (type) { "match" -> "경기"; "training" -> "훈련"; "recovery" -> "회복"; "other" -> "기타"; else -> "휴식" }
+    /** 화면에 보일 종류와 글 (WeekRule.kt) */
+    val shown: WeekRule.Day get() = WeekRule.day(type, sessions.map { it.kind to it.title }, Config.isCenter)
 }
 
 @Serializable
@@ -110,15 +111,18 @@ class ScheduleService(private val rpc: SupabaseRpc) {
     @Serializable
     private data class Result(val ok: Boolean = true, val error: String? = null, val message: String? = null)
 
-    /** weekOffset 0 = 이번 주. 한 주는 일요일부터 */
-    suspend fun week(weekOffset: Int): WeekData {
-        val body = buildJsonObject {
-            if (weekOffset != 0) {
-                val day = LocalDate.now().plusWeeks(weekOffset.toLong())
-                put("p_week_start", day.minusDays((day.dayOfWeek.value % 7).toLong()).toString())
-            }
-        }
-        return rpc.json.decodeFromString(rpc.rpc("get_my_week_schedule", body))
+    /**
+     * weekOffset 0 = 이번 주. 구단은 월요일부터, 센터는 일요일부터 (WeekRule).
+     * 휴대폰 날짜로 먼저 부르고, 서버가 아는 오늘(선수 활동 지역)이 그 주에 없으면 그날로 한 번 더 부른다
+     */
+    suspend fun week(weekOffset: Int, known: String? = null, phone: LocalDate = LocalDate.now()): WeekData {
+        fun date(iso: String?) = iso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        suspend fun load(today: LocalDate): WeekData = rpc.json.decodeFromString(rpc.rpc("get_my_week_schedule", buildJsonObject {
+            WeekRule.start(today, weekOffset, Config.isCenter)?.let { put("p_week_start", it.toString()) }
+        }))
+        val w = load((if (weekOffset == 0) null else date(known)) ?: phone)
+        val today = date(w.today)
+        return if (weekOffset == 0 && w.ok && today != null && w.days.none { it.date == w.today }) load(today) else w
     }
 
     /** 그날부터 7일. 센터 회원의 한 주 일정 입력에 쓴다 */

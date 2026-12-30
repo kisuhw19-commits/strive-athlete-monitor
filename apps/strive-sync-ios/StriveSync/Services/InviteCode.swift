@@ -10,7 +10,7 @@ struct InviteMatch: Equatable, Identifiable {
 
     var id: String { server.rawValue }
     var name: String { brand.name ?? "우리 팀" }
-    /// "용인FC로 가입됩니다", "○○ 센터로 가입됩니다"
+    /// "가상FC로 가입됩니다", "○○ 센터로 가입됩니다"
     var joins: String { InviteRule.joins(name, center: server == .center) }
 }
 

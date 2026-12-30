@@ -18,7 +18,7 @@ import kotlinx.serialization.json.put
 /** 초대 코드가 가리키는 곳. 코드 하나로 구단용·센터용 서버와 팀이 모두 정해진다 */
 data class InviteMatch(val server: Server, val teamId: String, val ageGroup: String, val brand: TeamBrand) {
     val name: String get() = brand.name ?: "우리 팀"
-    /** "용인FC로 가입됩니다", "○○ 센터로 가입됩니다" */
+    /** "가상FC로 가입됩니다", "○○ 센터로 가입됩니다" */
     val joins: String get() = InviteRule.joins(name, server == Server.CENTER)
 }
 
