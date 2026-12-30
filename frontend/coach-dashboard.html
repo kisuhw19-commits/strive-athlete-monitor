@@ -1543,10 +1543,8 @@
     .gm-charts {
       display: grid; grid-template-columns: 1fr; gap: 12px;
     }
-    .gm-combined-legend {
-      display: flex; gap: 14px; margin-top: 8px; font-size: 11.5px;
-      padding: 8px 12px; background: var(--bg-elevated); border-radius: 6px;
-    }
+    .gm-combined-legend { display: flex; justify-content: center; gap: 6px 18px; margin: 10px 0 4px; font-size: 12px; font-weight: 600; color: var(--slate-800); }
+    .gm-chart-svg .gm-val { font-weight: 600; paint-order: stroke; stroke: var(--bg-card); stroke-width: 3px; stroke-linejoin: round; }
     .gm-combined-legend .lgd-item { display: inline-flex; align-items: center; gap: 6px; }
     .gm-combined-legend .swatch { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
     .gm-chart-card {
@@ -3238,7 +3236,7 @@
   </style>
 <link rel="stylesheet" href="./medical.css?v=3" />
 <link rel="stylesheet" href="./gps-report.css?v=1">
-<link rel="stylesheet" href="./fit.css?v=2">
+<link rel="stylesheet" href="./fit.css?v=3">
 </head>
 <body>
 
@@ -3754,15 +3752,15 @@
         <div class="gm-chart-card" id="gperChartCard">
           <div class="gm-chart-head">
             <span class="gm-chart-title">MD 오프셋별 평균 — 통합</span>
-            <span class="gm-chart-unit">이중축 (TD 0~13,000m · HSR·Sprint 0~1,300m)</span>
-          </div>
-          <div class="gm-chart-body" style="height: 340px;">
-            <svg class="gm-chart-svg" id="gperChartSvg" viewBox="0 0 1200 340" preserveAspectRatio="xMidYMid meet"></svg>
+            <span class="gm-chart-unit">단위 m · TD는 1/10 높이로 그림</span>
           </div>
           <div class="gm-combined-legend">
             <span class="lgd-item"><span class="swatch" style="background:#10B981"></span>TD</span>
             <span class="lgd-item"><span class="swatch" style="background:#F59E0B"></span>HSR</span>
             <span class="lgd-item"><span class="swatch" style="background:#E11D48"></span>Sprint</span>
+          </div>
+          <div class="gm-chart-body" style="height: 340px;">
+            <svg class="gm-chart-svg" id="gperChartSvg" viewBox="0 0 1200 340" preserveAspectRatio="xMidYMid meet"></svg>
           </div>
         </div>
 
@@ -10785,34 +10783,29 @@
   // 경기 차트의 실제 폭. 가로축 이름은 한 개에 64px 이 필요하다
   function gmWidth() { const el = document.getElementById('gmCharts'); return Math.max(230, Math.round((el?.clientWidth || 1200) - 26)); }
   const gmEvery = (n, innerW) => Math.max(1, Math.ceil(n / Math.max(1, Math.floor(innerW / 64))));
+  // 점 위에 값을 쓴다. 같은 날의 값끼리 겹치면 아래쪽 값을 점 밑으로 내린다
+  function gmValueText(marks) {
+    const byX = new Map(); for (const m of marks) byX.set(m.x, [...(byX.get(m.x) || []), m]);
+    return [...byX.values()].map((list) => { let last = -99;
+      return list.sort((a, b) => a.y - b.y).map((m) => {
+        let y = m.y - 9; if (y - last < 13) y = Math.max(m.y + 17, last + 13); last = y;
+        return `<text class="tick-text gm-val" x="${m.x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" style="fill:${m.color};">${fmtInt(m.v)}</text>`; }).join(''); }).join('');
+  }
   function renderGmCombinedChart(metrics, series) {
     // 컨테이너 폭 측정 후 viewBox 설정 (렌더 후 재적용 — innerHTML 이후)
-    const W = gmWidth(), H = 340, padL = 50, padR = 46, padT = 26, padB = 44;
+    const W = gmWidth(), H = 340, padL = 30, padR = 30, padT = 22, padB = 44;
     const innerW = W - padL - padR, innerH = H - padT - padB;
     const n = Math.max(series.length - 1, 1);
     const xOf = (i) => padL + (series.length <= 1 ? innerW/2 : (i * innerW / n));
-    const tight = innerW / n < 42; // 자리가 좁으면 점 위 숫자를 뺀다 (아래 표에 있다)
+    const everyN = gmEvery(series.length, innerW), valN = Math.max(1, Math.ceil(36 * n / innerW)), marks = []; // 경기가 많으면 가장 최근 경기부터 건너뛰며 쓴다. 값은 36px, 날짜는 64px 마다
     // 고정 스케일
     const LEFT = { min: 0, max: 13000 };
     const RIGHT = { min: 0, max: 1300 };
     const yLeft  = (v) => padT + innerH - ((v - LEFT.min) / (LEFT.max - LEFT.min)) * innerH;
     const yRight = (v) => padT + innerH - ((v - RIGHT.min) / (RIGHT.max - RIGHT.min)) * innerH;
     const parts = [];
-    // Grid + Y axes (5 눈금)
-    for (let i = 0; i <= 4; i++) {
-      const y = padT + (innerH * i / 4);
-      const lv = LEFT.max * (1 - i/4);
-      const rv = RIGHT.max * (1 - i/4);
-      parts.push(`<line class="grid-line" x1="${padL}" x2="${W-padR}" y1="${y}" y2="${y}" />`);
-      parts.push(`<text class="tick-text" x="${padL - 8}" y="${y+3}" text-anchor="end" style="fill:${GM_METRIC_COLOR.td_m}; font-weight:600;">${fmtInt(lv)}</text>`);
-      parts.push(`<text class="tick-text" x="${W-padR + 8}" y="${y+3}" text-anchor="start" style="fill:${GM_METRIC_COLOR.hsr_m}; font-weight:600;">${fmtInt(rv)}</text>`);
-    }
-    parts.push(`<line class="axis" x1="${padL}" x2="${padL}" y1="${padT}" y2="${padT+innerH}" />`);
-    parts.push(`<line class="axis" x1="${W-padR}" x2="${W-padR}" y1="${padT}" y2="${padT+innerH}" />`);
+    // Y축 값은 쓰지 않는다. 값은 점 위에 쓴다 (2026-12-31, 소유자)
     parts.push(`<line class="axis" x1="${padL}" x2="${W-padR}" y1="${padT+innerH}" y2="${padT+innerH}" />`);
-    // Y축 라벨
-    parts.push(`<text class="tick-text" x="${padL}" y="${padT - 14}" text-anchor="middle" style="fill:${GM_METRIC_COLOR.td_m}; font-weight:700;">TD (m)</text>`);
-    parts.push(`<text class="tick-text" x="${W-padR}" y="${padT - 14}" text-anchor="end" dx="42" style="fill:${GM_METRIC_COLOR.hsr_m}; font-weight:700;">HSR·SPRINT (m)</text>`);
 
     if (series.length === 0) {
       parts.push(`<text x="${W/2}" y="${H/2}" text-anchor="middle" class="empty-text">데이터 없음</text>`);
@@ -10822,17 +10815,17 @@
         const scale = GM_COMBINED_SCALES[metric.key];
         const yFn = scale.axis === 'left' ? yLeft : yRight;
         const color = GM_METRIC_COLOR[metric.key];
-        const pts = series.map((s, i) => s[metric.key] == null ? null : ({ x: xOf(i), y: yFn(s[metric.key]), v: s[metric.key] })).filter(Boolean);
+        const pts = series.map((s, i) => s[metric.key] == null ? null : ({ i, x: xOf(i), y: yFn(s[metric.key]), v: s[metric.key] })).filter(Boolean);
         if (pts.length === 0) continue;
         const path = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
         parts.push(`<path fill="none" stroke="${color}" stroke-width="2.2" d="${path}" />`);
         for (const p of pts) {
           parts.push(`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.5" fill="${color}" stroke="var(--bg-card)" stroke-width="1.5" />`);
-          if (!tight) parts.push(`<text class="tick-text" x="${p.x.toFixed(1)}" y="${(p.y-9).toFixed(1)}" text-anchor="middle" style="font-weight:600; fill:${color};">${fmtInt(p.v)}</text>`);
+          if ((series.length - 1 - p.i) % valN === 0) marks.push({ ...p, color });
         }
       }
+      parts.push(gmValueText(marks));
       // X축 라벨
-      const everyN = gmEvery(series.length, innerW);
       series.forEach((_, i) => {
         if ((series.length - 1 - i) % everyN !== 0) return; // 가장 최근 경기부터 건너뛰며 쓴다
         parts.push(`<text class="tick-text" x="${xOf(i).toFixed(1)}" y="${H-24}" text-anchor="middle">${escapeHtml(series[i].label.slice(0, 5))}<tspan x="${xOf(i).toFixed(1)}" dy="12">${escapeHtml(series[i].label.slice(6, 12))}</tspan></text>`);
@@ -10841,15 +10834,15 @@
     return `<div class="gm-chart-card">
       <div class="gm-chart-head">
         <span class="gm-chart-title">TD · HSR · Sprint 통합</span>
-        <span class="gm-chart-unit">이중축 (TD 0~13,000m · HSR·Sprint 0~1,300m)</span>
-      </div>
-      <div class="gm-chart-body" style="height: 340px;">
-        <svg class="gm-chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${parts.join('')}</svg>
+        <span class="gm-chart-unit">단위 m · TD는 1/10 높이로 그림</span>
       </div>
       <div class="gm-combined-legend">
         <span class="lgd-item"><span class="swatch" style="background:${GM_METRIC_COLOR.td_m}"></span>TD</span>
         <span class="lgd-item"><span class="swatch" style="background:${GM_METRIC_COLOR.hsr_m}"></span>HSR</span>
         <span class="lgd-item"><span class="swatch" style="background:${GM_METRIC_COLOR.sprint_m}"></span>Sprint</span>
+      </div>
+      <div class="gm-chart-body" style="height: 340px;">
+        <svg class="gm-chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${parts.join('')}</svg>
       </div>
     </div>`;
   }
@@ -11154,30 +11147,20 @@
     const offs = data.md_offsets || [-4,-3,-2,-1,0,1,2];
     // 컨테이너 실제 폭에 맞춰 viewBox 폭 설정 — 왜곡 방지
     const container = svg.parentElement;
-    const W = Math.max(230, Math.round(container?.clientWidth || 1200)), H = 340, padL = 50, padR = 46, padT = 26, padB = 44;
+    const W = Math.max(230, Math.round(container?.clientWidth || 1200)), H = 340, padL = 24, padR = 24, padT = 22, padB = 44;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
     const innerW = W - padL - padR, innerH = H - padT - padB;
     const n = Math.max(offs.length - 1, 1);
-    const tight = innerW / n < 42; // 자리가 좁으면 가로축을 "-3"처럼 쓰고 점 위 숫자는 뺀다 (아래 표에 있다)
+    const marks = [];
     const xOf = (i) => padL + (i * innerW / n);
     const LEFT_MAX = 13000, RIGHT_MAX = 1300;
     const yLeft  = (v) => padT + innerH - (v / LEFT_MAX) * innerH;
     const yRight = (v) => padT + innerH - (v / RIGHT_MAX) * innerH;
     const COLOR = { td_m: '#10B981', hsr_m: '#F59E0B', sprint_m: '#E11D48' };
     const parts = [];
-    // 그리드 5눈금 + 이중축 라벨
-    for (let i = 0; i <= 4; i++) {
-      const y = padT + (innerH * i / 4);
-      parts.push(`<line class="grid-line" x1="${padL}" x2="${W-padR}" y1="${y}" y2="${y}" />`);
-      parts.push(`<text class="tick-text" x="${padL - 8}" y="${y+3}" text-anchor="end" style="fill:${COLOR.td_m}; font-weight:600;">${fmtInt(LEFT_MAX * (1-i/4))}</text>`);
-      parts.push(`<text class="tick-text" x="${W-padR + 8}" y="${y+3}" text-anchor="start" style="fill:${COLOR.hsr_m}; font-weight:600;">${fmtInt(RIGHT_MAX * (1-i/4))}</text>`);
-    }
-    parts.push(`<line class="axis" x1="${padL}" x2="${padL}" y1="${padT}" y2="${padT+innerH}" />`);
-    parts.push(`<line class="axis" x1="${W-padR}" x2="${W-padR}" y1="${padT}" y2="${padT+innerH}" />`);
+    // Y축 값은 쓰지 않는다. 값은 점 위에 쓴다 (2026-12-31, 소유자)
     parts.push(`<line class="axis" x1="${padL}" x2="${W-padR}" y1="${padT+innerH}" y2="${padT+innerH}" />`);
-    parts.push(`<text class="tick-text" x="${padL}" y="${padT - 14}" text-anchor="middle" style="fill:${COLOR.td_m}; font-weight:700;">TD (m)</text>`);
-    parts.push(`<text class="tick-text" x="${W-padR}" y="${padT - 14}" text-anchor="end" dx="42" style="fill:${COLOR.hsr_m}; font-weight:700;">HSR·SPRINT (m)</text>`);
     // 3개 지표 라인
     for (const key of ['td_m','hsr_m','sprint_m']) {
       const pts = offs.map((k, i) => {
@@ -11192,12 +11175,13 @@
       parts.push(`<path fill="none" stroke="${color}" stroke-width="2.2" d="${path}" />`);
       for (const p of pts) {
         parts.push(`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.5" fill="${color}" stroke="var(--bg-card)" stroke-width="1.5" />`);
-        if (!tight) parts.push(`<text class="tick-text" x="${p.x.toFixed(1)}" y="${(p.y-9).toFixed(1)}" text-anchor="middle" style="font-weight:600; fill:${color};">${fmtInt(p.v)}</text>`);
+        marks.push({ ...p, color });
       }
     }
+    parts.push(gmValueText(marks));
     // X축 라벨 (MD-N 등)
     offs.forEach((k, i) => {
-      const label = k === 0 ? 'MD' : (tight ? '' : 'MD') + (k < 0 ? `${k}` : `+${k}`);
+      const label = k === 0 ? 'MD' : (innerW / n < 38 ? '' : 'MD') + (k < 0 ? `${k}` : `+${k}`);
       const cls = k === 0 ? '#DC2626' : (k < 0 ? '#F97316' : '#10B981');
       parts.push(`<text class="tick-text" x="${xOf(i).toFixed(1)}" y="${H-16}" text-anchor="middle" style="fill:${cls}; font-weight:700;">${label}</text>`);
     });

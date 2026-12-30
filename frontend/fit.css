@@ -119,7 +119,7 @@ h2, h3, h4, .psum-card, .sub, .gps-chart-title { word-break: keep-all; } .sched-
 @media (max-width: 370px) {
   .md-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .md-acts .md-btn { padding: 0 8px; }
   .main-nav .tab { font-size: 10.5px; letter-spacing: -.8px; } .gm-chart-unit { flex-basis: 100%; } .week-grid, .sched-wrap { min-width: 0; }
-  .gm-combined-legend { gap: 6px 10px; padding: 8px; } .combo-svg .tick-text, .combo-svg .match-label { font-size: 12px; }
+  .combo-svg .tick-text, .combo-svg .match-label { font-size: 12px; }
 }
 /* ── 휴대폰을 옆으로 눕혔을 때: 위쪽 메뉴를 낮춰 내용이 보이게 ── */
 @media (max-height: 500px) and (min-width: 701px) {
