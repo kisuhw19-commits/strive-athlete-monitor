@@ -18,7 +18,7 @@
     return { off, text: off === 0 ? 'MD' : off < 0 ? `MD${off}` : `MD+${off}`, cls: off === 0 ? 'day' : off < 0 ? 'pre' : 'post' };
   }
 
-  // k: { today, days, rx, personal, typeText, timeText(date, time, row, playerId), log(paths, title), mdMatches, mdRank, onDay, rxTiming }
+  // k: { today, days, rx, personal, typeText, timeText(date, time, row, playerId), log(paths, title), mdMatches, mdRank, onDay, rxTiming, place }
   function dayHtml(iso, k) {
     const day = k.byDate.get(iso) || {}, by = (f) => (a, b) => (String(a[f] || '99')).localeCompare(String(b[f] || '99'));
     const matches = [...(day.matches || [])].sort(by('kickoff_time')), plans = [...(day.plans || [])].sort(by('session_time'));
@@ -42,6 +42,7 @@
       m.venue && `장소 ${m.venue}`, m.competition, m.result && `결과 ${m.result}`])).join('')
       + team.map((p) => box(esc(p.session_type || 'training'), esc(name(p)), [
         [k.timeText(iso, p.session_time, p, null) || (p.session_type === 'rest' ? '' : '시각 미정'), p.duration_min ? `${p.duration_min}분` : '', p.planned_rpe != null ? `계획 RPE ${p.planned_rpe}` : ''].filter(Boolean).join(' · '),
+        k.place?.(p.description) && `장소 ${k.place(p.description)}`,
         p.title && p.session_type !== 'training' && !p.title.includes(k.typeText(p.session_type)) ? k.typeText(p.session_type) : ''], k.log(p.log_paths, name(p)))).join('')
       + people('개별 일정', solo, 'player_id', (p) => [k.timeText(iso, p.session_time, p, p.player_id), name(p)].filter(Boolean).join(' · '))
       + people('보강 처방', rx, 'player_id', (w) => [k.rxTiming(w), w.title].filter(Boolean).join(' · '));

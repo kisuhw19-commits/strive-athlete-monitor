@@ -50,6 +50,7 @@
       '--bg-input': mix(card, lightText ? '#000000' : '#ffffff', 0.84),
       '--border-subtle': `rgba(${r},${g},${b},0.12)`,
       '--border-strong': `rgba(${r},${g},${b},0.24)`,
+      '--th-scheme': lightText ? 'dark' : 'light', // 날짜·시각 칸의 달력·시계 그림 색
       '--th-link': contrast('#6E95FF', card) >= 4.5 ? '#6E95FF' : text,
       '--th-sat': lightText ? '#BFDBFE' : '#1D4ED8',
       '--th-sun': lightText ? '#FECACA' : '#B91C1C',

@@ -958,7 +958,7 @@
     }
     .se-type-btn.active { background: var(--blue-500); color: #0A0B0F; border-color: var(--blue-500); }
     .se-tz-preview { font-size: 12px; margin-top: 6px; line-height: 1.5; color: var(--emerald); }
-    .se-form input[type="time"], .se-form input[type="number"] { width: 100%; padding: 8px 10px; font-size: 13px; border: 1px solid var(--slate-300); border-radius: 6px; background: var(--bg-input); color: var(--slate-900); color-scheme: dark; }
+    .se-form input[type="time"], .se-form input[type="number"] { width: 100%; padding: 8px 10px; font-size: 13px; border: 1px solid var(--slate-300); border-radius: 6px; background: var(--bg-input); color: var(--slate-900); color-scheme: var(--th-scheme, dark); }
     #schedTrainingForm .form-row-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; }
     .se-seg { display: flex; gap: 0; border: 1px solid var(--slate-300); border-radius: 8px; overflow: hidden; }
     .se-seg button { flex: 1; padding: 9px 6px; font-size: 13px; font-weight: 600; background: transparent; color: var(--slate-700); border: 0; cursor: pointer; }
@@ -3236,6 +3236,7 @@
   </style>
 <link rel="stylesheet" href="./medical.css?v=3" />
 <link rel="stylesheet" href="./gps-report.css?v=1">
+<link rel="stylesheet" href="./week-entry.css?v=1">
 <link rel="stylesheet" href="./fit.css?v=3">
 </head>
 <body>
@@ -3253,8 +3254,8 @@
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.11/dist/purify.min.js"></script>
 <script src="./staff-role.js?v=3"></script>
-<script src="./theme-colors.js?v=4"></script>
-<script src="./home-calendar.js?v=1"></script>
+<script src="./theme-colors.js?v=5"></script>
+<script src="./home-calendar.js?v=2"></script>
 <div id="pageBar" aria-hidden="true" hidden></div>
 <script>
   // 화면 위에 떠 있는 페이지 스크롤 막대 (끌어서 이동 가능)
@@ -3285,7 +3286,8 @@
 <script src="./sessions.js?v=3"></script>
 <script src="./session-hr.js?v=4"></script>
 <script src="./gps-report.js?v=2"></script>
-<script src="./sched-range.js?v=1"></script>
+<script src="./sched-range.js?v=2"></script>
+<script src="./week-entry.js?v=1"></script>
 <script src="./acwr-table.js?v=3"></script>
 <script src="./home-app.js?v=1"></script>
 <script src="./fit.js?v=1" defer></script>
@@ -3360,6 +3362,7 @@
           <button type="button" class="sched-nav-btn" id="schedNext" aria-label="다음">→</button>
           <button type="button" class="sched-today-btn" id="schedToday">오늘</button>
         </div>
+        <button type="button" class="btn-primary sched-week-btn" id="weOpen" data-write>주간 일정 넣기</button>
       </div>
 
       <div class="schedule-ctx-bar" id="schedCtxBar"></div>
@@ -3385,6 +3388,28 @@
       <!-- 주간 뷰 -->
       <div class="sched-week" id="schedWeek" hidden>
         <div class="week-grid" id="schedWeekGrid"></div>
+      </div>
+
+      <!-- 주간 일정 넣기 (week-entry.js) -->
+      <div class="sched-edit-modal" id="weModal" role="dialog" aria-modal="true" aria-labelledby="weHead" hidden>
+        <div class="extra-modal-backdrop" data-close></div>
+        <div class="extra-modal-body">
+          <div class="extra-modal-header"><h3 id="weHead">주간 일정 넣기</h3><button type="button" class="extra-modal-close" data-close aria-label="닫기">✕</button></div>
+          <div class="we-body">
+            <div class="we-nav"><button type="button" data-go="-7" aria-label="이전 주">←</button><b id="weTitle" role="status"></b><button type="button" data-go="7" aria-label="다음 주">→</button></div>
+            <div class="we-tools">
+              <div><h4>대상</h4><div class="se-seg" id="weMode" role="group" aria-label="대상"><button type="button" data-mode="all">전체</button><button type="button" data-mode="many">여러 명</button><button type="button" data-mode="one">개인</button></div><div class="se-players" id="wePlayers" hidden></div></div>
+              <div id="weCopy"><h4>지난주 팀 일정 불러오기 (경기는 빼고)</h4><div><button type="button" class="btn-ghost" data-copy="dow">같은 요일로</button><button type="button" class="btn-ghost" data-copy="md">같은 MD로</button></div></div>
+            </div>
+            <div class="we-cap" aria-hidden="true"><span>날짜</span><div><span>유형</span><span>시작</span><span>내용</span><span>장소</span></div></div>
+            <div id="weDays"></div><datalist id="wePlaces"></datalist>
+          </div>
+          <div class="we-foot">
+            <label><input type="checkbox" id="weRest"> 비워 둔 날은 휴식으로 저장하기</label>
+            <p id="weNote" role="status"></p>
+            <div class="we-act"><p id="weSum" role="status"></p><div><button type="button" class="btn-ghost" id="weRetry" hidden>다시 불러오기</button><button type="button" class="btn-ghost" id="weUndo" hidden>방금 저장한 것 취소</button><button type="button" class="btn-ghost" id="weClear">모두 지우기</button><button type="button" class="btn-primary" id="weSave">저장</button></div></div>
+          </div>
+        </div>
       </div>
 
       <!-- 입력·편집 모달 -->
@@ -3469,8 +3494,12 @@
                 <div class="se-tz-preview" role="status"></div>
               </div>
               <div class="form-row">
+                <label>장소 (선택)</label>
+                <input type="text" name="place" maxlength="80" placeholder="예: 보조구장" />
+              </div>
+              <div class="form-row">
                 <label>설명 (선택)</label>
-                <input type="text" name="description" placeholder="예: Pre-Gym Session · Aerobic with Ball" />
+                <textarea name="description" rows="2" placeholder="예: Pre-Gym Session · Aerobic with Ball"></textarea>
               </div>
               <div class="form-row" id="seLogRow">
                 <label for="seLogFile">훈련일지 사진 (선택, 최대 5장)</label>
@@ -3556,8 +3585,12 @@
                 <div class="se-tz-preview" role="status"></div>
               </div>
               <div class="form-row">
+                <label>장소 (선택)</label>
+                <input type="text" name="place" maxlength="80" placeholder="예: 인천공항 1터미널" />
+              </div>
+              <div class="form-row">
                 <label>내용 (선택)</label>
-                <input type="text" name="description" placeholder="예: 인천 출국, 전술 미팅" />
+                <textarea name="description" rows="2" placeholder="예: 인천 출국, 전술 미팅"></textarea>
               </div>
               <div class="se-hint">훈련하는 날은 훈련 일정도 넣어 주세요. 기타 일정은 훈련한 날로 세지 않습니다.</div>
               <div class="se-summary" role="status"></div>
@@ -8259,7 +8292,7 @@
       StriveHomeCal.render({
         days, rx: rx?.items || [], rxFailed: !rx || rx.ok === false, personal: sePersonal(), typeText: sessionTypeKrShort,
         timeText: (date, time, row, pid) => schedTimeText(date, time, tzOfEvent(row, pid)), log: StriveLog.button,
-        mdMatches: StriveRange.mdMatches, mdRank, onDay: StriveRx.onDay, rxTiming: StriveRx.timingText,
+        mdMatches: StriveRange.mdMatches, mdRank, onDay: StriveRx.onDay, rxTiming: StriveRx.timingText, place: StriveRange.place,
       });
     } catch (e) {
       console.warn('[home-cal]', e);
@@ -13821,7 +13854,7 @@
           <div class="wk-item-sub">${ha}${m.venue ? ` · ${escapeHtml(m.venue)}` : ''}</div>
         </div>`);
       }
-      // 팀 세션 — 유형만 표시
+      // 팀 세션 — 유형 · 시각 · 내용 · 장소
       const plans = day.plans || [];
       const teamPlans = plans.filter((p) => !p.player_id);
       const playerPlans = plans.filter((p) => p.player_id);
@@ -13829,8 +13862,9 @@
         const t = p.session_type || 'training';
         const kr2 = sessionTypeKrShort(t);
         items.push(`<div class="wk-item ${t}" data-edit-training="${p.id}">
-          <div class="wk-item-head">${kr2} ${teamOwnerHtml}</div>
-          ${p.title ? `<div class="wk-item-sub">${escapeHtml(p.title)}</div>` : ''}
+          <div class="wk-item-head">${[kr2, schedTimeText(day.date, p.session_time, tzOfEvent(p, null))].filter(Boolean).join(' · ')} ${teamOwnerHtml}</div>
+          ${p.title && p.title.replace(/ /g, '') !== kr2 ? `<div class="wk-item-title">${escapeHtml(p.title)}</div>` : ''}
+          ${StriveRange.place(p.description) ? `<div class="wk-item-sub">${escapeHtml(StriveRange.place(p.description))}</div>` : ''}
           ${StriveLog.button(p.log_paths, p.title || kr2)}
         </div>`);
       }
@@ -13845,6 +13879,7 @@
           <div class="wk-item-head">${kr2} ${ownerHtml}</div>
           ${p.session_time ? `<div class="wk-item-sub">${schedTimeText(day.date, p.session_time, tzOfEvent(p, p.player_id))}</div>` : ''}
           ${p.title ? `<div class="wk-item-sub">${escapeHtml(p.title)}</div>` : ''}
+          ${StriveRange.place(p.description) ? `<div class="wk-item-sub">${escapeHtml(StriveRange.place(p.description))}</div>` : ''}
           ${StriveLog.button(p.log_paths, p.title || kr2)}
         </div>`);
       }
@@ -14189,7 +14224,7 @@
     seStart.value = seEnd.value = SE_STATE.prevStart = date || todayIsoKr();
     const f = seForm(), k = seK();
     if (row) {
-      const set = { session_type: row.session_type || 'training', title: row.title, duration_min: row.duration_min, planned_rpe: row.planned_rpe, description: row.description, opponent: row.opponent, home_away: row.home_away || 'home', competition: row.competition, venue: row.venue, result: row.result };
+      const set = { session_type: row.session_type || 'training', title: row.title, duration_min: row.duration_min, planned_rpe: row.planned_rpe, description: StriveRange.noPlace(row.description), place: StriveRange.place(row.description), opponent: row.opponent, home_away: row.home_away || 'home', competition: row.competition, venue: row.venue, result: row.result };
       for (const [n, v] of Object.entries(set)) if (f.elements[n]) f.elements[n].value = v ?? '';
       // 저장된 현지 시각을 한국 시각으로 바꿔 채운다
       const c = seKorean(row);
@@ -14255,8 +14290,8 @@
   function seFields() {
     const f = seForm(), text = (n) => f[n].value.trim() || null, int = (n) => (f[n].value ? parseInt(f[n].value, 10) : null);
     if (SE_STATE.kind === 'match') return { opponent: f.opponent.value.trim(), home_away: f.home_away.value, competition: text('competition'), venue: text('venue'), result: text('result') };
-    if (SE_STATE.kind === 'other') return { session_type: 'other', title: text('title'), description: text('description'), duration_min: null, planned_rpe: null };
-    return { session_type: f.session_type.value, title: text('title'), description: text('description'), duration_min: int('duration_min'), planned_rpe: int('planned_rpe') };
+    if (SE_STATE.kind === 'other') return { session_type: 'other', title: text('title'), description: StriveRange.withPlace(f.description.value, f.place.value) || null, duration_min: null, planned_rpe: null };
+    return { session_type: f.session_type.value, title: text('title'), description: StriveRange.withPlace(f.description.value, f.place.value) || null, duration_min: int('duration_min'), planned_rpe: int('planned_rpe') };
   }
   // 한 요청은 모두 저장되거나 모두 취소된다
   async function seSave() {
@@ -14341,6 +14376,38 @@
     f.addEventListener('submit', (e) => { e.preventDefault(); seRun('저장', seSave); });
     f.querySelector('.btn-danger').addEventListener('click', () => { if (SE_STATE.editingId) seRun('삭제', seDelete); });
   }
+
+  // ───── 주간 일정 넣기 (week-entry.js) ─────
+  StriveWeek.init({
+    seoul: SEOUL_TZ, tzOf: (id) => (id ? tzOfPlayer(id) : SEOUL_TZ), tzLabel, convert: convertZone, mdRank,
+    team: seTeamId, personal: sePersonal, players: sePlayers, nameOf: (id) => (id ? seNameOf(id) : ''), allLabel: seAllLabel,
+    monday: () => (SCHED_STATE.view === 'week' && SCHED_STATE.weekAnchor) || mondayOf(todayIsoKr()),
+    // 저장된 일정을 한 모양으로: d 현지 날짜, time 한국 시각(불러오기용), show 화면에 보일 시각
+    load: async (months) => {
+      const days = await homeMonths(window.STRIVE_CURRENT_CONTEXT.teamId)(months), out = [];
+      const put = (d, time, row, who, x) => { const tz = tzOfEvent(row, who); out.push({ d, who: who || null, whoName: who ? seNameOf(who) : '', show: schedTimeText(d, time, tz), time: time ? convertZone(d, time, tz, SEOUL_TZ).time : '', ...x }); };
+      for (const day of days) {
+        for (const m of day.matches || []) put(day.date, m.kickoff_time, m, m.owner_player_id, { type: 'match', title: m.opponent || '', place: m.venue || '' });
+        for (const p of day.plans || []) put(day.date, p.session_time, p, p.player_id, { type: p.session_type || 'training', title: p.title || '', place: StriveRange.place(p.description) });
+      }
+      return out;
+    },
+    insert: (table, rows) => pgrstRequest('POST', table, '', rows),
+    // 지운 뒤 남은 것을 다시 읽어 돌려준다. 주소가 길어지지 않게 100개씩
+    remove: async (table, ids) => {
+      const left = [];
+      for (let i = 0; i < ids.length; i += 100) {
+        const q = `id=in.(${ids.slice(i, i + 100).join(',')})`;
+        await pgrstRequest('DELETE', table, `?${q}`);
+        left.push(...await pgrstRequest('GET', table, `?select=id&${q}`));
+      }
+      return left;
+    },
+    after: async (anchor) => {
+      if (SCHED_STATE.view === 'week') { SCHED_STATE.weekAnchor = anchor; SCHED_STATE.year = Number(anchor.slice(0, 4)); SCHED_STATE.month = Number(anchor.slice(5, 7)); }
+      await loadSchedule();
+    },
+  });
 
   // 주간 셀의 "+ 추가" 및 아이템 클릭 (delegation)
   document.addEventListener('click', (e) => {

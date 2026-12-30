@@ -50,5 +50,10 @@
   }
   // 팀 화면의 MD 기준이 되는 경기. 몇 명만 뛰는 경기로 팀 전체 MD 가 바뀌지 않게 한다. 개인 소속 화면은 모두 본다
   const mdMatches = (matches, personal) => (matches || []).filter((m) => personal || !m.owner_player_id);
-  root.StriveRange = { days, problem, plan, summary, scoped, collapse, mdMatches, span, MAX_ROWS };
+  // 훈련·기타의 장소는 설명의 "📍 장소" 줄에 저장한다 (선수 앱과 같은 방식, supabase/player-schedule-crud.sql). 나머지 줄은 그대로 둔다
+  const PIN = '📍', lines = (desc) => String(desc || '').split('\n');
+  const place = (desc) => lines(desc).find((l) => l.startsWith(PIN))?.slice(PIN.length).trim() || '';
+  const noPlace = (desc) => lines(desc).filter((l) => !l.startsWith(PIN)).join('\n').trim();
+  const withPlace = (desc, where) => [noPlace(desc), String(where || '').trim() && `${PIN} ${String(where).trim()}`].filter(Boolean).join('\n');
+  root.StriveRange = { place, noPlace, withPlace, days, problem, plan, summary, scoped, collapse, mdMatches, span, MAX_ROWS };
 })(typeof window === 'undefined' ? globalThis : window);
