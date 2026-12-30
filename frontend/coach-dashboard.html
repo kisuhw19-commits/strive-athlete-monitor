@@ -5,10 +5,16 @@
   <meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <link rel="manifest" href="./dashboard.webmanifest?v=1" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="SH 구단" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="theme-color" content="#0A0B0F" />
   <title>SH PERFORMANCE LAB · 코치 대시보드</title>
-  <link rel="icon" type="image/png" sizes="32x32" href="./favicon.png" />
-  <link rel="apple-touch-icon" href="./sh-logo.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./icons/club-favicon-32.png" />
+  <link rel="apple-touch-icon" href="./icons/club-apple-touch-icon.png?v=1" />
   <link rel="shortcut icon" href="./icons/favicon.ico" />
   <style>
     :root {
@@ -1365,8 +1371,8 @@
     .gps-svg .empty-text  { font-size: 12px; fill: var(--slate-400); }
 
     /* GPS 평균 테이블 */
-    /* PLAYERS 탭: 휴대폰에서는 선수마다 카드로 */
-    @media (max-width: 700px) {
+    /* PLAYERS 탭: 휴대폰과 태블릿 세로에서는 선수마다 카드로 (표가 다 들어가는 폭부터 표) */
+    @media (max-width: 1099px), (pointer: coarse) and (max-width: 1399px) {
       .pm-head { flex-wrap: wrap; } .pm-head #pmSearch { flex: 1; width: auto !important; min-width: 0; min-height: 44px; }
       #icTable { display: block; overflow-x: auto; white-space: nowrap; }
       #inviteCodesBlock input, #inviteCodesBlock select { width: 100% !important; min-height: 44px; }
@@ -3237,6 +3243,7 @@
   </style>
 <link rel="stylesheet" href="./medical.css?v=3" />
 <link rel="stylesheet" href="./gps-report.css?v=1">
+<link rel="stylesheet" href="./fit.css?v=1">
 </head>
 <body>
 
@@ -3278,7 +3285,7 @@
     bar.addEventListener('pointerup', drop); bar.addEventListener('pointercancel', drop);
   })();
 </script>
-<script src="./morning-check.js?v=12"></script>
+<script src="./morning-check.js?v=13"></script>
 <script src="./medical.js?v=2"></script>
 <script src="./rx-days.js?v=1"></script>
 <script src="./training-log.js?v=1"></script>
@@ -3287,6 +3294,8 @@
 <script src="./gps-report.js?v=2"></script>
 <script src="./sched-range.js?v=1"></script>
 <script src="./acwr-table.js?v=3"></script>
+<script src="./home-app.js?v=1"></script>
+<script src="./fit.js?v=1" defer></script>
 
 <div class="app">
 
@@ -3976,7 +3985,7 @@
           </div>
         </details>
 
-        <div style="display:grid; grid-template-columns: 220px minmax(0,1fr); gap:16px;">
+        <div class="gm-manage">
           <!-- 왼쪽: 날짜 리스트 -->
           <aside style="background:var(--slate-100); border:1px solid var(--rule, #1E293B); border-radius:10px; padding:10px; max-height:70vh; overflow:auto;">
             <div style="font-size:11px; color:var(--slate-500); margin-bottom:8px; padding:0 4px;">최근 30일 · 업로드 있는 날</div>
@@ -4588,7 +4597,8 @@
     </aside>
 
     <!-- 아침 컨디션 확인 (morning-check.js) -->
-    <div class="home-main-card" id="mcCard" hidden>
+    <div class="home-main-card fold" id="mcCard" hidden>
+      <button type="button" id="mcToggle" aria-expanded="false" aria-controls="mcBody"><span>선수별 아침 컨디션<small id="mcCount"></small></span><i aria-hidden="true"></i></button>
       <div class="home-section-head">
         <h3>☀ 아침 컨디션 확인</h3>
         <div class="mc-head"><span id="mcMeta" role="status"></span><button type="button" id="mcRefresh">새로고침</button></div>
@@ -4841,10 +4851,6 @@
     </div>
   </div>
 
-  <div class="footer">
-    Strive Athlete Monitor v1.0-dev · 공식 명세 sports-science-advisor@1.0.1 · 275 tests green<br/>
-    데이터 소스: <code>demo/run-demo.ts</code> → <code>frontend/data/sample-overview.json</code>
-  </div>
 
 </div>
 
@@ -7939,11 +7945,12 @@
            <button type="button" class="link pm-reject-btn" data-pid="${escapeHtml(p.player_id)}" style="font-size:11px; color:var(--red-500);">✗ 거절</button>`
         : `<button type="button" class="link pm-edit-btn" data-pid="${escapeHtml(p.player_id)}" style="font-size:11px; color:var(--blue-500);">✏ 수정</button>
            <span style="color:var(--slate-500);">·</span>
+           <button type="button" class="link pm-more-btn" aria-expanded="false">더 보기</button><span class="pm-more">
            <button type="button" class="link pm-toggle-btn" data-pid="${escapeHtml(p.player_id)}" data-active="${p.is_active === false ? 'false' : 'true'}" style="font-size:11px; color:${p.is_active === false ? '#34D399' : 'var(--orange-500)'};">${p.is_active === false ? '활성화' : '비활성'}</button>
            <span style="color:var(--slate-500);">·</span>
            ${p.user_email ? `<button type="button" class="link pm-pw-btn" data-pid="${escapeHtml(p.player_id)}" style="font-size:11px; color:var(--blue-500);">비밀번호 초기화</button>
            <span style="color:var(--slate-500);">·</span>` : ''}
-           <button type="button" class="link pm-del-btn" data-pid="${escapeHtml(p.player_id)}" style="font-size:11px; color:var(--red-500);">🗑</button>`;
+           <button type="button" class="link pm-del-btn" data-pid="${escapeHtml(p.player_id)}" style="font-size:11px; color:var(--red-500);" aria-label="${escapeHtml(p.display_name || '')} 삭제">삭제</button></span>`;
 
       const teamLabel = p.team_id === 'personal' ? '개인' : (p.team_id || '—').toUpperCase();
       const detailUrl = `./player-detail.html?team=${encodeURIComponent(p.team_id || '')}&player=${encodeURIComponent(p.player_id)}`;
@@ -7962,6 +7969,7 @@
 
     tbody.querySelectorAll('.pm-approve-btn').forEach((b) => b.addEventListener('click', () => pmApprove(b.dataset.pid, true)));
     tbody.querySelectorAll('.pm-reject-btn').forEach((b) => b.addEventListener('click', () => pmApprove(b.dataset.pid, false)));
+    tbody.querySelectorAll('.pm-more-btn').forEach((b) => b.addEventListener('click', () => { const on = b.closest('tr').classList.toggle('more'); b.setAttribute('aria-expanded', on); b.textContent = on ? '접기' : '더 보기'; }));
     tbody.querySelectorAll('.pm-edit-btn').forEach((b) => b.addEventListener('click', () => pmOpenEdit(b.dataset.pid)));
     tbody.querySelectorAll('.pm-toggle-btn').forEach((b) => b.addEventListener('click', () => pmToggleActive(b.dataset.pid, b.dataset.active !== 'true')));
     tbody.querySelectorAll('.pm-pw-btn').forEach((b) => b.addEventListener('click', () => pmResetPassword(b.dataset.pid, b)));
@@ -9475,7 +9483,8 @@
 
   function clearGpsCharts(msg) {
     document.querySelectorAll('#gpsTrend .gps-svg').forEach((svg) => {
-      svg.innerHTML = `<text x="300" y="90" text-anchor="middle" class="empty-text">${escapeHtml(msg || '데이터 없음')}</text>`;
+      svg.setAttribute('viewBox', '0 0 300 180');
+      svg.innerHTML = `<text x="150" y="90" text-anchor="middle" class="empty-text">${escapeHtml(msg || '데이터 없음')}</text>`;
     });
   }
 
@@ -9810,8 +9819,9 @@
   }
 
   function drawGpsChart(svg, metric, players, seriesMap, dates) {
-    const W = 600, H = 180;
-    const padL = 32, padR = 32, padT = 10, padB = 26;
+    const W = Math.max(240, Math.round(svg.parentElement.clientWidth) || 600), H = 180; // 실제 폭에 맞춰 그린다. 줄여 그리면 글자를 읽을 수 없다
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const padL = 18, padR = 18, padT = 10, padB = 26;
     const innerW = W - padL - padR, innerH = H - padT - padB;
 
     // 전역 최대값 (y 스케일)
@@ -9845,7 +9855,7 @@
     parts.push(`<line class="axis" x1="${padL}" x2="${W - padR}" y1="${padT + innerH}" y2="${padT + innerH}" />`);
 
     // x 축 — 날짜 (라벨 중심 = 바 중심 정렬)
-    const xTickCount = Math.min(dates.length, 5);
+    const xTickCount = Math.min(dates.length, W < 260 ? 3 : W < 420 ? 4 : 5);
     for (let i = 0; i < xTickCount; i++) {
       const idx = xTickCount === 1 ? 0 : Math.round(i * (dates.length - 1) / (xTickCount - 1));
       const iso = dates[idx];
@@ -10360,12 +10370,12 @@
         rows.push(`<tr data-pid="${escapeHtml(p.player_id)}" data-period="${escapeHtml(periodKey)}">
           <td style="text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"><b>${escapeHtml(p.display_name)}</b>${p.jersey ? ` <span style="color:var(--slate-500); font-size:11px;">#${escapeHtml(p.jersey)}</span>` : ''}</td>
           <td style="text-align:center;"><span style="padding:2px 6px; background:var(--slate-100); border-radius:4px; font-size:11px;">${periodLabel}</span></td>
-          <td style="text-align:right; font-variant-numeric:tabular-nums;">${num(s.total_distance_m, 0, 'm')}</td>
-          <td style="text-align:right; font-variant-numeric:tabular-nums;">${num(s.hsr_distance_m, 0, 'm')}</td>
-          <td style="text-align:right; font-variant-numeric:tabular-nums;">${num(s.sprint_distance_m, 0, 'm')}</td>
-          <td style="text-align:right; font-variant-numeric:tabular-nums;">${num(s.max_velocity_kmh, 1, '㎞/h')}</td>
-          <td style="text-align:right; font-variant-numeric:tabular-nums;">${num(s.player_load, 0)}</td>
-          <td style="text-align:right; font-variant-numeric:tabular-nums;">${num(s.duration_min, 0, '분')}</td>
+          <td data-l="TD" style="text-align:right; font-variant-numeric:tabular-nums;">${num(s.total_distance_m, 0, 'm')}</td>
+          <td data-l="HSR" style="text-align:right; font-variant-numeric:tabular-nums;">${num(s.hsr_distance_m, 0, 'm')}</td>
+          <td data-l="Sprint" style="text-align:right; font-variant-numeric:tabular-nums;">${num(s.sprint_distance_m, 0, 'm')}</td>
+          <td data-l="Max.V" style="text-align:right; font-variant-numeric:tabular-nums;">${num(s.max_velocity_kmh, 1, '㎞/h')}</td>
+          <td data-l="PL" style="text-align:right; font-variant-numeric:tabular-nums;">${num(s.player_load, 0)}</td>
+          <td data-l="DUR" style="text-align:right; font-variant-numeric:tabular-nums;">${num(s.duration_min, 0, '분')}</td>
           <td style="text-align:center; white-space:nowrap;">
             <button type="button" class="link gm-move-btn" style="font-size:11px; color:var(--blue-500); padding:0 4px;">선수 변경</button>
             <span style="color:var(--slate-500);">·</span>
@@ -10729,7 +10739,7 @@
   }
 
   function renderGmChartCard(metric, series) {
-    const W = 1200, H = 180, padL = 56, padR = 16, padT = 18, padB = 34;
+    const W = gmWidth(), H = 180, padL = 48, padR = 24, padT = 22, padB = 34;
     const innerW = W - padL - padR, innerH = H - padT - padB;
     const vals = series.map((s) => s[metric.key]).filter((v) => v != null);
     const yMax = vals.length ? Math.max(...vals) * 1.15 : 1;
@@ -10760,10 +10770,10 @@
         parts.push(`<text class="tick-text" x="${p.x.toFixed(1)}" y="${(p.y-8).toFixed(1)}" text-anchor="middle" style="font-weight:600;">${fmtInt(p.v)}</text>`);
       }
       // X labels
-      const everyN = series.length <= 10 ? 1 : Math.ceil(series.length / 10);
+      const everyN = gmEvery(series.length, innerW);
       series.forEach((_, i) => {
-        if (i % everyN !== 0 && i !== series.length - 1) return;
-        parts.push(`<text class="tick-text" x="${xOf(i).toFixed(1)}" y="${H-14}" text-anchor="middle">${escapeHtml(series[i].label.slice(0, 16))}</text>`);
+        if ((series.length - 1 - i) % everyN !== 0) return; // 가장 최근 경기부터 건너뛰며 쓴다
+        parts.push(`<text class="tick-text" x="${xOf(i).toFixed(1)}" y="${H-18}" text-anchor="middle">${escapeHtml(series[i].label.slice(0, 5))}<tspan x="${xOf(i).toFixed(1)}" dy="12">${escapeHtml(series[i].label.slice(6, 12))}</tspan></text>`);
       });
     }
     return `<div class="gm-chart-card">
@@ -10777,15 +10787,16 @@
     </div>`;
   }
 
+  // 경기 차트의 실제 폭. 가로축 이름은 한 개에 64px 이 필요하다
+  function gmWidth() { const el = document.getElementById('gmCharts'); return Math.max(230, Math.round((el?.clientWidth || 1200) - 26)); }
+  const gmEvery = (n, innerW) => Math.max(1, Math.ceil(n / Math.max(1, Math.floor(innerW / 64))));
   function renderGmCombinedChart(metrics, series) {
     // 컨테이너 폭 측정 후 viewBox 설정 (렌더 후 재적용 — innerHTML 이후)
-    const H = 340, padL = 64, padR = 64, padT = 20, padB = 44;
-    const el = document.getElementById('gmCharts');
-    const cw = Math.max(el?.getBoundingClientRect().width || 1200, 700);
-    const W = Math.round(cw);
+    const W = gmWidth(), H = 340, padL = 50, padR = 46, padT = 26, padB = 44;
     const innerW = W - padL - padR, innerH = H - padT - padB;
     const n = Math.max(series.length - 1, 1);
     const xOf = (i) => padL + (series.length <= 1 ? innerW/2 : (i * innerW / n));
+    const tight = innerW / n < 42; // 자리가 좁으면 점 위 숫자를 뺀다 (아래 표에 있다)
     // 고정 스케일
     const LEFT = { min: 0, max: 13000 };
     const RIGHT = { min: 0, max: 1300 };
@@ -10805,8 +10816,8 @@
     parts.push(`<line class="axis" x1="${W-padR}" x2="${W-padR}" y1="${padT}" y2="${padT+innerH}" />`);
     parts.push(`<line class="axis" x1="${padL}" x2="${W-padR}" y1="${padT+innerH}" y2="${padT+innerH}" />`);
     // Y축 라벨
-    parts.push(`<text class="tick-text" x="${padL}" y="${padT - 6}" text-anchor="middle" style="fill:${GM_METRIC_COLOR.td_m}; font-weight:700; font-size:10px;">TD (m)</text>`);
-    parts.push(`<text class="tick-text" x="${W-padR}" y="${padT - 6}" text-anchor="middle" style="fill:${GM_METRIC_COLOR.hsr_m}; font-weight:700; font-size:10px;">HSR·SPRINT (m)</text>`);
+    parts.push(`<text class="tick-text" x="${padL}" y="${padT - 14}" text-anchor="middle" style="fill:${GM_METRIC_COLOR.td_m}; font-weight:700;">TD (m)</text>`);
+    parts.push(`<text class="tick-text" x="${W-padR}" y="${padT - 14}" text-anchor="end" dx="42" style="fill:${GM_METRIC_COLOR.hsr_m}; font-weight:700;">HSR·SPRINT (m)</text>`);
 
     if (series.length === 0) {
       parts.push(`<text x="${W/2}" y="${H/2}" text-anchor="middle" class="empty-text">데이터 없음</text>`);
@@ -10822,14 +10833,14 @@
         parts.push(`<path fill="none" stroke="${color}" stroke-width="2.2" d="${path}" />`);
         for (const p of pts) {
           parts.push(`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.5" fill="${color}" stroke="var(--bg-card)" stroke-width="1.5" />`);
-          parts.push(`<text class="tick-text" x="${p.x.toFixed(1)}" y="${(p.y-9).toFixed(1)}" text-anchor="middle" style="font-weight:600; fill:${color};">${fmtInt(p.v)}</text>`);
+          if (!tight) parts.push(`<text class="tick-text" x="${p.x.toFixed(1)}" y="${(p.y-9).toFixed(1)}" text-anchor="middle" style="font-weight:600; fill:${color};">${fmtInt(p.v)}</text>`);
         }
       }
       // X축 라벨
-      const everyN = series.length <= 10 ? 1 : Math.ceil(series.length / 10);
+      const everyN = gmEvery(series.length, innerW);
       series.forEach((_, i) => {
-        if (i % everyN !== 0 && i !== series.length - 1) return;
-        parts.push(`<text class="tick-text" x="${xOf(i).toFixed(1)}" y="${H-16}" text-anchor="middle">${escapeHtml(series[i].label.slice(0, 16))}</text>`);
+        if ((series.length - 1 - i) % everyN !== 0) return; // 가장 최근 경기부터 건너뛰며 쓴다
+        parts.push(`<text class="tick-text" x="${xOf(i).toFixed(1)}" y="${H-24}" text-anchor="middle">${escapeHtml(series[i].label.slice(0, 5))}<tspan x="${xOf(i).toFixed(1)}" dy="12">${escapeHtml(series[i].label.slice(6, 12))}</tspan></text>`);
       });
     }
     return `<div class="gm-chart-card">
@@ -11148,12 +11159,12 @@
     const offs = data.md_offsets || [-4,-3,-2,-1,0,1,2];
     // 컨테이너 실제 폭에 맞춰 viewBox 폭 설정 — 왜곡 방지
     const container = svg.parentElement;
-    const cw = Math.max(container?.getBoundingClientRect().width || 1200, 700);
-    const W = Math.round(cw), H = 340, padL = 64, padR = 64, padT = 20, padB = 44;
+    const W = Math.max(230, Math.round(container?.clientWidth || 1200)), H = 340, padL = 50, padR = 46, padT = 26, padB = 44;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
     const innerW = W - padL - padR, innerH = H - padT - padB;
     const n = Math.max(offs.length - 1, 1);
+    const tight = innerW / n < 42; // 자리가 좁으면 가로축을 "-3"처럼 쓰고 점 위 숫자는 뺀다 (아래 표에 있다)
     const xOf = (i) => padL + (i * innerW / n);
     const LEFT_MAX = 13000, RIGHT_MAX = 1300;
     const yLeft  = (v) => padT + innerH - (v / LEFT_MAX) * innerH;
@@ -11170,8 +11181,8 @@
     parts.push(`<line class="axis" x1="${padL}" x2="${padL}" y1="${padT}" y2="${padT+innerH}" />`);
     parts.push(`<line class="axis" x1="${W-padR}" x2="${W-padR}" y1="${padT}" y2="${padT+innerH}" />`);
     parts.push(`<line class="axis" x1="${padL}" x2="${W-padR}" y1="${padT+innerH}" y2="${padT+innerH}" />`);
-    parts.push(`<text class="tick-text" x="${padL}" y="${padT - 6}" text-anchor="middle" style="fill:${COLOR.td_m}; font-weight:700; font-size:10px;">TD (m)</text>`);
-    parts.push(`<text class="tick-text" x="${W-padR}" y="${padT - 6}" text-anchor="middle" style="fill:${COLOR.hsr_m}; font-weight:700; font-size:10px;">HSR·SPRINT (m)</text>`);
+    parts.push(`<text class="tick-text" x="${padL}" y="${padT - 14}" text-anchor="middle" style="fill:${COLOR.td_m}; font-weight:700;">TD (m)</text>`);
+    parts.push(`<text class="tick-text" x="${W-padR}" y="${padT - 14}" text-anchor="end" dx="42" style="fill:${COLOR.hsr_m}; font-weight:700;">HSR·SPRINT (m)</text>`);
     // 3개 지표 라인
     for (const key of ['td_m','hsr_m','sprint_m']) {
       const pts = offs.map((k, i) => {
@@ -11186,12 +11197,12 @@
       parts.push(`<path fill="none" stroke="${color}" stroke-width="2.2" d="${path}" />`);
       for (const p of pts) {
         parts.push(`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.5" fill="${color}" stroke="var(--bg-card)" stroke-width="1.5" />`);
-        parts.push(`<text class="tick-text" x="${p.x.toFixed(1)}" y="${(p.y-9).toFixed(1)}" text-anchor="middle" style="font-weight:600; fill:${color};">${fmtInt(p.v)}</text>`);
+        if (!tight) parts.push(`<text class="tick-text" x="${p.x.toFixed(1)}" y="${(p.y-9).toFixed(1)}" text-anchor="middle" style="font-weight:600; fill:${color};">${fmtInt(p.v)}</text>`);
       }
     }
     // X축 라벨 (MD-N 등)
     offs.forEach((k, i) => {
-      const label = k === 0 ? 'MD' : (k < 0 ? `MD${k}` : `MD+${k}`);
+      const label = k === 0 ? 'MD' : (tight ? '' : 'MD') + (k < 0 ? `${k}` : `+${k}`);
       const cls = k === 0 ? '#DC2626' : (k < 0 ? '#F97316' : '#10B981');
       parts.push(`<text class="tick-text" x="${xOf(i).toFixed(1)}" y="${H-16}" text-anchor="middle" style="fill:${cls}; font-weight:700;">${label}</text>`);
     });
@@ -12150,7 +12161,7 @@
       parts.push(`<text class="tick-text" x="${padL - 6}" y="${y + 3}" text-anchor="end">${fmtNum(val, metric)}</text>`);
     }
     parts.push(`<line class="axis" x1="${padL}" x2="${W - padR}" y1="${padT + innerH}" y2="${padT + innerH}" />`);
-    const xTickCount = Math.min(dates.length, 5);
+    const xTickCount = Math.min(dates.length, W < 260 ? 3 : W < 420 ? 4 : 5);
     for (let i = 0; i < xTickCount; i++) {
       const idx = Math.round(i * (dates.length - 1) / Math.max(xTickCount - 1, 1));
       const iso = dates[idx];
@@ -13540,6 +13551,7 @@
     clearTimeout(__gpsResizeTimer);
     __gpsResizeTimer = setTimeout(() => {
       if (!document.getElementById('section-gps').classList.contains('active')) return;
+      if (GPS_STATE.data  && !document.getElementById('gpsTrend').hidden)  renderGpsCharts();
       if (GM_STATE.data   && !document.getElementById('gpsMatch').hidden)  renderGpsMatches();
       if (GPER_STATE.data && !document.getElementById('gpsPeriod').hidden) renderGpsPeriodisation(GPER_STATE.data);
     }, 150);

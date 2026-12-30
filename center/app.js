@@ -3,7 +3,7 @@
   const { h, draw } = window.CenterUI, C = window.CenterMember, G = window.CenterSuggest, M = window.StriveMorning;
   const box = document.getElementById('app'), api = window.CenterApi.create(window.CENTER_CONFIG, new URLSearchParams(location.search).has('demo'));
   const PLAN_ASK = '이번 주 소속팀 훈련과 경기를 앱에 입력해 주세요. 경기 날에 맞춰 운동을 준비할게요.';
-  const S = { me: null, home: null, lib: null, view: 'home', id: null, m: null, who: 'all', sort: 'need', fact: null, tab: 'write', open: null, sel: null, raw: null, picks: false, media: null, peek: false, sure: null, lesson: null, busy: null, msg: null, drafts: {}, fatal: null, login: null, invite: null };
+  const S = { me: null, home: null, lib: null, view: 'home', id: null, m: null, who: 'all', sort: 'need', card: null, scores: {}, fact: null, tab: 'write', open: null, sel: null, raw: null, picks: false, media: null, peek: false, sure: null, lesson: null, busy: null, msg: null, drafts: {}, fatal: null, login: null, invite: null };
   window.CenterApp = { S, api, draw: () => paint() }; // 시험에서 쓴다
   const set = (o) => { Object.assign(S, o); paint(); };
   const today = () => api.today(), tell = (t, bad, act) => ({ msg: t ? { t, bad: !!bad, act: act || null } : null });
@@ -37,7 +37,7 @@
   let homeSeq = 0;
   async function loadHome(quiet) {
     const seq = ++homeSeq;
-    try { const r = await api.home(); if (seq === homeSeq) set({ home: r, homeErr: null }); } catch (e) { if (seq === homeSeq) set(quiet && S.home ? {} : { homeErr: e.message }); }
+    try { const r = await api.home(); if (seq === homeSeq) { set({ home: r, homeErr: null }); if (S.view === 'home' && S.card) loadScore(S.card); } } catch (e) { if (seq === homeSeq) set(quiet && S.home ? {} : { homeErr: e.message }); }
   }
   async function loadMember(id, fromServer) {
     try {
@@ -140,19 +140,40 @@
       : wk.days.map((d) => h('span', { cls: `c ${d.type || (d.known ? '' : 'unknown')}` }, d.type === 'match' ? '경기' : d.type === 'training' ? '훈련' : ''));
     return h('span', { cls: 'days' }, head, mid, bars);
   }
+  // 회원 한 줄: 이름, 포지션, 상태만. 누르면 그 자리에서 펼쳐진다. 한 번에 한 명만 펼친다 (2026-12-31, 소유자)
+  const fitCard = (id) => { // 펼친 내용이 아래로 넘어가면 보이는 만큼만 올린다. 이름 줄은 늘 화면 안에 둔다
+    const hm = document.querySelector('[data-home]'), el = document.querySelector(`[data-card="${CSS.escape(id)}"]`); if (!hm || !el) return;
+    const a = el.getBoundingClientRect(), b = hm.getBoundingClientRect(); if (a.bottom > b.bottom - 8) hm.scrollTop += Math.max(0, Math.min(a.bottom - b.bottom + 12, a.top - b.top - 8));
+  };
+  function toggleCard(id) {
+    const row = () => document.querySelector(`[data-card="${CSS.escape(id)}"]`), before = row()?.getBoundingClientRect().top;
+    set({ card: S.card === id ? null : id });
+    const hm = document.querySelector('[data-home]'), el = row(); // 위에서 펼쳐져 있던 회원이 접혀도 누른 줄은 제자리에 둔다
+    if (hm && el && before != null) hm.scrollTop += el.getBoundingClientRect().top - before;
+    if (S.card === id) { fitCard(id); loadScore(id).then(() => { if (S.card === id && S.view === 'home') fitCard(id); }); }
+  }
+  async function loadScore(id) { // 점수에는 91일 기록이 필요해 펼친 회원 한 명만 읽는다
+    const old = S.scores[id]; if (old?.busy) return; if (!old) S.scores[id] = { busy: true, text: '계산하는 중…' }; else old.busy = true; paint();
+    try { S.scores[id] = C.score(await api.member(id), today()); } catch { S.scores[id] = { text: '불러오지 못했습니다', again: true }; }
+    paint();
+  }
   function card(y) {
-    const { m, st, wk, les, due } = y, done = stateText(m), can = S.home.canEdit;
-    const act = !can || done ? '' : S.who === 'noplan' ? '일정 부탁' : les ? '기록하기' : st.key === 'pain' ? '살펴보기' : st.key === 'none' ? '물어보기' : '확인했어요', dark = act === '확인했어요' || act === '일정 부탁';
+    const { m, st, wk, les, due } = y, open = S.card === m.id, id = `card-${m.id}`;
+    const head = h('button', { type: 'button', cls: 'row', 'aria-expanded': String(open), 'aria-controls': open ? id : null, onClick: () => toggleCard(m.id) }, h('b', {}, m.name), h('i', {}, m.position || ''), h('span', {}, st.tag), arrow(open));
+    if (!open) return h('article', { cls: `card ${st.key}`, key: m.id, 'data-card': m.id }, head);
+    const done = stateText(m), can = S.home.canEdit, sc = S.scores[m.id] || { text: '계산하는 중…' };
+    const act = !can || done ? '' : S.who === 'noplan' ? '일정 부탁' : les ? '기록하기' : st.key === 'pain' ? '' : st.key === 'none' ? '물어보기' : '확인했어요';
     const care = due && st.rank === 4 ? (C.careDays(m, today()) == null ? ' · 아직 챙긴 기록 없음' : ` · ${C.careDays(m, today())}일째 레슨도 한마디도 없음`) : '';
     const press = act === '확인했어요' ? () => run(`ack:${m.id}`, () => api.ack(m.id), async () => { m.acked = true; await loadHome(true); }) : act === '일정 부탁' ? () => sendNote(m.id, 'plan_request', PLAN_ASK)
       : () => { go('detail', m.id); if (act === '물어보기') later(() => { const x = calc(); if (x?.c.ask) setSug({ step: 'note', type: 'boost', note: null }); }); };
-    return h('article', { cls: `card ${st.key === 'ok' ? '' : st.key}`, 'aria-label': `${m.name} ${st.tag}`, key: m.id },
-      h('button', { type: 'button', cls: 'open', onClick: () => go('detail', m.id) },
-        h('span', { cls: 'hd' }, h('b', {}, m.name), h('i', {}, m.position || ''), h('span', {}, st.tag)),
-        h('span', { cls: 'why' }, st.text + care), dayStrip(wk)),
-      h('div', { cls: 'ft' }, h('p', {}, h('small', {}, '다음 레슨'), C.nextLesson(m, today())),
-        done && h('span', { cls: `st${done.bad ? ' bad' : ''}` }, done.t),
-        act && btn(S.busy === `ack:${m.id}` ? '보내는 중' : act, press, `sm ${dark ? 'dark' : ''}`, { 'aria-label': `${m.name} ${act}` })));
+    return h('article', { cls: `card open ${st.key}`, key: m.id, 'data-card': m.id }, head,
+      h('div', { cls: 'more', id }, h('dl', {},
+        h('div', {}, h('dt', {}, '상태'), h('dd', {}, st.text + care)),
+        h('div', { cls: 'scr', 'aria-live': 'polite' }, h('dt', {}, '컨디션 점수'), h('dd', { cls: 'sc' }, sc.value != null && h('strong', { cls: 'num' }, String(sc.value)), h('span', {}, sc.text, sc.value != null && h('small', {}, `80점 = 본인 평소${sc.only ? ' · 답 기준' : ''}`)), sc.again && txt('다시', () => { delete S.scores[m.id]; loadScore(m.id); })), sc.items && h('dd', { cls: 'its' }, sc.items.map((t) => h('span', {}, t)))),
+        h('div', { cls: 'wkr' }, h('dt', {}, '일정'), h('dd', {}, dayStrip(wk))),
+        h('div', {}, h('dt', {}, '다음 레슨'), h('dd', { cls: 'nx' }, C.nextLesson(m, today())))),
+        done && h('p', { cls: `st${done.bad ? ' bad' : ''}` }, done.t),
+        h('div', { cls: 'acts' }, act && btn(S.busy === `ack:${m.id}` ? '보내는 중' : act, press, '', { 'aria-label': `${m.name} ${act}` }), btn('살펴보기', () => go('detail', m.id), 'dark', { 'aria-label': `${m.name} 살펴보기` }))));
   }
   function later(fn) { const id = S.id, end = Date.now() + 8000, tick = () => { if (S.id !== id || Date.now() > end) return; if (S.m && D()) fn(); else setTimeout(tick, 40); }; tick(); }
   function homeView() {
@@ -165,7 +186,7 @@
         h('div', { cls: 'chips', role: 'group', 'aria-label': '골라 보기' }, FILTERS.map(([k, l, f]) => h('button', { type: 'button', cls: 'chip', 'aria-pressed': String(S.who === k), onClick: () => set({ who: k }) }, `${l} ${all.filter(f).length}`)))),
       S.msg && h('p', { cls: S.msg.bad ? 'badbox' : 'warnbox', role: 'status' }, S.msg.t),
       h('div', { cls: 'grid' }, shown.map(card)), !shown.length && h('p', { cls: 'lead' }, S.home.members.length ? '해당하는 회원이 없습니다.' : '아직 등록된 회원이 없습니다.'),
-      h('p', { cls: 'legend' }, '검은 칸은 경기, 회색 칸은 소속팀 훈련입니다. 회원이 앱에서 입력합니다. 연두색 줄은 코치가 등록한 레슨입니다.'));
+      h('p', { cls: 'legend' }, '회원을 누르면 일정과 컨디션이 펼쳐집니다. 일정에서 검은 칸은 경기, 회색 칸은 소속팀 훈련(회원이 입력), 연두색 줄은 레슨입니다.'));
   }
 
   // ───── 회원 차트: 위쪽 카드 4개와 상세 ─────
@@ -417,7 +438,7 @@
   }
 
   // ───── 그리기 ─────
-  const narrow = () => window.innerWidth < 700;
+  const narrow = () => window.innerWidth < 700 || window.innerHeight < 500; // 휴대폰을 옆으로 눕혀도 휴대폰 배치 (center.css 와 같은 기준)
   let was = {}, homeTop = 0, backTo = null;
   // 비밀번호는 입력칸에만 두고 화면 상태나 저장 공간에 남기지 않는다
   function loginView() {
@@ -442,7 +463,7 @@
     draw(box,
       api.mode === 'demo' && h('p', { cls: 'demo', role: 'note', key: 'demo' }, '가상 회원 · 저장되지 않음 (연습용)'),
       !phoneChart && h('header', { cls: 'top', key: 'top' }, h('h1', {}, `${C.kdate(t)} ${C.dow(t)}요일`), h('div', { cls: 'nav', role: 'group', 'aria-label': '화면' }, [['home', '홈'], ['detail', '회원 차트']].map(([k, l]) => h('button', { type: 'button', 'aria-pressed': String(S.view === k), onClick: () => go(k, k === 'detail' ? S.id || homeList().all.find((y) => y.les)?.m.id || S.home?.members[0]?.id : undefined) }, l))),
-        S.me.teams.length > 1 && h('select', { 'aria-label': '센터', value: S.me.team.id, onChange: (e) => { S.me.team = S.me.teams.find((z) => z.id === e.target.value); api.useTeam(S.me.team); Object.assign(S, { home: null, lib: null, m: null, id: null, drafts: {}, view: 'home' }); paint(); loadHome(); } }, S.me.teams.map((z) => h('option', { value: z.id }, z.name))),
+        S.me.teams.length > 1 && h('select', { 'aria-label': '센터', value: S.me.team.id, onChange: (e) => { S.me.team = S.me.teams.find((z) => z.id === e.target.value); api.useTeam(S.me.team); Object.assign(S, { card: null, scores: {}, home: null, lib: null, m: null, id: null, drafts: {}, view: 'home' }); paint(); loadHome(); } }, S.me.teams.map((z) => h('option', { value: z.id }, z.name))),
         S.home && h('p', {}, `레슨 ${left.length}`, h('em', {}, `기록 남음 ${left.filter((m) => !m.recorded).length}`)), api.mode === 'live' && h('button', { type: 'button', onClick: () => askSure('로그아웃하면 저장하지 않은 입력은 지워집니다.', '로그아웃', () => { wipe(); api.signOut(); }) }, '로그아웃')),
       h('div', { cls: 'body', key: 'body', inert: !!over }, home ? homeView() : [!narrow() && S.home && listView(), mainView()]), over);
     after(!!over, active);
@@ -470,5 +491,7 @@
     const id = fromHash(); if (id) { S.view = 'detail'; S.id = id; }
     paint(); await loadHome(); if (id) loadMember(id);
   }
+  // 적거나 저장하는 중에는 새 화면으로 바꾸지 않는다 (home-app.js)
+  if (window.StriveHomeApp) window.StriveHomeApp.isBusy = () => !!(S.busy || S.sure || S.invite || S.media || S.peek || S.login || S.view === 'detail');
   start();
 })();
