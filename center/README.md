@@ -12,7 +12,9 @@
 
 | 파일 | 역할 |
 |---|---|
-| `index.html`, `app.js`, `center.css` | 코치 화면: 홈(전체 회원 카드)과 회원 차트 |
+| `index.html`, `app.js`, `center.css` | 코치 화면: 홈(이름·포지션·상태 한 줄, 누르면 한 명만 펼침)과 회원 차트 |
+| `condition-score.js` | 컨디션 점수 계산. `my-condition/score.ts`를 묶은 자동 생성 파일. 고치면 `bun center/tools/build-condition-score.ts` |
+| `center.webmanifest`, `icons/` | 홈 화면에 저장할 때의 이름과 아이콘(SH 센터) |
 | `ui.js` | 작은 화면 그리기 도구. 글은 모두 텍스트로만 넣는다 |
 | `config.js` | 센터용 주소와 공개 키(publishable). 비밀 키는 넣지 않는다 |
 | `api.js` | 읽기·저장. 가상 회원용과 Supabase용이 같은 이름의 함수를 가진다 |

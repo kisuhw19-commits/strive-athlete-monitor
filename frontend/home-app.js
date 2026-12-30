@@ -5,9 +5,14 @@
   let last = 0, bar = null;
   // 적는 중이거나 창이 열려 있으면 화면을 바꾸지 않는다
   const busy = () => !!document.querySelector('dialog[open], .modal-overlay.active') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') || root.StriveHomeApp.isBusy?.() === true;
+  // 막 올린 직후에는 서버마다 옛 화면이 나올 수 있다. 같은 버전으로는 한 번만 자동으로 새로고침하고, 그래도 옛 화면이면 띠만 보여준다
+  function once(t) {
+    const key = `strive-home-app:${location.pathname}`;
+    try { if (sessionStorage.getItem(key) === String(t)) return false; sessionStorage.setItem(key, String(t)); return true; } catch { return false; }
+  }
   async function newer() {
     const r = await fetch(location.pathname, { method: 'HEAD', cache: 'no-store' }); const t = Date.parse(r.headers.get('last-modified') || '');
-    return r.ok && t && mine && t > mine + 1000;
+    return r.ok && t && mine && t > mine + 1000 ? t : 0;
   }
   function show() {
     if (bar) return; bar = document.createElement('button'); bar.type = 'button'; bar.textContent = '새 화면이 있어요 · 눌러서 새로 열기';
@@ -16,7 +21,7 @@
   }
   async function check() {
     if (document.visibilityState !== 'visible' || Date.now() - last < EVERY) return; last = Date.now();
-    try { if (await newer()) busy() ? show() : location.reload(); } catch { /* 인터넷이 없으면 다음에 다시 본다 */ }
+    try { const t = await newer(); if (t) busy() || !once(t) ? show() : location.reload(); } catch { /* 인터넷이 없으면 다음에 다시 본다 */ }
   }
   root.StriveHomeApp = { check, newer, isBusy: null };
   document.addEventListener('visibilitychange', check); root.addEventListener('pageshow', check); setInterval(check, 10 * EVERY); check();
