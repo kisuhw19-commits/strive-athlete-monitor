@@ -1,0 +1,134 @@
+/* 화면 크기에 맞추기 (구단용 대시보드). coach-dashboard.html 의 스타일 뒤에 불러온다.
+   규칙: 1) 어떤 크기에서도 글과 버튼이 잘리거나 화면 밖으로 나가지 않는다. 자리가 모자라면 줄을 바꾸거나 카드로 바꾼다.
+        2) 숫자 표만 안에서 옆으로 밀 수 있고, 더 있으면 오른쪽 끝이 흐려진다(fit.js 의 .more-x). 첫 칸(이름)은 고정한다.
+        3) 손가락으로 쓰는 기기에서는 누르는 곳이 44px 이상, 글자는 11px 이상.
+   폭: ~700 휴대폰 / ~1099 태블릿 세로 / 1100~ 태블릿 가로와 컴퓨터. 잘린 곳 찾기는 qa/fit-audit.js */
+
+/* ── 모든 크기 ── */
+.sched-grid, .sched-weekheader { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.sched-cell { min-width: 0; }
+#hcCard .hc-day.today .hc-md { color: inherit !important; }                         /* 채운 줄에서 묻히던 MD 글자 */
+.home-section-head, .gm-chart-head, .gps-chart-header, .gps-table-head, .gm-head, .panel-header { flex-wrap: wrap; gap: 6px 12px; }
+.gm-chart-head > *, .gps-table-head > *, .panel-header > * { min-width: 0; }
+.gm-combined-legend, .combo-legend, .gm-section-head, .gper-metric-tabs { flex-wrap: wrap; } .gm-section-head { gap: 8px 12px; } .gm-section-head > span { white-space: nowrap; }
+.gm-manage { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; }
+#gmPlayerList .avatar, #gmPlayerList .pos-chip, .gps-table .type-chip, #personalTTHead .type-chip, .wk-md-tag, .wk-item-owner, .combo-legend-item .cur, .load-table small, .load-table th small, .filter-indicator, .gm-agg-table .filter-indicator, .gper-table .n, #gpsDateList span, #gacwrSub, #gacwrTable small, #personalComboLegend span { font-size: 11px !important; }
+.wk-item .wk-item-head { flex-wrap: wrap; } .wk-item-owner { overflow-wrap: anywhere; }
+h2, h3, h4, .psum-card, .sub, .gps-chart-title { word-break: keep-all; } .sched-modal-header h3, .sched-modal-header button { white-space: nowrap; } .sched-modal-header { flex-wrap: wrap; gap: 8px; } .pcard-head { flex-wrap: wrap; gap: 8px; }
+.sched-chip { white-space: normal; overflow-wrap: anywhere; }
+.gps-svg .tick-text, .gm-chart-svg .tick-text, .combo-svg .tick-text, .combo-svg .match-label, .nchart-svg .tick-text { font-size: 11px; }
+.gps-table td, .gps-table th { font-size: max(11px, 1em); }
+.modal-card, .sched-modal-card, .extra-modal-card { max-height: calc(100dvh - 24px); overflow-y: auto; }
+.pm-more-btn { display: none; }
+#gacwrNote b, #schedToday, #gmPlayerList .meta { white-space: nowrap; } #gmPlayerList .gm-side-item { flex-wrap: wrap; } #gmPlayerList .gm-side-item > span:not([class]) { overflow-wrap: break-word; }
+.more-x { -webkit-mask-image: linear-gradient(to left, transparent 0, #000 34px); mask-image: linear-gradient(to left, transparent 0, #000 34px); }
+.tcard { min-height: 0; } .tcard-group { white-space: nowrap; } .tcard-select { min-width: 0; max-width: 100%; }
+#mcToggle { display: none; }
+.day-miss { margin-top: 10px; color: #F5A524; font-size: 13.5px; } body.state-ink .day-miss { color: var(--st-warn); }
+#dayPeople .day-miss summary { min-height: 44px; padding: 0; display: flex; align-items: center; cursor: pointer; } .day-miss summary::after { content: ''; width: 7px; height: 7px; margin: -4px 0 0 10px; border: solid; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); } .day-miss[open] summary::after { margin-top: 3px; transform: rotate(-135deg); }
+#dayPeople .day-miss p { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; } .day-miss a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid rgba(128,128,128,.4); border-radius: 10px; color: var(--slate-900); text-decoration: none; font-weight: 600; }
+
+/* ── 손가락으로 쓰는 기기 ── */
+@media (pointer: coarse) {
+  .home-link, .home-section-head button, .hc-head button, #dayToMedical, .mc-head button, .mc-edit, .mc-sec summary, .ss-notify-btn, .pc-btn, .ai-chip, .ai-form input, .ai-form button, .ss-players-grid summary, .home-main-card details > summary,
+  .sched-sub-tab, #schedPrev, #schedNext, #schedToday, .sched-modal button, .sched-edit-modal button, .wk-add-btn, .md-btn, .md-dlg select, .md-dlg input:not([type=radio]):not([type=checkbox]), .md-dlg button, .md-card summary, .mc-dlg button,
+  .gps-sub-tab, .gcm-btn, .gper-mtab, .personal-sub-tab, .extra-st-tab, .cmt-btn, .combo-legend-item, #extraAiLaunchBtn, #extraAddBtn, #personalTestDateSel, .tcard-select, #loadReload, #pmReload, #pmSearch, #inviteCodesBlock summary, #inviteCodesBlock .link, .gps-table .link, #gmTable .link,
+  #gupResetBtn, .gup-form input:not([type=checkbox]):not([type=file]), .gup-form select, .gup-form button, #gupStep1Next, #section-gps button.btn-primary, #section-gps button.btn-ghost, #gmRematch, #gmReload, .gps-side-sub .link, .gm-side-sub .link, #section-gps summary, #section-gps input[type=date], #section-gps select, #section-gps input[type=text],
+  .modal-card input:not([type=checkbox]), .modal-card select, .modal-card button, #btnInviteCode, #btnInviteCodeStandalone, .strive-auth-userchip button { min-height: 44px; }
+  .home-link, .gps-side-sub .link, .gm-side-sub .link, #btnInviteCode, .gps-table .link, #gmTable .link, #dayToMedical { display: inline-flex; align-items: center; }
+  .gps-side-sub .link, .gm-side-sub .link, .gps-table .link, #gmTable .link { padding: 0 8px !important; font-size: 13px !important; }
+  .hc-head button, #schedPrev, #schedNext { min-width: 44px; }
+  #dayPeople li a { min-height: 44px; align-items: center; } .load-name { display: inline-flex; align-items: center; min-height: 44px; }
+  .home-main-card details > summary, .md-card summary, #section-gps summary, #inviteCodesBlock summary, .mc-sec summary, .ss-players-grid summary { padding-block: 11px; line-height: 22px; box-sizing: border-box; }
+  .gps-side-item, .gm-side-item { min-height: 40px; } .gps-side-item input, .gm-side-item input { width: 20px; height: 20px; }
+  .personal-side-item, .hc-row { min-height: 48px; }
+}
+
+/* ── 태블릿과 휴대폰: 표 대신 카드 ── */
+@media (max-width: 1099px), (pointer: coarse) and (max-width: 1399px) {
+  #pmTable { table-layout: auto; background: none; border: 0; }
+  #pmTable tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 0 24px; }
+  #pmTable tr:has(.gps-table-empty) { grid-column: 1 / -1; }
+  #pmTable td .link { min-height: 44px; } #pmTable td:nth-child(8) { overflow-wrap: anywhere; }
+  .pm-more-btn { display: inline-flex; align-items: center; color: var(--slate-600); } #pmTable .pm-more { display: none; } #pmTable tr.more .pm-more { display: block; border-top: 1px dashed var(--slate-200); margin-top: 4px; }
+}
+/* GPS: 날짜·선수 고르기를 위로, 관리 표는 세션마다 카드 */
+@media (max-width: 1099px) {
+  .gps-3col, .gm-layout { grid-template-columns: minmax(0, 1fr); }
+  .gps-side, .gm-side { max-height: 300px; }
+  #gmTable, #gmTable tbody { display: block; } #gmTable colgroup, #gmTable thead { display: none; }
+  #gmTable tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 0 24px; }
+  #gmTable tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; padding: 12px 0; border-bottom: 1px solid var(--slate-200); } #gmTable td { display: block; border: 0; padding: 0; text-align: left !important; white-space: normal !important; }
+  #gmTable td:first-child { grid-column: 1 / 3; font-size: 15px; } #gmTable td:nth-child(2) { text-align: right !important; } #gmTable td:last-child, #gmTable td.gps-table-empty { grid-column: 1 / -1; }
+  #gmTable td[data-l]::before { content: attr(data-l); display: block; font-size: 11px; color: var(--slate-500); }
+  .gm-head { align-items: flex-start !important; } #gmSub { flex: 1 1 100% !important; order: 3; }
+}
+
+/* 팀이 여럿인 계정: 같은 이름이 두 번 나오지 않게, 구단 이름 자체를 누르면 팀을 고른다. 긴 이름은 잘리지 않고 줄이 바뀐다 */
+@media (max-width: 1099px) {
+  .topnav .brand:has(.ctx-select-wrap:not([style*="none"])) { position: relative; flex-wrap: nowrap; }
+  .brand:has(.ctx-select-wrap:not([style*="none"])) .name::after { content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 4px 3px 9px; border: solid; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+  .topnav .brand .ctx-select-wrap:not([style*="none"]) { position: absolute; inset: 0; width: auto; margin: 0; padding: 0; } .topnav .brand .ctx-select-wrap .ctx-select { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 44px; opacity: 0; cursor: pointer; }
+  .topnav .brand:has(.ctx-select:focus-visible) { outline: 2px solid currentColor; outline-offset: -3px; }
+}
+
+/* ── 휴대폰 ── */
+@media (max-width: 700px) {
+  body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  /* 위쪽 한 줄: 구단 이름과 역할. 역할을 누르면 이메일·비밀번호 변경·로그아웃 */
+  .topnav.stack { position: static; border-bottom-width: 2px; }
+  .topnav.stack .brand { width: auto; flex: 1 1 0; min-width: 0; padding: 8px 0 8px 14px; }
+  .topnav .brand .name { white-space: normal; overflow: visible; line-height: 1.25; }
+  .topnav.stack .live-controls, body.has-bg-emblem .topnav.stack .live-controls { width: auto; margin: 0; padding: 0 10px 0 6px; } .topnav.stack #authChip { width: auto; }
+  .topnav.stack:not(.acct-open) .strive-auth-userchip { display: none; }
+  .topnav.stack.acct-open .brand { flex-basis: 100%; padding-right: 14px; }
+  .topnav.stack.acct-open .live-controls, body.has-bg-emblem .topnav.stack.acct-open .live-controls { order: 3; width: 100%; padding: 0 14px 10px; } .topnav.stack.acct-open #authChip { width: 100%; flex-wrap: wrap; gap: 6px 0; }
+  .topnav.stack.acct-open .strive-auth-userchip { flex: 1 1 100%; flex-wrap: wrap; } .topnav.stack.acct-open .strive-auth-userchip > span { flex: 1 1 100%; white-space: normal; overflow-wrap: anywhere; }
+  .topnav .staff-chip { min-height: 44px; display: inline-flex; align-items: center; padding: 0 14px; font-size: 13px; cursor: pointer; } .topnav .staff-chip.ro { cursor: default; padding: 0 10px; margin-right: 4px; }
+  .topnav .staff-chip:not(.ro)::after { content: ''; width: 6px; height: 6px; margin: -4px 0 0 9px; border: solid; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); } .topnav.acct-open .staff-chip:not(.ro)::after { margin-top: 3px; transform: rotate(-135deg); }
+  /* 탭은 아래에 고정 */
+  .topnav.stack .main-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 900; width: auto; height: calc(60px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); margin: 0; background: var(--th-topbar-bg, #101218); border-top: 1px solid rgba(255,255,255,.18); }
+  .main-nav .tab.active::after { top: 0; bottom: auto; border-radius: 0 0 4px 4px; }
+  html[data-staff="medical_trainer"] body { padding-bottom: env(safe-area-inset-bottom); } html[data-staff="medical_trainer"] .topnav.stack .main-nav { display: none; }
+  body:has(:is(input:not([type=checkbox]):not([type=radio]), textarea):focus) .topnav.stack .main-nav { display: none; }   /* 키패드가 올라오면 탭이 입력칸을 가리지 않게 */
+  /* HOME: 오늘 → 아침 컨디션 → 승인 대기 → 일정 → 입력 현황 → 부하 → AI */
+  .home-top { display: flex; flex-direction: column; } .home-top > * { order: 9; min-width: 0; }
+  .home-top > #dayCard { order: 1; } .home-top > #mcCard { order: 2; } .home-top > #pendingHead, .home-top > #pendingGrid { order: 3; } .home-top > #hcCard { order: 4; }
+  .home-main-card { padding: 16px; } #hcCard { padding: 14px 0 0; } #hcList { max-height: 250px; } #dayPeople li a { grid-template-columns: minmax(64px, auto) minmax(0, 1fr); }
+  #mcToggle { display: flex; width: 100%; min-height: 48px; align-items: center; justify-content: space-between; gap: 10px; padding: 0; border: 0; background: none; color: var(--slate-900); font: inherit; font-size: 15px; font-weight: 700; text-align: left; cursor: pointer; }
+  #mcToggle small { display: block; font-weight: 500; color: var(--slate-500); font-size: 13px; } #mcToggle i { flex: none; width: 9px; height: 9px; margin: -5px 5px 0 0; border: solid; border-width: 0 2px 2px 0; transform: rotate(45deg); } #mcToggle[aria-expanded=true] i { margin-top: 4px; transform: rotate(-135deg); }
+  #mcCard.fold > :not(#mcToggle) { display: none; } #mcCard > .home-section-head h3 { display: none; }
+  .home-2col .home-section-head > div { flex-wrap: wrap; } .ss-notify-btn { white-space: nowrap; }
+  .ai-form { flex-wrap: wrap; } .ai-form input[type="text"] { flex: 1 1 100%; min-width: 0; } .ai-form button { flex: 1; white-space: nowrap; } .ai-toggle { display: none; }
+  /* 월간: 훈련은 색 막대, 경기는 글자. 날짜를 누르면 내용이 나온다 */
+  .sched-cell { min-height: 62px; padding: 5px 4px; } .sched-chip:not(.match) { height: 6px; padding: 0; font-size: 0; } .sched-chip.match { padding: 2px 0; text-align: center; font-size: 0; } .sched-chip.match::before { content: '경기'; font-size: 11px; }
+  .week-grid { grid-template-columns: minmax(0, 1fr); } .wk-day { min-height: 0; } .schedule-ctx-bar .ctx-meta { display: none; }
+  /* MEDICAL 숫자 넷을 한 줄로 */
+  .md-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .md-tile { padding: 8px 4px; text-align: center; } .md-tile span { font-size: 12px; letter-spacing: -.5px; } .md-tile b { font-size: 22px; } .md-tile small { overflow-wrap: anywhere; }
+  .md-end { flex-wrap: wrap; gap: 8px; }
+  /* PHYSICAL */
+  .tcard-head { flex-wrap: wrap; } .tcard-select { flex: 1 1 180px; }
+  .gps-charts { grid-template-columns: minmax(0, 1fr); } .gm-manage { grid-template-columns: minmax(0, 1fr); } .gm-manage > aside { max-height: 230px !important; }
+  .psum-value { font-size: 17px; } .psum-card { padding: 12px 10px; word-break: keep-all; overflow-wrap: anywhere; } .combo-mode-toggle, .cmt-btn { white-space: nowrap; }
+  .pm-head #pmSub { flex: 1 1 100% !important; order: 1; } .pm-head h2 { flex: 1; } .pm-head #pmSearch { order: 2; } .pm-head #pmReload { order: 0; }
+  body .gps-sub-tabs, .personal-sub-tabs { display: flex; flex-wrap: wrap; overflow: visible; } body .gps-sub-tabs .gps-sub-tab, .personal-sub-tabs > * { flex: 1 1 auto; padding-inline: 10px; }
+  .gup-steps { flex-wrap: wrap; gap: 8px 14px; } .gup-step-sep { display: none; } #gupResetBtn { display: none; }
+  .test-grid > *, #personalTest * { min-width: 0; } #personalTest .ttl-label { white-space: normal; }
+  .extra-modal-card, .sched-modal-card, .modal-card { width: calc(100% - 20px); }
+}
+@media (max-width: 370px) {
+  .md-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .md-acts .md-btn { padding: 0 8px; }
+  .main-nav .tab { font-size: 10.5px; letter-spacing: -.8px; } .gm-chart-unit { flex-basis: 100%; } .week-grid, .sched-wrap { min-width: 0; }
+  .combo-svg .tick-text, .combo-svg .match-label { font-size: 12px; }
+}
+/* ── 휴대폰을 옆으로 눕혔을 때: 위쪽 메뉴를 낮춰 내용이 보이게 ── */
+@media (max-height: 500px) and (min-width: 701px) {
+  .topnav.stack .brand, .topnav.stack .live-controls { min-height: 46px; } .topnav.stack .main-nav { height: 44px; } #hcList { max-height: 220px; }
+}
+
+/* ── 아주 좁은 휴대폰 ── */
+@media (max-width: 380px) {
+  .sched-nav { display: flex; width: 100%; gap: 6px; } .sched-nav > :not(button) { flex: 1; min-width: 0 !important; text-align: center; }
+  .personal-summary { grid-template-columns: minmax(0, 1fr); gap: 8px; } .psum-value { margin-top: 2px; }
+  .combo-svg .tick-text, .combo-svg .match-label { font-size: 12.5px; }
+}

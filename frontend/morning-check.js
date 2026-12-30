@@ -423,7 +423,8 @@
         ${s.hurt.length ? `<ul>${s.hurt.map(({ p, lines }) => li(p, lines.map((l) => `<i><u class="${l.tag === '확인 전' ? 'warn' : ''}">${esc(l.tag)}</u> ${esc(l.text)}${l.expected ? ` <small>예상 복귀 ${md(l.expected)}</small>` : ''}</i>`).join(''))).join('')}</ul>` : ST.injuryState ? '<p>부상이나 통증 신고가 있는 선수가 없습니다.</p>' : ''}</section>
       <section><h4>컨디션 조절 검토 <em>${s.adjust.length}명</em></h4>
         ${s.adjust.length ? `<ul>${s.adjust.map((p) => li(p, `<i>${p.rehab ? `<u>${esc(p.rehab.stage)}</u> ` : ''}${esc(p.why)}</i>`)).join('')}</ul>` : `<p>${d.answered ? '답한 선수 중에는 없습니다.' : '아직 컨디션을 답한 선수가 없습니다.'}</p>`}
-        ${s.missing ? `<p class="miss">응답 없음 ${s.missing}명은 직접 확인해 주세요.</p>` : ''}</section>`;
+        ${s.missing ? `<details class="day-miss"${ST.open.day ? ' open' : ''}><summary>응답 없음 ${s.missing}명은 직접 확인해 주세요</summary><p>${d.missing.map((p) => `<a href="${link(p)}">${esc(p.name)}</a>`).join('')}</p></details>` : ''}</section>`;
+    el.querySelector('.day-miss')?.addEventListener('toggle', (e) => { ST.open.day = e.target.open; });
     el.querySelector('#dayToMedical').addEventListener('click', () => document.querySelector('.main-nav .tab[data-section="medical"]')?.click());
   }
 
@@ -432,6 +433,8 @@
     renderDay(d);
     const at = new Intl.DateTimeFormat('ko-KR', { timeZone: SEOUL, month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
     document.getElementById('mcMeta').textContent = `${at} 기준`;
+    const count = document.getElementById('mcCount'); // 휴대폰에서 접혀 있을 때 보이는 숫자
+    if (count) count.textContent = `먼저 확인 ${d.first.length} · 확인 ${d.check.length} · 응답 없음 ${d.missing.length}`;
     if (!d.all.length) { body.innerHTML = `<div class="mc-empty">등록된 선수가 없습니다. 초대 코드를 선수에게 보내면 앱에서 가입할 수 있습니다.<br><button type="button" class="btn-theme" data-write style="margin-top:10px; padding:10px 16px; border-radius:8px; cursor:pointer;" onclick="document.getElementById('btnInviteCode').click()">초대 코드 발급</button></div>`; return; }
     const miss = d.missing.map((p) => `<span class="mc-chip"><a href="./player-detail.html?team=${encodeURIComponent(p.team)}&player=${encodeURIComponent(p.id)}">${esc(p.name)}${p.device?.received ? `<i>${esc(p.device.label)} 있음</i>` : ''}</a><button type="button" data-write data-proxy="${esc(p.id)}" aria-label="${esc(p.name)} 대신 입력">대신 입력</button></span>`).join('');
     body.innerHTML = `

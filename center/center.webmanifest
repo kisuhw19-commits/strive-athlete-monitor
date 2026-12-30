@@ -1,0 +1,17 @@
+{
+  "id": "/strive-athlete-monitor/center/index.html",
+  "name": "SH 센터 코치 화면",
+  "short_name": "SH 센터",
+  "description": "회원 컨디션과 레슨을 보는 센터 코치 화면",
+  "lang": "ko",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101218",
+  "theme_color": "#101218",
+  "icons": [
+    { "src": "./icons/center-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/center-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/center-icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

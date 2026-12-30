@@ -49,6 +49,18 @@
     if (!a.answered) { const last = [...m.rows].reverse().find((r) => r.date < today && answer(m.rows, r.date)); return { rank: 3, key: 'none', tag: '답 없음', text: last ? `마지막 답 ${kdate(last.date)}` : '답한 적 없음', a }; }
     return { rank: 4, key: 'ok', tag: '평소와 비슷', text: a.level === 'note' ? `${say} · 참고: ${a.why}` : say, a };
   }
+  // 컨디션 점수: 회원 앱과 같은 계산(supabase/functions/my-condition/score.ts). 80 이 그 회원의 평소다.
+  // 회원 상세(91일 기록)로만 계산한다. 홈 목록의 28일로 계산하면 회원 앱과 다른 점수가 나올 수 있다. 순서를 정하거나 운동을 고르는 데 쓰지 않는다.
+  const SCORE_NAME = { fatigue: '피로', soreness: '근육통', sleep: '수면', hrv: 'HRV', rhr: '안정시 심박' };
+  function score(m, today) {
+    if (m.hurt || painOf(m, today).codes.length) return { text: '통증 확인이 먼저입니다' };
+    const r = root.CenterScore.conditionScore(m.rows, noon(today), KR, m.med);
+    if (r.state === 'pain') return { text: '통증 확인이 먼저입니다' };
+    if (r.state === 'no_answer') return { text: '오늘 답이 없습니다' };
+    if (r.state === 'collecting') return { text: r.remaining > 0 ? `${r.remaining}일 데이터가 더 필요합니다` : '다음에 답하는 날부터 보입니다' };
+    const say = (i, v) => (v == null ? '–' : i.key === 'sleep' ? M.hm(v) : G.num(v)), low = r.items.filter((i) => i.score < 70).map((i) => SCORE_NAME[i.key]);
+    return { value: r.score, text: low.length ? `평소보다 안 좋음: ${low.join(', ')}` : r.score >= 90 ? '평소보다 좋습니다' : '평소와 비슷합니다', only: r.answers_only, items: r.items.map((i) => `${SCORE_NAME[i.key]} ${say(i, i.value)} (평소 ${say(i, i.usual)})`) }; // 명세 §6.2.2: 항목 값과 평소 값을 늘 함께 보여준다
+  }
   const silentDays = (m, today) => { const last = [...m.rows].reverse().find((r) => r.date <= today && answer(m.rows, r.date)); return last ? gap(last.date, today) : null; };
 
   // 앞으로 7일. team: null 이면 회원이 일정을 넣지 않은 것, [] 와 '' 는 넣었는데 일정이 없는 것
@@ -125,5 +137,5 @@
     return c;
   }
 
-  root.CenterMember = { CARE_DAYS, add, gap, dow, md, kdate, hhmm, dayName, slim, assess, answer, usualFatigue, deviceOf, sleepOf, painOf, status, silentDays, week, nextLesson, lessonToday, careDays, careDue, dayLoad, yesterday, schedule, acwr, painHistory, context };
+  root.CenterMember = { CARE_DAYS, score, add, gap, dow, md, kdate, hhmm, dayName, slim, assess, answer, usualFatigue, deviceOf, sleepOf, painOf, status, silentDays, week, nextLesson, lessonToday, careDays, careDue, dayLoad, yesterday, schedule, acwr, painHistory, context };
 })(typeof window === 'undefined' ? globalThis : window);

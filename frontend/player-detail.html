@@ -3,9 +3,16 @@
 <head>
 <meta charset="utf-8" />
 <meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<link rel="manifest" href="./dashboard.webmanifest?v=1" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="SH 구단" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black" />
+<meta name="theme-color" content="#0A0B0F" />
 <title>선수 상세 · SH PERFORMANCE LAB</title>
-<link rel="icon" type="image/png" sizes="32x32" href="./favicon.png" />
+<link rel="icon" type="image/png" sizes="32x32" href="./icons/club-favicon-32.png" />
+<link rel="apple-touch-icon" href="./icons/club-apple-touch-icon.png?v=1" />
 <style>
   :root {
     --bg-page:     #0A0B0F;
@@ -76,7 +83,7 @@
     padding: 7px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; font-family: inherit; cursor: pointer;
   }
   .cond-days button[aria-pressed="true"] { background: rgba(198,244,50,0.14); color: var(--volt); border-color: rgba(198,244,50,0.4); }
-  .cond-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+  .cond-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
   .cond-tile { background: rgba(255,255,255,0.025); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 14px 14px 10px; min-width: 0; }
   .cond-tile .top { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--sub); font-weight: 600; }
   .cond-tile .top .when { font-weight: 400; color: var(--mute); font-size: 11.5px; }
@@ -87,7 +94,7 @@
   .st-warn { color: var(--amber); } .st-bad { color: var(--red); } .st-ok { color: var(--green); }
   .cond-plot { position: relative; margin-top: 8px; }
   .cond-plot svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
-  .cond-plot text { fill: var(--mute); font-size: 10.5px; font-family: inherit; }
+  .cond-plot text { fill: var(--mute); font-size: var(--fs, 11px); font-family: inherit; }
   .cond-tip {
     position: absolute; top: -6px; pointer-events: none; white-space: nowrap; z-index: 5;
     background: #23262F; border: 1px solid rgba(255,255,255,0.16); border-radius: 8px;
@@ -127,6 +134,9 @@
   .cond-foot { font-size: 11.5px; color: var(--mute); line-height: 1.6; margin: 12px 0 0; }
   details.cond-det summary { cursor: pointer; font-size: 13px; font-weight: 700; margin-top: 18px; padding: 6px 0; }
   @media (max-width: 1000px) { .sc-week { grid-template-columns: 1fr; } .sc-day { min-height: 0; } }
+  @media (pointer: coarse) { .back-btn, .pf-select, .cond-days button, .sc-head button, .cond-det summary, main button, main summary { min-height: 44px; } main summary { display: flex; align-items: center; } }
+  main svg { overflow: visible; }
+  header { padding-top: max(12px, env(safe-area-inset-top)); } #authChip { overflow-wrap: anywhere; }
   @media (max-width: 600px) {
     main { padding: 0 12px; } .card { padding: 16px 14px; }
     .player-meta { display: block; margin-left: 0; } #authChip { display: none; }
@@ -835,16 +845,17 @@ async function loadSessionHr() {
       .maybeSingle();
     const conf = cfg?.config || {};
 
+    const teamName = (teams || []).find((t) => t.team_id === player.team_id)?.team_name || (player.team_id === 'personal' ? '개인 선수' : '소속팀'); // 팀 ID 는 보이지 않는다
     document.getElementById('playerTitle').textContent = player.display_name || playerId;
     document.getElementById('playerMeta').textContent =
-      `${player.team_id || '—'} · ${player.position || '포지션 미설정'}`;
+      `${teamName} · ${player.position || '포지션 미설정'}`;
     document.title = `${player.display_name || playerId} · 선수 상세`;
 
     document.getElementById('pfName').textContent = player.display_name || '—';
     document.getElementById('pfPosition').textContent = player.position || '—';
     document.getElementById('pfJersey').textContent = conf.jersey ? '#' + conf.jersey : '—';
     document.getElementById('pfBirth').textContent = player.birthdate || '—';
-    document.getElementById('pfTeam').textContent = player.team_id || '—';
+    document.getElementById('pfTeam').textContent = teamName;
     document.getElementById('pfOrigin').textContent = conf.origin_team || '—';
 
     document.getElementById('loadingMsg').hidden = true;
@@ -861,5 +872,10 @@ async function loadSessionHr() {
 })();
 </script>
 
+<script>
+// 그래프가 좁은 칸에서 줄어들어도 글자는 11px 로 보이게 한다
+(() => { const fit = () => document.querySelectorAll('.cond-plot svg').forEach((s) => { const k = s.clientWidth / s.viewBox.baseVal.width; if (k > 0) s.style.setProperty('--fs', `${(11 / Math.min(1, k)).toFixed(1)}px`); }); let t = 0; const soon = () => { clearTimeout(t); t = setTimeout(fit, 60); };
+  new ResizeObserver(soon).observe(document.body); new MutationObserver(soon).observe(document.querySelector('main'), { childList: true, subtree: true }); })();
+</script>
 </body>
 </html>

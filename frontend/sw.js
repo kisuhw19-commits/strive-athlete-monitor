@@ -2,7 +2,9 @@
 // 캐싱 전략: static precache + cache-first fallback.
 // 업데이트 시 CACHE_NAME 버전 올리면 활성화 때 자동으로 구 캐시 purge.
 
-const CACHE_NAME = "strive-player-v6";
+const CACHE_NAME = "strive-player-v7";
+// 선수 화면 파일만 저장한다. 같은 폴더의 코치 대시보드·관리자 화면은 건드리지 않아야 항상 최신 화면이 뜬다
+const MINE = /\/(player-form\.html|mapper\.js|manifest\.webmanifest|icon\.svg|data\/sample-overview\.json|icons\/(icon|favicon|apple-touch)[^/]*)$/;
 const PRECACHE = [
   "./player-form.html",
   "./manifest.webmanifest",
@@ -38,7 +40,7 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   // same-origin GET 만 캐시
   const url = new URL(req.url);
-  if (url.origin !== location.origin) return;
+  if (url.origin !== location.origin || !MINE.test(url.pathname)) return;
 
   event.respondWith(
     (async () => {

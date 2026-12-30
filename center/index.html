@@ -6,24 +6,33 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#101218">
 <title>센터 코치 화면</title>
+<link rel="manifest" href="./center.webmanifest?v=1">
+<link rel="icon" type="image/png" sizes="32x32" href="./icons/center-favicon-32.png">
+<link rel="apple-touch-icon" href="./icons/center-apple-touch-icon.png?v=1">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SH 센터">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="./center.css?v=4">
+<link rel="stylesheet" href="./center.css?v=5">
 </head>
 <body>
 <div id="app"><p class="boot">불러오는 중…</p></div>
 <noscript>이 화면은 자바스크립트가 필요합니다.</noscript>
 <!-- 구단용과 같은 판정·계산을 쓰려고 같은 파일을 불러온다. 복사하지 않는다 -->
 <script src="../frontend/sessions.js?v=3"></script>
-<script src="../frontend/morning-check.js?v=11"></script>
+<script src="../frontend/morning-check.js?v=13"></script>
 <script src="../frontend/acwr-table.js?v=2"></script>
+<script src="./condition-score.js?v=1"></script>
 <script src="./config.js?v=2"></script>
 <script src="./ui.js?v=1"></script>
 <script src="./exercises.js?v=2"></script>
 <script src="./suggest.js?v=2"></script>
-<script src="./member.js?v=1"></script>
+<script src="./member.js?v=2"></script>
 <script src="./demo-data.js?v=1"></script>
 <script src="./api.js?v=3"></script>
-<script src="./app.js?v=4"></script>
+<script src="../frontend/home-app.js?v=1"></script>
+<script src="./app.js?v=5"></script>
 </body>
 </html>

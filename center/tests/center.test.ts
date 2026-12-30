@@ -2,8 +2,9 @@
 import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { bundle } from "../tools/build-condition-score.ts";
 const g = globalThis as any; g.window ??= g;
-for (const f of ["../../frontend/sessions.js", "../../frontend/morning-check.js", "../../frontend/acwr-table.js", "../exercises.js", "../suggest.js", "../member.js", "../demo-data.js", "../api.js"]) await import(f);
+for (const f of ["../../frontend/sessions.js", "../../frontend/morning-check.js", "../../frontend/acwr-table.js", "../exercises.js", "../suggest.js", "../member.js", "../condition-score.js", "../demo-data.js", "../api.js"]) await import(f);
 const { CenterSuggest: S, CenterMember: C, CenterApi: A, StriveMorning: M } = g, T = "2026-12-29";
 const demo = () => A.create({}), read = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
 const home = async (api = demo()) => (await api.home()).members, by = async (id: string, api = demo()) => api.member(id);
@@ -171,4 +172,20 @@ describe("파일", () => {
   it("?demo 로 열면 서버 설정이 있어도 가상 회원으로 연다", () => { const c = { url: "https://x", anonKey: "k" }; expect(A.create(c, true).mode).toBe("demo"); expect(A.create(c, false).mode).toBe("live"); expect(A.create({ url: "", anonKey: "" }).mode).toBe("demo"); });
   it("화면에 AI 라고 쓰지 않고, 운동 사진 저장소와 HTML 넣기를 쓰지 않는다", () => { expect(read("../app.js")).not.toMatch(/['"`>][^'"`]*\bAI\b/); for (const f of files) expect(read(`../${f}`)).not.toMatch(/free-exercise-db|innerHTML|insertAdjacentHTML|document\.write/); });
   it("기본 운동 SQL 이 운동 목록과 같다", () => { expect(spawnSync("node", [new URL("../tools/build-exercises.cjs", import.meta.url).pathname, "--check"]).status).toBe(0); });
+});
+
+describe("홈: 펼친 회원의 컨디션 점수", () => {
+  it("묶어 둔 계산이 서버 함수(my-condition/score.ts)와 같다", async () => { expect(read("../condition-score.js") === await bundle()).toBe(true); });
+  it("회원 앱과 같은 점수가 나온다. 통증·답 없음·기록 부족이면 숫자가 없다", async () => {
+    const { conditionScore } = await import("../../supabase/functions/my-condition/score.ts"); let n = 0;
+    for (const x of await home()) {
+      const m = await by(x.id), r: any = conditionScore(m.rows, new Date("2026-12-29T03:00:00Z"), "Asia/Seoul", m.med), v = C.score(m, T);
+      if (r.state === "score") { n++; expect(v.value).toBe(r.score); expect(v.items.length).toBe(r.items.length); expect(v.items[0]).toMatch(/^피로 .+ \(평소 .+\)$/); } else expect(v.value).toBeUndefined();
+    }
+    expect(n).toBeGreaterThan(10);
+    expect(C.score(await by("b"), T).text).toBe("통증 확인이 먼저입니다"); expect(C.score(await by("d"), T).text).toBe("오늘 답이 없습니다");
+    const few = await by("a"); few.rows = few.rows.slice(-5); expect(C.score(few, T).text).toBe("9일 데이터가 더 필요합니다");
+    expect(C.score({ ...(await by("a")), hurt: "hurt" }, T).value).toBeUndefined(); // 운동하다 아파서 멈춘 회원
+  });
+  it("점수로 순서를 정하거나 운동을 고르지 않는다", () => { expect(read("../suggest.js")).not.toMatch(/CenterScore|\.score\(/); expect(read("../app.js").match(/C\.score\(/g)?.length).toBe(1); });
 });
