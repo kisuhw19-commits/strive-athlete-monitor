@@ -88,6 +88,7 @@
 - AI로 보내는 함수는 반드시 `_shared/ai-consent.ts`를 거친다: 동의하지 않은 선수를 빼고, 이름과 선수 ID를 번호(P01)로 바꿔 보내고, 답에서 이름으로 되돌린다. 동의를 확인하지 못하면 AI를 부르지 않는다. 자유 조회(SQL)는 볼 수 있는 선수가 모두 동의했을 때만 연다. 시험은 `bun test supabase/functions/tests/ai-consent.test.ts`
 - 코치 대리 입력은 `coach_submit_wellness`(`submitted_source = coach_proxy`). 선수 답이 항상 우선한다.
 - 통증 신고는 의무 트레이너·피지컬 코치가 분류할 때까지, 부상은 "전부 참가"까지 유지된다(명세 D-06·D-09). 상태 계산은 `supabase/medical.sql`의 `medical_state` 한 곳이며 `get_injury_status`(분석·AI 처방)와 `get_medical_board`(MEDICAL·HOME "오늘"·아침 컨디션)가 함께 쓴다. 단계를 자동으로 올리거나 복귀를 판정하지 않는다. 진단명·의무 메모(`injury_private`, `injury_notes`)는 `get_player_medical`로만 읽고 AI·처방·다른 화면에 넘기지 않는다. 통증을 저장하는 함수(`submit_my_wellness`, `submit_my_daily_input`, `coach_submit_wellness`)는 `injury_reported_at`과 `injury_areas`를 함께 남긴다.
+- WHOOP 연결은 `start_my_whoop_link`가 주는 일회용 번호(15분, 한 번)로 한다(`supabase/whoop-link.sql`, 빌드 56부터). 로그인 값을 주소에 넣지 않는다. `whoop-oauth-callback`은 55까지의 앱이 보내는 로그인 값도 받으므로, 그 길은 선수가 모두 56으로 바꾼 뒤 소유자에게 확인받고 없앤다. iPhone은 실패한 뒤에만 "새 창으로 다시 연결하기"(쿠키 없이)를 보여준다. 안드로이드는 앱이 브라우저 쿠키를 지울 수 없어 안내문만 보인다. 시험은 `python3 supabase/install/whoop-link-check.py`
 - WHOOP은 v2 API만 쓴다(v1 지원 종료). 날짜는 선수 현지의 기상일 기준이며 규칙은 `whoop-daily-pull/whoop-days.ts`, 시험은 `bun test supabase/functions/tests`. 두 기기 이상이면 WHOOP → Apple → Galaxy 순으로 쓴다(명세 §4.5.6). HRV는 기기마다 계산 방식이 달라 한 그래프에 섞지 않는다.
 - 날짜는 KST 기준. `supabase/app-timezone.sql` 참고.
 - 선수 앱 탭은 오늘 / 일정 / 기록 / 내 정보(2026-12-27, 소유자). 입력은 탭이 아니라 "오늘"의 카드에서 연다. iPhone `Views/TodayView.swift`와 안드로이드 `ui/TodayScreen.kt`가 같은 동작.

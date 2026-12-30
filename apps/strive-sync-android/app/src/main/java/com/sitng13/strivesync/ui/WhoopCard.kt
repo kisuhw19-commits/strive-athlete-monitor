@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -24,6 +25,7 @@ fun WhoopCard(app: StriveSyncApp) {
     var status by remember { mutableStateOf<WhoopStatus?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var opened by rememberSaveable { mutableStateOf(false) }
     var askOff by remember { mutableStateOf(false) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
 
@@ -44,13 +46,18 @@ fun WhoopCard(app: StriveSyncApp) {
                 LineButton(enabled = !busy, onClick = {
                     scope.launch {
                         busy = true; error = null
-                        val uri = app.whoop.authorizeUri()
-                        if (uri == null) error = "로그인이 필요합니다."
-                        else try { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
-                        catch (e: ActivityNotFoundException) { error = "인터넷 브라우저 앱이 필요합니다." }
+                        try {
+                            val uri = app.whoop.authorizeUri()
+                            if (uri == null) error = "로그인이 필요합니다."
+                            else { context.startActivity(Intent(Intent.ACTION_VIEW, uri)); opened = true }
+                        } catch (e: ActivityNotFoundException) { error = "인터넷 브라우저 앱이 필요합니다." }
+                        catch (e: SupabaseRpc.RpcException) { error = "WHOOP 연결 화면을 열지 못했어요. 다시 눌러 주세요." }
+                        catch (e: IllegalArgumentException) { error = "WHOOP 연결 화면을 열지 못했어요. 다시 눌러 주세요." }
                         busy = false
                     }
                 }) { Text("WHOOP 연결하기") }
+                // 브라우저에 쌓인 WHOOP 쿠키 때문에 WHOOP 이 거절할 때. 앱이 브라우저 쿠키를 지울 수는 없다
+                if (opened) Text("WHOOP 화면에 오류가 떴다면 브라우저 설정의 사이트 데이터에서 whoop을 찾아 지운 뒤 다시 눌러 주세요.", fontSize = 12.sp, color = muted)
             }
             error?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
         }

@@ -187,7 +187,16 @@ struct MainView: View {
                             }
                         }
                         .disabled(whoopLoading)
-                        if let e = whoopError { Text("❌ \(e)").font(.caption).foregroundStyle(Theme.danger) }
+                        if let e = whoopError {
+                            Text("❌ \(e)").font(.caption).foregroundStyle(Theme.danger)
+                            // Safari 에 쌓인 WHOOP 쿠키 때문에 WHOOP 이 거절할 때 (400 Cookie Too Large)
+                            Button { Task { await startWhoopOAuth(fresh: true) } } label: {
+                                Label("새 창으로 다시 연결하기", systemImage: "arrow.clockwise")
+                            }
+                            .disabled(whoopLoading)
+                            Text("WHOOP 화면에 오류가 떴다면 이 버튼을 눌러 주세요. WHOOP 이메일과 비밀번호를 다시 입력합니다.")
+                                .font(.caption).foregroundStyle(Theme.muted)
+                        }
                     }
                 }
 
@@ -277,20 +286,21 @@ struct MainView: View {
 
     // MARK: - WHOOP OAuth
 
-    private func startWhoopOAuth() async {
+    private func startWhoopOAuth(fresh: Bool = false) async {
         whoopError = nil
         whoopLoading = true
         defer { whoopLoading = false }
-        guard let token = await SupabaseAuth.shared.validAccessToken() else {
+        guard await SupabaseAuth.shared.validAccessToken() != nil else {
             whoopError = "로그인이 만료됐어요. 다시 로그인해 주세요."
             return
         }
-        guard let url = WhoopService.shared.authorizeURL(userJwt: token, clientId: Config.whoopClientId) else {
+        guard let state = await WhoopService.shared.startLink(),
+              let url = WhoopService.shared.authorizeURL(state: state, clientId: Config.whoopClientId) else {
             whoopError = "WHOOP 연결 화면을 열지 못했어요. 다시 눌러 주세요."
             return
         }
         do {
-            _ = try await openOAuthSession(url: url, scheme: "com.sitng13.strivesync")
+            _ = try await openOAuthSession(url: url, scheme: "com.sitng13.strivesync", fresh: fresh)
             // 서버가 redirect 받으면 token 저장함. 상태 갱신.
             try? await Task.sleep(nanoseconds: 1_500_000_000)
             whoopStatus = await WhoopService.shared.fetchStatus()
@@ -302,7 +312,7 @@ struct MainView: View {
         }
     }
 
-    private func openOAuthSession(url: URL, scheme: String) async throws -> URL {
+    private func openOAuthSession(url: URL, scheme: String, fresh: Bool) async throws -> URL {
         try await withCheckedThrowingContinuation { cont in
             let session = ASWebAuthenticationSession(url: url, callbackURLScheme: scheme) { cb, err in
                 if let err { cont.resume(throwing: err); return }
@@ -312,7 +322,8 @@ struct MainView: View {
             session.presentationContextProvider = OAuthPresenter.shared
             // prefersEphemeralWebBrowserSession 를 true 로 두면 iOS17+ 에서 즉시 error 1 로 취소되는 케이스 있음.
             // false (기본) 로 두면 Safari 쿠키 공유 — 사용자가 WHOOP 이미 로그인된 상태면 1-tap.
-            session.prefersEphemeralWebBrowserSession = false
+            // 그래서 처음에는 false 로 열고, 실패한 뒤 선수가 "새 창으로 다시 연결하기"를 누를 때만 쿠키 없이 연다.
+            session.prefersEphemeralWebBrowserSession = fresh
             if !session.start() { cont.resume(throwing: URLError(.cannotFindHost)) }
         }
     }

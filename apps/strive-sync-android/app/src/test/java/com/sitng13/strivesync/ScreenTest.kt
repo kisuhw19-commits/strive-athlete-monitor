@@ -48,6 +48,8 @@ class ScreenTest {
     private val sent = mutableListOf<Pair<String, JsonObject>>()
     private var failFile = false
     private var failReply = false
+    private var whoopOn = true
+    private var whoopLink = """{"ok":true,"state":"x"}"""
     private var centerToday = """{"date":"2026-12-20","acked":true,"messages":[]}"""
     private var thursday = "[]"
     private var brand = TeamBrand()
@@ -77,7 +79,8 @@ class ScreenTest {
                         {"date":"2026-12-21","dow":"mon","type":"recovery","sessions":[]},{"date":"2026-12-22","dow":"tue","type":"rest","sessions":[]},
                         {"date":"2026-12-23","dow":"wed","type":"training","sessions":[{"kind":"training","time":"10:00","title":"기술 훈련","venue":"구장","duration_min":90,"planned_rpe":6,"timezone":null,"log_paths":["t/a.jpg","t/b.jpg"],"extra":1},{"kind":"training","title":"일지 없는 훈련","log_paths":[]}]},
                         {"date":"2026-12-24","dow":"thu","type":"other","sessions":$thursday},{"date":"2026-12-25","dow":"fri","type":"rest","sessions":[]},{"date":"2026-12-26","dow":"sat","type":"match","sessions":[]}]}"""
-                    "is_my_whoop_connected" -> """{"ok":true,"connected":true,"last_pull_at":"2026-12-23T08:00:00Z"}"""
+                    "is_my_whoop_connected" -> if (whoopOn) """{"ok":true,"connected":true,"last_pull_at":"2026-12-23T08:00:00Z"}""" else """{"ok":true,"connected":false}"""
+                    "start_my_whoop_link" -> whoopLink
                     "get_team_roster" -> """{"ok":true,"players":[{"id":"p1","display_name":"가나다"},{"id":"p2","display_name":"라마바"}]}"""
                     "center_my_today" -> centerToday
                     "center_my_lessons" -> """[{"id":"w9","date":"2026-12-18","channel":"lesson","items":[{"name":"트랩바 데드리프트","kind":"kg","sets":[[82.5,5],[85,5]]}]}]"""
@@ -219,6 +222,20 @@ class ScreenTest {
         passwordReply = 200 to """{"ok":true}"""
         ui.onNodeWithText("변경").performClick(); waitFor("비밀번호를 바꿨습니다")
         ui.onNodeWithText("확인").performClick(); assertTrue(closed)
+    }
+
+    @Test fun `WHOOP 연결은 일회용 번호로 연다`() {
+        whoopOn = false; whoopLink = """{"ok":false,"error":"not_a_player"}"""
+        ui.setContent { WhoopCard(app) }
+        waitFor("WHOOP 연결하기"); ui.onAllNodesWithText("사이트 데이터", substring = true).assertCountEquals(0)
+        ui.onNodeWithText("WHOOP 연결하기").performClick(); waitFor("로그인이 필요합니다")
+        login()
+        ui.onNodeWithText("WHOOP 연결하기").performClick(); waitFor("연결 화면을 열지 못했어요")
+        whoopLink = """{"ok":true,"state":"${"0a".repeat(32)}"}"""
+        val uri = kotlinx.coroutines.runBlocking { app.whoop.authorizeUri()!! }
+        assertEquals("0a".repeat(32), uri.getQueryParameter("state"))
+        assertTrue("로그인 값을 넣지 않아 주소가 짧다", uri.toString().length < 500)
+        ui.onNodeWithText("WHOOP 연결하기").performClick(); waitFor("사이트 데이터에서 whoop")
     }
 
     @Test fun `동기화 탭과 WHOOP`() {

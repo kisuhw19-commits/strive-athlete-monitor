@@ -27,3 +27,4 @@ jobs:
       - run: python3 supabase/install/account-delete-check.py
       - run: python3 supabase/install/signup-check.py
       - run: python3 supabase/install/gps-overlap-check.py
+      - run: python3 supabase/install/whoop-link-check.py

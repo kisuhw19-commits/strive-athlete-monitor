@@ -58,6 +58,7 @@ wearable-submit.sql
 wellness-status-rpc.sql
 wellness-submit.sql
 whoop-connections.sql
+whoop-link.sql
 workout-prescriptions.sql
 admin-coach-management.sql
 ai-query-log-annotations.sql
