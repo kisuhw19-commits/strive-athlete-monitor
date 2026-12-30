@@ -1,0 +1,22 @@
+# 통증·부상 부위 배제 (명세 §6.8). 운동 목록의 부위 표를 보지 않고 따로 적은 "나오면 안 되는 운동"이다.
+# 통증 부위: 그 부위가 아픈 날 처방에 들어가면 안 되는 운동
+never:
+  햄스트링: [Trap Bar Deadlift, Romanian Deadlift, Hip Thrust, Goblet Squat, Back Squat, Box Jump, 20m Sprint, Nordic Hamstring Curl, Single Leg Glute Bridge, Glute Bridge, Hamstring Walkout, Hamstring Stretch, Downward Dog, Snap Down]
+  허벅지 앞: [Goblet Squat, Back Squat, Bulgarian Split Squat, Box Jump, 20m Sprint, World's Greatest Stretch, A March, Easy Stationary Bike, Foam Roll Quads, Half Kneeling Hip Flexor Stretch, Seated Band Knee Extension]
+  사타구니: [Short Lever Copenhagen Plank, Adductor Ball Squeeze, Goblet Squat, Bodyweight Squat, Lateral Bound, 20m Sprint, World's Greatest Stretch, A March, 90/90 Hip Switch]
+  엉덩이: [Hip Thrust, Trap Bar Deadlift, Single Leg Glute Bridge, Glute Bridge, Lateral Band Walk, Clamshell, Side Lying Hip Abduction, Goblet Squat, 20m Sprint]
+  무릎: [Goblet Squat, Bodyweight Squat, Step Up, Box Jump, Lateral Bound, 20m Sprint, Nordic Hamstring Curl, Short Lever Copenhagen Plank, Knee Push Up, Quadruped Thoracic Rotation, Easy Stationary Bike, Child's Pose, Seated Band Knee Extension, Bear Hold, Bird Dog]
+  종아리: [Calf Raise, Box Jump, 20m Sprint, Knee to Wall Ankle Mobilization, A March, Calf Stretch, Foam Roll Calves, Downward Dog]
+  발목: [Calf Raise, Box Jump, Lateral Bound, 20m Sprint, Knee to Wall Ankle Mobilization, Goblet Squat, Bodyweight Squat, A March, Calf Stretch, Single Leg Balance]
+  발: [Calf Raise, Box Jump, Lateral Bound, 20m Sprint, A March, Front Plank, Push Up, Side Plank]
+  허리: [Trap Bar Deadlift, Romanian Deadlift, Hip Thrust, Goblet Squat, Box Jump, 20m Sprint, World's Greatest Stretch, Hamstring Stretch, Cat Cow, Front Plank, Side Plank, Push Up, Knee Push Up]
+  어깨: [Bench Press, Push Up, Pull Up, Lat Pulldown, Knee Push Up, Front Plank, Side Plank, Band Pull Apart, Seated Band Row, Quadruped Thoracic Rotation, Downward Dog]
+  팔·손: [Trap Bar Deadlift, Goblet Squat, Back Squat, Bulgarian Split Squat, Bench Press, Push Up, Pull Up, Lat Pulldown, Knee Push Up, Front Plank, Side Plank, Band Pull Apart, Seated Band Row]
+# 자동으로 처방하지 않는 부위
+hold: [머리, 목, 가슴·갈비, 기타]
+# 아파도 할 수 있는 운동 (2026-12-31 소유자: 어깨·팔 통증에 Nordic 가능)
+may:
+  어깨: [Nordic Hamstring Curl, Dead Bug]
+  팔·손: [Nordic Hamstring Curl, Dead Bug]
+  허리: [Dead Bug, Band Pallof Press]
+  발: [Seated Band Row, Dead Bug]
