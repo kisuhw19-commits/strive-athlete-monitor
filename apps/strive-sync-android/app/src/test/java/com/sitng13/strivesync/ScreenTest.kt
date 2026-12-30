@@ -417,14 +417,14 @@ class ScreenTest {
         ui.setContent { AppTheme { SignupScreen(app) {} } }
         ui.onNodeWithText("다시 신청하기").assertExists(); ui.onNodeWithText("이메일").assertDoesNotExist()
         fun put(label: String, v: String) = ui.onNodeWithText(label).performScrollTo().performTextInput(v)
-        put("예: TEAM-2026", "yong-1"); put("이름 (한글)", "가나다"); put("원 소속팀 (예: 우리FC U18)", "가고교"); put("등번호 (1-99)", "7")
+        put("예: TEAM-2026", "ga-1"); put("이름 (한글)", "가나다"); put("원 소속팀 (예: 우리FC U18)", "가고교"); put("등번호 (1-99)", "7")
         listOf("2008년" to "2008", "1월" to "1월", "2일" to "2일").forEachIndexed { i, (_, pick) ->
             ui.onAllNodesWithText("선택")[0].performScrollTo().performClick(); ui.onNode(hasText(pick) and hasClickAction()).performScrollTo().performClick(); ui.waitForIdle()
         }
         consentReplies["alpha_self_register"] = 200 to """{"ok":false,"error":"code_exhausted","hint":"사용 인원이 찬 코드입니다. 코치에게 새 코드를 받아 주세요."}"""
         ui.onNodeWithText("다시 신청").performScrollTo().performClick(); waitFor("사용 인원이 찬 코드입니다")
         val sentBody = args("alpha_self_register").single()
-        assertEquals(listOf("YONG-1", "yfc", "YFC", "2008-01-02"), listOf("p_code", "p_team_id", "p_age_group", "p_birthdate").map { sentBody[it]!!.jsonPrimitive.content })
+        assertEquals(listOf("GA-1", "vfc", "VFC", "2008-01-02"), listOf("p_code", "p_team_id", "p_age_group", "p_birthdate").map { sentBody[it]!!.jsonPrimitive.content })
         consentReplies["alpha_self_register"] = 200 to """{"ok":true}"""
         ui.onNodeWithText("다시 신청").performScrollTo().performClick(); waitFor("코치 승인을 기다리세요")
     }

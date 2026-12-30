@@ -96,6 +96,7 @@
 - WHOOP 연결은 `start_my_whoop_link`가 주는 일회용 번호(15분, 한 번)로 한다(`supabase/whoop-link.sql`, 빌드 56부터). 로그인 값을 주소에 넣지 않는다. `whoop-oauth-callback`은 55까지의 앱이 보내는 로그인 값도 받으므로, 그 길은 선수가 모두 56으로 바꾼 뒤 소유자에게 확인받고 없앤다. iPhone은 실패한 뒤에만 "새 창으로 다시 연결하기"(쿠키 없이)를 보여준다. 안드로이드는 앱이 브라우저 쿠키를 지울 수 없어 안내문만 보인다. 시험은 `python3 supabase/install/whoop-link-check.py`
 - WHOOP은 v2 API만 쓴다(v1 지원 종료). 날짜는 선수 현지의 기상일 기준이며 규칙은 `whoop-daily-pull/whoop-days.ts`, 시험은 `bun test supabase/functions/tests`. 두 기기 이상이면 WHOOP → Apple → Galaxy 순으로 쓴다(명세 §4.5.6). HRV는 기기마다 계산 방식이 달라 한 그래프에 섞지 않는다.
 - 날짜는 KST 기준. `supabase/app-timezone.sql` 참고.
+- 선수 앱 일정은 구단은 월~일, 센터는 일~토다(2026-12-31, 소유자. 빌드 56). 앱이 월요일 날짜를 보내며, **서버 기본값(일요일)은 옛 앱이 쓰므로 바꾸지 않는다.** 일정을 넣지 않은 날은 "등록된 일정 없음"(카드에는 –), 코치가 넣은 휴식만 "휴식", 기타만 있는 날은 적은 내용을 보인다. 규칙은 iPhone `Services/WeekRule.swift`와 안드로이드 `schedule/WeekRule.kt`가 같고 기준표는 `qa/fixtures/app-week.json`이다.
 - 선수 앱 탭은 오늘 / 일정 / 기록 / 내 정보(2026-12-27, 소유자). 입력은 탭이 아니라 "오늘"의 카드에서 연다. iPhone `Views/TodayView.swift`와 안드로이드 `ui/TodayScreen.kt`가 같은 동작.
 - 컨디션 점수(명세 §6.2.2)는 `supabase/functions/my-condition/score.ts` 한 곳에서 계산하고 앱은 보여주기만 한다. 코치 화면의 `morning-check.js`를 그대로 불러 쓰므로 그 파일의 기준을 고치면 이 함수도 다시 배포한다. 기준값은 `qa/fixtures/condition-score.yaml`, 시험은 `bun test supabase/functions/tests/condition-score.test.ts`. 답 14일 전에는 점수 대신 남은 날 수, 통증·재활 중에는 숨긴다. 처방·선발·순위에 쓰지 않는다.
 - 선수 앱은 하나로 구단용과 센터용을 함께 쓴다(2026-12-28, 소유자. 빌드 53). 로그인 화면에서 "구단/센터"를 고르고, 고른 서버는 로그인 정보와 함께 저장한다. 서버 주소는 iPhone `Config.swift`와 안드로이드 `config/Config.kt`의 `Server` 한 곳에만 둔다. 센터 회원에게만 보이는 화면은 iPhone `Views/CenterView.swift`와 안드로이드 `ui/CenterScreens.kt`·`center/CenterService.kt`가 같은 동작이며 `Config.isCenter`일 때만 그린다.
@@ -153,7 +154,7 @@ git push -f origin HEAD:claude/app-check   # 결과는 gh run list -b claude/app
 cd apps/strive-sync-ios && xcodegen generate
 ```
 
-**코드의 빌드 번호는 두 앱 모두 55다. 54는 쓰지 않았다**(2026-12-28, 소유자). Xcode가 올리면서 번호를 1 올린 적이 있어 TestFlight에 이미 54가 있다. 번호를 정하기 전에 TestFlight의 마지막 번호를 확인한다.
+**코드의 빌드 번호는 두 앱 모두 56이다. 54는 쓰지 않았다**(2026-12-28, 소유자). Xcode가 올리면서 번호를 1 올린 적이 있어 TestFlight에 이미 54가 있다. 번호를 정하기 전에 TestFlight의 마지막 번호를 확인한다.
 
 **앱 빌드 번호를 올리면 답변에 소유자가 Mac에서 실행할 명령을 항상 함께 적는다**(2026-12-28, 소유자). 번호를 채워 그대로 복사할 수 있게 준다.
 
