@@ -80,6 +80,8 @@ div.boot{display:grid;gap:12px;padding:20px;text-align:center}
 .card .its{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:2px 14px;font-size:13px;font-weight:400;color:var(--mid)}.card .its span{white-space:nowrap}
 .card .nx{font-size:16px;font-weight:700}
 .card .st{font-size:14px;font-weight:700;color:var(--green)}.card .st.bad{color:var(--red)}
+/* 통증 확인 버튼 (홈 카드와 회원 차트) */
+.pa{display:grid;gap:8px;padding:12px;border-radius:10px;background:var(--redbg)}.pa p{margin:0;font-size:14px;line-height:1.45;font-weight:600;color:var(--red)}.pa.w{background:var(--soft)}.pa.w p{color:var(--mid)}.pa .b{width:100%;background:#fff;border:1px solid var(--ctl);white-space:normal}
 .card .acts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
 .days{width:100%;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center;font-size:13px;line-height:1.2;color:var(--sub)}
 .days .d0{font-weight:700;color:var(--ink)}

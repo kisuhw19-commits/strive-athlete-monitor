@@ -31,6 +31,14 @@
     return { areas, codes: [...new Set(areas.map(G.areaCode))], part: areas.join(', '), quote: String(detail || '').trim() };
   }
 
+  // 운동을 고를 때 피할 부위. 확인을 마쳤어도 신고한 당일(서버도 막는다)과 지켜보는 동안에는 뺀다
+  function avoidOf(m, today) {
+    const p = painOf(m, today); if (p.codes.length) return { ...p, checked: null };
+    const r = m.rows.find((x) => x.date === today), w = m.med?.watch, now = r?.injury ? ((Array.isArray(r.pain) ? r.pain : []).filter((x) => x && x !== '없음')) : null;
+    const areas = [...new Set([...(now ? (now.length ? now : ['부위 모름']) : []), ...(w ? (w.areas?.length ? w.areas : ['부위 모름']) : [])])];
+    return { areas, codes: [...new Set(areas.map(G.areaCode))], part: areas.join(', '), quote: '', checked: !areas.length ? null : w ? 'watch' : 'fit' };
+  }
+
   // ───── 홈 카드 ─────
   // asked: 코치가 만나서 물어본 답 { pain: 'y'|'n', area, tired: 'l'|'m'|'h' } (이 기기에만 있음)
   function status(m, today, asked) {
@@ -47,15 +55,15 @@
       return { rank: 2, key: 'tired', tag: '피곤함', text: own ? `피로 ${ans.fatigue} (평소 ${Math.round(u)})${sleep != null ? ` · 수면 ${M.hm(sleep)}` : ''}` : a.check.join(' · '), a };
     }
     if (!a.answered) { const last = [...m.rows].reverse().find((r) => r.date < today && answer(m.rows, r.date)); return { rank: 3, key: 'none', tag: '답 없음', text: last ? `마지막 답 ${kdate(last.date)}` : '답한 적 없음', a }; }
-    return { rank: 4, key: 'ok', tag: '평소와 비슷', text: a.level === 'note' ? `${say} · 참고: ${a.why}` : say, a };
+    return { rank: 4, key: 'ok', tag: m.med?.watch ? '지켜보는 중' : '평소와 비슷', text: a.level === 'note' ? `${say} · 참고: ${a.why}` : say, a };
   }
   // 컨디션 점수: 회원 앱과 같은 계산(supabase/functions/my-condition/score.ts). 80 이 그 회원의 평소다.
   // 회원 상세(91일 기록)로만 계산한다. 홈 목록의 28일로 계산하면 회원 앱과 다른 점수가 나올 수 있다. 순서를 정하거나 운동을 고르는 데 쓰지 않는다.
   const SCORE_NAME = { fatigue: '피로', soreness: '근육통', sleep: '수면', hrv: 'HRV', rhr: '안정시 심박' };
   function score(m, today) {
-    if (m.hurt || painOf(m, today).codes.length) return { text: '통증 확인이 먼저입니다' };
+    if (m.hurt || painOf(m, today).codes.length) return { text: '통증 확인 먼저' };
     const r = root.CenterScore.conditionScore(m.rows, noon(today), KR, m.med);
-    if (r.state === 'pain') return { text: '통증 확인이 먼저입니다' };
+    if (r.state === 'pain') return { text: '통증 확인 먼저' };
     if (r.state === 'no_answer') return { text: '오늘 답이 없습니다' };
     if (r.state === 'collecting') return { text: r.remaining > 0 ? `${r.remaining}일 데이터가 더 필요합니다` : '다음에 답하는 날부터 보입니다' };
     const say = (i, v) => (v == null ? '–' : i.key === 'sleep' ? M.hm(v) : G.num(v)), low = r.items.filter((i) => i.score < 70).map((i) => SCORE_NAME[i.key]);
@@ -127,15 +135,15 @@
 
   // ───── 제안에 쓰는 상태 ─────
   function context(m, today, asked) {
-    const p = painOf(m, today), st = status(m, today), wk = week(m, today), y = yesterday(m.inputs, m.events, today), away = !lessonToday(m, today), silent = silentDays(m, today);
-    const c = { away, md: wk.md, matchText: wk.matchText, pain: p.codes, part: p.part, quote: p.quote, tired: st.key === 'tired', tiredText: st.key === 'tired' ? `${st.text}입니다.` : '', played: y.played, playedMin: y.min == null ? null : Math.round(y.min), fresh: (m.lesson_count || 0) < G.FRESH, ask: !st.a.answered && !p.codes.length, silent };
-    if (m.hurt && !c.pain.length) { c.pain = ['unknown']; c.part = '아픈 곳을 확인하지 않은'; c.quote = m.hurt === 'hurt' ? '보낸 운동을 하다가 아파서 멈췄어요' : '불편한 곳이 있어요'; }
-    if (asked?.done) { c.ask = false; c.asked = true; c.tired = asked.tired === 'h'; c.tiredText = '많이 피곤하다고 답했습니다.'; if (asked.pain === 'y') { c.pain = [...new Set([...c.pain, asked.area])]; c.part = c.part || G.AREAS[asked.area]; } }
+    const p = avoidOf(m, today), st = status(m, today), wk = week(m, today), y = yesterday(m.inputs, m.events, today), away = !lessonToday(m, today), silent = silentDays(m, today);
+    const c = { away, md: wk.md, matchText: wk.matchText, pain: p.codes, part: p.part, quote: p.quote, checked: p.checked, tired: st.key === 'tired', tiredText: st.key === 'tired' ? `${st.text}입니다.` : '', played: y.played, playedMin: y.min == null ? null : Math.round(y.min), fresh: (m.lesson_count || 0) < G.FRESH, ask: !st.a.answered && !p.codes.length, silent };
+    if (m.hurt && !c.pain.length) { c.pain = ['unknown']; c.checked = null; c.part = '아픈 곳을 확인하지 않은'; c.quote = m.hurt === 'hurt' ? '보낸 운동을 하다가 아파서 멈췄어요' : '불편한 곳이 있어요'; }
+    if (asked?.done) { c.ask = false; c.asked = true; c.tired = asked.tired === 'h'; c.tiredText = '많이 피곤하다고 답했습니다.'; if (asked.pain === 'y') { c.pain = [...new Set([...c.pain, asked.area])]; c.checked = null; c.part = c.part || G.AREAS[asked.area]; } }
     const cond = asked?.done ? '통증이 없다고 답했습니다.' : '컨디션이 평소와 비슷합니다.';
     c.okText = c.fresh ? `${asked?.done ? '통증이 없고 ' : ''}아직 레슨을 막 시작한 회원이라 기본 운동부터 제안합니다.${wk.entered ? '' : ' 소속팀 일정을 입력하지 않아 경기 날은 알 수 없습니다.'}`
       : wk.md !== undefined ? `경기 ${wk.md}일 전입니다. ${cond}` : wk.entered ? `이번 주에 등록된 경기가 없습니다. ${cond}` : `${cond} 소속팀 일정을 입력하지 않아 경기 날은 알 수 없습니다.`;
     return c;
   }
 
-  root.CenterMember = { CARE_DAYS, score, add, gap, dow, md, kdate, hhmm, dayName, slim, assess, answer, usualFatigue, deviceOf, sleepOf, painOf, status, silentDays, week, nextLesson, lessonToday, careDays, careDue, dayLoad, yesterday, schedule, acwr, painHistory, context };
+  root.CenterMember = { CARE_DAYS, score, add, gap, dow, md, kdate, hhmm, dayName, slim, assess, answer, usualFatigue, deviceOf, sleepOf, painOf, avoidOf, status, silentDays, week, nextLesson, lessonToday, careDays, careDue, dayLoad, yesterday, schedule, acwr, painHistory, context };
 })(typeof window === 'undefined' ? globalThis : window);

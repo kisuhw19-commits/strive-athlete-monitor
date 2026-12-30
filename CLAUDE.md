@@ -44,6 +44,7 @@
 - `fit.css`·`fit.js`: 화면 크기 맞춤. 어떤 크기에서도 글과 버튼이 잘리지 않는다. 숫자 표만 안에서 옆으로 민다(2026-12-31, 소유자). 화면을 고치면 `qa/fit-audit.js`로 320~1366px과 휴대폰 가로를 확인한다. GPS 차트(MATCH, PERIODISATION)는 범례를 위쪽 가운데에 두고 Y축 값 대신 점 위에 값을 쓴다(2026-12-31, 소유자)
 - `home-app.js`: 두 대시보드 공통(홈 화면에 저장해 앱처럼 쓴다. 코치용 앱은 만들지 않는다, 2026-12-30, 소유자). 다시 열 때 새 화면을 불러온다. 같은 버전으로는 한 번만 자동으로 새로고침한다. 대시보드용 서비스 워커는 만들지 않고, `sw.js`에는 선수용 파일만 둔다. 설정 파일은 `dashboard.webmanifest`·`center/center.webmanifest`이고 선수용 `manifest.webmanifest`와 섞지 않는다
 - 센터 홈은 이름 | 포지션 | 상태만 보이고 누르면 한 명만 펼쳐진다(2026-12-31, 소유자). 점수는 `center/condition-score.js`(자동 생성). `score.ts`를 고치면 `bun center/tools/build-condition-score.ts`로 다시 묶는다
+- 센터의 통증 확인: 홈 카드와 회원 차트의 "괜찮아요, 확인했습니다"(`fit`)·"지켜볼게요"(`watch`)가 `medical_review_pain`을 부른다(2026-12-31, 소유자). 확인해도 신고한 당일과 지켜보는 동안에는 그 부위 운동을 제안에서 뺀다(`member.js`의 `avoidOf()`, 당일은 서버 `center_risk`도 막는다). 부상 등록과 복귀 단계는 센터 화면에 없다
 - `medical.js`: MEDICAL 탭(통증 분류, 부상 등록, 복귀 5단계). 시험은 `bun test ./frontend/tests/medical.test.ts`
 - `admin.html`: 구단·코치 관리. 엠블럼은 저장할 때 `team-emblem.js`가 PNG 512px로 바꿔 `team-logos`에 올린다(앱은 SVG를 그리지 못함)
 - `theme-colors.js`: 구단 테마의 흐린 글자·입력칸·경계선 색 계산. 대시보드와 `admin.html` 미리보기가 함께 쓴다. 새 화면에는 색을 직접 쓰지 않고 `--bg-card`, `--slate-*`, `--th-*` 변수를 쓴다. 상태를 구분하는 색은 구단 색으로 바꾸지 않는다. 상단은 구단 이름과 탭이 한 줄이고(`.topnav`), 들어가지 않으면 `fitTopnav()`가 두 줄로 바꾼다. 탭 글자와 선택 막대 색은 `nav()`가 정한다. 상태색 글자가 카드에서 묻히면 `--st-bad`·`--st-warn`·`--st-good`·`--st-info`(같은 색조, 밝기만 조정)를 쓴다. 카드는 불투명, 엠블럼은 상단 오른쪽 끝에만 둔다(2026-12-26, 소유자). 고치면 두 화면의 `?v=`를 함께 올린다. 시험은 `bun test ./frontend/tests/theme-colors.test.ts`

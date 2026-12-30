@@ -80,7 +80,7 @@
     const auto = s.step === 'list' ? G.suggest(S.lib.exercises, x.past, x.c, s.type, s.on || G.groupsFor(x.c, s.type), [...(s.off || []), ...have, ...extra.map((e) => e.n)]) : [];
     return [...auto, ...extra].map((e) => (mod[e.n] ? { ...e, sets: mod[e.n], mod: true } : e));
   }
-  const newSug = (x) => ({ step: x.c.pain.length && !x.d.seen && !x.d.asked ? 'pain' : x.c.ask ? 'ask' : 'list', type: G.advise(x.c), on: null, off: [], extra: [], mod: {} });
+  const newSug = (x) => ({ step: x.c.pain.length && !x.c.checked && !x.d.seen && !x.d.asked ? 'pain' : x.c.ask ? 'ask' : 'list', type: G.advise(x.c), on: null, off: [], extra: [], mod: {} });
   const riskyOf = (x, items) => items.filter((e) => !e.conf && G.check(x.find(e.id, e.n), e.n, x.c)?.pain);
   // 서버도 같은 확인을 한다. 코치가 확인하지 않은 운동이 있으면 저장하기 전에 한 번 묻는다
   function guard(x, items, then) {
@@ -103,6 +103,23 @@
     guard(x, items, (list) => run('send', () => api.saveWorkout({ id: s.redo?.id, updated_at: s.redo?.updated_at, player_id: S.id, date: today(), channel: 'sent', message: note, memo: x.d.memo, suggestion: metaOf(x), items: list.map((e) => payItem(e, false)) }), async () => { edit((d) => { d.sug = null; d.memo = ''; }); S.lib = null; await loadMember(S.id); loadHome(true); Object.assign(S, tell(api.mode === 'demo' ? '보냈습니다. (가상 회원이라 실제로 가지 않습니다)' : '회원 앱으로 보냈습니다.')); }));
   }
   const sendNote = (id, kind, body, after) => run('send', () => api.sendMessage(id, kind, body), async () => { if (after) await after(); if (S.view === 'detail') await loadMember(S.id); await loadHome(true); Object.assign(S, tell(kind === 'plan_request' ? '일정 입력을 부탁했습니다.' : '한마디를 보냈습니다.')); });
+
+  // 통증 확인: 코치가 물어보거나 살펴본 뒤 누른다. 실수로 누르지 않게 한 번 더 묻는다
+  function reviewPain(m, decision) {
+    const src = m.med?.pending || m.med?.watch, part = (src?.areas || []).join(', ') || '부위 모름', seen = m.med?.pending?.reported_at || null, id = m.id;
+    askSure(decision === 'fit' ? `${m.name} 회원의 ${part} 통증을 확인했고 괜찮나요? 통증 표시가 없어집니다.` : `${m.name} 회원의 ${part} 통증을 지켜볼까요? 끝낼 때까지 그 부위에 부담이 가는 운동은 제안에서 뺍니다.`, decision === 'fit' ? '괜찮아요, 확인했습니다' : '지켜볼게요',
+      () => run(`pain:${id}`, () => api.reviewPain(id, decision, seen), async () => {
+        const d = S.drafts[id] || stored(id); if (d?.asked?.pain === 'y') { d.asked = null; S.drafts[id] = d; keep(id); } // 물어본 답 "통증 있음"도 이 확인으로 끝난다
+        if (S.view === 'detail' && S.id === id) await loadMember(id); await loadHome(true); Object.assign(S, tell(decision === 'fit' ? `${m.name}: 통증을 확인했습니다.` : `${m.name}: 통증을 지켜봅니다.`));
+      }));
+  }
+  function painButtons(m, can) {
+    const p = m.med?.pending, w = m.med?.watch; if (!can || (!p && !w)) return null;
+    const busy = S.busy === `pain:${m.id}`;
+    return h('div', { cls: `pa${p ? '' : ' w'}`, role: 'group', 'aria-label': `${m.name} 통증 확인` },
+      h('p', {}, p ? '회원에게 물어보거나 살펴본 뒤 눌러 주세요.' : `${(w.areas || []).join(', ') || '통증'} 지켜보는 중${w.on ? ` · ${C.kdate(w.on)}부터` : ''}`),
+      h('div', { cls: p ? 'two' : '' }, btn(busy ? '저장하는 중' : '괜찮아요, 확인했습니다', () => reviewPain(m, 'fit'), ''), p && btn('지켜볼게요', () => reviewPain(m, 'watch'), '')));
+  }
 
   // ───── 작은 조각 ─────
   const btn = (l, onClick, cls, more) => h('button', { type: 'button', cls: `b ${cls || ''}`, onClick, disabled: !!S.busy, ...(more || {}) }, l);
@@ -162,7 +179,7 @@
     const head = h('button', { type: 'button', cls: 'row', 'aria-expanded': String(open), 'aria-controls': open ? id : null, onClick: () => toggleCard(m.id) }, h('b', {}, m.name), h('i', {}, m.position || ''), h('span', {}, st.tag), arrow(open));
     if (!open) return h('article', { cls: `card ${st.key}`, key: m.id, 'data-card': m.id }, head);
     const done = stateText(m), can = S.home.canEdit, sc = S.scores[m.id] || { text: '계산하는 중…' };
-    const act = !can || done ? '' : S.who === 'noplan' ? '일정 부탁' : les ? '기록하기' : st.key === 'pain' ? '' : st.key === 'none' ? '물어보기' : '확인했어요';
+    const act = !can || done ? '' : S.who === 'noplan' ? '일정 부탁' : les ? '기록하기' : st.key === 'pain' ? '' : st.key === 'none' ? '물어보기' : m.rows.find((r) => r.date === today())?.injury ? '' : '확인했어요'; // 통증을 신고한 날에는 서버가 "확인했어요"를 받지 않는다
     const care = due && st.rank === 4 ? (C.careDays(m, today()) == null ? ' · 아직 챙긴 기록 없음' : ` · ${C.careDays(m, today())}일째 레슨도 한마디도 없음`) : '';
     const press = act === '확인했어요' ? () => run(`ack:${m.id}`, () => api.ack(m.id), async () => { m.acked = true; await loadHome(true); }) : act === '일정 부탁' ? () => sendNote(m.id, 'plan_request', PLAN_ASK)
       : () => { go('detail', m.id); if (act === '물어보기') later(() => { const x = calc(); if (x?.c.ask) setSug({ step: 'note', type: 'boost', note: null }); }); };
@@ -172,7 +189,7 @@
         h('div', { cls: 'scr', 'aria-live': 'polite' }, h('dt', {}, '컨디션 점수'), h('dd', { cls: 'sc' }, sc.value != null && h('strong', { cls: 'num' }, String(sc.value)), h('span', {}, sc.text, sc.value != null && h('small', {}, `80점 = 본인 평소${sc.only ? ' · 답 기준' : ''}`)), sc.again && txt('다시', () => { delete S.scores[m.id]; loadScore(m.id); })), sc.items && h('dd', { cls: 'its' }, sc.items.map((t) => h('span', {}, t)))),
         h('div', { cls: 'wkr' }, h('dt', {}, '일정'), h('dd', {}, dayStrip(wk))),
         h('div', {}, h('dt', {}, '다음 레슨'), h('dd', { cls: 'nx' }, C.nextLesson(m, today())))),
-        done && h('p', { cls: `st${done.bad ? ' bad' : ''}` }, done.t),
+        painButtons(m, can), done && h('p', { cls: `st${done.bad ? ' bad' : ''}` }, done.t),
         h('div', { cls: 'acts' }, act && btn(S.busy === `ack:${m.id}` ? '보내는 중' : act, press, '', { 'aria-label': `${m.name} ${act}` }), btn('살펴보기', () => go('detail', m.id), 'dark', { 'aria-label': `${m.name} 살펴보기` }))));
   }
   function later(fn) { const id = S.id, end = Date.now() + 8000, tick = () => { if (S.id !== id || Date.now() > end) return; if (S.m && D()) fn(); else setTimeout(tick, 40); }; tick(); }
@@ -194,7 +211,7 @@
     const { m, t, c, st, wk, d } = x, a = C.answer(m.rows, t), sl = C.sleepOf(m.rows, t), y = C.yesterday(m.inputs, m.events, t), nx = wk.md === undefined ? null : wk.days[wk.md], as = d.asked?.done ? d.asked : null;
     const p = C.painOf(m, t);
     return [
-      ['통증', c.pain.length ? (m.hurt && !p.codes.length && !as ? '확인 필요' : c.part) : st.a.answered || as ? '없음' : '답 없음', as ? '오늘 물어봄' : p.codes.length ? '확인할 통증' : st.a.answered ? '오늘 아침 답' : '물어보기'],
+      ['통증', c.pain.length ? (m.hurt && !p.codes.length && !as ? '확인 필요' : c.part) : st.a.answered || as ? '없음' : '답 없음', as ? '오늘 물어봄' : p.codes.length ? '확인할 통증' : c.checked ? (c.checked === 'watch' ? '지켜보는 중' : '확인함') : st.a.answered ? '오늘 아침 답' : '물어보기'],
       ['컨디션', as ? `피로 ${{ l: '낮음', m: '보통', h: '높음' }[as.tired]}` : a ? `피로 ${a.fatigue} · 근육통 ${a.soreness}` : '답 없음', as ? '오늘 물어봄' : sl != null ? `수면 ${M.hm(sl)}` : C.deviceOf(m.rows, t) ? '오늘 수면 기록 없음' : '연결된 시계 없음'],
       [y.title, y.min == null ? '기록 없음' : `${y.what ? `${y.what} ` : ''}${Math.round(y.min)}분`, y.min == null ? '쉬었는지 물어보기' : y.rpe == null ? 'RPE 없음' : `RPE ${G.num(Math.round(y.rpe * 10) / 10)}`],
       ['다음 경기', !nx ? '등록 없음' : wk.md === 0 ? '오늘' : wk.md === 1 ? '내일' : `${wk.md}일 뒤`, nx ? `${C.md(nx.date)}(${C.dow(nx.date)})` : wk.entered ? '이번 주 경기 없음' : '일정 입력 안 함'],
@@ -207,8 +224,8 @@
       const hist = C.painHistory(m.inputs, t), now = hist.find((z) => !z.end), n = now ? hist.filter((z) => z.area === now.area).length : 0;
       return wrap('통증 이력', h('p', { cls: 'lead' }, n > 1 ? `${now.area} 통증은 최근 3개월에 ${n}번째입니다.` : !hist.length ? '최근 3개월 동안 통증 신고가 없습니다.' : !now ? (x.st.a.answered ? '지금은 통증이 없습니다.' : '오늘은 아직 답이 없습니다.') : ''),
         m.hurt && h('div', { cls: 'pn' }, h('p', {}, h('span', {}, '오늘'), h('b', {}, '부위 확인 필요'), h('i', { cls: 'now' }, '확인 전')), h('p', { cls: 'q' }, m.hurt === 'hurt' ? '보낸 운동을 하다가 아파서 멈췄어요' : '불편한 곳이 있어요')),
-        hist.map((z) => h('div', { cls: 'pn' }, h('p', {}, h('span', {}, z.from === t ? '오늘' : C.kdate(z.from)), h('b', {}, z.area), h('i', { cls: z.end ? '' : 'now' }, z.end ? `${z.days}일 뒤 없어짐` : d.seen || d.asked ? '확인함' : '확인 전')), z.quote && h('p', { cls: 'q' }, `선수 메모: ${z.quote}`))),
-        h('p', { cls: 'note' }, '선수가 앱에서 직접 남긴 내용입니다.'));
+        hist.map((z) => h('div', { cls: 'pn' }, h('p', {}, h('span', {}, z.from === t ? '오늘' : C.kdate(z.from)), h('b', {}, z.area), h('i', { cls: z.end ? '' : 'now' }, z.end ? `${z.days}일 뒤 없어짐` : d.seen || d.asked || (m.med && !m.med.pending) ? '확인함' : '확인 전')), z.quote && h('p', { cls: 'q' }, `선수 메모: ${z.quote}`))),
+        painButtons(m, x.edit), h('p', { cls: 'note' }, '선수가 앱에서 직접 남긴 내용입니다.'));
     }
     if (S.fact === 1) {
       const A = C.acwr(m, t), dev = C.deviceOf(m.rows, t), D10 = days(10, t), v = (k) => D10.map((z) => { const r = m.rows.find((q) => q.date === z), o = dev && r ? M.deviceValues(r[dev.key]) : null; return o?.[k] ?? null; });
@@ -238,6 +255,7 @@
   }
   function alertText(x) {
     const { c, st, wk, d } = x, q = c.quote ? ` "${c.quote}"` : '';
+    if (c.checked) return ['none', c.checked === 'watch' ? `${c.part} 통증을 지켜보는 중입니다. 그 부위에 부담이 가는 운동은 뺍니다.` : `${c.part} 통증을 확인했습니다. 오늘은 그 부위에 부담이 가는 운동을 뺍니다.`];
     if (c.pain.length) return ['pain', d.asked?.done && d.asked.pain === 'y' ? `${c.part} 통증이 있다고 답했습니다.` : `${c.part} 통증을 먼저 확인하세요.${q}`];
     if (c.ask) return ['none', c.silent == null ? '아직 컨디션을 답한 적이 없습니다. 통증부터 물어보세요.' : c.silent > 1 ? `${c.silent}일째 답이 없습니다. 통증부터 물어보세요.` : '오늘 컨디션 답이 없습니다. 통증부터 물어보세요.'];
     if (c.tired) return ['tired', `${st.text}. 상태를 물어보세요.`];
@@ -397,6 +415,7 @@
     return h('main', { cls: 'main', key: m.id }, h('div', { cls: 'scroll', 'data-scroll': '1' },
       h('div', { cls: 'who' }, h('div', { cls: 'nm' }, narrow() && back, h('h2', {}, m.name), h('p', {}, [m.position, x.plan ? `${count}번째 레슨 · 오늘 ${C.hhmm(x.plan.time)}` : `레슨 ${count}번`].filter(Boolean).join(' · '))),
         al && h('p', { cls: `alert ${al[0]}` }, al[1]),
+        S.fact !== 0 && painButtons(m, x.edit),
         h('div', { cls: 'facts' }, facts(x).map((f, i) => h('button', { type: 'button', 'aria-expanded': String(S.fact === i), onClick: () => set({ fact: S.fact === i ? null : i, sel: null, lesson: null, msg: null }) }, h('span', {}, h('small', {}, f[0]), h('b', {}, f[1]), h('small', {}, f[2])), arrow(S.fact === i)))),
         S.fact != null && detail(x),
         last?.next_plan && h('div', { cls: `last${c.pain.length ? ' old' : ''}` }, h('small', {}, `지난 레슨에서 정한 것 · ${C.kdate(last.date)}${c.pain.length ? ' (통증 신고 전)' : ''}`), h('p', {}, last.next_plan))),

@@ -120,6 +120,24 @@ describe("통증 이력", () => {
   });
 });
 
+describe("통증 확인", () => {
+  const one = async (api: any, id: string) => { const m = await api.member(id); return { m, tag: C.status(m, T).tag, c: C.context(m, T) }; };
+  it("괜찮음: 표시가 없어지고, 신고한 날에는 그 부위 운동을 계속 뺀다", async () => {
+    const api = demo(), a = await one(api, "b"); expect([a.tag, a.c.checked]).toEqual(["통증", null]); await api.reviewPain("b", "fit", a.m.med.pending.reported_at);
+    const b = await one(api, "b"); expect(b.tag).not.toBe("통증"); expect([b.c.pain, b.c.checked]).toEqual([["ham"], "fit"]); expect(C.score(await api.member("b"), T).text).not.toBe("통증 확인 먼저");
+    const s = propose(await api.member("b")); expect(s.items.length).toBeGreaterThan(0); for (const e of s.items) expect(S.risk(["ham"], ex(e.n).areas, ex(e.n).load)).toBeFalsy();
+    const next = { ...b.m, rows: b.m.rows.filter((r: any) => r.date < T) }; expect(C.context(next, T).pain).toEqual([]); // 신고가 없는 다음 날부터는 평소대로
+  });
+  it("지켜보기: 다음 날에도 그 부위 운동을 빼고, 괜찮음으로 끝낸다", async () => {
+    const api = demo(); await api.reviewPain("b", "watch"); const { m, tag, c } = await one(api, "b"); expect([tag, c.checked]).toEqual(["지켜보는 중", "watch"]);
+    const next = { ...m, rows: m.rows.filter((r: any) => r.date < T) }; expect(C.context(next, T).pain).toEqual(["ham"]); expect(await api.reviewPain("b", "watch").catch((e: any) => e.message)).toContain("이미 확인"); await api.reviewPain("b", "fit"); expect((await one(api, "b")).m.med.watch).toBe(null);
+  });
+  it("그 사이 새 신고가 있거나 권한이 없으면 저장하지 않는다. 부위를 적지 않은 신고는 모르는 부위로 뺀다", async () => {
+    const api = demo(); expect(await api.reviewPain("b", "fit", "2026-12-01T00:00:00Z").catch((e: any) => e.message)).toContain("새 통증 신고"); expect((await one(api, "b")).tag).toBe("통증");
+    api.role = "official"; expect(await api.reviewPain("b", "fit").catch((e: any) => e.code)).toBe("auth"); expect(C.avoidOf({ rows: [], med: { pending: null, injuries: [], watch: { areas: [] } } }, T).codes).toEqual(["unknown"]);
+  });
+});
+
 describe("저장 (가상 회원용은 서버와 같은 규칙으로 거절한다)", () => {
   const item = (n: string, o: object = {}) => ({ exercise_id: ex(n).id, source: "coach", done: true, sets: [{ t1: 30, t2: 5, a1: 32.5, a2: 5 }], ...o }), W = (o: object) => ({ player_id: "a", date: T, channel: "lesson", items: [], ...o });
   const code = async (p: Promise<unknown>) => p.then(() => "ok", (e) => e.code), why = async (p: Promise<unknown>) => p.then(() => "", (e) => e.message);
@@ -149,6 +167,7 @@ describe("Supabase 연결 준비", () => {
     const calls = wire((p) => { const n = p.split("?")[0]; if (n === "rpc/get_coach_contexts") return [200, [{ team_id: "C1", team_name: "가상", is_personal: false }]]; if (n === "rpc/center_library") return [200, { can_edit: true, exercises: lib, programs: [] }]; if (n === "rpc/get_medical_board") return [200, { ok: true, players: [{ player_id: "b", ...m.med }] }]; if (n === "rpc/center_home") return [200, [{ id: "b", name: "이예시", position: "WF", plan_days: null, events: m.events, next_lesson: m.next_lesson, acked: false, last_care: null, message: null }]]; if (n === "rpc/center_member") return [200, { ...m, rows: undefined, med: undefined }]; if (n === "daily_inputs") return [200, /date=lt/.test(p) ? [] : m.rows.map((r: any) => ({ ...r, player_id: "b" }))]; return [200, []]; });
     const api = A.live(cfg); await api.init(); const h = await api.home(); expect(C.status(h.members[0], api.today()).tag).toBe("통증"); const x = await api.member("b"); expect(C.context(x, api.today()).pain).toEqual(["ham"]); expect(C.acwr(x, api.today()).rpe.v).toBeCloseTo(C.acwr(raw, T).rpe.v, 1);
     expect(calls.every(([p]) => !/service_role/.test(p))).toBe(true); await api.saveWorkout({ player_id: "b" }); expect(calls.at(-1)).toEqual(["rpc/center_save_workout", { p: { player_id: "b" } }]);
+    expect(await api.reviewPain("b", "fit", "2026-12-29T00:00:00Z").catch((e: any) => e.message)).toContain("저장하지 못했습니다"); expect(calls.at(-1)).toEqual(["rpc/medical_review_pain", { p_player_id: "b", p_decision: "fit", p_seen: "2026-12-29T00:00:00Z" }]);
   });
   it("서버: 승인 전인 회원은 카드에 없고, 쓸 수 있는 초대 코드만 보인다", async () => {
     const calls = wire((p) => { const n = p.split("?")[0]; if (n === "rpc/get_coach_contexts") return [200, [{ team_id: "C1", team_name: "가상" }]]; if (n === "rpc/center_library") return [200, { can_edit: true, exercises: [], programs: [] }]; if (n === "rpc/center_home") return [200, [{ id: "a", name: "가" }, { id: "w", name: "나" }]]; if (n === "rpc/get_pending_players") return [200, { ok: true, players: [{ player_id: "w", display_name: "나" }] }];
@@ -183,7 +202,7 @@ describe("홈: 펼친 회원의 컨디션 점수", () => {
       if (r.state === "score") { n++; expect(v.value).toBe(r.score); expect(v.items.length).toBe(r.items.length); expect(v.items[0]).toMatch(/^피로 .+ \(평소 .+\)$/); } else expect(v.value).toBeUndefined();
     }
     expect(n).toBeGreaterThan(10);
-    expect(C.score(await by("b"), T).text).toBe("통증 확인이 먼저입니다"); expect(C.score(await by("d"), T).text).toBe("오늘 답이 없습니다");
+    expect(C.score(await by("b"), T).text).toBe("통증 확인 먼저"); expect(C.score(await by("d"), T).text).toBe("오늘 답이 없습니다");
     const few = await by("a"); few.rows = few.rows.slice(-5); expect(C.score(few, T).text).toBe("9일 데이터가 더 필요합니다");
     expect(C.score({ ...(await by("a")), hurt: "hurt" }, T).value).toBeUndefined(); // 운동하다 아파서 멈춘 회원
   });

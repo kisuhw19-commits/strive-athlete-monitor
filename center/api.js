@@ -31,6 +31,12 @@
       },
       async library() { await step(); return clone({ can_edit: api.role === 'coach', exercises: S.lib, programs: S.programs }); },
       async ack(pid) { await step(true); const m = need(pid), r = m.inputs.find((x) => x.date === S.today); if (!r?.payload.wellness_self_report) throw fail('이 날은 회원의 아침 답이 없습니다.'); if (r.injury) throw fail('통증이 있는 회원은 먼저 살펴봐 주세요.'); m.acked = true; },
+      async reviewPain(pid, decision, seen) {
+        await step(true); const m = need(pid), p = m.med.pending, src = p || m.med.watch;
+        if (!src || (decision === 'watch' && !p)) throw fail('이미 확인한 신고입니다. 새로 불러와 주세요.');
+        if (p && seen && p.reported_at > seen) throw fail('그 사이 새 통증 신고가 들어왔습니다. 내용을 다시 확인해 주세요.');
+        m.med = { ...m.med, pending: null, watch: decision === 'watch' ? { since: src.since, areas: src.areas, on: S.today } : null };
+      },
       async saveWorkout(p) {
         await step(true);
         const m = need(p.player_id), lesson = p.channel === 'lesson', old = p.id ? (lesson ? m.lessons.find((l) => l.id === p.id) : m.sent) : null;
@@ -103,13 +109,15 @@
       } catch { return []; } // 실패하면 6개월 비교만 빠진다
     }
     const board = async () => { const j = await rpc('get_medical_board', { p_team_id: team.id }).catch(() => null); return Array.isArray(j?.players) ? new Map(j.players.map((p) => [p.player_id, p])) : null; };
+    // 통증 신고 확인 (supabase/medical.sql). fit 괜찮음, watch 지켜보기. seen: 화면에 보인 신고 시각. 그 뒤 새 신고가 있으면 서버가 거절한다
+    const reviewPain = async (pid, decision, seen) => { const j = await rpc('medical_review_pain', { p_player_id: pid, p_decision: decision, p_seen: seen || null }); if (!j?.ok) throw fail(j?.error === 'not_allowed' ? '피지컬 코치나 의무 트레이너만 확인할 수 있습니다.' : `${j?.message || '저장하지 못했습니다. 다시 눌러 주세요'}.`); };
     const dayStart = (t) => `${t}T00:00:00+09:00`;
     const hurtOf = (ms) => { const x = (ms || []).find((m) => ['hurt', 'bad'].includes(m.reply)); return x ? x.reply : null; };
     let meds = null;
     const waiting = async () => { const j = await rpc('get_pending_players', { p_team_id: team.id }); return (j?.players || []).map((p) => ({ id: p.player_id, name: p.display_name || '이름 없음', position: p.position, birthdate: p.birthdate, email: p.user_email })); };
     const done = (j, msg) => { if (!j?.ok) throw fail(j?.error === 'not_coach' || j?.error === 'not_coach_for_team' ? '코치만 할 수 있습니다.' : msg); return j; };
     Object.assign(api, {
-      today,
+      today, reviewPain,
       async init() {
         root.STRIVE_SUPABASE_URL = cfg.url; root.STRIVE_SUPABASE_ANON_KEY = cfg.anonKey;
         if (!root.StriveAuth) try { await import(new URL('../frontend/auth-client.js', root.location.href).href); } catch { throw fail('로그인 화면을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 열어 주세요.', 'net'); }
