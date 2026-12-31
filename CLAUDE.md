@@ -48,10 +48,11 @@
 - `session-hr.js`: 활동별 심박 구간. PERSONAL DATA 표의 RPE 아래 ZONE 5~0(시간과 비율, 접기 가능)과 선수 상세 카드. 표는 드롭다운에서 고른 운동 한 종류만 보여주고 다른 종류끼리 합치지 않는다. **종류는 WHOOP에 적힌 것만 쓰고 추측하지 않는다**(없으면 "종류 미확인", 2026-12-28, 소유자). 새 종류 이름은 `SPORT`·`GYM`에 추가한다. 표는 `session_heart_rates`(`supabase/session-heart-rate.sql`, 활동 1건 = 1줄), 저장은 `whoop-daily-pull`만 한다. **참고용 표시만 하고 ACWR·처방·아침 확인에 쓰지 않는다.** 기록 없음(—)과 0초(0'00")를 구분한다. 시험은 `bun test ./frontend/tests/session-hr.test.ts`
 - `gps-report.js`·`gps-report.css`: PHYSICAL > GPS > REPORT(데일리·위클리 A4, PDF는 브라우저 인쇄). 저장된 `gps_sessions`와 일정을 **읽기만 한다.** 계산(골키퍼 제외, 분당 거리 = 총거리 ÷ 총시간)은 데일리와 위클리가 `average()` 하나를 함께 쓴다(2026-12-29, 소유자). 위클리는 월~일 고정, 항상 A4 세로 한 장. MD 규칙은 `mdRank`와 같다. 세션 CSV, 창에 적은 글, 지표 설정은 아직 DB가 아니라 브라우저(`strive-gps-report:<팀>`)에만 있다. 컨디션·통증·RPE는 넣지 않는다. 시험은 `bun test ./frontend/tests/gps-report.test.ts`
 - `fit.css`·`fit.js`: 화면 크기 맞춤. 어떤 크기에서도 글과 버튼이 잘리지 않는다. 숫자 표만 안에서 옆으로 민다(2026-12-31, 소유자). 화면을 고치면 `qa/fit-audit.js`로 320~1366px과 휴대폰 가로를 확인한다. GPS 차트(MATCH, PERIODISATION)는 범례를 위쪽 가운데에 두고 Y축 값 대신 점 위에 값을 쓴다(2026-12-31, 소유자)
-- `home-app.js`: 두 대시보드 공통(홈 화면에 저장해 앱처럼 쓴다. 코치용 앱은 만들지 않는다, 2026-12-30, 소유자). 다시 열 때 새 화면을 불러온다. 같은 버전으로는 한 번만 자동으로 새로고침한다. 화면을 저장하는 대시보드용 서비스 워커는 만들지 않고(센터의 알림용 `notify-sw.js`만 예외), `sw.js`에는 선수용 파일만 둔다. 설정 파일은 `dashboard.webmanifest`·`center/center.webmanifest`이고 선수용 `manifest.webmanifest`와 섞지 않는다
+- `home-app.js`: 두 대시보드 공통(홈 화면에 저장해 앱처럼 쓴다. 코치용 앱은 만들지 않는다, 2026-12-30, 소유자). 다시 열 때 새 화면을 불러온다. 같은 버전으로는 한 번만 자동으로 새로고침한다. 화면을 저장하는 대시보드용 서비스 워커는 만들지 않고(알림용 `notify-sw.js` 두 개만 예외), `sw.js`에는 선수용 파일만 둔다. 설정 파일은 `dashboard.webmanifest`·`center/center.webmanifest`이고 선수용 `manifest.webmanifest`와 섞지 않는다
 - 센터 홈은 이름 | 포지션 | 상태만 보이고 누르면 한 명만 펼쳐진다(2026-12-31, 소유자). 점수는 `center/condition-score.js`(자동 생성). `score.ts`를 고치면 `bun center/tools/build-condition-score.ts`로 다시 묶는다
-- 센터의 운동 요청·AI 처방(2026-12-31, 소유자. 앱은 빌드 57): 회원이 앱에서 요청하면 홈 맨 위와 회원 차트에 보이고 코치 휴대폰으로 알림이 간다. **AI는 코치가 "초안 만들기"를 누를 때만 부르고, 코치가 보내야 회원에게 간다.** 넣을 수 있는 운동은 `suggest.js`의 `cutBy`가 정하고 AI는 그 안에서만 고른다. 무게는 AI가 정하지 않는다. 함수는 `supabase/functions/center-prescribe`(규칙은 `plan.ts`)와 `center-notify`이고 **센터 프로젝트에만 배포한다.** `suggest.js`·`member.js`·`morning-check.js`를 고치면 `center-prescribe`도 다시 배포한다. SQL은 `center/supabase/06-requests.sql`
-- 센터 알림은 `center/notify.js`와 `notify-sw.js`(알림만 받는 서비스 워커. 화면 파일을 저장하지 않는다). 알림에는 회원 이름만 넣고 요청 내용과 건강 정보는 넣지 않는다. iPhone은 홈 화면에 저장한 아이콘으로 열어야 켤 수 있다
+- 센터의 운동 요청·AI 처방(2026-12-31, 소유자. 앱은 빌드 58): 회원이 앱에서 요청하면 홈 맨 위와 회원 차트에 보이고 코치 휴대폰으로 알림이 간다. **AI는 코치가 "초안 만들기"를 누를 때만 부르고, 코치가 보내야 회원에게 간다.** 넣을 수 있는 운동은 `suggest.js`의 `cutBy`가 정하고 AI는 그 안에서만 고른다. 무게는 AI가 정하지 않는다. 함수는 `supabase/functions/center-prescribe`(규칙은 `plan.ts`)이고 **센터 프로젝트에만 배포한다.** `suggest.js`·`member.js`·`morning-check.js`를 고치면 `center-prescribe`도 다시 배포한다. SQL은 `center/supabase/06-requests.sql`
+- **운동 요청·코치 알림·운동 도착 알림은 구단용과 센터용이 같은 것을 쓴다**(2027-01-01, 소유자. 앱은 빌드 58). SQL은 `supabase/workout-requests.sql`(센터는 그 뒤에 `center/supabase/06-requests.sql`), 함수는 `workout-push`(두 프로젝트에 모두 배포). 요청이 와도 AI를 부르지 않고, 코치가 저장하거나 보내야 선수에게 간다. 도착 알림은 구단은 `workout_prescriptions`, 센터는 `workouts`에 저장될 때 트리거가 부르며 5분에 한 번이다. 요청 글은 코치에게만 보인다(구단 관계자·의무 트레이너 제외). 알림에는 이름만 넣고 요청 글·운동 내용·건강 정보는 넣지 않는다. 시험은 `python3 supabase/install/workout-requests-check.py`
+- 알림 켜기는 `frontend/notify.js` 공통(iPhone은 홈 화면에 저장한 아이콘으로 열어야 켤 수 있다). 알림만 받는 서비스 워커는 센터 `center/notify-sw.js`, 구단 `frontend/push/notify-sw.js`이고 화면 파일을 저장하지 않는다. 구단 것은 선수용 `sw.js`와 섞이지 않게 `push/` 폴더에 둔다. 구단 화면의 요청 카드는 `frontend/workout-requests.js`(HOME `#wrCard`)이고 "AI 처방 만들기"는 `openRxFor()`가 처방 창을 채워 연다. 시험은 `bun test ./frontend/tests/workout-requests.test.ts`
 - 센터 운동 목록 `center/exercises.js`(59개)의 부위와 세트는 구단용 `_shared/rx-areas.ts`와 같다(시험이 어긋남을 잡는다). 고치면 `node center/tools/build-exercises.cjs`
 - 센터의 통증 확인: 홈 카드와 회원 차트의 "괜찮아요, 확인했습니다"(`fit`)·"지켜볼게요"(`watch`)가 `medical_review_pain`을 부른다(2026-12-31, 소유자). 확인해도 신고한 당일과 지켜보는 동안에는 그 부위 운동을 제안에서 뺀다(`member.js`의 `avoidOf()`, 당일은 서버 `center_risk`도 막는다). 부상 등록과 복귀 단계는 센터 화면에 없다
 - `medical.js`: MEDICAL 탭(통증 분류, 부상 등록, 복귀 5단계). 시험은 `bun test ./frontend/tests/medical.test.ts`
@@ -163,7 +164,7 @@ git push -f origin HEAD:claude/app-check   # 결과는 gh run list -b claude/app
 cd apps/strive-sync-ios && xcodegen generate
 ```
 
-**코드의 빌드 번호는 두 앱 모두 57이다. 54는 쓰지 않았다**(2026-12-28, 소유자). Xcode가 올리면서 번호를 1 올린 적이 있어 TestFlight에 이미 54가 있다. 번호를 정하기 전에 TestFlight의 마지막 번호를 확인한다.
+**코드의 빌드 번호는 두 앱 모두 58이다. 54는 쓰지 않았다**(2026-12-28, 소유자). Xcode가 올리면서 번호를 1 올린 적이 있어 TestFlight에 이미 54가 있다. 번호를 정하기 전에 TestFlight의 마지막 번호를 확인한다.
 
 **앱 빌드 번호를 올리면 답변에 소유자가 Mac에서 실행할 명령을 항상 함께 적는다**(2026-12-28, 소유자). 번호를 채워 그대로 복사할 수 있게 준다.
 

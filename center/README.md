@@ -13,7 +13,7 @@
 | 파일 | 역할 |
 |---|---|
 | `index.html`, `app.js`, `center.css` | 코치 화면: 홈(이름·포지션·상태 한 줄, 누르면 한 명만 펼침)과 회원 차트 |
-| `notify.js`, `notify-sw.js` | 운동 요청 알림 켜기·끄기와 알림 받기. 화면 파일은 저장하지 않는다 |
+| `../frontend/notify.js`, `notify-sw.js` | 운동 요청 알림 켜기·끄기와 알림 받기. 화면 파일은 저장하지 않는다 |
 | `condition-score.js` | 컨디션 점수 계산. `my-condition/score.ts`를 묶은 자동 생성 파일. 고치면 `bun center/tools/build-condition-score.ts` |
 | `center.webmanifest`, `icons/` | 홈 화면에 저장할 때의 이름과 아이콘(SH 센터) |
 | `ui.js` | 작은 화면 그리기 도구. 글은 모두 텍스트로만 넣는다 |
@@ -66,7 +66,7 @@ bash center/supabase/check.sh
 3. 센터 만들기: 관리자 화면의 새 팀 만들기와 같은 함수(`admin_create_team`)로 만든다. 센터마다 팀 하나다.
 4. `center/supabase/exercises-default.sql`: 파일 안의 `여기에_센터_ID` 를 바꾼 뒤 실행한다. 부담 부위는 구단용과 같은 확인표다.
 5. 화면 설정: `center/config.js` 에 센터용 주소와 공개 키(publishable)를 넣는다. service_role 키는 넣지 않는다.
-6. 운동 요청·AI 처방·알림: `center/supabase/06-requests.sql`(다시 실행해도 된다) → 함수 `center-prescribe`, `center-notify` 배포(`verify_jwt` 끔) → 비밀값 `ANTHROPIC_API_KEY`는 소유자가 Supabase의 Edge Functions > Secrets에 직접 넣는다. 알림 서명 열쇠는 함수가 스스로 만든다. 주소가 다른 프로젝트에 설치하면 `center_request_notify` 안의 함수 주소를 바꾼다.
+6. 운동 요청·AI 처방·알림: `supabase/workout-requests.sql` → `center/supabase/06-requests.sql`(다시 실행해도 된다) → 함수 `center-prescribe`, `workout-push` 배포(`verify_jwt` 끔) → 비밀값 `ANTHROPIC_API_KEY`는 소유자가 Supabase의 Edge Functions > Secrets에 직접 넣는다. 알림 서명 열쇠는 함수가 스스로 만든다. 주소가 다른 프로젝트에 설치하면 `center_request_notify` 안의 함수 주소를 바꾼다.
 
 **알아 둘 점**
 - 공통 SQL 여러 파일에 관리자 이메일이 적혀 있어 센터용 DB 에도 같은 사람이 모든 센터의 관리자가 된다. 바꾸는 일은 따로 승인받는다.
