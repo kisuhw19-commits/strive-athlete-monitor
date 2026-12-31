@@ -130,6 +130,9 @@ export function whyNot(e: Exercise | null, d: Day): string | null {
 }
 export const allowed = (d: Day) => EXERCISES.filter((e) => !whyNot(e, d));
 
+/** 아픈 부위가 있을 때 선수 앱에 함께 가는 말. 저장 전에 코치가 고칠 수 있다 (2026-12-31 소유자) */
+export const playerNote = (d: Day) => d.pain.areas.length ? "해 보다가 아프면 바로 멈추고 코치에게 알려 주세요. 다른 운동으로 바꿔 드릴게요." : null;
+
 /** AI 에게 줄 조건. 고를 수 있는 운동 이름을 그대로 준다 */
 export function areaRules(d: Day): string[] {
   if (!strict(d)) return [];

@@ -101,7 +101,7 @@ describe("구단 AI 처방에 적용", () => {
     const { body } = await call();
     expect(names(body.items)).toContain("Dead Bug"); expect(body.items.length).toBeGreaterThanOrEqual(2);
     for (const n of names(body.items)) expect(F.never["햄스트링"]).not.toContain(n);
-    expect(body.cut).toHaveLength(2); expect(body.load_basis.join()).toContain("뺀 운동"); expect(body.sections[0].text).toContain("미뤘습니다"); expect(body.description).toContain("미룸");
+    expect(body.cut).toHaveLength(2); expect(body.player_note).toContain("아프면 바로 멈추고"); expect(body.load_basis.join()).toContain("뺀 운동"); expect(body.sections[0].text).toContain("미뤘습니다"); expect(body.description).toContain("미룸");
     expect(sent).toContain("아래 목록의 운동만"); expect(sent).not.toContain("Nordic Hamstring Curl,");
   });
   it("머리 통증, 상태를 읽지 못함: AI 를 부르지 않는다", async () => {
@@ -111,7 +111,7 @@ describe("구단 AI 처방에 적용", () => {
   it("경기 전날은 액티베이션까지만, 평소 날은 그대로", async () => {
     injury = { open: false }; match = plus(1); answer = plan([{ name: "Back Squat", sets: 4, load_type: "weight" }, { name: "Glute Bridge", sets: 2 }, { name: "Dead Bug", sets: 2 }]);
     let b = (await call()).body; expect(names(b.items)).toEqual(["Glute Bridge", "Dead Bug"]); expect(b.cut[0]).toContain("액티베이션까지만");
-    match = plus(5); b = (await call()).body; expect(names(b.items)).toEqual(["Back Squat", "Glute Bridge", "Dead Bug"]); expect(b.cut).toEqual([]);
+    match = plus(5); b = (await call()).body; expect(names(b.items)).toEqual(["Back Squat", "Glute Bridge", "Dead Bug"]); expect(b.cut).toEqual([]); expect(b.player_note).toBeNull();
   });
   it("여러 주 처방도 세션마다 아픈 부위를 뺀다", async () => {
     injury = { open: true, kind: "injury", stage: "field_rehab", areas: ["무릎"] }; match = plus(5);

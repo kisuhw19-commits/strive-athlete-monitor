@@ -14,9 +14,11 @@ never:
   팔·손: [Trap Bar Deadlift, Goblet Squat, Back Squat, Bulgarian Split Squat, Bench Press, Push Up, Pull Up, Lat Pulldown, Knee Push Up, Front Plank, Side Plank, Band Pull Apart, Seated Band Row]
 # 자동으로 처방하지 않는 부위
 hold: [머리, 목, 가슴·갈비, 기타]
-# 아파도 할 수 있는 운동 (2026-12-31 소유자: 어깨·팔 통증에 Nordic 가능)
+# 아파도 할 수 있는 운동 (2026-12-31 소유자. 아프면 멈추고 코치에게 알리게 하고, 코치가 직접 바꾼다)
 may:
-  어깨: [Nordic Hamstring Curl, Dead Bug]
+  어깨: [Nordic Hamstring Curl, Dead Bug, Trap Bar Deadlift, Romanian Deadlift, Goblet Squat]
   팔·손: [Nordic Hamstring Curl, Dead Bug]
+  종아리: [Bodyweight Squat]
+  무릎: [Glute Bridge, Single Leg Glute Bridge, Hamstring Walkout]
   허리: [Dead Bug, Band Pallof Press]
   발: [Seated Band Row, Dead Bug]

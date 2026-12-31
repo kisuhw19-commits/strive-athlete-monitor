@@ -13,7 +13,7 @@ import { fatigueSign, type Note, pastRx, pile, prevGps } from "./history.ts";
 import { ageOf, asymNote, deferred, evidenceSection, lastDeferred, memoOf, overSets, PURPOSE, purposeKey, type Section, sections, TEST_OLD } from "./purpose.ts";
 import { citesResearch, evidenceOf } from "./evidence.ts";
 import { type AiPrivacy, loadAiPrivacy } from "../_shared/ai-consent.ts";
-import { areaRules, type Day, dayKind, painOf, postponed, screen, strict } from "../_shared/rx-areas.ts";
+import { areaRules, type Day, dayKind, painOf, playerNote, postponed, screen, strict } from "../_shared/rx-areas.ts";
 import { maxFocus, parsePick, personalItems, PERSONAL, PICK_SYSTEM, preseasonPlan, toMain } from "./preseason.ts";
 
 function corsHeaders(origin: string | null): Record<string, string> {
@@ -408,7 +408,7 @@ Deno.serve(async (req) => {
   return json({
     ok: true, ...parsed, model, purpose, sections: plan,
     description: [parsed.description, memoOf(plan, put)].filter(Boolean).join("\n\n"),
-    load_group: group, load_mode: mode, load_basis: [...signals.basis, ...load.basis, ...signals.act, ...rx.basis], load_conflicts: [...conflicts(parsed.items ?? [], mode), ...over], cut: [...new Set(cut)],
+    load_group: group, load_mode: mode, load_basis: [...signals.basis, ...load.basis, ...signals.act, ...rx.basis], load_conflicts: [...conflicts(parsed.items ?? [], mode), ...over], player_note: playerNote(dayRule), cut: [...new Set(cut)],
   }, 200, cors);
 });
 
