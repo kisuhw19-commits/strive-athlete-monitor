@@ -13,6 +13,7 @@
 | 파일 | 역할 |
 |---|---|
 | `index.html`, `app.js`, `center.css` | 코치 화면: 홈(이름·포지션·상태 한 줄, 누르면 한 명만 펼침)과 회원 차트 |
+| `notify.js`, `notify-sw.js` | 운동 요청 알림 켜기·끄기와 알림 받기. 화면 파일은 저장하지 않는다 |
 | `condition-score.js` | 컨디션 점수 계산. `my-condition/score.ts`를 묶은 자동 생성 파일. 고치면 `bun center/tools/build-condition-score.ts` |
 | `center.webmanifest`, `icons/` | 홈 화면에 저장할 때의 이름과 아이콘(SH 센터) |
 | `ui.js` | 작은 화면 그리기 도구. 글은 모두 텍스트로만 넣는다 |
@@ -54,7 +55,7 @@ bash center/supabase/check.sh
 
 ## 새 Supabase 프로젝트에 설치하는 순서
 
-**2026-12-28 센터용 프로젝트 `sh-center`(서울, 무료)를 만들고 아래 1·2번을 끝냈다**(성환 승인, 커밋 `298e61f` 기준). 시험 DB와 함수 169개·권한 규칙·표 권한이 같다. 센터 `shlab`(SH PERFORMANCE LAB)을 만들고 5번 화면 연결도 했다. 성환 계정을 코치로 연결했다. 4번 기본 운동은 아직이고 회원 자료는 없다.
+**2026-12-28 센터용 프로젝트 `sh-center`(서울, 무료)를 만들고 아래 1·2번을 끝냈다**(성환 승인, 커밋 `298e61f` 기준). 시험 DB와 함수 169개·권한 규칙·표 권한이 같다. 센터 `shlab`(SH PERFORMANCE LAB)을 만들고 5번 화면 연결도 했다. 성환 계정을 코치로 연결했다. 4번 기본 운동은 2026-12-31에 59개를 넣었다.
 **서버 함수(2026-12-28):** `my-condition`, `account-password`, `whoop-oauth-callback`, `whoop-daily-pull`, `morning-sync-push`를 커밋 `e3f2ce5` 내용으로 배포했다. 구단용에서 이 함수들을 고치면 센터용에도 다시 배포한다. 2026-12-30: `whoop-oauth-callback`, `whoop-daily-pull`을 커밋 `85c286d`로 다시 배포하고, `05-whoop-schedule.sql`로 WHOOP 자동 수집을 켰다(휴대폰 알림은 켜지 않음). 아직 안 한 것: 알림 비밀값, `run-daily-analysis`, `send-push`. **구단용 프로젝트에는 아래 파일을 하나도 실행하지 않는다.**
 
 1. 공통 SQL: `supabase/install/order.txt` 순서대로. **단 `analysis-schedule.sql` 과 `morning-schedule.sql` 은 건너뛴다.**
@@ -63,8 +64,9 @@ bash center/supabase/check.sh
    `push-notifications.sql`, `whoop-connections.sql` 은 넣어도 스스로 도는 예약이 없다.
 2. `center/supabase/01-tables.sql` → `02-functions.sql` → `03-more-functions.sql`. 한 번만 실행한다(다시 실행하면 "이미 있음" 오류로 멈춘다).
 3. 센터 만들기: 관리자 화면의 새 팀 만들기와 같은 함수(`admin_create_team`)로 만든다. 센터마다 팀 하나다.
-4. `center/supabase/exercises-default.sql`: 파일 안의 `여기에_센터_ID` 를 바꾼 뒤 실행한다. 예시 운동이므로 실제 회원에게 쓰기 전에 확인한다.
+4. `center/supabase/exercises-default.sql`: 파일 안의 `여기에_센터_ID` 를 바꾼 뒤 실행한다. 부담 부위는 구단용과 같은 확인표다.
 5. 화면 설정: `center/config.js` 에 센터용 주소와 공개 키(publishable)를 넣는다. service_role 키는 넣지 않는다.
+6. 운동 요청·AI 처방·알림: `center/supabase/06-requests.sql`(다시 실행해도 된다) → 함수 `center-prescribe`, `center-notify` 배포(`verify_jwt` 끔) → 비밀값 `ANTHROPIC_API_KEY`는 소유자가 Supabase의 Edge Functions > Secrets에 직접 넣는다. 알림 서명 열쇠는 함수가 스스로 만든다. 주소가 다른 프로젝트에 설치하면 `center_request_notify` 안의 함수 주소를 바꾼다.
 
 **알아 둘 점**
 - 공통 SQL 여러 파일에 관리자 이메일이 적혀 있어 센터용 DB 에도 같은 사람이 모든 센터의 관리자가 된다. 바꾸는 일은 따로 승인받는다.
