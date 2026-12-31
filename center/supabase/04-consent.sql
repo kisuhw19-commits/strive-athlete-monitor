@@ -1,5 +1,5 @@
 -- 센터용 동의. 공통 파일 supabase/consent.sql 을 먼저 실행한다. 구단용 운영 DB 에 실행하지 않는다.
--- 센터는 AI 를 쓰지 않아 AI 항목이 없다. 나중에 AI 를 넣으면 item = 'ai' 문구를 먼저 추가한다.
+-- AI 항목은 06-requests.sql 에 있다(2026-12-31 센터에 AI 처방을 연결하면서 추가).
 -- 문구는 초안이다. 법률 전문가 확인 전에는 공개하지 않는다. 켜는 방법은 supabase/consent.sql 맨 아래와 같고 audience 만 'center' 다.
 update public.consent_settings set audience = 'center';
 

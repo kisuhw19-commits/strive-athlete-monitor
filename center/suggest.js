@@ -54,7 +54,8 @@
   }
   const groupsFor = (c, type) => (type === 'train' ? ['근력', '점프', '코어'] : type === 'boost' ? (hurts(c) ? ['코어', '상체'] : ['코어', '부상 예방']) : Object.keys(GROUPS[type]));
   // 훈련과 보강에 모두 쓰는 상체 운동(푸시업)은 훈련에서는 근력으로 본다
-  const groupOf = (e, type) => (type === 'train' && e.group === '상체' ? '근력' : e.group);
+  // 액티베이션에서는 부상 예방·상체 운동을 활성화로, 회복에서는 가동성을 스트레칭으로 본다
+  const groupOf = (e, type) => (type === 'train' && e.group === '상체' ? '근력' : type === 'act' && ['부상 예방', '상체'].includes(e.group) ? '활성화' : type === 'rest' && e.group === '가동성' ? '스트레칭' : e.group);
 
   // 규칙이 빼는 이유. null 이면 제안할 수 있다
   function cutBy(e, c, type, has) {
@@ -176,5 +177,5 @@
     return k === 'min' && s.length === 1 ? t[0] : same ? `${t.join(' × ')} × ${s.length}세트` : `${s.length}세트, 최고 ${t.join(' ')}`;
   }
 
-  root.CenterSuggest = { TYPES, GROUPS, AREAS, LOAD, KIND, NEAR, FRESH, PLAYED, areaCode, risk, advise, reason, groupsFor, suggest, cutList, check, newSets, needWeight, useProgram, aimFrom, draft, plain, cutText, num, best, say, copy };
+  root.CenterSuggest = { TYPES, GROUPS, AREAS, LOAD, KIND, FIRST, NEAR, FRESH, PLAYED, areaCode, risk, advise, reason, groupsFor, groupOf, cutBy, suggest, cutList, check, newSets, needWeight, useProgram, aimFrom, draft, plain, cutText, num, best, say, copy };
 })(typeof window === 'undefined' ? globalThis : window);

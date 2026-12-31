@@ -36,6 +36,13 @@ import java.time.ZoneId
 
 /** 화면·기기 없이 확인할 수 있는 계산 (iOS 와 같은 결과여야 한다) */
 class LogicTest {
+    @Test fun `운동 요청 예시는 적던 글 뒤에 한 번만 붙는다`() {
+        val a = com.sitng13.strivesync.center.CenterAsk
+        assertEquals("코어 20분", a.adding("코어 20분", "  ")); assertEquals("집에서, 코어 20분", a.adding("코어 20분", "집에서 ")); assertEquals("코어 20분 할래요", a.adding("코어 20분", "코어 20분 할래요"))
+        assertEquals(200, a.adding("코어 20분", "가".repeat(199)).length)
+        assertTrue(a.detail(null).startsWith("하고 싶은")); assertTrue(a.detail(com.sitng13.strivesync.center.CenterRequest("1", "가", "closed", "")).startsWith("코치가 요청을 확인"))
+    }
+
     @Test fun `동의 - 만 14세 생일부터 되고 필수만 세어 남은 수를 알려준다`() {
         val today = java.time.LocalDate.of(2026, 12, 29)
         assertFalse(ConsentRule.under14(java.time.LocalDate.of(2012, 12, 29), today)); assertTrue(ConsentRule.under14(java.time.LocalDate.of(2012, 12, 30), today))

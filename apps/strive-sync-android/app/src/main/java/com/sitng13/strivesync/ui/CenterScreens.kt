@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -119,6 +120,56 @@ private fun AckLine() = Row(verticalAlignment = Alignment.CenterVertically) {
     Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = appColors.good, modifier = Modifier.size(20.dp))
     Spacer(Modifier.width(6.dp))
     Text("오늘 아침 답을 코치가 확인했어요", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = appColors.good)
+}
+
+/** 코치에게 운동 요청. 요청은 코치에게 가기만 하고, 코치가 확인하고 보내야 위 카드에 운동이 나온다 */
+@Composable
+fun CenterRequestCard(app: StriveSyncApp, refreshToken: Int, onAsk: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var request by remember { mutableStateOf<CenterRequest?>(null) }
+    var loaded by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    suspend fun load() { if (attempt(UserText.LOAD) { request = app.center.request() } == null) loaded = true }   // 실패하면 앞서 불러온 것을 그대로 둔다
+    LaunchedEffect(refreshToken) { load() }
+
+    val r = request
+    if (r?.status == "open") CardBox {
+        Text("운동을 요청했어요", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text(r.body, fontSize = 16.sp)
+        Text("코치가 확인하고 보내면 이 화면에 운동이 나와요.", fontSize = 13.sp, color = appColors.muted)
+        LinkButton(enabled = !busy, onClick = {
+            busy = true; error = null
+            scope.launch { error = attempt(UserText.SEND) { app.center.cancelRequest() }; if (error == null) load(); busy = false }
+        }) { Text(if (busy) "취소하는 중…" else "요청 취소", fontWeight = FontWeight.SemiBold) }
+        error?.let { Text(it, fontSize = 13.sp, color = appColors.danger) }
+    } else if (loaded) MenuCard("운동 요청하기", CenterAsk.detail(r), Icons.Filled.Send, onAsk)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun CenterRequestScreen(app: StriveSyncApp, onClose: () -> Unit) {
+    BackHandler(onBack = onClose)
+    val scope = rememberCoroutineScope()
+    var text by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    ScreenColumn("운동 요청", 14.dp, onBack = onClose) {
+        Text("어떤 운동을 하고 싶은지, 몇 분쯤 할 수 있는지 적어 주세요. 코치가 컨디션을 보고 운동을 골라 보내 줍니다.", fontSize = 14.sp, color = appColors.muted)
+        OutlinedTextField(
+            value = text, onValueChange = { text = it.take(CenterAsk.LIMIT) }, label = { Text("요청할 운동") }, placeholder = { Text("예: 집에서 할 수 있는 상체 운동 30분") },
+            minLines = 3, maxLines = 6, modifier = Modifier.fillMaxWidth().typing()
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CenterAsk.examples.forEach { e -> LineButton(onClick = { text = CenterAsk.adding(e, text) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(e) } }
+        }
+        Text("아픈 곳이 있으면 먼저 \"아침 컨디션\"에 적어 주세요. 급하면 코치에게 직접 연락해 주세요.", fontSize = 13.sp, color = appColors.muted)
+        Button(enabled = !busy && text.isNotBlank(), modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), onClick = {
+            busy = true; error = null
+            scope.launch { error = attempt(UserText.SEND) { app.center.ask(text.trim()) }; busy = false; if (error == null) onClose() }
+        }) { Text(if (busy) "보내는 중…" else "코치에게 보내기", fontWeight = FontWeight.SemiBold) }
+        error?.let { Text(it, fontSize = 13.sp, color = appColors.danger) }
+    }
 }
 
 /** 운동 이름과 세트. 받은 운동과 레슨 기록이 함께 쓴다 */

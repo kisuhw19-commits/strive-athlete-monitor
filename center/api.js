@@ -16,7 +16,7 @@
     const need = (pid) => { const m = all(pid); if (!m) throw fail('회원을 찾지 못했습니다.'); return m; };
     const nextOf = (m) => m.events.filter((e) => e.kind === 'lesson' && e.date >= S.today).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0] || null;
     const lastCare = (m) => [...m.lessons.map((l) => l.date), ...m.messages.filter((x) => x.kind !== 'plan_request').map(() => S.today)].sort().pop() || null;
-    const common = (m) => ({ id: m.id, name: m.name, position: m.position, lesson_count: m.lesson_count, plan_days: m.plan_days, events: m.events, next_lesson: nextOf(m), acked: m.acked, last_care: lastCare(m), med: m.med, rows: m.inputs.map(C.slim), hurt: ['hurt', 'bad'].includes(m.messages[0]?.reply) ? m.messages[0].reply : null, message: m.messages[0] || null, recorded: m.lessons.some((l) => l.date === S.today) });
+    const common = (m) => ({ id: m.id, name: m.name, position: m.position, lesson_count: m.lesson_count, plan_days: m.plan_days, events: m.events, next_lesson: nextOf(m), acked: m.acked, last_care: lastCare(m), med: m.med, rows: m.inputs.map(C.slim), hurt: ['hurt', 'bad'].includes(m.messages[0]?.reply) ? m.messages[0].reply : null, message: m.messages[0] || null, recorded: m.lessons.some((l) => l.date === S.today), request: m.request || null });
     Object.assign(api, {
       async init() { return { teams: [S.team], team: S.team, email: null }; },
       today: () => S.today,
@@ -55,7 +55,7 @@
         }
         if (!items.length && (!lesson || !p.memo?.trim())) throw fail(lesson ? '한 운동이 없으면 메모를 적어 주세요.' : '보낼 운동이 없습니다.');
         const w = { id: old?.id || id(), date: p.date, channel: p.channel, plan_id: p.plan_id || null, updated_at: stamp(), items, memo: p.memo || null, next_plan: p.next_plan || null, message: p.message || null };
-        if (lesson) { m.lessons = [w, ...m.lessons.filter((l) => l.id !== w.id)]; if (!old) m.lesson_count++; } else { m.sent = w; m.messages = [{ id: id(), kind: 'workout', body: p.message || '', workout_id: w.id, sent_at: stamp(), reply: null }, ...m.messages.filter((x) => x.kind !== 'workout')]; }
+        if (lesson) { m.lessons = [w, ...m.lessons.filter((l) => l.id !== w.id)]; if (!old) m.lesson_count++; } else { m.request = null; m.sent = w; m.messages = [{ id: id(), kind: 'workout', body: p.message || '', workout_id: w.id, sent_at: stamp(), reply: null }, ...m.messages.filter((x) => x.kind !== 'workout')]; }
         if (lesson && p.message) m.messages = [{ id: id(), kind: 'note', body: p.message, workout_id: w.id, sent_at: stamp(), reply: null }, ...m.messages.filter((x) => x.workout_id !== w.id)];
         return { id: w.id, updated_at: w.updated_at };
       },
@@ -73,6 +73,16 @@
       },
       async deleteLesson(pid, lid) { await step(true); const m = need(pid); if (m.lessons.some((l) => l.plan_id === lid)) throw fail('이미 기록을 저장한 레슨은 지울 수 없습니다.'); m.events = m.events.filter((e) => e.id !== lid); },
       demoReply(pid, reply) { const x = need(pid).messages[0]; if (x) x.reply = reply; }, // 미리보기에서만: 회원이 답한 것처럼
+      async closeRequest(pid) { await step(true); need(pid).request = null; },
+      // 연습용: AI 대신 규칙으로 골라 비슷하게 보여준다. 서버를 부르지 않는다
+      async aiDraft({ player_id, asked }) {
+        await step(true); const m = await api.member(player_id), c = C.context(m, S.today, asked), type = G.advise(c), ask = m.request?.body || '';
+        if (c.pain.includes('unknown')) throw fail('아픈 부위를 정확히 알 수 없어 초안을 만들지 않았습니다. 회원에게 확인하고 직접 골라 주세요.');
+        const last = (n) => { for (const l of m.lessons) { const x = l.items.find((i) => i.name === n); if (x) return x.sets; } return null; };
+        const list = G.suggest(S.lib, { last, aim: () => null }, c, type, Object.keys(G.GROUPS[type]), []).filter((e) => !/상체/.test(ask) || ['상체', '코어'].includes(e.g) || type !== 'boost').slice(0, 6);
+        return { type, cut: [], reason: `${ask ? `회원이 "${ask}"라고 요청했습니다. ` : ''}${G.reason(c)} (연습용이라 규칙으로 고른 예시입니다)`, items: list.map((e) => ({ id: e.id, name: e.n, kind: e.k, group: e.g, was: e.was, sets: e.sets })) };
+      },
+      async pushKey() { return ''; }, async savePush() {}, async deletePush() {}, async testPush() {},
       async signOut() {},
     });
     return api;
@@ -108,6 +118,14 @@
         return old.rows;
       } catch { return []; } // 실패하면 6개월 비교만 빠진다
     }
+    // 서버 함수(AI 초안, 알림). 함수가 쓴 한국어 안내를 그대로 보여준다
+    async function fn(name, body) {
+      let res; const jwt = await token();
+      try { res = await fetch(`${cfg.url}/functions/v1/${name}`, { method: 'POST', headers: { apikey: cfg.anonKey, Authorization: `Bearer ${jwt}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); } catch { throw fail('인터넷 연결을 확인하고 다시 시도해 주세요.', 'net'); }
+      const j = await res.json().catch(() => null); if (res.ok && j?.ok) return j;
+      throw fail(/[가-힣]/.test(j?.message || '') ? j.message : `처리하지 못했습니다 (HTTP ${res.status}). 다시 시도해 주세요.`, res.status === 401 ? 'auth' : res.status >= 500 ? 'net' : 'bad');
+    }
+    const requests = async () => new Map((await rpc('center_requests', { p_team: team.id }).catch(() => [])).map((r) => [r.player_id, r]));
     const board = async () => { const j = await rpc('get_medical_board', { p_team_id: team.id }).catch(() => null); return Array.isArray(j?.players) ? new Map(j.players.map((p) => [p.player_id, p])) : null; };
     // 통증 신고 확인 (supabase/medical.sql). fit 괜찮음, watch 지켜보기. seen: 화면에 보인 신고 시각. 그 뒤 새 신고가 있으면 서버가 거절한다
     const reviewPain = async (pid, decision, seen) => { const j = await rpc('medical_review_pain', { p_player_id: pid, p_decision: decision, p_seen: seen || null }); if (!j?.ok) throw fail(j?.error === 'not_allowed' ? '피지컬 코치나 의무 트레이너만 확인할 수 있습니다.' : `${j?.message || '저장하지 못했습니다. 다시 눌러 주세요'}.`); };
@@ -135,23 +153,23 @@
       async home() {
         const t = today();
         // 카드 내용은 center_home, 컨디션 판정은 구단용과 같은 기간(57일)과 같은 열
-        const [cards, rows, inj, past, rec, bad, lib, wait] = await Promise.all([
+        const [cards, rows, inj, past, rec, bad, lib, wait, reqs] = await Promise.all([
           rpc('center_home', { p_team: team.id, p_date: t }),
           pages(`daily_inputs?select=player_id,date,injury:injury_reported,wellness:payload->wellness_self_report,whoop:payload->whoop,apple_health:payload->apple_health,samsung_health:payload->samsung_health,garmin:payload->garmin,pain:payload->pain_areas,pain_detail:payload->pain_detail,sessions:payload->rpe_sessions,players!inner(team_id)&players.team_id=eq.${q(team.id)}&date=gte.${M.addDays(t, -(M.FAR_DAYS + 1))}&order=player_id,date`),
           board(), oldRows(t),
           pages(`workouts?select=player_id,players!inner(team_id)&players.team_id=eq.${q(team.id)}&channel=eq.lesson&status=eq.saved&workout_date=eq.${t}&order=player_id`),
           pages(`coach_messages?select=player_id,reply,players!inner(team_id)&players.team_id=eq.${q(team.id)}&cancelled_at=is.null&reply=in.(hurt,bad)&replied_at=gte.${q(dayStart(t))}&order=replied_at.desc`),
-          rpc('center_library', { p_team: team.id }), waiting().catch(() => []),
+          rpc('center_library', { p_team: team.id }), waiting().catch(() => []), requests(),
         ]);
         meds = inj; const of = (xs, id) => xs.filter((r) => r.player_id === id);
         const out = new Set(wait.map((w) => w.id)); // 승인 전인 회원은 카드에 넣지 않는다
-        return { canEdit: lib.can_edit, pending: wait.length, members: cards.filter((c) => !out.has(c.id)).map((c) => ({ id: c.id, name: c.name || c.id, position: c.position, plan_days: c.plan_days || [], events: c.events || [], next_lesson: c.next_lesson, acked: c.acked, last_care: c.last_care, message: c.message, med: inj ? inj.get(c.id) || { pending: null, injuries: [], watch: null } : undefined, rows: [...of(past, c.id), ...of(rows, c.id)], recorded: of(rec, c.id).length > 0, hurt: of(bad, c.id)[0]?.reply || null })) };
+        return { canEdit: lib.can_edit, pending: wait.length, members: cards.filter((c) => !out.has(c.id)).map((c) => ({ id: c.id, name: c.name || c.id, position: c.position, plan_days: c.plan_days || [], events: c.events || [], next_lesson: c.next_lesson, acked: c.acked, last_care: c.last_care, message: c.message, med: inj ? inj.get(c.id) || { pending: null, injuries: [], watch: null } : undefined, rows: [...of(past, c.id), ...of(rows, c.id)], recorded: of(rec, c.id).length > 0, hurt: of(bad, c.id)[0]?.reply || null, request: reqs.get(c.id) || null })) };
       },
       async member(pid) {
-        const t = today(), [m, inj, past] = await Promise.all([rpc('center_member', { p_player: pid, p_date: t }), board(), oldRows(t)]);
+        const t = today(), [m, inj, past, reqs] = await Promise.all([rpc('center_member', { p_player: pid, p_date: t }), board(), oldRows(t), requests()]);
         meds = inj || meds;
         const nl = m.coming_lessons[0] || null;
-        return { ...m, name: m.name || m.id, med: meds ? meds.get(pid) || { pending: null, injuries: [], watch: null } : undefined, rows: [...past.filter((r) => r.player_id === pid), ...m.inputs.filter((i) => C.gap(i.date, t) <= M.FAR_DAYS + 1).map(C.slim)], next_lesson: nl, acked: false, hurt: hurtOf(m.messages.filter((x) => x.replied_at >= new Date(dayStart(t)).toISOString() || !x.replied_at)), message: m.messages[0] || null, recorded: m.lessons.some((l) => l.date === t), last_care: m.lessons[0]?.date || null };
+        return { ...m, name: m.name || m.id, med: meds ? meds.get(pid) || { pending: null, injuries: [], watch: null } : undefined, rows: [...past.filter((r) => r.player_id === pid), ...m.inputs.filter((i) => C.gap(i.date, t) <= M.FAR_DAYS + 1).map(C.slim)], next_lesson: nl, acked: false, hurt: hurtOf(m.messages.filter((x) => x.replied_at >= new Date(dayStart(t)).toISOString() || !x.replied_at)), message: m.messages[0] || null, recorded: m.lessons.some((l) => l.date === t), last_care: m.lessons[0]?.date || null, request: reqs.get(pid) || null };
       },
       library: () => rpc('center_library', { p_team: team.id }),
       async invites() {
@@ -171,6 +189,10 @@
       archiveProgram: (id) => rpc('center_archive_program', { p_id: id }),
       saveLesson: (p) => rpc('center_save_lesson', { p }),
       deleteLesson: (pid, id) => rpc('center_delete_lesson', { p_id: id }),
+      closeRequest: (pid, id) => rpc('center_close_request', { p_id: id }),
+      aiDraft: (p) => fn('center-prescribe', p),
+      pushKey: async () => (await fn('center-notify', { action: 'key' })).key,
+      savePush: (p) => rpc('center_save_push', { p }), deletePush: (endpoint) => rpc('center_delete_push', { p_endpoint: endpoint }), testPush: () => fn('center-notify', { action: 'test' }),
       signOut: () => root.StriveAuth.signOut(),
     });
     return api;

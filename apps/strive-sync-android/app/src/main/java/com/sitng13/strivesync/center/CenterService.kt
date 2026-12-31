@@ -35,6 +35,22 @@ data class CenterWorkout(val id: String, val date: String, val items: List<Cente
 @Serializable
 data class CenterItem(val name: String, val kind: String, val sets: List<List<Double?>>? = null)   // kind: kg | reps | time | min | run
 
+/** 회원이 코치에게 보낸 운동 요청. status: open 기다림 | sent 운동을 받음 | closed 코치가 운동 없이 확인함 */
+@Serializable
+data class CenterRequest(val id: String, val body: String, val status: String, val created_at: String)
+
+/** 운동 요청의 글자 규칙. iPhone CenterAsk 와 같다 */
+object CenterAsk {
+    const val LIMIT = 200
+    val examples = listOf("상체 위주로 30분", "하체 위주로 30분", "코어 20분", "가볍게 회복")
+    /** 예시를 누르면 비어 있을 때는 그대로, 적던 글이 있으면 뒤에 붙인다. 두 번 붙이지 않는다 */
+    fun adding(example: String, text: String): String {
+        val t = text.trim()
+        return if (t.isEmpty()) example else if (example in t) text else "$t, $example".take(LIMIT)
+    }
+    fun detail(r: CenterRequest?) = if (r?.status == "closed") "코치가 요청을 확인했어요. 다시 요청할 수 있어요" else "하고 싶은 운동을 코치에게 보내요"
+}
+
 /** 글자와 규칙. iPhone CenterText 와 같은 결과여야 한다 */
 object CenterText {
     private val units = mapOf("kg" to listOf("kg", "회"), "reps" to listOf("회"), "time" to listOf("초"), "min" to listOf("분"), "run" to listOf("m", "초"))
@@ -118,6 +134,10 @@ class CenterService(private val rpc: SupabaseRpc) {
     suspend fun today(): CenterToday = rpc.json.decodeFromString(rpc.rpc("center_my_today"))
     suspend fun lessons(): List<CenterWorkout> = rpc.json.decodeFromString(rpc.rpc("center_my_lessons"))
     suspend fun reply(id: String, value: String) { rpc.rpc("center_reply", buildJsonObject { put("p_id", id); put("p_reply", value) }) }
+    /** 기다리는 요청, 또는 오늘 코치가 확인한 요청. 없으면 null */
+    suspend fun request(): CenterRequest? = rpc.json.decodeFromString(rpc.rpc("center_my_request").ifBlank { "null" })
+    suspend fun ask(body: String) { rpc.rpc("center_request_workout", buildJsonObject { put("p_body", body) }) }
+    suspend fun cancelRequest() { rpc.rpc("center_cancel_request") }
     suspend fun saveWeek(dates: List<String>, picked: Map<String, CenterPlan>) {
         rpc.rpc("center_save_week", buildJsonObject { put("p_days", CenterPlan.payload(dates, picked)) })
     }

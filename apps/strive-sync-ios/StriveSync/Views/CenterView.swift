@@ -33,6 +33,14 @@ struct CenterItem: Codable {
     let sets: [[Double?]]?
 }
 
+/// 회원이 코치에게 보낸 운동 요청
+struct CenterRequest: Codable {
+    let id: String
+    let body: String
+    let status: String          // open 기다림 | sent 운동을 받음 | closed 코치가 운동 없이 확인함
+    let created_at: String
+}
+
 // MARK: - 글자와 규칙 (화면 없이 확인할 수 있는 것)
 
 enum CenterText {
@@ -90,6 +98,22 @@ enum CenterText {
     }
 }
 
+/// 운동 요청의 글자 규칙. 안드로이드 CenterAsk 와 같다
+enum CenterAsk {
+    static let limit = 200
+    static let examples = ["상체 위주로 30분", "하체 위주로 30분", "코어 20분", "가볍게 회복"]
+    static func trimmed(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines) }
+    /// 예시를 누르면 비어 있을 때는 그대로, 적던 글이 있으면 뒤에 붙인다. 두 번 붙이지 않는다
+    static func adding(_ example: String, to text: String) -> String {
+        let t = trimmed(text)
+        if t.isEmpty { return example }
+        return t.contains(example) ? text : String("\(t), \(example)".prefix(limit))
+    }
+    static func detail(_ r: CenterRequest?) -> String {
+        r?.status == "closed" ? "코치가 요청을 확인했어요. 다시 요청할 수 있어요" : "하고 싶은 운동을 코치에게 보내요"
+    }
+}
+
 enum CenterPlan: String, CaseIterable {
     case training, match, none
 
@@ -125,6 +149,10 @@ final class CenterService {
     func today() async throws -> CenterToday { try JSONDecoder().decode(CenterToday.self, from: try await call("center_my_today")) }
     func lessons() async throws -> [CenterWorkout] { try JSONDecoder().decode([CenterWorkout].self, from: try await call("center_my_lessons")) }
     func reply(_ id: String, _ value: String) async throws { _ = try await call("center_reply", ["p_id": id, "p_reply": value]) }
+    /// 기다리는 요청, 또는 오늘 코치가 확인한 요청. 없으면 nil
+    func request() async throws -> CenterRequest? { try JSONDecoder().decode(CenterRequest?.self, from: try await call("center_my_request")) }
+    func ask(_ body: String) async throws { _ = try await call("center_request_workout", ["p_body": body]) }
+    func cancelRequest() async throws { _ = try await call("center_cancel_request") }
     func markRead(_ ids: [String]) async { if !ids.isEmpty { _ = try? await call("center_mark_read", ["p_ids": ids]) } }
     func saveWeek(_ days: [[String: String]]) async throws { _ = try await call("center_save_week", ["p_days": days]) }
     func week(from start: String) async throws -> [DayData] {
@@ -249,6 +277,122 @@ struct CenterTodayCard: View {
             changing = nil
             await Task { await load() }.value
         } catch { self.error = UserText.failure(error, UserText.send) }
+    }
+}
+
+// MARK: - "오늘": 코치에게 운동 요청
+
+/// 요청은 코치에게 가기만 한다. 코치가 확인하고 보내야 위 카드에 운동이 나온다
+struct CenterRequestCard: View {
+    let refreshToken: Int
+    @State private var request: CenterRequest?
+    @State private var loaded = false
+    @State private var asking = false
+    @State private var busy = false
+    @State private var error: String?
+
+    var body: some View {
+        VStack(spacing: 14) {
+            if let r = request, r.status == "open" { waiting(r) } else if loaded { start }
+        }
+        .task(id: refreshToken) { await Task { await load() }.value }
+        .sheet(isPresented: $asking) { CenterRequestSheet { Task { await load() } }.themed() }
+    }
+
+    private var start: some View {
+        Button { asking = true } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "paperplane.fill").foregroundStyle(Theme.link).font(.system(size: 18))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("운동 요청하기").font(.headline).foregroundStyle(Theme.text)
+                    Text(CenterAsk.detail(request)).font(.footnote).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                }
+                .multilineTextAlignment(.leading)
+                Spacer()
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.muted)
+            }
+            .contentShape(Rectangle())
+            .cardBox()
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func waiting(_ r: CenterRequest) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("운동을 요청했어요").font(.headline)
+            Text(r.body).font(.body).fixedSize(horizontal: false, vertical: true)
+            Text("코치가 확인하고 보내면 이 화면에 운동이 나와요.").font(.footnote).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            Button { Task { await cancel() } } label: { Text(busy ? "취소하는 중…" : "요청 취소").font(.subheadline.weight(.semibold)).frame(minHeight: 44) }
+                .foregroundStyle(Theme.link).disabled(busy)
+            if let error { Text(error).font(.footnote).foregroundStyle(Theme.danger) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardBox()
+    }
+
+    private func load() async {
+        do { request = try await CenterService.shared.request(); loaded = true } catch { /* 앞서 불러온 것을 그대로 둔다 */ }
+    }
+
+    private func cancel() async {
+        busy = true; error = nil
+        defer { busy = false }
+        do { try await CenterService.shared.cancelRequest(); await Task { await load() }.value } catch { self.error = UserText.failure(error, UserText.send) }
+    }
+}
+
+struct CenterRequestSheet: View {
+    let onSent: () -> Void
+    private enum Field: CaseIterable { case text }
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var focused: Field?
+    @State private var text = ""
+    @State private var busy = false
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("어떤 운동을 하고 싶은지, 몇 분쯤 할 수 있는지 적어 주세요. 코치가 컨디션을 보고 운동을 골라 보내 줍니다.")
+                        .font(.subheadline).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                    TextField("", text: $text, prompt: Text("예: 집에서 할 수 있는 상체 운동 30분").foregroundStyle(Theme.muted), axis: .vertical)
+                        .lineLimit(3...6).padding(12)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(Theme.input))
+                        .typing($focused, .text)
+                        .accessibilityLabel("요청할 운동")
+                        .onChange(of: text) { _, v in if v.count > CenterAsk.limit { text = String(v.prefix(CenterAsk.limit)) } }
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 8)], spacing: 8) {
+                        ForEach(CenterAsk.examples, id: \.self) { e in
+                            Button { text = CenterAsk.adding(e, to: text) } label: {
+                                Text(e).font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44)
+                                    .background(RoundedRectangle(cornerRadius: 10).fill(Theme.input))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    Text("아픈 곳이 있으면 먼저 \"아침 컨디션\"에 적어 주세요. 급하면 코치에게 직접 연락해 주세요.")
+                        .font(.footnote).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                    Button { Task { await send() } } label: { Text(busy ? "보내는 중…" : "코치에게 보내기").frame(maxWidth: .infinity, minHeight: 28) }
+                        .buttonStyle(ThemeButtonStyle()).disabled(busy || CenterAsk.trimmed(text).isEmpty)
+                    if let error { Text(error).font(.footnote).foregroundStyle(Theme.danger) }
+                }
+                .padding(16)
+            }
+            .background(Theme.page)
+            .keyboardBar($focused, Field.allCases)
+            .navigationTitle("운동 요청")
+            .themedBar()
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("닫기") { dismiss() }.buttonStyle(BarButtonStyle()) } }
+        }
+        .interactiveDismissDisabled(!CenterAsk.trimmed(text).isEmpty)
+    }
+
+    private func send() async {
+        busy = true; error = nil; focused = nil
+        defer { busy = false }
+        do { try await CenterService.shared.ask(CenterAsk.trimmed(text)); onSent(); dismiss() } catch { self.error = UserText.failure(error, UserText.send) }
     }
 }
 

@@ -181,15 +181,32 @@ describe("Supabase 연결 준비", () => {
   });
 });
 
+describe("운동 요청과 AI 초안", () => {
+  it("보내면 요청이 끝난다. 운동 없이 끝낼 수도 있고, 열람 전용은 못 한다", async () => {
+    const api = demo(), open = async () => (await api.home()).members.filter((m: any) => m.request).map((m: any) => m.id); expect(await open()).toEqual(["f", "i"]);
+    const r = await api.aiDraft({ player_id: "i" }); expect(r.items.length).toBeGreaterThan(2); expect(await open()).toEqual(["f", "i"]); // 초안만으로는 끝나지 않는다
+    await api.saveWorkout({ player_id: "i", date: T, channel: "sent", items: [{ exercise_id: ex("데드버그").id, source: "suggested", sets: [{ t1: 8 }] }] }); expect(await open()).toEqual(["f"]); await api.closeRequest("f"); expect(await open()).toEqual([]);
+    api.role = "official"; expect(await api.aiDraft({ player_id: "i" }).catch((e: any) => e.code)).toBe("auth");
+  });
+  it("서버: 요청을 회원에게 붙이고, 함수가 쓴 안내만 보인다", async () => {
+    const sent: any[] = []; g.StriveAuth = { getSession: async () => ({ access_token: "jwt" }), ensureSession: async () => ({ user: {} }) }; let ans: [number, any] = [200, { ok: true, items: [] }];
+    g.fetch = async (u: string, o: any) => { sent.push([u, o?.body && JSON.parse(o.body)]); const j = u.includes("get_coach_contexts") ? [200, [{ team_id: "C1", team_name: "가상" }]] : ans; return new Response(JSON.stringify(j[1]), { status: j[0] as number }); };
+    const api = A.live({ url: "https://center.invalid", anonKey: "anon" }); await api.init(); expect((await api.aiDraft({ player_id: "b", say: "상체" })).ok).toBe(true); expect(sent.at(-1)).toEqual(["https://center.invalid/functions/v1/center-prescribe", { player_id: "b", say: "상체" }]);
+    ans = [503, { ok: false, error: "no_ai_key", message: "AI 키를 아직 등록하지 않았습니다." }]; expect(await api.aiDraft({}).catch((e: any) => e.message)).toBe("AI 키를 아직 등록하지 않았습니다."); ans = [404, { code: "NOT_FOUND", message: "Requested function was not found" }]; expect(await api.aiDraft({}).catch((e: any) => e.message)).toBe("처리하지 못했습니다 (HTTP 404). 다시 시도해 주세요.");
+    await api.closeRequest("b", "R1").catch(() => {}); expect(sent.at(-1)).toEqual(["https://center.invalid/rest/v1/rpc/center_close_request", { p_id: "R1" }]);
+  });
+  it("알림용 서비스 워커는 화면 파일을 저장하거나 가로채지 않는다", () => { const s = read("../notify-sw.js").replace(/^\/\/.*$/gm, ""); expect(s).not.toMatch(/caches|'fetch'|importScripts/); });
+});
+
 describe("파일", () => {
-  const files = ["config.js", "api.js", "app.js", "demo-data.js", "suggest.js", "member.js", "exercises.js", "ui.js", "index.html"];
+  const files = ["config.js", "api.js", "app.js", "demo-data.js", "suggest.js", "member.js", "exercises.js", "ui.js", "index.html", "notify.js", "notify-sw.js"];
   it("서버 주소는 config.js 한 곳에만 있고, 구단용 주소와 비밀 키가 없다", () => {
     const club = read("../../supabase/morning-schedule.sql").match(/https:\/\/(\w+)\.supabase\.co/)![1];
     for (const f of files) { expect(read(`../${f}`)).not.toContain(club); expect(read(`../${f}`)).not.toMatch(/sb_secret|eyJ[A-Za-z0-9_-]{20}/); if (f !== "config.js") expect(read(`../${f}`)).not.toMatch(/supabase\.co|sb_publishable/); }
     expect(read("../config.js")).toMatch(/url: 'https:\/\/\w+\.supabase\.co', anonKey: 'sb_publishable_/);
   });
   it("?demo 로 열면 서버 설정이 있어도 가상 회원으로 연다", () => { const c = { url: "https://x", anonKey: "k" }; expect(A.create(c, true).mode).toBe("demo"); expect(A.create(c, false).mode).toBe("live"); expect(A.create({ url: "", anonKey: "" }).mode).toBe("demo"); });
-  it("화면에 AI 라고 쓰지 않고, 운동 사진 저장소와 HTML 넣기를 쓰지 않는다", () => { expect(read("../app.js")).not.toMatch(/['"`>][^'"`]*\bAI\b/); for (const f of files) expect(read(`../${f}`)).not.toMatch(/free-exercise-db|innerHTML|insertAdjacentHTML|document\.write/); });
+  it("운동 사진 저장소와 HTML 넣기를 쓰지 않는다", () => { for (const f of files) expect(read(`../${f}`)).not.toMatch(/free-exercise-db|innerHTML|insertAdjacentHTML|document\.write/); });
   it("기본 운동 SQL 이 운동 목록과 같다", () => { expect(spawnSync("node", [new URL("../tools/build-exercises.cjs", import.meta.url).pathname, "--check"]).status).toBe(0); });
 });
 

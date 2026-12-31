@@ -98,11 +98,33 @@ g,r=q("select string_agg(p.proname,',') from pg_proc p where p.pronamespace='pub
 # ===== 04: 동의 (자세한 시험은 supabase/install/consent-check.py) =====
 docs=lambda:json.loads(q("select get_consent_documents()")[1]); t('센터 문구는 초안이라 안 보임',docs()['audience']=='center' and docs()['items']==[])
 q("update consent_documents set body=replace(body::text,'[보관 기간을 정해야 합니다]','1년')::jsonb; update consent_documents set published_at=now() where audience='center'; update consent_settings set enforce_from=now()-interval '1 minute'")
-t('센터는 AI 항목 없이 3개',[x['item'] for x in docs()['items']]==['info','health','staff'],docs())
+t('센터 동의 4개, AI 는 선택',[(x['item'],x['required']) for x in docs()['items']]==[('info',True),('health',True),('staff',True),('ai',False)],docs())
 m2=q("insert into coach_messages(player_id,kind,body,sent_by) values('p1','note','시험','"+C1+"') returning id")[1]
 no('동의 전 답 막힘',q(f"select center_reply('{m2}','ok')",A1),'동의'); t('동의 전에도 코치는 취소·기록',q(f"update coach_messages set cancelled_at=now() where id='{m2}'; update coach_messages set cancelled_at=null where id='{m2}'")[0])
-g,r=q("select give_my_consents('"+json.dumps([dict(item=i,version=1,agree=True) for i in('info','health','staff')])+"'::jsonb,'2000-01-01')",A1); t('센터 회원 동의',g and json.loads(r)['ok'] and not json.loads(r)['needs_consent'],r); t('동의 뒤 답',q(f"select center_reply('{m2}','ok')",A1)[0])
+g,r=q("select give_my_consents('"+json.dumps([dict(item=i,version=1,agree=True) for i in('info','health','staff','ai')])+"'::jsonb,'2000-01-01')",A1); t('센터 회원 동의',g and json.loads(r)['ok'] and not json.loads(r)['needs_consent'],r); t('동의 뒤 답',q(f"select center_reply('{m2}','ok')",A1)[0])
+no('동의하지 않은 회원의 요청도 막힘',q("select center_request_workout('하체')",A2),'동의')
 q("update consent_settings set enforce_from=null")
+
+# ===== 06: 운동 요청과 코치 알림 =====
+ask=lambda b,u=A1:q("select center_request_workout("+("null" if b is None else "'"+b+"'")+")",u); mine=lambda u=A1:json.loads(q("select coalesce(center_my_request(),'null')",u)[1]); reqs=lambda u=C1,team='CA':q(f"select center_requests('{team}')",u)
+t('요청 없음',mine() is None); no('빈 요청',ask('  '),'적어'); no('빈 값',ask(None),'적어'); no('너무 긴 요청',ask('가'*201),'200자'); no('코치가 요청',ask('하체',C1),'회원 계정')
+g,r=ask(' 상체 30분 '); t('요청',g and json.loads(r)['status']=='open' and json.loads(r)['body']=='상체 30분',r); no('기다리는 요청은 하나',ask('또'),'이미')
+g,r=reqs(); L6=json.loads(r); t('코치에게 보임',g and [(x['player_id'],x['body']) for x in L6]==[('p1','상체 30분')],r); t('다른 회원은 안 보임',mine(A2) is None); no('다른 센터 코치',reqs(C2),'권한'); no('회원이 목록',reqs(A1),'권한'); t('다른 센터는 비어 있음',reqs(C2,'CB')[1]=='[]')
+rid=L6[0]['id']; no('다른 센터가 닫기',q(f"select center_close_request('{rid}')",C2),'권한'); no('회원이 닫기',q(f"select center_close_request('{rid}')",A1),'권한'); no('운영자가 닫기',q(f"select center_close_request('{rid}')",OF),'권한')
+save(player_id='p1',date=T,channel='lesson',memo='레슨만'); t('레슨 기록으로는 끝나지 않음',mine()['status']=='open')
+r=save(player_id='p1',date=T,channel='sent',items=[dict(exercise_id=bug,source='suggested',sets=[dict(t1=8)])]); t('운동을 보내면 끝남',r[0] and mine()['status']=='sent' and reqs()[1]=='[]',(r,mine()))
+t('다시 요청',ask('하체')[0]); u6=save(player_id='p1',date=T,channel='sent',id=r[1]['id'],updated_at=r[1]['updated_at'],items=[dict(exercise_id=bug,source='edited',sets=[dict(t1=10)])]); t('고쳐서 다시 보내도 끝남',u6[0] and mine()['status']=='sent',u6)
+ask('취소할 것'); q("select center_cancel_request()",A1); t('회원이 취소',reqs()[1]=='[]' and mine()['status']=='sent'); ask('닫을 것'); rid=json.loads(reqs()[1])[0]['id']; t('코치가 닫기',q(f"select center_close_request('{rid}')",C1)[0] and mine()['status']=='closed')
+ask('다섯'); q("select center_cancel_request()",A1); no('하루 5번까지',ask('여섯'),'5번')
+K='B'+'a'*86; AU='c'*22; sub=lambda u,ep,**k:q(f"select center_save_push({lit(dict(dict(endpoint=ep,p256dh=K,auth=AU),**k))})",u); EP='https://web.push.apple.com/abc'
+t('알림 등록',sub(C1,EP)[0]); t('두 번 등록해도 한 줄',sub(C1,EP)[0] and q('select count(*) from coach_push_subscriptions')[1]=='1'); no('회원은 알림 등록 못 함',sub(A1,EP),'코치만'); no('운영자는 알림 등록 못 함',sub(OF,EP),'코치만')
+for bad in('https://evil.example/x','http://web.push.apple.com/x','https://web.push.apple.com.evil.example/x','https://169.254.169.254/x','https://evilpush.apple.com@evil.example/x'): no('알림 주소 '+bad,sub(C1,bad),'브라우저')
+no('열쇠 모양',sub(C1,EP,auth='x'),'브라우저'); sub(C2,'https://fcm.googleapis.com/fcm/send/z')
+q("insert into workout_requests(player_id,body) values('p2','무릎 조심해서')"); rid=json.loads(reqs()[1])[0]['id']
+no('밖에서 받을 사람 읽기',q(f"select center_notify_targets('{rid}')",C1),'permission'); g,r=q(f"select center_notify_targets('{rid}')"); r=json.loads(r); t('그 센터 코치에게만, 내용은 빼고',[x['endpoint'] for x in r['to']]==[EP] and r['name']=='이예시' and '무릎' not in json.dumps(r,ensure_ascii=False),r); t('두 번 알리지 않음',q(f"select center_notify_targets('{rid}')")[1]=='')
+for tb in('workout_requests','coach_push_subscriptions','push_vapid'): no('표 직접 읽기 '+tb,q('select * from '+tb,C1),'permission')
+t('다른 사람 등록은 못 지움',q(f"select center_delete_push('{EP}')",C2)[0] and q('select count(*) from coach_push_subscriptions')[1]=='2'); q(f"select center_delete_push('{EP}')",C1); t('알림 끄기',q('select count(*) from coach_push_subscriptions')[1]=='1')
+g,r=q("select string_agg(p.proname,',') from pg_proc p where p.pronamespace='public'::regnamespace and p.proname like 'center\\_%' and has_function_privilege('anon',p.oid,'execute')"); t('로그인 전에 부를 수 있는 함수 0',r=='',r)
 
 # 기본 운동 목록
 sql=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'exercises-default.sql')).read()

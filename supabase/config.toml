@@ -38,3 +38,11 @@ verify_jwt = false
 # 앱 안 계정 삭제 — 로그인 토큰과 비밀번호를 함수 안에서 검증
 [functions.account-delete]
 verify_jwt = false
+
+# 센터용 (sh-center 에만 배포): AI 처방 초안 — 로그인 토큰으로 코치 권한을 확인
+[functions.center-prescribe]
+verify_jwt = false
+
+# 센터용 (sh-center 에만 배포): 운동 요청 알림 — DB 가 x-cron-secret 으로, 코치 화면은 로그인 토큰으로 부른다
+[functions.center-notify]
+verify_jwt = false

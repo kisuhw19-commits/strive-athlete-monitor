@@ -3,7 +3,7 @@
   const { h, draw } = window.CenterUI, C = window.CenterMember, G = window.CenterSuggest, M = window.StriveMorning;
   const box = document.getElementById('app'), api = window.CenterApi.create(window.CENTER_CONFIG, new URLSearchParams(location.search).has('demo'));
   const PLAN_ASK = '이번 주 소속팀 훈련과 경기를 앱에 입력해 주세요. 경기 날에 맞춰 운동을 준비할게요.';
-  const S = { me: null, home: null, lib: null, view: 'home', id: null, m: null, who: 'all', sort: 'need', card: null, scores: {}, fact: null, tab: 'write', open: null, sel: null, raw: null, picks: false, media: null, peek: false, sure: null, lesson: null, busy: null, msg: null, drafts: {}, fatal: null, login: null, invite: null };
+  const S = { me: null, home: null, lib: null, view: 'home', id: null, m: null, who: 'all', sort: 'need', card: null, scores: {}, fact: null, tab: 'write', open: null, sel: null, raw: null, picks: false, media: null, peek: false, sure: null, lesson: null, busy: null, msg: null, drafts: {}, fatal: null, login: null, invite: null, bell: null, notify: null };
   window.CenterApp = { S, api, draw: () => paint() }; // 시험에서 쓴다
   const set = (o) => { Object.assign(S, o); paint(); };
   const today = () => api.today(), tell = (t, bad, act) => ({ msg: t ? { t, bad: !!bad, act: act || null } : null });
@@ -80,6 +80,7 @@
     const auto = s.step === 'list' ? G.suggest(S.lib.exercises, x.past, x.c, s.type, s.on || G.groupsFor(x.c, s.type), [...(s.off || []), ...have, ...extra.map((e) => e.n)]) : [];
     return [...auto, ...extra].map((e) => (mod[e.n] ? { ...e, sets: mod[e.n], mod: true } : e));
   }
+  const stepOf = (x) => (x.c.pain.length && !x.c.checked && !x.d.seen && !x.d.asked ? 'pain' : x.c.ask ? 'ask' : null);
   const newSug = (x) => ({ step: x.c.pain.length && !x.c.checked && !x.d.seen && !x.d.asked ? 'pain' : x.c.ask ? 'ask' : 'list', type: G.advise(x.c), on: null, off: [], extra: [], mod: {} });
   const riskyOf = (x, items) => items.filter((e) => !e.conf && G.check(x.find(e.id, e.n), e.n, x.c)?.pain);
   // 서버도 같은 확인을 한다. 코치가 확인하지 않은 운동이 있으면 저장하기 전에 한 번 묻는다
@@ -88,7 +89,7 @@
     askSure(`${x.c.part} 통증이 있습니다. ${r.map((e) => e.n).join(', ')} 운동은 부담이 갈 수 있습니다. 그래도 저장할까요?`, '그래도 저장', () => then(items.map((e) => (r.includes(e) ? { ...e, conf: true } : e))));
   }
   const payItem = (e, lesson) => ({ ...(e.id ? { exercise_id: e.id } : { name: e.n, kind: e.k }), source: e.source, done: lesson ? !!e.done : undefined, suggested_sets: e.first || null, risk_confirmed: !!e.conf, sets: e.sets.map((r, i) => (lesson ? { t1: e.target?.[i]?.[0] ?? null, t2: e.target?.[i]?.[1] ?? null, a1: r[0] ?? null, a2: r[1] ?? null } : { t1: r[0] ?? null, t2: r[1] ?? null })) });
-  const metaOf = (x) => { const s = x.d.sug, on = s.on || G.groupsFor(x.c, s.type); return s.step !== 'list' ? { made: 'coach' } : { made: 'rule', type: s.type, recommended: G.advise(x.c), groups: on, dropped: s.off || [], cut: G.cutList(S.lib.exercises, x.past, x.c, s.type, on), state: { pain: x.c.pain, tired: x.c.tired, md: x.c.md ?? null, played: x.c.played, fresh: x.c.fresh, away: x.c.away, asked: x.d.asked || null } }; };
+  const metaOf = (x) => { const s = x.d.sug, on = s.on || G.groupsFor(x.c, s.type); return s.ai ? { made: 'ai', request: s.ai.ask || null, say: s.ai.say || null, reason: s.ai.reason, cut: s.ai.cut } : s.step !== 'list' ? { made: 'coach' } : { made: 'rule', type: s.type, recommended: G.advise(x.c), groups: on, dropped: s.off || [], cut: G.cutList(S.lib.exercises, x.past, x.c, s.type, on), state: { pain: x.c.pain, tired: x.c.tired, md: x.c.md ?? null, played: x.c.played, fresh: x.c.fresh, away: x.c.away, asked: x.d.asked || null } }; };
 
   function saveLesson(x) {
     const did = x.d.ex.filter((e) => e.done);
@@ -101,6 +102,37 @@
   function sendWorkout(x, items, note) {
     const s = x.d.sug;
     guard(x, items, (list) => run('send', () => api.saveWorkout({ id: s.redo?.id, updated_at: s.redo?.updated_at, player_id: S.id, date: today(), channel: 'sent', message: note, memo: x.d.memo, suggestion: metaOf(x), items: list.map((e) => payItem(e, false)) }), async () => { edit((d) => { d.sug = null; d.memo = ''; }); S.lib = null; await loadMember(S.id); loadHome(true); Object.assign(S, tell(api.mode === 'demo' ? '보냈습니다. (가상 회원이라 실제로 가지 않습니다)' : '회원 앱으로 보냈습니다.')); }));
+  }
+  // AI 초안: 만들기만 한다. 코치가 고치고 "회원 앱으로 보내기"를 눌러야 간다
+  function aiDraft(x) {
+    const s = x.d.sug, id = S.id, say = (s.say || '').trim();
+    run('ai', () => api.aiDraft({ player_id: id, say, asked: x.d.asked?.done ? x.d.asked : null }), (r) => {
+      if (S.id !== id || !D()) return;
+      const have = D().ex.map((e) => e.n);
+      setSug({ step: 'make', type: r.type, on: null, off: [], mod: {}, adder: null, note: null, extra: r.items.filter((e) => !have.includes(e.name)).map((e) => ({ id: e.id, n: e.name, k: e.kind, g: e.group || 'AI', was: e.was || null, sets: e.sets, source: 'suggested', first: clone(e.sets) })), ai: { ask: x.m.request?.body || '', say, reason: r.reason || '', cut: r.cut || [] } });
+    });
+  }
+  const askAI = (x) => () => edit((q) => { q.sug = { step: stepOf(x) || 'ai', goal: 'ai', type: 'boost', on: null, off: [], extra: [], mod: {} }; }, { picks: false, open: null, sel: null });
+  const clock = (t) => new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: 'numeric', minute: '2-digit' }).format(new Date(t));
+  const when = (t) => { const d = M.dateIn('Asia/Seoul', new Date(t)); return `${d === today() ? '오늘' : C.kdate(d)} ${clock(t)}`; };
+  function requestBox(x) {
+    const r = x.m.request; if (!r || !x.edit) return null;
+    return h('div', { cls: 'box req', role: 'region', 'aria-label': '운동 요청' }, h('div', { cls: 'hdr' }, h('h3', {}, '운동 요청'), h('p', { cls: 'sub' }, when(r.created_at))), h('p', { cls: 'says' }, r.body),
+      !x.d.sug && btn('AI 초안 만들기', askAI(x), 'dark big'), !x.c.away && h('p', { cls: 'sub' }, '오늘 레슨이 있는 회원입니다. 초안은 오늘 차트에 들어가고, 레슨에서 하면 됩니다.'),
+      btn('운동 없이 끝내기', () => askSure('요청을 끝냅니다. 회원 앱에는 "코치가 요청을 확인했어요"라고만 보입니다. 따로 할 말이 있으면 한마디를 보내 주세요.', '요청 끝내기', () => run('req', () => api.closeRequest(S.id, r.id), async () => { await loadMember(S.id); await loadHome(true); Object.assign(S, tell('요청을 끝냈습니다.')); })), 'quiet'));
+  }
+
+  // ───── 휴대폰 알림 ─────
+  const bellState = async () => { try { S.bell = api.mode === 'demo' ? S.bell || 'off' : await window.CenterNotify.state(); } catch { S.bell = 'no'; } paint(); };
+  const bellDo = (fn, ok, next) => run('bell', fn, async () => { if (api.mode === 'demo') S.bell = next || S.bell; else await bellState(); Object.assign(S, tell(ok)); });
+  function bellView() {
+    const st = S.bell, close = () => set({ notify: null, msg: null }), live = api.mode === 'live', p = (t) => h('p', {}, t);
+    return [h('div', { cls: 'hdr' }, h('h2', {}, '운동 요청 알림'), txt('닫기', close, { 'data-first': '1' })), S.msg && h('p', { cls: S.msg.bad ? 'badbox' : 'warnbox', role: 'status' }, S.msg.t),
+      p('회원이 앱에서 운동을 요청하면 이 기기로 알려 드립니다. 알림에는 회원 이름만 보이고 요청 내용은 보이지 않습니다.'),
+      st === 'on' ? [btn(S.busy === 'bell' ? '보내는 중…' : '시험 알림 받아 보기', () => bellDo(() => api.testPush(), '시험 알림을 보냈습니다. 몇 초 안에 와야 합니다.'), 'dark big'), btn('이 기기에서 알림 끄기', () => bellDo(() => (live ? window.CenterNotify.off(api) : null), '알림을 껐습니다.', 'off'), 'quiet')]
+        : st === 'off' ? btn(S.busy === 'bell' ? '켜는 중…' : '이 기기에서 알림 켜기', () => bellDo(() => (live ? window.CenterNotify.on(api) : null), '알림을 켰습니다. 시험 알림을 받아 보세요.', 'on'), 'dark big')
+          : st === 'home' ? h('div', { cls: 'warnbox' }, 'iPhone과 iPad는 홈 화면에 저장한 "SH 센터" 아이콘으로 열어야 알림을 켤 수 있습니다. Safari에서 공유 버튼 → "홈 화면에 추가"를 누른 뒤 그 아이콘으로 열어 주세요.')
+            : st === 'denied' ? h('div', { cls: 'warnbox' }, '이 기기의 설정에서 알림이 꺼져 있습니다. 휴대폰 설정 → 알림 → SH 센터에서 "알림 허용"을 켠 뒤 다시 열어 주세요.') : h('div', { cls: 'warnbox' }, '이 브라우저에서는 알림을 받을 수 없습니다. 휴대폰을 최신 버전으로 올리거나 Safari, Chrome에서 열어 주세요.')];
   }
   const sendNote = (id, kind, body, after) => run('send', () => api.sendMessage(id, kind, body), async () => { if (after) await after(); if (S.view === 'detail') await loadMember(S.id); await loadHome(true); Object.assign(S, tell(kind === 'plan_request' ? '일정 입력을 부탁했습니다.' : '한마디를 보냈습니다.')); });
 
@@ -195,13 +227,15 @@
   function later(fn) { const id = S.id, end = Date.now() + 8000, tick = () => { if (S.id !== id || Date.now() > end) return; if (S.m && D()) fn(); else setTimeout(tick, 40); }; tick(); }
   function homeView() {
     if (!S.home) return h('main', { cls: 'home' }, h('p', { cls: 'boot' }, S.homeErr || '회원을 불러오는 중…'), S.homeErr && btn('다시 불러오기', () => { set({ homeErr: null }); loadHome(); }, 'dark'));
-    const { all, shown } = homeList();
+    const { all, shown } = homeList(), reqs = S.home.members.filter((m) => m.request).sort((a, b) => a.request.created_at.localeCompare(b.request.created_at));
     return h('main', { cls: 'home', key: 'home', 'data-home': '1', 'aria-label': '전체 회원' },
       h('div', { cls: 'bar' }, h('h2', {}, `회원 ${all.length}명`), h('p', { cls: 'cnt' }, `아침 답 ${all.filter((y) => y.st.a.answered).length}/${all.length}명`),
         S.home.canEdit && btn(S.home.pending ? `가입 승인 ${S.home.pending}` : '회원 초대', openInvite, S.home.pending ? 'dark' : ''),
+        S.home.canEdit && S.bell && btn(S.bell === 'on' ? '알림 켜짐' : '알림 켜기', () => { set({ notify: true, msg: null }); bellState(); }, S.bell === 'on' ? 'quiet' : ''),
         h('select', { 'aria-label': '순서', value: S.sort, onChange: (e) => set({ sort: e.target.value }) }, h('option', { value: 'need' }, '확인 필요한 순'), h('option', { value: 'lesson' }, '다음 레슨 빠른 순'), h('option', { value: 'name' }, '이름 순')),
         h('div', { cls: 'chips', role: 'group', 'aria-label': '골라 보기' }, FILTERS.map(([k, l, f]) => h('button', { type: 'button', cls: 'chip', 'aria-pressed': String(S.who === k), onClick: () => set({ who: k }) }, `${l} ${all.filter(f).length}`)))),
       S.msg && h('p', { cls: S.msg.bad ? 'badbox' : 'warnbox', role: 'status' }, S.msg.t),
+      S.home.canEdit && reqs.length > 0 && h('section', { cls: 'reqs', 'aria-label': '운동 요청' }, h('h3', {}, `운동 요청 ${reqs.length}`), reqs.map((m) => h('button', { type: 'button', key: m.id, onClick: () => go('detail', m.id) }, h('span', {}, h('b', {}, m.name), h('small', {}, when(m.request.created_at))), h('span', { cls: 'tx' }, m.request.body), h('i', {}, '보기')))),
       h('div', { cls: 'grid' }, shown.map(card)), !shown.length && h('p', { cls: 'lead' }, S.home.members.length ? '해당하는 회원이 없습니다.' : '아직 등록된 회원이 없습니다.'),
       h('p', { cls: 'legend' }, '회원을 누르면 일정과 컨디션이 펼쳐집니다. 일정에서 검은 칸은 경기, 회색 칸은 소속팀 훈련(회원이 입력), 연두색 줄은 레슨입니다.'));
   }
@@ -266,15 +300,17 @@
 
   // ───── 제안, 직접 만들기, 저장한 프로그램, 한마디 ─────
   function sugView(x) {
-    const { m, d, c, past } = x, s = d.sug, away = c.away, title = { pain: '통증을 먼저 확인하세요', ask: '먼저 물어보세요', note: '한마디 보내기', saved: '저장한 프로그램', make: s.redo ? '고쳐서 다시 보내기' : '직접 만들기', list: '오늘 프로그램 제안' }[s.step];
-    const why = { pain: `${c.part} 통증이 있습니다.${c.quote ? ` "${c.quote}"` : ''} ${away ? '전화나 메시지로 확인한 뒤 고르세요.' : '확인한 뒤 고르세요.'}`, ask: `${c.silent > 1 ? `${c.silent}일째 답이 없습니다.` : '오늘 컨디션 답이 없습니다.'} ${away ? '전화나 메시지로 물어본 뒤 고르세요.' : '제안하기 전에 물어보고 골라 주세요.'}`, note: s.plan ? '회원에게 이번 주 일정을 넣어 달라고 보냅니다.' : '운동 없이 안부나 질문만 보냅니다.', saved: S.lib.programs.length ? '불러온 뒤 이 회원에게 맞게 고칠 수 있습니다.' : '저장한 프로그램이 없습니다.', make: c.pain.length ? `${c.part} 통증이 있습니다. 확인하고 고르세요.` : c.ask ? '오늘 답이 없습니다. 통증이 있는지 물어본 뒤 고르세요.' : '코치가 운동과 세트를 직접 정합니다.', list: G.reason(c) }[s.step];
-    const kids = [h('div', { cls: 'hdr' }, h('h3', {}, title), txt('닫기', () => setSug(null))), h('p', {}, why)];
+    const { m, d, c, past } = x, s = d.sug, away = c.away, title = { pain: '통증을 먼저 확인하세요', ask: '먼저 물어보세요', note: '한마디 보내기', saved: '저장한 프로그램', make: s.redo ? '고쳐서 다시 보내기' : '직접 만들기', list: '오늘 프로그램 제안', ai: 'AI 처방' }[s.step], ai = s.goal === 'ai' && s.step !== 'make', made = s.step === 'make' && s.ai;
+    const why = { pain: `${c.part} 통증이 있습니다.${c.quote ? ` "${c.quote}"` : ''} ${away ? '전화나 메시지로 확인한 뒤 고르세요.' : '확인한 뒤 고르세요.'}`, ask: `${c.silent > 1 ? `${c.silent}일째 답이 없습니다.` : '오늘 컨디션 답이 없습니다.'} ${away ? '전화나 메시지로 물어본 뒤 고르세요.' : '제안하기 전에 물어보고 골라 주세요.'}`, note: s.plan ? '회원에게 이번 주 일정을 넣어 달라고 보냅니다.' : '운동 없이 안부나 질문만 보냅니다.', saved: S.lib.programs.length ? '불러온 뒤 이 회원에게 맞게 고칠 수 있습니다.' : '저장한 프로그램이 없습니다.', make: c.pain.length ? `${c.part} 통증이 있습니다. 확인하고 고르세요.` : c.ask ? '오늘 답이 없습니다. 통증이 있는지 물어본 뒤 고르세요.' : '코치가 운동과 세트를 직접 정합니다.', list: G.reason(c), ai: '컨디션, 통증, 일정, 지난 레슨을 보고 초안을 만듭니다. 고친 뒤에 보내세요.' }[s.step];
+    const kids = [h('div', { cls: 'hdr' }, h('h3', {}, made ? 'AI 초안' : title), txt('닫기', () => setSug(null))), h('p', {}, made ? s.ai.reason || '운동을 확인하고 고친 뒤 보내세요.' : why)];
+    if (made && s.ai.cut.length) kids.push(h('p', { cls: 'warnbox' }, `목록에 없어 뺀 운동: ${s.ai.cut.join(', ')}`));
+    if (s.step === 'ai') kids.push(m.request && h('p', { cls: 'says' }, `회원 요청: ${m.request.body}`), area('aisay', '더 전할 말', '(선택)', s.say || '', (t) => setSug({ say: t }), '예: 상체 위주로 20분, 푸시업은 꼭 넣기'), h('p', { cls: 'note' }, 'AI에는 이름 대신 번호를 보냅니다. 무게는 지난 무게를 쓰고, 없으면 코치가 정합니다.'), btn(S.busy === 'ai' ? '만드는 중… 20초쯤 걸립니다' : '초안 만들기', () => aiDraft(x), 'dark big'));
     const askNote = () => setSug({ step: 'note', note: null, plan: false });
-    if (s.step === 'pain') kids.push(btn('아픈 부위를 빼고 제안받기', () => edit((q) => { q.seen = true; q.sug = { ...q.sug, step: 'list', type: G.advise(c) }; }), 'dark'), !away && btn('오늘은 운동하지 않기', () => edit((q) => { q.memo = `${q.memo ? `${q.memo}\n` : ''}${c.part} 통증으로 오늘 운동하지 않음`; q.dirty = true; q.sug = null; }, tell('메모에 적었습니다. 저장을 누르세요.'))), away && btn('한마디로 먼저 물어보기', askNote));
+    if (s.step === 'pain') kids.push(btn(ai ? '아픈 부위를 빼고 AI 초안 받기' : '아픈 부위를 빼고 제안받기', () => edit((q) => { q.seen = true; q.sug = { ...q.sug, step: ai ? 'ai' : 'list', type: G.advise(c) }; }), 'dark'), !away && btn('오늘은 운동하지 않기', () => edit((q) => { q.memo = `${q.memo ? `${q.memo}\n` : ''}${c.part} 통증으로 오늘 운동하지 않음`; q.dirty = true; q.sug = null; }, tell('메모에 적었습니다. 저장을 누르세요.'))), away && btn('한마디로 먼저 물어보기', askNote));
     if (s.step === 'ask') {
       const a = d.asked || {}, opt = (k, v, l) => h('button', { type: 'button', cls: 'opt', 'aria-pressed': String(a[k] === v), onClick: () => edit((q) => { q.asked = { ...(q.asked || {}), [k]: v, done: false }; }) }, l), q = (t, ...o) => h('div', { cls: 'q3', role: 'group', 'aria-label': t }, h('p', {}, t), h('div', { cls: 'chips' }, o));
       kids.push(q('통증', opt('pain', 'n', '없음'), opt('pain', 'y', '있음')), a.pain === 'y' && q('아픈 곳', Object.entries(G.AREAS).map(([k, l]) => opt('area', k, l))), q('피로', opt('tired', 'l', '낮음'), opt('tired', 'm', '보통'), opt('tired', 'h', '높음')),
-        btn('이 답으로 제안받기', () => { if (!a.pain || !a.tired || (a.pain === 'y' && !a.area)) return set(tell('통증과 피로를 먼저 골라 주세요.', true)); edit((z) => { z.asked.done = true; }); const y = calc(); setSug({ step: 'list', type: G.advise(y.c), on: null }); }, 'dark'), away && btn('한마디로 먼저 물어보기', askNote));
+        btn(ai ? '이 답으로 AI 초안 받기' : '이 답으로 제안받기', () => { if (!a.pain || !a.tired || (a.pain === 'y' && !a.area)) return set(tell('통증과 피로를 먼저 골라 주세요.', true)); edit((z) => { z.asked.done = true; }); const y = calc(); setSug({ step: ai ? 'ai' : 'list', type: G.advise(y.c), on: null }); }, 'dark'), away && btn('한마디로 먼저 물어보기', askNote));
     }
     if (s.step === 'note') {
       const v = s.note ?? G.draft(c, 'note');
@@ -313,7 +349,7 @@
     out.push(btn(S.busy === 'send' ? '보내는 중…' : `${c.away ? '회원 앱으로 보내기' : '차트에 넣기'} (${items.length}개)`, () => {
       if (items.some(G.needWeight)) return set(tell('무게를 정하지 않은 운동이 있습니다. "고치기"에서 정해 주세요.', true));
       if (items.some((e) => e.sets.some((r) => r[0] == null))) return set(tell('값이 비어 있는 운동이 있습니다. "고치기"에서 정해 주세요.', true));
-      const list = items.map((e) => ({ id: e.id || null, n: e.n, k: e.k, was: e.was || null, sets: clone(e.sets), target: clone(e.sets), first: e.first || null, conf: !!e.conf, done: false, plan: true, source: own(e.n) ? e.source || 'coach' : e.mod ? 'edited' : 'suggested' }));
+      const list = items.map((e) => ({ id: e.id || null, n: e.n, k: e.k, was: e.was || null, sets: clone(e.sets), target: clone(e.sets), first: e.first || null, conf: !!e.conf, done: false, plan: true, source: own(e.n) ? (e.mod && e.source === 'suggested' ? 'edited' : e.source || 'coach') : e.mod ? 'edited' : 'suggested' }));
       if (c.away) return sendWorkout(x, list, note.trim());
       edit((q) => { q.meta = metaOf(x); q.ex.push(...list); q.dirty = true; q.sug = null; }, { open: null });
     }, 'dark big'));
@@ -364,6 +400,7 @@
   function writeView(x) {
     const { m, d, c } = x, s = d.sug, ask = () => setSug(newSug(x), { picks: false, open: null, sel: null }), start = (o) => () => edit((q) => { q.sug = { on: null, off: [], extra: [], mod: {}, type: 'train', ...o }; }, { picks: false, open: null, sel: null });
     const make = start({ step: 'make', adder: 'train' }), saved = start({ step: 'saved' }), out = [];
+    out.push(requestBox(x));
     if (c.away) {
       const msg = m.messages[0], sent = m.sent;
       if (s) out.push(sugView(x)); else if (msg) {
@@ -377,17 +414,17 @@
       } else {
         const n = C.careDays(m, x.t);
         out.push(h('div', { cls: 'box' }, h('div', {}, h('h3', {}, '운동이나 한마디 보내기'), cardAck(m) && h('p', { cls: 'sub', style: 'font-weight:700;color:var(--green)' }, '✓ 오늘 아침 답에 확인을 보냈습니다.'), h('p', { cls: 'sub' }, n == null || n >= C.CARE_DAYS ? `${n == null ? '아직 챙긴 기록이 없습니다.' : `마지막으로 챙긴 지 ${n}일 됐습니다.`} 운동이나 한마디를 보내 주세요.` : '오늘 레슨이 없는 회원입니다. 컨디션과 경기 일정을 보고 혼자 할 수 있는 운동을 제안합니다.')),
-          btn('제안받기', ask, 'dark big'), !x.wk.entered && btn('일정 입력 부탁하기', start({ step: 'note', plan: true, note: PLAN_ASK })), btn('직접 만들기', make), btn('저장한 프로그램에서 고르기', saved, 'soft'), btn('한마디만 보내기', start({ step: 'note' }), 'soft'), cardAck(m) && btn('회원이 받은 화면 보기', () => set({ peek: true }), 'quiet'), btn('레슨 일정 넣기', () => set({ fact: 3, lesson: { id: null, date: x.t, time: '', min: '60' } }), 'quiet')));
+          btn('제안받기', ask, m.request ? 'big' : 'dark big'), !m.request && btn('AI 처방 받기', askAI(x)), !x.wk.entered && btn('일정 입력 부탁하기', start({ step: 'note', plan: true, note: PLAN_ASK })), btn('직접 만들기', make), btn('저장한 프로그램에서 고르기', saved, 'soft'), btn('한마디만 보내기', start({ step: 'note' }), 'soft'), cardAck(m) && btn('회원이 받은 화면 보기', () => set({ peek: true }), 'quiet'), btn('레슨 일정 넣기', () => set({ fact: 3, lesson: { id: null, date: x.t, time: '', min: '60' } }), 'quiet')));
       }
       return h('div', { cls: 'pane' }, out);
     }
     const left = [...new Map(x.old.flatMap((l) => l.items).map((i) => [i.name, i])).values()].filter((i) => !d.ex.some((e) => e.n === i.name));
-    if (!d.ex.length && !s && !S.picks) out.push(h('div', { cls: 'box' }, h('div', {}, h('h3', {}, '오늘 프로그램'), h('p', { cls: 'sub' }, '컨디션, 통증, 어제 훈련, 경기까지 남은 날을 보고 제안합니다.')), btn('제안받기', ask, 'dark big'), h('div', { cls: 'two' }, btn('지난 운동에서 고르기', () => edit((q) => { q.sug = null; }, { picks: true }), 'soft'), btn('직접 만들기', make, 'soft')), btn('저장한 프로그램에서 고르기', saved, 'soft')));
+    if (!d.ex.length && !s && !S.picks) out.push(h('div', { cls: 'box' }, h('div', {}, h('h3', {}, '오늘 프로그램'), h('p', { cls: 'sub' }, '컨디션, 통증, 어제 훈련, 경기까지 남은 날을 보고 제안합니다.')), btn('제안받기', ask, m.request ? 'big' : 'dark big'), !m.request && btn('AI 처방 받기', askAI(x)), h('div', { cls: 'two' }, btn('지난 운동에서 고르기', () => edit((q) => { q.sug = null; }, { picks: true }), 'soft'), btn('직접 만들기', make, 'soft')), btn('저장한 프로그램에서 고르기', saved, 'soft')));
     if (S.picks) out.push(h('div', { cls: 'box', style: 'padding:8px 14px 6px;gap:0' }, h('div', { cls: 'hdr' }, h('h3', {}, '지난 레슨 운동'), txt('닫기', () => set({ picks: false }))), (c.pain.length || c.ask) && h('p', { style: 'color:var(--red);font-weight:600;padding-bottom:8px' }, c.pain.length ? `${c.part} 통증을 확인한 뒤 고르세요.` : '통증이 있는지 물어본 뒤 고르세요.'),
       left.map((i) => { const was = x.past.last(i.name), ex = x.find(i.exercise_id, i.name), rk = G.check(ex, i.name, c), add = (conf) => edit((q) => { q.dirty = true; q.ex.push({ id: i.exercise_id, n: i.name, k: i.kind, was, sets: clone(was), target: clone(was), first: null, conf, done: false, source: 'past' }); }); return h('div', { cls: 'row' }, h('div', {}, h('b', {}, i.name), h('small', {}, `지난번 ${G.say(was, i.kind)}`), rk && h('small', { cls: 'warn' }, rk.short)), btn('넣기', () => (rk?.pain ? askSure(`${rk.ask} 그래도 넣을까요?`, '그래도 넣기', () => add(true)) : add(false)), 'sm', { 'aria-label': `${i.name} 넣기` })); }), !left.length && h('p', { cls: 'sub', style: 'padding-bottom:10px' }, '더 고를 운동이 없습니다.')));
     if (s) out.push(sugView(x));
     if (d.ex.length) out.push(h('p', { cls: 'sub' }, '오늘 할 운동입니다. 한 것만 기록하세요.'), h('div', { cls: 'exs' }, d.ex.map((e, i) => exView(x, e, i))));
-    if (d.ex.length && !s && !S.picks) out.push(h('div', { cls: 'two' }, btn('+ 운동 추가', make), btn('더 제안받기', ask)));
+    if (d.ex.length && !s && !S.picks) out.push(h('div', { cls: 'two' }, btn('+ 운동 추가', make), btn('더 제안받기', ask), btn('AI 처방 받기', askAI(x))));
     const t = (k) => (v) => edit((q) => { q[k] = v; q.dirty = true; });
     out.push(h('div', { cls: 'memos' }, area('memo', '메모', '(트레이너만 봄)', d.memo, t('memo'), '자세, 통증, 반응'), area('next', '다음에 할 것', '', d.next, t('next'), '다음 레슨 때 위에 나옵니다'), area('msg', '회원에게 보낼 말', '(선택)', d.msg, t('msg'), '회원 앱에 보입니다')));
     return h('div', { cls: 'pane' }, out);
@@ -444,6 +481,7 @@
           v.pending.map((p) => h('div', { cls: 'wait', key: p.id }, h('p', {}, h('b', {}, p.name), h('span', { cls: 'g' }, [p.position, p.birthdate, p.email].filter(Boolean).join(' · '))),
             btn('승인', () => inviteDo('approve', () => api.approve(p.id, true), `${p.name} 회원을 승인했습니다.`), 'dark'), btn('거절', () => askSure(`${p.name} 회원의 가입 신청을 거절합니다. 신청 정보는 지워지고 되돌릴 수 없습니다.`, '거절', () => inviteDo('approve', () => api.approve(p.id, false), '거절했습니다.')))))]], close);
     }
+    if (S.notify) return veil('운동 요청 알림', bellView(), () => set({ notify: null, msg: null }));
     if (S.media) { const e = S.lib.exercises.find((z) => (S.media.id ? z.id === S.media.id : z.name === S.media.n)), close = () => set({ media: null }); return veil(`${S.media.n} 자세`, [h('div', { cls: 'hdr' }, h('h2', {}, S.media.n), txt('닫기', close, { 'data-first': '1' })), e?.how_to && h('p', { style: 'font-size:16px' }, e.how_to), h('a', { cls: 'b', href: `https://www.youtube.com/results?search_query=${encodeURIComponent(e?.video || S.media.n)}`, target: '_blank', rel: 'noopener noreferrer' }, '유튜브에서 영상 찾기')], close); }
     if (S.peek && S.m) {
       const m = S.m, x = calc(), msg = m.messages[0], items = msg?.kind === 'workout' && m.sent ? m.sent.items : [], close = () => set({ peek: false }), rep = (r) => { api.demoReply(S.id, r); reload(); }, a = C.answer(m.rows, today());
@@ -483,7 +521,7 @@
       api.mode === 'demo' && h('p', { cls: 'demo', role: 'note', key: 'demo' }, '가상 회원 · 저장되지 않음 (연습용)'),
       !phoneChart && h('header', { cls: 'top', key: 'top' }, h('h1', {}, `${C.kdate(t)} ${C.dow(t)}요일`), h('div', { cls: 'nav', role: 'group', 'aria-label': '화면' }, [['home', '홈'], ['detail', '회원 차트']].map(([k, l]) => h('button', { type: 'button', 'aria-pressed': String(S.view === k), onClick: () => go(k, k === 'detail' ? S.id || homeList().all.find((y) => y.les)?.m.id || S.home?.members[0]?.id : undefined) }, l))),
         S.me.teams.length > 1 && h('select', { 'aria-label': '센터', value: S.me.team.id, onChange: (e) => { S.me.team = S.me.teams.find((z) => z.id === e.target.value); api.useTeam(S.me.team); Object.assign(S, { card: null, scores: {}, home: null, lib: null, m: null, id: null, drafts: {}, view: 'home' }); paint(); loadHome(); } }, S.me.teams.map((z) => h('option', { value: z.id }, z.name))),
-        S.home && h('p', {}, `레슨 ${left.length}`, h('em', {}, `기록 남음 ${left.filter((m) => !m.recorded).length}`)), api.mode === 'live' && h('button', { type: 'button', onClick: () => askSure('로그아웃하면 저장하지 않은 입력은 지워집니다.', '로그아웃', () => { wipe(); api.signOut(); }) }, '로그아웃')),
+        S.home && h('p', {}, `레슨 ${left.length}`, h('em', {}, `기록 남음 ${left.filter((m) => !m.recorded).length}`)), api.mode === 'live' && h('button', { type: 'button', onClick: () => askSure('로그아웃하면 저장하지 않은 입력은 지워집니다.', '로그아웃', async () => { wipe(); try { await window.CenterNotify.off(api); } catch { /* 이 기기의 등록만 남는다 */ } api.signOut(); }) }, '로그아웃')),
       h('div', { cls: 'body', key: 'body', inert: !!over }, home ? homeView() : [!narrow() && S.home && listView(), mainView()]), over);
     after(!!over, active);
   }
@@ -498,19 +536,23 @@
     was = { over, view: S.view, key, id: S.id };
   }
   window.addEventListener('resize', () => paint());
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (S.sure || S.media || S.peek || S.invite)) set(S.sure ? { sure: null } : S.invite ? { invite: null, msg: null } : S.media ? { media: null } : { peek: false }); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (S.sure || S.media || S.peek || S.invite || S.notify)) set(S.sure ? { sure: null } : S.notify ? { notify: null, msg: null } : S.invite ? { invite: null, msg: null } : S.media ? { media: null } : { peek: false }); });
   // 홈을 보고 있을 때만 3분마다, 그리고 다시 볼 때 새로 읽는다. 차트에 입력 중일 때는 건드리지 않는다
   const seen = () => document.visibilityState === 'visible' && S.view === 'home' && S.home && !S.busy && !S.sure;
   setInterval(() => { if (seen()) loadHome(true); }, 180000);
   document.addEventListener('visibilitychange', () => { if (seen()) loadHome(true); });
+
+  // 알림을 누르면 열려 있는 화면을 그 회원으로 옮긴다. 저장하거나 입력 창을 열어 둔 중에는 옮기지 않는다 (적던 내용은 남아 있다)
+  if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', (e) => { if (S.me && e.data?.open && !S.busy && !S.sure && !S.invite) go('detail', e.data.open); });
 
   async function start() {
     try { S.me = await api.init(); } catch (e) { return set(e.code === 'login' ? { login: {} } : { login: null, fatal: /[가-힣]/.test(e.message || '') ? e.message : '화면을 열지 못했습니다. 다시 열어 주세요.' }); }
     S.login = null;
     const id = fromHash(); if (id) { S.view = 'detail'; S.id = id; }
     paint(); await loadHome(); if (id) loadMember(id);
+    bellState(); if (api.mode === 'live') window.CenterNotify.renew(api);
   }
   // 적거나 저장하는 중에는 새 화면으로 바꾸지 않는다 (home-app.js)
-  if (window.StriveHomeApp) window.StriveHomeApp.isBusy = () => !!(S.busy || S.sure || S.invite || S.media || S.peek || S.login || S.view === 'detail');
+  if (window.StriveHomeApp) window.StriveHomeApp.isBusy = () => !!(S.busy || S.sure || S.invite || S.notify || S.media || S.peek || S.login || S.view === 'detail');
   start();
 })();

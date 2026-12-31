@@ -5,7 +5,7 @@ vm.runInNewContext(fs.readFileSync(path.join(dir, 'exercises.js'), 'utf8'), box)
 const q = (s) => (s == null ? 'null' : `'${String(s).replace(/'/g, "''")}'`), arr = (a) => `'{${a.join(',')}}'`;
 const rows = box.CENTER_EXERCISES.map((e, i) => `    (${i + 1}, ${[q(e.name), q(e.kind), arr(e.types), q(e.group), arr(e.areas), q(e.load), q(JSON.stringify(e.sets)), q(e.video), q(e.how_to)].join(', ')})`);
 const sql = `-- 센터에 처음 넣는 운동 목록 ${rows.length}개. 자동 생성 파일이다. center/exercises.js 를 고치고 node center/tools/build-exercises.cjs 로 다시 만든다.
--- !! 운동, 세트, 부담 부위, 자세 설명은 성환이 확인하지 않은 예시다. 실제 회원에게 쓰기 전에 확인한다.
+-- 운동과 부담 부위는 성환이 2026-12-31 확인했다(구단용 처방과 같은 표). 자세 설명은 예시다.
 -- 실행 방법: 아래 '여기에_센터_ID' 를 teams.team_id 로 바꾼 뒤 실행한다. 이미 있는 이름은 건드리지 않는다. 무게는 넣지 않는다.
 -- 구단용 DB에는 실행하지 않는다.
 do $$

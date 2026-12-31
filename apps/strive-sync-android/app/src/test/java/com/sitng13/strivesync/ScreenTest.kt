@@ -51,6 +51,8 @@ class ScreenTest {
     private var whoopOn = true
     private var whoopLink = """{"ok":true,"state":"x"}"""
     private var centerToday = """{"date":"2026-12-20","acked":true,"messages":[]}"""
+    private var centerRequest = "null"
+    private var failAsk = false
     private var thursday = "[]"
     private var weekReply: ((JsonObject) -> String)? = null
     private var brand = TeamBrand()
@@ -84,6 +86,9 @@ class ScreenTest {
                     "start_my_whoop_link" -> whoopLink
                     "get_team_roster" -> """{"ok":true,"players":[{"id":"p1","display_name":"가나다"},{"id":"p2","display_name":"라마바"}]}"""
                     "center_my_today" -> centerToday
+                    "center_my_request" -> centerRequest
+                    "center_request_workout" -> { if (failAsk) throw RpcException("이미 보낸 요청이 있습니다. 코치가 확인하면 운동이 옵니다."); centerRequest = """{"id":"q1","body":"상체 위주로 30분","status":"open","created_at":"2026-12-20T01:00:00+00:00"}"""; centerRequest }
+                    "center_cancel_request" -> { centerRequest = "null"; "" }
                     "center_my_lessons" -> """[{"id":"w9","date":"2026-12-18","channel":"lesson","items":[{"name":"트랩바 데드리프트","kind":"kg","sets":[[82.5,5],[85,5]]}]}]"""
                     "center_reply" -> { if (failReply) throw RpcException("코치가 취소한 내용입니다."); "" }
                     else -> """{"ok":true}"""
@@ -622,6 +627,27 @@ class ScreenTest {
         waitFor("오늘 일정")
         ui.onNodeWithText("담당 코치").assertDoesNotExist()
         assertTrue(args("center_my_today").isEmpty())
+        ui.onNodeWithText("운동 요청하기").assertDoesNotExist(); assertTrue(args("center_my_request").isEmpty())
+    }
+
+    @Test fun `센터 회원은 코치에게 운동을 요청하고 취소한다`() {
+        openToday(Server.CENTER)
+        waitFor("운동 요청하기"); ui.onNodeWithText("하고 싶은 운동을 코치에게 보내요").assertExists()
+        ui.onNodeWithText("운동 요청하기").performScrollTo().performClick()
+        waitFor("코치에게 보내기"); ui.onNodeWithText("코치에게 보내기").assertIsNotEnabled()
+        ui.onNodeWithText("상체 위주로 30분").performClick(); save("center-request")
+        failAsk = true; ui.onNodeWithText("코치에게 보내기").performScrollTo().performClick(); waitFor("이미 보낸 요청이 있습니다")
+        failAsk = false; ui.onNodeWithText("코치에게 보내기").performScrollTo().performClick()
+        waitFor("운동을 요청했어요"); save("center-request-open")
+        assertEquals("상체 위주로 30분", args("center_request_workout").last()["p_body"]!!.jsonPrimitive.content)
+        ui.onNodeWithText("요청 취소").performScrollTo().performClick(); waitFor("운동 요청하기")
+        assertEquals(1, args("center_cancel_request").size)
+    }
+
+    @Test fun `코치가 운동 없이 확인하면 그렇게 알리고 다시 요청할 수 있다`() {
+        centerRequest = """{"id":"q1","body":"상체","status":"closed","created_at":"2026-12-20T01:00:00+00:00"}"""
+        openToday(Server.CENTER); waitFor("코치가 요청을 확인했어요. 다시 요청할 수 있어요")
+        ui.onNodeWithText("운동 요청하기").assertExists()
     }
 
     @Test fun `센터 회원은 받은 운동을 보고 답한다`() {
