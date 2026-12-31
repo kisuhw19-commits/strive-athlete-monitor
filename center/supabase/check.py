@@ -107,7 +107,7 @@ q("update consent_settings set enforce_from=null")
 
 # ===== 06: 운동 요청과 코치 알림 =====
 ask=lambda b,u=A1:q("select center_request_workout("+("null" if b is None else "'"+b+"'")+")",u); mine=lambda u=A1:json.loads(q("select coalesce(center_my_request(),'null')",u)[1]); reqs=lambda u=C1,team='CA':q(f"select center_requests('{team}')",u)
-t('요청 없음',mine() is None); no('빈 요청',ask('  '),'적어'); no('빈 값',ask(None),'적어'); no('너무 긴 요청',ask('가'*201),'200자'); no('코치가 요청',ask('하체',C1),'회원 계정')
+t('요청 없음',mine() is None); no('빈 요청',ask('  '),'적어'); no('빈 값',ask(None),'적어'); no('너무 긴 요청',ask('가'*201),'200자'); no('코치가 요청',ask('하체',C1),'선수 계정')
 g,r=ask(' 상체 30분 '); t('요청',g and json.loads(r)['status']=='open' and json.loads(r)['body']=='상체 30분',r); no('기다리는 요청은 하나',ask('또'),'이미')
 g,r=reqs(); L6=json.loads(r); t('코치에게 보임',g and [(x['player_id'],x['body']) for x in L6]==[('p1','상체 30분')],r); t('다른 회원은 안 보임',mine(A2) is None); no('다른 센터 코치',reqs(C2),'권한'); no('회원이 목록',reqs(A1),'권한'); t('다른 센터는 비어 있음',reqs(C2,'CB')[1]=='[]')
 rid=L6[0]['id']; no('다른 센터가 닫기',q(f"select center_close_request('{rid}')",C2),'권한'); no('회원이 닫기',q(f"select center_close_request('{rid}')",A1),'권한'); no('운영자가 닫기',q(f"select center_close_request('{rid}')",OF),'권한')
@@ -121,7 +121,8 @@ t('알림 등록',sub(C1,EP)[0]); t('두 번 등록해도 한 줄',sub(C1,EP)[0]
 for bad in('https://evil.example/x','http://web.push.apple.com/x','https://web.push.apple.com.evil.example/x','https://169.254.169.254/x','https://evilpush.apple.com@evil.example/x'): no('알림 주소 '+bad,sub(C1,bad),'브라우저')
 no('열쇠 모양',sub(C1,EP,auth='x'),'브라우저'); sub(C2,'https://fcm.googleapis.com/fcm/send/z')
 q("insert into workout_requests(player_id,body) values('p2','무릎 조심해서')"); rid=json.loads(reqs()[1])[0]['id']
-no('밖에서 받을 사람 읽기',q(f"select center_notify_targets('{rid}')",C1),'permission'); g,r=q(f"select center_notify_targets('{rid}')"); r=json.loads(r); t('그 센터 코치에게만, 내용은 빼고',[x['endpoint'] for x in r['to']]==[EP] and r['name']=='이예시' and '무릎' not in json.dumps(r,ensure_ascii=False),r); t('두 번 알리지 않음',q(f"select center_notify_targets('{rid}')")[1]=='')
+t('센터 주소로 알린다',q('select workout_push_url()')[1].startswith('https://ujddfrkvilnzoaomgfiz.')); no('운영자가 요청 읽기',reqs(OF),'권한')
+no('밖에서 받을 사람 읽기',q(f"select workout_request_targets('{rid}')",C1),'permission'); g,r=q(f"select workout_request_targets('{rid}')"); r=json.loads(r); t('그 센터 코치에게만, 내용은 빼고',[x['endpoint'] for x in r['to']]==[EP] and r['name']=='이예시' and '무릎' not in json.dumps(r,ensure_ascii=False),r); t('두 번 알리지 않음',q(f"select workout_request_targets('{rid}')")[1]=='')
 for tb in('workout_requests','coach_push_subscriptions','push_vapid'): no('표 직접 읽기 '+tb,q('select * from '+tb,C1),'permission')
 t('다른 사람 등록은 못 지움',q(f"select center_delete_push('{EP}')",C2)[0] and q('select count(*) from coach_push_subscriptions')[1]=='2'); q(f"select center_delete_push('{EP}')",C1); t('알림 끄기',q('select count(*) from coach_push_subscriptions')[1]=='1')
 g,r=q("select string_agg(p.proname,',') from pg_proc p where p.pronamespace='public'::regnamespace and p.proname like 'center\\_%' and has_function_privilege('anon',p.oid,'execute')"); t('로그인 전에 부를 수 있는 함수 0',r=='',r)

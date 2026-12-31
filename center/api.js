@@ -191,8 +191,8 @@
       deleteLesson: (pid, id) => rpc('center_delete_lesson', { p_id: id }),
       closeRequest: (pid, id) => rpc('center_close_request', { p_id: id }),
       aiDraft: (p) => fn('center-prescribe', p),
-      pushKey: async () => (await fn('center-notify', { action: 'key' })).key,
-      savePush: (p) => rpc('center_save_push', { p }), deletePush: (endpoint) => rpc('center_delete_push', { p_endpoint: endpoint }), testPush: () => fn('center-notify', { action: 'test' }),
+      pushKey: async () => (await fn('workout-push', { action: 'key' })).key,
+      savePush: (p) => rpc('center_save_push', { p }), deletePush: (endpoint) => rpc('center_delete_push', { p_endpoint: endpoint }), testPush: () => fn('workout-push', { action: 'test' }),
       signOut: () => root.StriveAuth.signOut(),
     });
     return api;

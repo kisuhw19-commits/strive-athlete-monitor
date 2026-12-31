@@ -123,14 +123,15 @@
   }
 
   // ───── 휴대폰 알림 ─────
-  const bellState = async () => { try { S.bell = api.mode === 'demo' ? S.bell || 'off' : await window.CenterNotify.state(); } catch { S.bell = 'no'; } paint(); };
+  const NOTIFY = window.StriveNotify({ sw: './notify-sw.js', scope: './', app: 'SH 센터' });
+  const bellState = async () => { try { S.bell = api.mode === 'demo' ? S.bell || 'off' : await NOTIFY.state(); } catch { S.bell = 'no'; } paint(); };
   const bellDo = (fn, ok, next) => run('bell', fn, async () => { if (api.mode === 'demo') S.bell = next || S.bell; else await bellState(); Object.assign(S, tell(ok)); });
   function bellView() {
     const st = S.bell, close = () => set({ notify: null, msg: null }), live = api.mode === 'live', p = (t) => h('p', {}, t);
     return [h('div', { cls: 'hdr' }, h('h2', {}, '운동 요청 알림'), txt('닫기', close, { 'data-first': '1' })), S.msg && h('p', { cls: S.msg.bad ? 'badbox' : 'warnbox', role: 'status' }, S.msg.t),
       p('회원이 앱에서 운동을 요청하면 이 기기로 알려 드립니다. 알림에는 회원 이름만 보이고 요청 내용은 보이지 않습니다.'),
-      st === 'on' ? [btn(S.busy === 'bell' ? '보내는 중…' : '시험 알림 받아 보기', () => bellDo(() => api.testPush(), '시험 알림을 보냈습니다. 몇 초 안에 와야 합니다.'), 'dark big'), btn('이 기기에서 알림 끄기', () => bellDo(() => (live ? window.CenterNotify.off(api) : null), '알림을 껐습니다.', 'off'), 'quiet')]
-        : st === 'off' ? btn(S.busy === 'bell' ? '켜는 중…' : '이 기기에서 알림 켜기', () => bellDo(() => (live ? window.CenterNotify.on(api) : null), '알림을 켰습니다. 시험 알림을 받아 보세요.', 'on'), 'dark big')
+      st === 'on' ? [btn(S.busy === 'bell' ? '보내는 중…' : '시험 알림 받아 보기', () => bellDo(() => api.testPush(), '시험 알림을 보냈습니다. 몇 초 안에 와야 합니다.'), 'dark big'), btn('이 기기에서 알림 끄기', () => bellDo(() => (live ? NOTIFY.off(api) : null), '알림을 껐습니다.', 'off'), 'quiet')]
+        : st === 'off' ? btn(S.busy === 'bell' ? '켜는 중…' : '이 기기에서 알림 켜기', () => bellDo(() => (live ? NOTIFY.on(api) : null), '알림을 켰습니다. 시험 알림을 받아 보세요.', 'on'), 'dark big')
           : st === 'home' ? h('div', { cls: 'warnbox' }, 'iPhone과 iPad는 홈 화면에 저장한 "SH 센터" 아이콘으로 열어야 알림을 켤 수 있습니다. Safari에서 공유 버튼 → "홈 화면에 추가"를 누른 뒤 그 아이콘으로 열어 주세요.')
             : st === 'denied' ? h('div', { cls: 'warnbox' }, '이 기기의 설정에서 알림이 꺼져 있습니다. 휴대폰 설정 → 알림 → SH 센터에서 "알림 허용"을 켠 뒤 다시 열어 주세요.') : h('div', { cls: 'warnbox' }, '이 브라우저에서는 알림을 받을 수 없습니다. 휴대폰을 최신 버전으로 올리거나 Safari, Chrome에서 열어 주세요.')];
   }
@@ -521,7 +522,7 @@
       api.mode === 'demo' && h('p', { cls: 'demo', role: 'note', key: 'demo' }, '가상 회원 · 저장되지 않음 (연습용)'),
       !phoneChart && h('header', { cls: 'top', key: 'top' }, h('h1', {}, `${C.kdate(t)} ${C.dow(t)}요일`), h('div', { cls: 'nav', role: 'group', 'aria-label': '화면' }, [['home', '홈'], ['detail', '회원 차트']].map(([k, l]) => h('button', { type: 'button', 'aria-pressed': String(S.view === k), onClick: () => go(k, k === 'detail' ? S.id || homeList().all.find((y) => y.les)?.m.id || S.home?.members[0]?.id : undefined) }, l))),
         S.me.teams.length > 1 && h('select', { 'aria-label': '센터', value: S.me.team.id, onChange: (e) => { S.me.team = S.me.teams.find((z) => z.id === e.target.value); api.useTeam(S.me.team); Object.assign(S, { card: null, scores: {}, home: null, lib: null, m: null, id: null, drafts: {}, view: 'home' }); paint(); loadHome(); } }, S.me.teams.map((z) => h('option', { value: z.id }, z.name))),
-        S.home && h('p', {}, `레슨 ${left.length}`, h('em', {}, `기록 남음 ${left.filter((m) => !m.recorded).length}`)), api.mode === 'live' && h('button', { type: 'button', onClick: () => askSure('로그아웃하면 저장하지 않은 입력은 지워집니다.', '로그아웃', async () => { wipe(); try { await window.CenterNotify.off(api); } catch { /* 이 기기의 등록만 남는다 */ } api.signOut(); }) }, '로그아웃')),
+        S.home && h('p', {}, `레슨 ${left.length}`, h('em', {}, `기록 남음 ${left.filter((m) => !m.recorded).length}`)), api.mode === 'live' && h('button', { type: 'button', onClick: () => askSure('로그아웃하면 저장하지 않은 입력은 지워집니다.', '로그아웃', async () => { wipe(); try { await NOTIFY.off(api); } catch { /* 이 기기의 등록만 남는다 */ } api.signOut(); }) }, '로그아웃')),
       h('div', { cls: 'body', key: 'body', inert: !!over }, home ? homeView() : [!narrow() && S.home && listView(), mainView()]), over);
     after(!!over, active);
   }
@@ -550,7 +551,7 @@
     S.login = null;
     const id = fromHash(); if (id) { S.view = 'detail'; S.id = id; }
     paint(); await loadHome(); if (id) loadMember(id);
-    bellState(); if (api.mode === 'live') window.CenterNotify.renew(api);
+    bellState(); if (api.mode === 'live') NOTIFY.renew(api);
   }
   // 적거나 저장하는 중에는 새 화면으로 바꾸지 않는다 (home-app.js)
   if (window.StriveHomeApp) window.StriveHomeApp.isBusy = () => !!(S.busy || S.sure || S.invite || S.notify || S.media || S.peek || S.login || S.view === 'detail');

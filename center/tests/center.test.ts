@@ -199,7 +199,7 @@ describe("운동 요청과 AI 초안", () => {
 });
 
 describe("파일", () => {
-  const files = ["config.js", "api.js", "app.js", "demo-data.js", "suggest.js", "member.js", "exercises.js", "ui.js", "index.html", "notify.js", "notify-sw.js"];
+  const files = ["config.js", "api.js", "app.js", "demo-data.js", "suggest.js", "member.js", "exercises.js", "ui.js", "index.html", "../frontend/notify.js", "notify-sw.js"];
   it("서버 주소는 config.js 한 곳에만 있고, 구단용 주소와 비밀 키가 없다", () => {
     const club = read("../../supabase/morning-schedule.sql").match(/https:\/\/(\w+)\.supabase\.co/)![1];
     for (const f of files) { expect(read(`../${f}`)).not.toContain(club); expect(read(`../${f}`)).not.toMatch(/sb_secret|eyJ[A-Za-z0-9_-]{20}/); if (f !== "config.js") expect(read(`../${f}`)).not.toMatch(/supabase\.co|sb_publishable/); }

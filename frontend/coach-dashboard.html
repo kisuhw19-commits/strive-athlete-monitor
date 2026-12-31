@@ -384,6 +384,15 @@
     .mc-dlg textarea { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 9px; border-radius: 9px; border: 1px solid #333845; background: #1C1F27; color: #F2F4F7; font: inherit; font-size: 16px; resize: vertical; }
     .mc-err { color: #FF7A7A; margin: 0 0 8px; } .mc-err:empty { display: none; } .mc-hint { color: #A3A9B6; font-size: 12px; margin: 10px 0 0; }
     .mc-btns { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; } .mc-dlg .save { background: #C6F432; border-color: #C6F432; color: #0A0B0F; } .mc-dlg .save:disabled { opacity: 0.4; cursor: default; }
+    #wrCard { color: var(--slate-900); word-break: keep-all; } .wr-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .wr-head h3 { margin: 0; color: inherit; font-size: 16px; } .wr-head em { font-style: normal; margin-left: 8px; padding: 1px 9px; border-radius: 999px; background: #C6F432; color: #0A0B0F; font-size: 14px; }
+    #wrCard button, .wr-dlg button { font: inherit; font-size: 13.5px; font-weight: 700; min-height: 40px; padding: 0 14px; border-radius: 9px; border: 1px solid rgba(128,128,128,0.4); background: transparent; color: inherit; cursor: pointer; }
+    #wrCard button:disabled, .wr-dlg button:disabled { opacity: 0.5; cursor: default; } #wrCard .wr-bell { font-size: 12.5px; font-weight: 600; min-height: 34px; padding: 0 11px; white-space: nowrap; } #wrCard .go { background: var(--th-button-bg, #C6F432); border-color: transparent; color: var(--th-button-on, #0A0B0F); }
+    #wrCard ul { list-style: none; margin: 6px 0 0; padding: 0; } #wrCard li { padding: 14px 0; border-top: 1px solid rgba(128,128,128,0.25); } #wrCard li:first-child { border-top: 0; } #wrCard li:last-child { padding-bottom: 0; } #wrCard p { margin: 0; }
+    .wr-who { font-size: 15.5px; } .wr-who small { margin-left: 8px; color: var(--slate-500); font-size: 12.5px; } #wrCard .wr-body { margin: 4px 0 12px; font-size: 15px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; } #wrCard .wr-none { margin-top: 6px; color: var(--slate-500); font-size: 13.5px; }
+    .wr-act { display: flex; flex-wrap: wrap; gap: 8px; } @media (pointer: coarse) { #wrCard button, #wrCard .wr-bell, .wr-dlg button { min-height: 44px; } } @media (max-width: 480px) { .wr-act .go { flex: 1 0 100%; } .wr-act button { flex: 1 1 auto; } }
+    .wr-dlg { width: min(420px, calc(100vw - 32px)); box-sizing: border-box; border: 0; border-radius: 14px; padding: 22px; background: var(--bg-card); color: var(--slate-900); word-break: keep-all; } .wr-dlg::backdrop { background: rgba(0,0,0,0.6); }
+    .wr-dlg h3 { margin: 0 0 10px; font-size: 18px; color: inherit; } .wr-dlg p { margin: 0 0 14px; font-size: 14.5px; line-height: 1.6; } .wr-dlg p.bad, .wr-dlg p.ok { padding: 10px 12px; border-radius: 9px; background: rgba(128,128,128,0.15); font-weight: 600; } .wr-dlg .go { background: #C6F432; border-color: #C6F432; color: #0A0B0F; }
     #dayCard { color: var(--slate-900); word-break: keep-all; }
     #dayCard h3 { margin: 0; color: inherit; font-size: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; } #dayCard h3 small { font-size: 14px; font-weight: 500; color: var(--slate-500); }
     .day-md { background: #C6F432; color: #0A0B0F; border-radius: 7px; padding: 2px 10px; font-size: 16px; }
@@ -3237,7 +3246,7 @@
 <link rel="stylesheet" href="./medical.css?v=3" />
 <link rel="stylesheet" href="./gps-report.css?v=1">
 <link rel="stylesheet" href="./week-entry.css?v=1">
-<link rel="stylesheet" href="./fit.css?v=3">
+<link rel="stylesheet" href="./fit.css?v=4">
 </head>
 <body>
 
@@ -3253,7 +3262,7 @@
 <!-- Markdown 렌더링 (AI 응답 표시용) -->
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.11/dist/purify.min.js"></script>
-<script src="./staff-role.js?v=3"></script>
+<script src="./staff-role.js?v=4"></script>
 <script src="./theme-colors.js?v=5"></script>
 <script src="./home-calendar.js?v=2"></script>
 <div id="pageBar" aria-hidden="true" hidden></div>
@@ -3289,6 +3298,8 @@
 <script src="./sched-range.js?v=2"></script>
 <script src="./week-entry.js?v=1"></script>
 <script src="./acwr-table.js?v=3"></script>
+<script src="./notify.js?v=1"></script>
+<script src="./workout-requests.js?v=1"></script>
 <script src="./home-app.js?v=1"></script>
 <script src="./fit.js?v=1" defer></script>
 
@@ -4608,6 +4619,9 @@
 
   <!-- HOME -->
   <div class="home-top">
+    <!-- 선수가 앱에서 보낸 운동 요청 (workout-requests.js). 코치에게만 보인다 -->
+    <div class="home-main-card" id="wrCard" role="region" aria-label="운동 요청" hidden></div>
+    <dialog class="wr-dlg" id="wrBell" aria-label="운동 요청 알림"></dialog>
     <!-- 오늘 — 스태프 미팅용 요약. 일정은 renderHomeToday, 선수는 morning-check.js 가 채운다. 참가 여부는 정하지 않는다 -->
     <div class="home-main-card" id="dayCard" hidden>
       <div id="dayHead"></div>
@@ -8237,6 +8251,8 @@
       wrap.querySelectorAll('.sub-tab').forEach((t) => t.classList.toggle('active', t === tgt));
     });
   });
+  // 알림을 눌러 새로 열면 주소 끝에 #ask=팀 이 붙어 온다. 아래에서 주소가 바뀌기 전에 읽어 둔다
+  const ASK_TEAM = (/^#ask=(.+)$/.exec(location.hash) || [])[1];
   // 초기 섹션: URL hash → 없으면 home (team-overview)
   (function initSection() {
     const hash = (location.hash || '').replace('#', '');
@@ -8265,6 +8281,7 @@
     const ctx = window.STRIVE_CURRENT_CONTEXT;
     if (!ctx || !window.STRIVE_USER_JWT) return;
     loadHomeLoad();
+    HOME_REQUESTS.load();
     const today = todayIsoKr(), months = homeMonths(ctx.teamId), seq = ++HOME_SEQ.day;
     StriveHomeCal.begin(ctx.teamId, today);
     loadHomeCal(months);
@@ -8300,6 +8317,37 @@
     }
   }
   StriveHomeCal.init(() => loadHomeCal());
+
+  // ───── HOME 운동 요청 (workout-requests.js) ─────
+  const HOME_REQUESTS = StriveRequests.init({
+    staff: StriveStaff, rpc: (name, body) => requestCall(`rest/v1/rpc/${name}`, body), fn: (body) => requestCall('functions/v1/workout-push', body), make: openRxFor,
+    team: () => (window.STRIVE_CURRENT_CONTEXT && window.STRIVE_USER_JWT ? rxTeamId(window.STRIVE_CURRENT_CONTEXT) : null),
+  });
+  async function requestCall(path, body) {
+    const r = await fetch(`${window.STRIVE_SUPABASE_URL}/${path}`, { method: 'POST', headers: { apikey: window.STRIVE_SUPABASE_ANON_KEY, Authorization: `Bearer ${window.STRIVE_USER_JWT}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const text = await r.text(); let d = null; try { d = text ? JSON.parse(text) : null; } catch { /* 글이 아니면 상태만 본다 */ }
+    if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}`), { shown: path.startsWith('functions/') && d?.ok === false ? d.message : d?.code === '42501' || d?.code === 'P0001' ? d.message : null }); // 우리가 쓴 안내만 화면에 보인다
+    return d;
+  }
+  // 요청에서 바로 처방 창 열기: PHYSICAL > PERSONAL DATA > EXTRA WORKOUT 으로 옮기고 선수와 요청 글을 채운다
+  function openRxFor(player, body, ai) {
+    PHYSICAL_SUB = 'personal';
+    document.querySelectorAll('#physicalSubnav .psub').forEach((b) => b.classList.toggle('active', b.dataset.sub === 'personal'));
+    PERSONAL_STATE.player = player;
+    switchSection('physical');
+    document.querySelector('#section-personal .personal-sub-tab[data-subtab="extra"]').click();
+    if (PERSONAL_STATE.player !== player) { alert('이 선수를 찾지 못했습니다. 화면을 새로 열어 주세요.'); return; }
+    if (!ai) { openExtraModal(null); document.getElementById('extraForm').description.value = `선수 요청: ${body}`; return; } // 코치 메모라 선수에게는 보이지 않는다
+    document.getElementById('extraAiLaunchBtn').click();
+    document.getElementById('extraAiForm').topic.value = body;
+  }
+  // 알림을 눌러 들어오면 그 팀의 HOME 을 연다
+  function openRequestsOf(team) {
+    const sel = document.getElementById('contextSelect'), want = [...sel.options].find((o) => o.value === (team === 'personal' ? 'personal_all' : `team:${team}`));
+    if (want && sel.value !== want.value) { sel.value = want.value; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+    switchSection('team-overview');
+  }
+  if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && 'ask' in e.data && !document.querySelector('dialog[open], .modal-overlay.active, .extra-modal:not([hidden])')) openRequestsOf(e.data.ask); });
 
   // HOME "오늘" 머리: 날짜, 주기(MD), 다음 팀 경기. 오늘 훈련은 오른쪽 일정에만 보인다
   function renderHomeToday(data, today) {
@@ -14885,6 +14933,8 @@
       }
       sel.value = val;
       applyContextSelection(val);
+      if (ASK_TEAM) openRequestsOf(decodeURIComponent(ASK_TEAM));
+      HOME_REQUESTS.renew();
     }
     // Live mode 가 기본 ON — JWT·팀 컨텍스트 세팅 완료 후 자동 refetch.
     // 개인 컨텍스트에선 상단 팀 요약이 의미 없으므로 skip.

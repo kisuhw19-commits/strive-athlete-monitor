@@ -43,6 +43,6 @@ verify_jwt = false
 [functions.center-prescribe]
 verify_jwt = false
 
-# 센터용 (sh-center 에만 배포): 운동 요청 알림 — DB 가 x-cron-secret 으로, 코치 화면은 로그인 토큰으로 부른다
-[functions.center-notify]
+# 운동 요청·도착 알림 (구단용과 센터용 모두 배포): DB 가 x-cron-secret 으로, 코치 화면은 로그인 토큰으로 부른다
+[functions.workout-push]
 verify_jwt = false

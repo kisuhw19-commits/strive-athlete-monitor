@@ -1,17 +1,23 @@
-// Strive Monitor 센터용: 회원이 운동을 요청하면 코치 휴대폰에 알린다 (센터용 프로젝트 sh-center 에만 배포한다)
+// Strive Monitor: 운동 요청과 운동 도착 알림 (2027-01-01, 성환). 구단용과 센터용 프로젝트에 똑같이 배포한다.
 //
-//   DB 가 부름 (x-cron-secret)  { request_id }  → 그 센터 코치의 등록된 기기로 알림
-//   코치 화면 (로그인)          { action: "key" }  → 알림 등록에 쓰는 공개 열쇠
-//                               { action: "test" } → 내 기기에 시험 알림
+//   DB 가 부름 (x-cron-secret, supabase/workout-requests.sql)
+//     { request_id }  선수가 운동을 요청함 → 그 팀 코치가 알림을 켠 기기로
+//     { player_id }   코치가 운동을 보냄   → 그 선수의 휴대폰으로 (iPhone, 안드로이드)
+//   코치 화면이 부름 (로그인)
+//     { action: "key" }  → 알림 등록에 쓰는 공개 열쇠
+//     { action: "test" } → 내 기기에 시험 알림
 //
-// 알림에는 회원 이름만 넣고, 적은 내용과 건강 정보는 넣지 않는다(잠금 화면에 보인다). 로그에 회원과 기기 주소를 남기지 않는다.
+// 알림에는 선수 이름만 넣고, 요청 글·운동 내용·건강 정보는 넣지 않는다(잠금 화면에 보인다). 로그에 선수와 기기 주소를 남기지 않는다.
 // deno-lint-ignore-file no-explicit-any
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.46.1";
 import { isServerCaller } from "../_shared/cron-auth.ts";
+import { apnsSender } from "../_shared/apns.ts";
+import { fcmSender } from "../_shared/fcm.ts";
 import { newVapid, send, type Sub, type Vapid } from "./webpush.ts";
 
 const headers = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, apikey, content-type", "access-control-allow-methods": "POST, OPTIONS" };
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers });
+const SENT = ["운동이 도착했어요", "코치가 보낸 운동을 앱에서 확인해 주세요."];
 const fail = (status: number, message: string) => reply({ ok: false, message }, status);
 
 Deno.serve(async (req: Request): Promise<Response> => {
@@ -32,12 +38,22 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return r.filter((x) => x === "ok").length;
   }
 
+  async function toPlayer(player: string) {
+    const { data, error } = await db.rpc("workout_player_devices", { p_player: player }); if (error) throw new Error("devices");
+    const list = data as { type: string; token: string; bundle: string | null }[]; if (!list.length) return 0;
+    const env = (k: string) => Deno.env.get(k), [ios, android] = await Promise.all([apnsSender(env), fcmSender(env("FCM_SERVICE_ACCOUNT_JSON"))]), [title, text] = SENT;
+    const r = await Promise.all(list.map((d) => d.type === "android" ? android(d.token, title, text) : ios(d.token, d.bundle, title, text)));
+    const why = [...new Set(r.filter((x) => !x.ok).map((x) => x.reason))]; if (why.length) console.warn("workout-push", why.join(", ")); // 까닭만 남긴다
+    return r.filter((x) => x.ok).length;
+  }
+
   try {
     if (await isServerCaller(req, db, service)) {
-      const { data, error } = await db.rpc("center_notify_targets", { p_request: body.request_id });
+      if (body.player_id) return reply({ ok: true, sent: await toPlayer(body.player_id) });
+      const { data, error } = await db.rpc("workout_request_targets", { p_request: body.request_id });
       if (error) throw new Error("targets");
       if (!data) return reply({ ok: true, sent: 0 });
-      return reply({ ok: true, sent: await toAll(data.to, { title: "운동 요청", body: `${data.name ?? "회원"} 님이 운동을 요청했습니다.`, player: data.player_id, tag: `request-${data.player_id}` }) });
+      return reply({ ok: true, sent: await toAll(data.to, { title: "운동 요청", body: `${data.name ?? "선수"} 님이 운동을 요청했습니다.`, player: data.player_id, team: data.team_id, tag: `request-${data.player_id}` }) });
     }
     const { data: who } = await db.auth.getUser((req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, ""));
     if (!who?.user) return fail(401, "로그인이 만료됐습니다. 다시 로그인해 주세요.");
@@ -46,9 +62,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
     if (body.action === "key") return reply({ ok: true, key: (await vapid()).public_key });
     if (body.action === "test") {
       const { data } = await db.from("coach_push_subscriptions").select("endpoint, p256dh, auth").eq("user_id", who.user.id);
-      const sent = await toAll(data ?? [], { title: "SH 센터", body: "알림이 잘 옵니다. 회원이 운동을 요청하면 이렇게 알려 드립니다.", tag: "test" });
+      const sent = await toAll(data ?? [], { title: "운동 요청 알림", body: "알림이 잘 옵니다. 앱에서 운동을 요청하면 이렇게 알려 드립니다.", tag: "test" });
       return sent ? reply({ ok: true, sent }) : fail(502, "알림을 보내지 못했습니다. 알림을 껐다가 다시 켜 주세요.");
     }
     return fail(400, "잘못된 요청입니다.");
-  } catch (e) { console.error("notify", (e as Error).message); return fail(500, "알림을 처리하지 못했습니다. 잠시 뒤 다시 해 주세요."); }
+  } catch (e) { console.error("workout-push", (e as Error).message); return fail(500, "알림을 처리하지 못했습니다. 잠시 뒤 다시 해 주세요."); }
 });

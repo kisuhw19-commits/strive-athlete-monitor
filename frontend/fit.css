@@ -93,7 +93,7 @@ h2, h3, h4, .psum-card, .sub, .gps-chart-title { word-break: keep-all; } .sched-
   body:has(:is(input:not([type=checkbox]):not([type=radio]), textarea):focus) .topnav.stack .main-nav { display: none; }   /* 키패드가 올라오면 탭이 입력칸을 가리지 않게 */
   /* HOME: 오늘 → 아침 컨디션 → 승인 대기 → 일정 → 입력 현황 → 부하 → AI */
   .home-top { display: flex; flex-direction: column; } .home-top > * { order: 9; min-width: 0; }
-  .home-top > #dayCard { order: 1; } .home-top > #mcCard { order: 2; } .home-top > #pendingHead, .home-top > #pendingGrid { order: 3; } .home-top > #hcCard { order: 4; }
+  .home-top > #wrCard { order: 3; } .home-top > #wrCard.has { order: 0; } .home-top > #dayCard { order: 1; } .home-top > #mcCard { order: 2; } .home-top > #pendingHead, .home-top > #pendingGrid { order: 3; } .home-top > #hcCard { order: 4; }
   .home-main-card { padding: 16px; } #hcCard { padding: 14px 0 0; } #hcList { max-height: 250px; } #dayPeople li a { grid-template-columns: minmax(64px, auto) minmax(0, 1fr); }
   #mcToggle { display: flex; width: 100%; min-height: 48px; align-items: center; justify-content: space-between; gap: 10px; padding: 0; border: 0; background: none; color: var(--slate-900); font: inherit; font-size: 15px; font-weight: 700; text-align: left; cursor: pointer; }
   #mcToggle small { display: block; font-weight: 500; color: var(--slate-500); font-size: 13px; } #mcToggle i { flex: none; width: 9px; height: 9px; margin: -5px 5px 0 0; border: solid; border-width: 0 2px 2px 0; transform: rotate(45deg); } #mcToggle[aria-expanded=true] i { margin-top: 4px; transform: rotate(-135deg); }
@@ -115,6 +115,11 @@ h2, h3, h4, .psum-card, .sub, .gps-chart-title { word-break: keep-all; } .sched-
   .gup-steps { flex-wrap: wrap; gap: 8px 14px; } .gup-step-sep { display: none; } #gupResetBtn { display: none; }
   .test-grid > *, #personalTest * { min-width: 0; } #personalTest .ttl-label { white-space: normal; }
   .extra-modal-card, .sched-modal-card, .modal-card { width: calc(100% - 20px); }
+  /* 처방 편집 창: 날짜는 두 칸, 운동은 이름 한 줄 + 숫자 한 줄로 */
+  #extraForm .form-row-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } #extraForm .form-row-grid > * { min-width: 0; } #extraForm .form-row-grid > :last-child { grid-column: 1 / -1; } #extraForm .form-row-grid input { width: 100%; min-width: 0; box-sizing: border-box; }
+  #extraItemsTable .item-row-form { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; align-items: center; padding: 12px 0; } #extraItemsTable .item-row-form > * { min-width: 0; width: 100%; box-sizing: border-box; min-height: 44px; font-size: 16px; }
+  #extraItemsTable .ex-thumb { grid-column: span 2; width: 40px !important; } #extraItemsTable [name=name] { grid-column: span 8; } #extraItemsTable .item-row-remove { grid-column: span 2; grid-row: 1; grid-column-start: 11; }
+  #extraItemsTable [name=sets], #extraItemsTable [name=reps], #extraItemsTable [name=duration_s] { grid-column: span 4; } #extraItemsTable [name=sides], #extraItemsTable [name=load_type] { grid-column: span 6; } #extraItemsTable [name=intensity], #extraItemsTable [name=notes] { grid-column: 1 / -1; }
 }
 @media (max-width: 370px) {
   .md-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .md-acts .md-btn { padding: 0 8px; }

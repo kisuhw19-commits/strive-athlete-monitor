@@ -35,7 +35,7 @@ data class CenterWorkout(val id: String, val date: String, val items: List<Cente
 @Serializable
 data class CenterItem(val name: String, val kind: String, val sets: List<List<Double?>>? = null)   // kind: kg | reps | time | min | run
 
-/** 회원이 코치에게 보낸 운동 요청. status: open 기다림 | sent 운동을 받음 | closed 코치가 운동 없이 확인함 */
+/** 선수·회원이 코치에게 보낸 운동 요청. 구단용과 센터용 서버의 함수 이름이 같다. status: open 기다림 | sent 운동을 받음 | closed 코치가 운동 없이 확인함 */
 @Serializable
 data class CenterRequest(val id: String, val body: String, val status: String, val created_at: String)
 
@@ -135,9 +135,9 @@ class CenterService(private val rpc: SupabaseRpc) {
     suspend fun lessons(): List<CenterWorkout> = rpc.json.decodeFromString(rpc.rpc("center_my_lessons"))
     suspend fun reply(id: String, value: String) { rpc.rpc("center_reply", buildJsonObject { put("p_id", id); put("p_reply", value) }) }
     /** 기다리는 요청, 또는 오늘 코치가 확인한 요청. 없으면 null */
-    suspend fun request(): CenterRequest? = rpc.json.decodeFromString(rpc.rpc("center_my_request").ifBlank { "null" })
-    suspend fun ask(body: String) { rpc.rpc("center_request_workout", buildJsonObject { put("p_body", body) }) }
-    suspend fun cancelRequest() { rpc.rpc("center_cancel_request") }
+    suspend fun request(): CenterRequest? = rpc.json.decodeFromString(rpc.rpc("get_my_workout_request").ifBlank { "null" })
+    suspend fun ask(body: String) { rpc.rpc("request_workout", buildJsonObject { put("p_body", body) }) }
+    suspend fun cancelRequest() { rpc.rpc("cancel_workout_request") }
     suspend fun saveWeek(dates: List<String>, picked: Map<String, CenterPlan>) {
         rpc.rpc("center_save_week", buildJsonObject { put("p_days", CenterPlan.payload(dates, picked)) })
     }

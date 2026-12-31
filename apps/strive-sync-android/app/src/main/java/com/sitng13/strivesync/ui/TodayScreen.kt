@@ -109,7 +109,7 @@ fun TodayScreen(app: StriveSyncApp, model: StatsModel, openSchedule: () -> Unit 
         }
         if (model.refreshFailed) Text("새로고침하지 못했어요. 마지막으로 불러온 기록입니다.", fontSize = 13.sp, color = appColors.muted)
         if (Config.isCenter) CenterTodayCards(app, tick) { planning = true }
-        if (Config.isCenter) CenterRequestCard(app, tick) { asking = true }
+        CenterRequestCard(app, tick) { asking = true }
         ConditionCard(condition, failed, answered) { input = ConditionMode.WELLNESS }
         SessionCard(condition?.sessions.orEmpty(), due) { input = ConditionMode.SESSION }
         WeekScheduleSection(app, tick, todayOnly = true, openAll = openSchedule) { week = it }

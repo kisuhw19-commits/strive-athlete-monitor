@@ -51,7 +51,7 @@ def fill(tb, pid, name, uid):
     for i, c in enumerate(names):
         chk = q(f"select substring(pg_get_constraintdef(oid) from '''([^'']+)''') from pg_constraint where contype='c' and conrelid='public.{tb}'::regclass and conkey=array[(select attnum from pg_attribute where attrelid='public.{tb}'::regclass and attname='{c}')] and pg_get_constraintdef(oid) ~ 'ANY|IN' limit 1")[1]
         if chk and vals[i] == "'x'": vals[i] = f"'{chk}'"
-    return q(f"insert into {tb}({','.join(names)}) values({','.join(vals)})")
+    return q(f"insert into {tb}({','.join(names)}) values({','.join(vals)}) on conflict do nothing")  # 다른 표의 트리거가 먼저 만든 줄이 있을 수 있다
 for tb in sorted(player_cols):
     for pid, nm, uid in ((A_ID, '하늘봄', A), (B_ID, '이남음', B)):
         ok, e = fill(tb, pid, nm, uid); t(f'준비: {tb}', ok, e)

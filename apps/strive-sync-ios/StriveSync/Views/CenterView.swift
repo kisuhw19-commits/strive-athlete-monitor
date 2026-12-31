@@ -33,7 +33,7 @@ struct CenterItem: Codable {
     let sets: [[Double?]]?
 }
 
-/// 회원이 코치에게 보낸 운동 요청
+/// 선수·회원이 코치에게 보낸 운동 요청. 구단용과 센터용 서버의 함수 이름이 같다
 struct CenterRequest: Codable {
     let id: String
     let body: String
@@ -150,9 +150,9 @@ final class CenterService {
     func lessons() async throws -> [CenterWorkout] { try JSONDecoder().decode([CenterWorkout].self, from: try await call("center_my_lessons")) }
     func reply(_ id: String, _ value: String) async throws { _ = try await call("center_reply", ["p_id": id, "p_reply": value]) }
     /// 기다리는 요청, 또는 오늘 코치가 확인한 요청. 없으면 nil
-    func request() async throws -> CenterRequest? { try JSONDecoder().decode(CenterRequest?.self, from: try await call("center_my_request")) }
-    func ask(_ body: String) async throws { _ = try await call("center_request_workout", ["p_body": body]) }
-    func cancelRequest() async throws { _ = try await call("center_cancel_request") }
+    func request() async throws -> CenterRequest? { try JSONDecoder().decode(CenterRequest?.self, from: try await call("get_my_workout_request")) }
+    func ask(_ body: String) async throws { _ = try await call("request_workout", ["p_body": body]) }
+    func cancelRequest() async throws { _ = try await call("cancel_workout_request") }
     func markRead(_ ids: [String]) async { if !ids.isEmpty { _ = try? await call("center_mark_read", ["p_ids": ids]) } }
     func saveWeek(_ days: [[String: String]]) async throws { _ = try await call("center_save_week", ["p_days": days]) }
     func week(from start: String) async throws -> [DayData] {
@@ -282,7 +282,7 @@ struct CenterTodayCard: View {
 
 // MARK: - "오늘": 코치에게 운동 요청
 
-/// 요청은 코치에게 가기만 한다. 코치가 확인하고 보내야 위 카드에 운동이 나온다
+/// 구단 선수와 센터 회원 모두 쓴다. 요청은 코치에게 가기만 하고, 코치가 확인하고 보내야 운동이 온다 (구단은 오늘 일정, 센터는 위 카드)
 struct CenterRequestCard: View {
     let refreshToken: Int
     @State private var request: CenterRequest?
@@ -321,7 +321,7 @@ struct CenterRequestCard: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("운동을 요청했어요").font(.headline)
             Text(r.body).font(.body).fixedSize(horizontal: false, vertical: true)
-            Text("코치가 확인하고 보내면 이 화면에 운동이 나와요.").font(.footnote).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            Text("코치가 확인하고 운동을 보내면 알려 드려요.").font(.footnote).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
             Button { Task { await cancel() } } label: { Text(busy ? "취소하는 중…" : "요청 취소").font(.subheadline.weight(.semibold)).frame(minHeight: 44) }
                 .foregroundStyle(Theme.link).disabled(busy)
             if let error { Text(error).font(.footnote).foregroundStyle(Theme.danger) }

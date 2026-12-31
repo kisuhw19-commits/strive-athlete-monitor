@@ -56,7 +56,7 @@ struct TodayView: View {
                             .font(.footnote).foregroundStyle(Theme.muted)
                     }
                     if Config.isCenter { CenterTodayCard(refreshToken: refreshToken) { refreshToken &+= 1 } }
-                    if Config.isCenter { CenterRequestCard(refreshToken: refreshToken) }
+                    CenterRequestCard(refreshToken: refreshToken)
                     ConditionCard(condition: condition, failed: conditionFailed, answered: answered) { input = .wellness }
                     SessionCard(sessions: condition?.sessions ?? [], due: duePeriod) { input = .session }
                     PlayerScheduleCompactSection(refreshToken: refreshToken, todayOnly: true, openAll: openSchedule) { week = $0 }

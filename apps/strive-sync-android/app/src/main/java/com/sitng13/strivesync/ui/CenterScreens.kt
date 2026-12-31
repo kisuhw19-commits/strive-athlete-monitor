@@ -122,7 +122,7 @@ private fun AckLine() = Row(verticalAlignment = Alignment.CenterVertically) {
     Text("오늘 아침 답을 코치가 확인했어요", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = appColors.good)
 }
 
-/** 코치에게 운동 요청. 요청은 코치에게 가기만 하고, 코치가 확인하고 보내야 위 카드에 운동이 나온다 */
+/** 코치에게 운동 요청. 구단 선수와 센터 회원 모두 쓴다. 요청은 코치에게 가기만 하고, 코치가 확인하고 보내야 운동이 온다 (구단은 오늘 일정, 센터는 위 카드) */
 @Composable
 fun CenterRequestCard(app: StriveSyncApp, refreshToken: Int, onAsk: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -137,7 +137,7 @@ fun CenterRequestCard(app: StriveSyncApp, refreshToken: Int, onAsk: () -> Unit) 
     if (r?.status == "open") CardBox {
         Text("운동을 요청했어요", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         Text(r.body, fontSize = 16.sp)
-        Text("코치가 확인하고 보내면 이 화면에 운동이 나와요.", fontSize = 13.sp, color = appColors.muted)
+        Text("코치가 확인하고 운동을 보내면 알려 드려요.", fontSize = 13.sp, color = appColors.muted)
         LinkButton(enabled = !busy, onClick = {
             busy = true; error = null
             scope.launch { error = attempt(UserText.SEND) { app.center.cancelRequest() }; if (error == null) load(); busy = false }

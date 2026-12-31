@@ -1,5 +1,5 @@
 // 웹 알림 보내기: 내용 암호화(RFC 8291 aes128gcm)와 서명(RFC 8292 VAPID). 외부 라이브러리를 쓰지 않는다.
-// 시험: bun test supabase/functions/tests/center-notify.test.ts (표준 문서의 예시 값과 비교)
+// 시험: bun test supabase/functions/tests/workout-push.test.ts (표준 문서의 예시 값과 비교)
 export type Sub = { endpoint: string; p256dh: string; auth: string };
 export type Vapid = { public_key: string; private_jwk: JsonWebKey };
 type Bytes = Uint8Array<ArrayBuffer>;
