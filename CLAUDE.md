@@ -60,7 +60,7 @@
 - `theme-colors.js`: 구단 테마의 흐린 글자·입력칸·경계선 색 계산. 대시보드와 `admin.html` 미리보기가 함께 쓴다. 새 화면에는 색을 직접 쓰지 않고 `--bg-card`, `--slate-*`, `--th-*` 변수를 쓴다. 상태를 구분하는 색은 구단 색으로 바꾸지 않는다. 상단은 구단 이름과 탭이 한 줄이고(`.topnav`), 들어가지 않으면 `fitTopnav()`가 두 줄로 바꾼다. 탭 글자와 선택 막대 색은 `nav()`가 정한다. 상태색 글자가 카드에서 묻히면 `--st-bad`·`--st-warn`·`--st-good`·`--st-info`(같은 색조, 밝기만 조정)를 쓴다. 카드는 불투명, 엠블럼은 상단 오른쪽 끝에만 둔다(2026-12-26, 소유자). 고치면 두 화면의 `?v=`를 함께 올린다. 시험은 `bun test ./frontend/tests/theme-colors.test.ts`
 - `player-form.html`: 선수 입력 PWA. 선수가 모두 앱을 써서 더 개발하지 않는다(2026-12-24, 소유자). "아침 컨디션"(앱과 같은 3문항, `submit_my_wellness`)과 "훈련 후"(RPE, `submit_my_daily_input`)를 따로 저장한다. 문항은 앱과 맞춘다
 - `staff-role.js`: 스태프 역할 이름, 역할별 화면, 열람 전용 처리. **저장·수정·삭제·업로드·승인 버튼을 새로 만들면 `data-write`를 붙인다**(구단 관계자에게 자동으로 숨음)
-- `coach-join.html`: 스태프 가입(역할 필수 선택). `admin.html`에서 관리자가 역할을 확인하고 승인. `coach-approve.html`: 옛 선수 승인 화면. `join.html`: 선수용 앱 설치 안내(`?code=`), 가입은 앱에서만. `guide.html`: 선수에게 보내는 설치·가입·워치 연결 안내(`?code=` 가능, 2027-01-01부터 이것 하나. 옛 `docs/u16-player-onboarding.html`은 여기로 넘긴다). 앱의 버튼 이름을 바꾸면 함께 고친다. 안드로이드 새 버전을 올리면 `join.html`과 `guide.html`의 APK 주소를 함께 바꾼다
+- `coach-join.html`: 스태프 가입(역할 필수 선택). `admin.html`에서 관리자가 역할을 확인하고 승인. `coach-approve.html`: 옛 선수 승인 화면. `join.html`: 선수용 앱 설치 안내(`?code=`), 가입은 앱에서만. `guide.html`: 선수에게 보내는 설치·가입·워치 연결 안내(iPhone과 안드로이드를 아예 나눠 보인다. `?os=iphone`·`?os=android`, `?code=` 가능, 2027-01-01부터 이것 하나. 옛 `docs/u16-player-onboarding.html`은 여기로 넘긴다). 앱의 버튼 이름을 바꾸면 함께 고친다. 안드로이드 새 버전을 올리면 `join.html`과 `guide.html`의 APK 주소를 함께 바꾼다
 - `player-detail.html`: 선수 상세 (`?team=&player=`). 프로필·컨디션·GPS 동작(GPS는 60분 이상 뛴 경기 평균 대비 %), 주간 일정(팀+개별+보강 처방, 읽기 전용) 동작. 시간대 규칙은 아래 도메인 규칙 참고, AI는 자리만 있음
 - `ai-lab.html`: AI 실험 화면
 
