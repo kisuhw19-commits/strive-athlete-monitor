@@ -2,6 +2,7 @@ package com.sitng13.strivesync.center
 
 import com.sitng13.strivesync.net.SupabaseRpc
 import com.sitng13.strivesync.schedule.DayData
+import com.sitng13.strivesync.schedule.RxExercise
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
@@ -33,7 +34,25 @@ data class CenterMessage(
 data class CenterWorkout(val id: String, val date: String, val items: List<CenterItem>? = null)
 
 @Serializable
-data class CenterItem(val name: String, val kind: String, val sets: List<List<Double?>>? = null)   // kind: kg | reps | time | min | run
+data class CenterItem(
+    val name: String,
+    val kind: String,                       // kg | reps | time | min | run
+    val sets: List<List<Double?>>? = null,
+    val how_to: String? = null,             // 하는 방법. 운동 목록에서 지운 운동이면 없다
+    val video: String? = null               // 영상 검색어
+) {
+    /** "운동 크게 보기"에 넣을 모양. 세트마다 값이 다르면 세트별로 적는다. iPhone CenterItem.rx 와 같은 결과여야 한다 */
+    val rx: RxExercise
+        get() {
+            val all = sets.orEmpty(); val same = all.all { it == all.first() }
+            return RxExercise(
+                name = name, sets = if (all.isEmpty() || kind == "min" && all.size == 1) null else "${all.size}세트",
+                amount = if (same) all.firstOrNull()?.let { CenterText.one(it, kind) } else null,
+                load = if (same) null else all.mapIndexed { i, s -> "${i + 1}세트 ${CenterText.one(s, kind) ?: "–"}" }.joinToString(" · "),
+                note = how_to, video_query = video ?: "$name 운동 자세"
+            )
+        }
+}
 
 /** 선수·회원이 코치에게 보낸 운동 요청. 구단용과 센터용 서버의 함수 이름이 같다. status: open 기다림 | sent 운동을 받음 | closed 코치가 운동 없이 확인함 */
 @Serializable
@@ -61,6 +80,10 @@ object CenterText {
         val r = (v * 100).roundToLong() / 100.0
         return if (r == r.toLong().toDouble()) "${r.toLong()}" else "$r"
     }
+
+    /** 한 세트의 값. 정하지 않은 값(무게 등)은 뺀다 */
+    fun one(set: List<Double?>, kind: String): String? =
+        set.zip(units[kind] ?: listOf("")).mapNotNull { (v, u) -> v?.let { number(it) + u } }.joinToString(" × ").ifEmpty { null }
 
     /** 코치 화면 suggest.js 의 say 와 같은 글. 세트가 모두 같으면 묶고, 다르면 가장 좋은 세트를 보여준다 */
     fun sets(sets: List<List<Double?>>, kind: String): String {
@@ -104,8 +127,6 @@ object CenterText {
     /** 오늘 받은 것은 모두, 오늘 받은 것이 없으면 아직 답하지 않은 마지막 것 하나 */
     fun visible(t: CenterToday): List<CenterMessage> =
         t.messages.filter { day(it.sent_at) == t.date }.ifEmpty { listOfNotNull(t.messages.firstOrNull { it.kind != "plan_request" }?.takeIf { it.reply == null }) }
-
-    fun video(name: String) = "https://www.youtube.com/results?search_query=" + java.net.URLEncoder.encode("$name 운동 자세", "UTF-8")
 }
 
 /** 회원이 고르는 하루 일정 */

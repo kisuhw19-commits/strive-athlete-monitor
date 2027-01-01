@@ -691,6 +691,17 @@ class ScreenTest {
         ui.onNodeWithText("다 했어요").assertExists()
     }
 
+    @Test fun `센터 회원이 받은 운동을 누르면 하는 방법이 크게 나온다`() {
+        centerToday = """{"date":"2026-12-20","acked":false,"messages":[{"id":"m1","kind":"workout","body":"","sent_at":"2026-12-20T01:00:00+00:00","reply":null,"workout":{"id":"w1","date":"2026-12-20","items":[{"name":"클램셸","kind":"reps","how_to":"옆으로 누워 위쪽 무릎을 엽니다.","video":"clamshell exercise","sets":[[10,null],[10,null]]},{"name":"직접 넣은 운동","kind":"min","how_to":null,"video":null,"sets":[[3,null]]}]}}]}"""
+        openToday(Server.CENTER); waitFor("운동을 누르면 하는 방법이 나와요")
+        ui.onNodeWithText("옆으로 누워 위쪽 무릎을 엽니다.").assertDoesNotExist()
+        ui.onNodeWithText("클램셸").performScrollTo().performClick()
+        waitFor("옆으로 누워 위쪽 무릎을 엽니다."); ui.onNodeWithText("1 / 2").assertExists(); ui.onNodeWithText("2세트").assertExists(); ui.onNodeWithText("10회").assertExists()
+        ui.onNodeWithText("유튜브에서 영상 찾기").assertExists(); save("center-exercise")
+        ui.onNodeWithText("다음 운동").performClick(); waitFor("마지막 운동입니다"); ui.onNodeWithText("목록으로").performClick()
+        waitFor("다 했어요")
+    }
+
     @Test fun `센터 회원은 한 주 일정을 한 번에 넣는다`() {
         thursday = """[{"kind":"training","session_type":"training","title":"소속팀 훈련","is_individual":true},{"kind":"training","session_type":"lesson","title":"레슨","time":"16:00","is_individual":true}]"""
         var closed = false

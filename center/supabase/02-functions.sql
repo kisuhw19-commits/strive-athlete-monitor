@@ -217,9 +217,10 @@ begin
 end $$;
 
 -- ===== 읽기 =====
+-- how_to·video: 운동 목록의 하는 방법과 영상 검색어. 앱 빌드 61 부터 운동을 누르면 보인다(2027-01-01, 성환)
 create function public.center_workout_json(p_id uuid) returns jsonb language sql stable security definer set search_path = public as $$
-  select jsonb_build_object('id', w.id, 'date', w.workout_date, 'channel', w.channel, 'items', coalesce((select jsonb_agg(jsonb_build_object('name', i.exercise_name, 'kind', i.record_kind, 'sets',
-    (select jsonb_agg(case w.channel when 'lesson' then jsonb_build_array(s.actual1, s.actual2) else jsonb_build_array(s.target1, s.target2) end order by s.set_no) from workout_sets s where s.item_id = i.id)) order by i.position) from workout_items i where i.workout_id = w.id), '[]')) from workouts w where w.id = p_id $$;
+  select jsonb_build_object('id', w.id, 'date', w.workout_date, 'channel', w.channel, 'items', coalesce((select jsonb_agg(jsonb_build_object('name', i.exercise_name, 'kind', i.record_kind, 'how_to', nullif(btrim(e.how_to), ''), 'video', nullif(btrim(e.video_query), ''), 'sets',
+    (select jsonb_agg(case w.channel when 'lesson' then jsonb_build_array(s.actual1, s.actual2) else jsonb_build_array(s.target1, s.target2) end order by s.set_no) from workout_sets s where s.item_id = i.id)) order by i.position) from workout_items i left join exercises e on e.id = i.exercise_id where i.workout_id = w.id), '[]')) from workouts w where w.id = p_id $$;
 
 -- 홈 카드. 회원 전체를 한 번에
 create function public.center_home(p_team text, p_date date) returns jsonb language plpgsql stable security definer set search_path = public as $$

@@ -21,7 +21,7 @@ insert into training_plan(id,team_id,player_id,plan_date,session_type,title,sess
 if not r[0]: sys.exit('준비 자료를 넣지 못했습니다: '+r[1])
 lit=lambda o:"'"+json.dumps(o,ensure_ascii=False).replace("'","''")+"'::jsonb"
 def ex(u,team,**k): return q(f"select center_save_exercise('{team}',{lit(k)})",u)
-g,trap=ex(C1,'CA',name='트랩바',kind='kg',program_types=['train'],body_areas=['ham','back','knee'],load='heavy'); t('운동 저장',g,trap)
+g,trap=ex(C1,'CA',name='트랩바',kind='kg',how_to='바닥을 밀어 일어납니다.',video_query='trap bar deadlift',program_types=['train'],body_areas=['ham','back','knee'],load='heavy'); t('운동 저장',g,trap)
 _,plank=ex(C1,'CA',name='플랭크',kind='time',program_types=['train','boost'],body_areas=['shoulder'])
 _,bug=ex(C1,'CA',name='데드버그',kind='reps',body_areas=[]); _,jump=ex(C1,'CA',name='박스 점프',kind='reps',body_areas=['knee'],load='jump')
 _,other=ex(C2,'CB',name='플랭크',kind='time',body_areas=[])
@@ -67,7 +67,7 @@ pr=lambda u,team,name,e,s:q(f"select center_save_program('{team}','{name}',{lit(
 g,pid=pr(C1,'CA','하체',trap,[[80,5]]); t('프로그램 저장',g,pid); t('무게 빠짐',q("select sets::text from saved_program_items")[1]=='[[null, 5]]'); no('같은 이름',pr(C1,'CA','하체',plank,[[30]]),'같은 이름'); no('다른 센터 운동',pr(C1,'CA','x',other,[[30]]),'찾지'); no('다른 센터가 지움',q(f"select center_archive_program('{pid}')",C2)); t('지움',q(f"select center_archive_program('{pid}')",C1)[0]); t('지운 이름 다시',pr(C1,'CA','하체',plank,[[30]])[0])
 # 읽기
 h=json.loads(q(f"select center_home('CA','{T}')",C1)[1]); t('홈 2명',len(h)==2); a=[x for x in h if x['id']=='p1'][0]; t('홈 내용',a['acked'] and a['next_lesson']['time']=='16:00:00' and len(a['plan_days'])==5 and a['last_care']==T,a); t('홈에 메모 없음','고침' not in json.dumps(h,ensure_ascii=False)); no('다른 센터 홈',q(f"select center_home('CA','{T}')",C2)); no('선수가 홈',q(f"select center_home('CA','{T}')",A1)); t('열람 전용 홈',q(f"select center_home('CA','{T}')",OF)[0])
-m=q("select center_my_lessons()",A1)[1]; t('본인 레슨 무게','85' in m and '트랩바' in m and '고침' not in m,m); t('남의 레슨 안 보임',q("select center_my_lessons()",A2)[1]=='[]'); y=json.loads(q("select center_my_today()",A1)[1]); t('오늘 화면',y['acked'] and all(x['id']!=mid for x in y['messages']),y); t('메모 직접 읽기 0',q("select count(*) from workout_private",A1)[1]=='0' and q("select count(*) from workout_private",OF)[1]=='0'); t('레슨 표 직접 읽기는 본인만',q("select count(*) from workouts",A2)[1]=='2' and int(q("select count(*) from workouts where channel='lesson'",A1)[1])==2)
+m=q("select center_my_lessons()",A1)[1]; t('본인 레슨 무게','85' in m and '트랩바' in m and '고침' not in m,m); t('운동 방법과 영상 검색어',any(i['name']=='트랩바' and i['how_to']=='바닥을 밀어 일어납니다.' and i['video']=='trap bar deadlift' for l in json.loads(m) for i in l['items']),m); t('남의 레슨 안 보임',q("select center_my_lessons()",A2)[1]=='[]'); y=json.loads(q("select center_my_today()",A1)[1]); t('오늘 화면',y['acked'] and all(x['id']!=mid for x in y['messages']),y); t('메모 직접 읽기 0',q("select count(*) from workout_private",A1)[1]=='0' and q("select count(*) from workout_private",OF)[1]=='0'); t('레슨 표 직접 읽기는 본인만',q("select count(*) from workouts",A2)[1]=='2' and int(q("select count(*) from workouts where channel='lesson'",A1)[1])==2)
 for f in("center_workout_json('"+lid+"')","center_pain_codes('p2','"+T+"')"): no('안쪽 함수 '+f[:20],q('select '+f,A1),'permission')
 no('로그인 전',q("set role anon; select center_my_today()"),'permission')
 print('02 까지: 통과',P,'실패',F); P0=P

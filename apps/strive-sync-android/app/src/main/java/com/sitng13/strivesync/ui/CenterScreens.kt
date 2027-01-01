@@ -1,7 +1,5 @@
 package com.sitng13.strivesync.ui
 
-import android.content.Intent
-import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -11,7 +9,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,7 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -27,6 +23,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.sitng13.strivesync.StriveSyncApp
 import com.sitng13.strivesync.center.*
 import com.sitng13.strivesync.net.UserText
@@ -172,21 +170,25 @@ fun CenterRequestScreen(app: StriveSyncApp, onClose: () -> Unit) {
     }
 }
 
-/** 운동 이름과 세트. 받은 운동과 레슨 기록이 함께 쓴다 */
+/** 운동 이름과 세트. 받은 운동과 레슨 기록이 함께 쓴다. 누르면 하는 방법이 한 화면에 크게 나온다 */
 @Composable
 private fun CenterItems(title: String, items: List<CenterItem>) = Column {
-    val context = LocalContext.current
-    Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = appColors.muted, modifier = Modifier.padding(bottom = 4.dp))
-    items.forEach { i ->
+    var opened by remember { mutableStateOf<Int?>(null) }
+    Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = appColors.muted)
+    Text("운동을 누르면 하는 방법이 나와요", fontSize = 13.sp, color = appColors.muted, modifier = Modifier.padding(top = 2.dp, bottom = 6.dp))
+    items.forEachIndexed { n, i ->
         HorizontalDivider(color = appColors.input)
-        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clickable(onClickLabel = "하는 방법 크게 보기") { opened = n }.heightIn(min = 48.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(i.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(CenterText.sets(i.sets.orEmpty(), i.kind), fontSize = 14.sp, color = appColors.muted)
             }
-            IconButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(CenterText.video(i.name)))) } }) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = "${i.name} 영상 찾기", tint = appColors.link)
-            }
+            Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = appColors.muted)
+        }
+    }
+    opened?.let { start ->
+        Dialog(onDismissRequest = { opened = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            RxExercisePager(title, items.map { it.rx }, start) { opened = null }
         }
     }
 }

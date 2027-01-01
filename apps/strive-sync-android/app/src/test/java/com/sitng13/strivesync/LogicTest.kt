@@ -6,6 +6,7 @@ import com.sitng13.strivesync.signup.InviteMatch
 import com.sitng13.strivesync.signup.InviteResult
 import com.sitng13.strivesync.signup.InviteRule
 import com.sitng13.strivesync.center.CenterMessage
+import com.sitng13.strivesync.center.CenterItem
 import com.sitng13.strivesync.center.CenterText
 import com.sitng13.strivesync.center.CenterToday
 import com.sitng13.strivesync.coach.GpsCsvParser
@@ -59,6 +60,18 @@ class LogicTest {
         assertEquals("15분", CenterText.sets(listOf(listOf(15.0, null)), "min"))
         assertEquals("2세트, 최고 20m 3.32초", CenterText.sets(listOf(listOf(20.0, 3.4), listOf(20.0, 3.32)), "run"))
         assertEquals("10회 × 1세트", CenterText.sets(listOf(listOf(10.0, null)), "reps")); assertEquals("", CenterText.sets(emptyList(), "kg"))
+    }
+
+    @Test fun `센터 운동을 크게 볼 때의 값과 영상`() {
+        val kg = CenterItem("힙 쓰러스트", "kg", listOf(listOf(80.0, 8.0), listOf(80.0, 8.0)), "엉덩이를 올립니다.", "barbell hip thrust").rx
+        assertEquals(listOf("2세트", "80kg × 8회", "", "엉덩이를 올립니다."), listOf(kg.sets, kg.amount, kg.detail, kg.note))
+        assertEquals("https://www.youtube.com/results?search_query=barbell+hip+thrust", kg.videoUrl)
+        val mixed = CenterItem("힙 쓰러스트", "kg", listOf(listOf(80.0, 8.0), listOf(null, 6.0))).rx
+        assertNull(mixed.amount); assertEquals("1세트 80kg × 8회 · 2세트 6회", mixed.detail); assertNull(mixed.note)
+        assertTrue(mixed.videoUrl!!.contains(java.net.URLEncoder.encode("힙 쓰러스트 운동 자세", "UTF-8")))
+        val min = CenterItem("누워서 복식 호흡", "min", listOf(listOf(3.0, null))).rx
+        assertNull(min.sets); assertEquals("3분", min.amount)
+        val none = CenterItem("플랭크", "time").rx; assertNull(none.sets); assertNull(none.amount); assertEquals("", none.detail)
     }
 
     @Test fun `센터에서 받은 것은 오늘 것만, 없으면 답하지 않은 마지막 것`() {

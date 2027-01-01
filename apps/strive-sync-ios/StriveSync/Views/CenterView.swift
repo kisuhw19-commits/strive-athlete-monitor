@@ -31,6 +31,18 @@ struct CenterItem: Codable {
     let name: String
     let kind: String            // kg | reps | time | min | run
     let sets: [[Double?]]?
+    let how_to: String?         // 하는 방법. 운동 목록에서 지운 운동이면 없다
+    let video: String?          // 영상 검색어
+
+    /// "운동 크게 보기"에 넣을 모양. 세트마다 값이 다르면 세트별로 적는다. 안드로이드 CenterItem.rx 와 같은 결과여야 한다
+    var rx: RxExercise {
+        let all = sets ?? [], same = all.allSatisfy { $0 == all.first }
+        return RxExercise(
+            name: name, sets: all.isEmpty || (kind == "min" && all.count == 1) ? nil : "\(all.count)세트",
+            amount: same ? all.first.flatMap { CenterText.one($0, kind) } : nil, side: nil,
+            load: same ? nil : all.enumerated().map { "\($0.offset + 1)세트 \(CenterText.one($0.element, kind) ?? "–")" }.joined(separator: " · "),
+            note: how_to, images: nil, video_id: nil, video_query: video ?? "\(name) 운동 자세")
+    }
 }
 
 /// 선수·회원이 코치에게 보낸 운동 요청. 구단용과 센터용 서버의 함수 이름이 같다
@@ -51,6 +63,11 @@ enum CenterText {
         guard let v else { return "–" }
         let r = (v * 100).rounded() / 100
         return r == r.rounded() ? String(Int(r)) : String(r)
+    }
+    /// 한 세트의 값. 정하지 않은 값(무게 등)은 뺀다
+    static func one(_ set: [Double?], _ kind: String) -> String? {
+        let parts = zip(set, units(kind)).compactMap { v, u in v.map { number($0) + u } }
+        return parts.isEmpty ? nil : parts.joined(separator: " × ")
     }
     /// 코치 화면 suggest.js 의 say 와 같은 글. 세트가 모두 같으면 묶고, 다르면 가장 좋은 세트를 보여준다
     static func sets(_ sets: [[Double?]], _ kind: String) -> String {
@@ -90,11 +107,6 @@ enum CenterText {
         let today = t.messages.filter { day($0.sent_at) == t.date }
         if !today.isEmpty { return today }
         return t.messages.first(where: { $0.kind != "plan_request" }).flatMap { $0.reply == nil ? [$0] : nil } ?? []
-    }
-    static func video(_ name: String) -> URL? {
-        var c = URLComponents(string: "https://www.youtube.com/results")
-        c?.queryItems = [URLQueryItem(name: "search_query", value: "\(name) 운동 자세")]
-        return c?.url
     }
 }
 
@@ -396,32 +408,38 @@ struct CenterRequestSheet: View {
     }
 }
 
-/// 운동 이름과 세트. 받은 운동과 레슨 기록이 함께 쓴다
+/// 운동 이름과 세트. 받은 운동과 레슨 기록이 함께 쓴다. 누르면 하는 방법이 한 화면에 크게 나온다
 struct CenterItems: View {
     let title: String
     let items: [CenterItem]
+    @State private var opened: Opened?
+
+    private struct Opened: Identifiable { let id: Int }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.muted).padding(.bottom, 6)
-            ForEach(Array(items.enumerated()), id: \.offset) { _, i in
-                HStack(spacing: 10) {
+            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.muted)
+            Text("운동을 누르면 하는 방법이 나와요").font(.footnote).foregroundStyle(Theme.muted).padding(.top, 2).padding(.bottom, 6)
+            ForEach(Array(items.enumerated()), id: \.offset) { n, i in
+                Button { opened = Opened(id: n) } label: { HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(i.name).font(.subheadline.weight(.semibold))
                         Text(CenterText.sets(i.sets ?? [], i.kind)).font(.subheadline).foregroundStyle(Theme.muted).monospacedDigit()
                     }
                     .fixedSize(horizontal: false, vertical: true)
-                    Spacer()
-                    if let url = CenterText.video(i.name) {
-                        Link(destination: url) { Image(systemName: "play.circle").font(.system(size: 22)).frame(width: 44, height: 44) }
-                            .foregroundStyle(Theme.link)
-                            .accessibilityLabel("\(i.name) 영상 찾기")
-                    }
+                    .multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Theme.muted)
                 }
                 .padding(.vertical, 6)
+                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                .contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .accessibilityHint("하는 방법 크게 보기")
                 .overlay(alignment: .top) { Rectangle().fill(Theme.input).frame(height: 1) }
             }
         }
+        .fullScreenCover(item: $opened) { RxExercisePager(title: title, exercises: items.map(\.rx), page: $0.id).themed() }
     }
 }
 
