@@ -248,7 +248,7 @@
     return [
       ['통증', c.pain.length ? (m.hurt && !p.codes.length && !as ? '확인 필요' : c.part) : st.a.answered || as ? '없음' : '답 없음', as ? '오늘 물어봄' : p.codes.length ? '확인할 통증' : c.checked ? (c.checked === 'watch' ? '지켜보는 중' : '확인함') : st.a.answered ? '오늘 아침 답' : '물어보기'],
       ['컨디션', as ? `피로 ${{ l: '낮음', m: '보통', h: '높음' }[as.tired]}` : a ? `피로 ${a.fatigue} · 근육통 ${a.soreness}` : '답 없음', as ? '오늘 물어봄' : sl != null ? `수면 ${M.hm(sl)}` : C.deviceOf(m.rows, t) ? '오늘 수면 기록 없음' : '연결된 시계 없음'],
-      [y.title, y.min == null ? '기록 없음' : `${y.what ? `${y.what} ` : ''}${Math.round(y.min)}분`, y.min == null ? '쉬었는지 물어보기' : y.rpe == null ? 'RPE 없음' : `RPE ${G.num(Math.round(y.rpe * 10) / 10)}`],
+      [y.title, y.min == null ? (y.rpe == null ? '기록 없음' : `RPE ${G.num(Math.round(y.rpe * 10) / 10)}`) : `${y.what ? `${y.what} ` : ''}${Math.round(y.min)}분`, y.min == null ? (y.rpe == null ? '쉬었는지 물어보기' : '훈련 시간 없음') : y.rpe == null ? 'RPE 없음' : `RPE ${G.num(Math.round(y.rpe * 10) / 10)}${y.srpe == null ? '' : ` · sRPE ${Math.round(y.srpe)}`}`],
       ['다음 경기', !nx ? '등록 없음' : wk.md === 0 ? '오늘' : wk.md === 1 ? '내일' : `${wk.md}일 뒤`, nx ? `${C.md(nx.date)}(${C.dow(nx.date)})` : wk.entered ? '이번 주 경기 없음' : '일정 입력 안 함'],
     ];
   }
@@ -272,9 +272,9 @@
     }
     if (S.fact === 2) {
       const D10 = days(10, C.add(t, -1)), L = D10.map((z) => C.dayLoad(m.inputs, z)), y = C.yesterday(m.inputs, m.events, t), gps = L.some((z) => z.km != null), any = L.some((z) => z.min != null), r = (k, f) => L.map((z) => (z[k] == null ? null : Math.round(z[k] * f) / f));
-      return wrap('훈련 시간과 GPS', h('p', { cls: 'lead' }, !any ? '최근 훈련 기록이 없습니다. 선수가 앱에서 훈련 시간과 RPE를 넣으면 보입니다.' : y.min == null ? '어제 기록이 없습니다.' : [`${y.title} ${Math.round(y.min)}분`, y.rpe != null && `RPE ${G.num(Math.round(y.rpe * 10) / 10)}`, y.km != null && `${G.num(Math.round(y.km * 10) / 10)}km`, y.hsr != null && `고속 주행 ${Math.round(y.hsr)}m`].filter(Boolean).join(' · ')),
-        any && h('div', { cls: 'charts' }, barChart('훈련 시간 (분)', r('min', 1), dn(D10), 120), gps && barChart('총 거리 (km)', r('km', 10), dn(D10), 11), gps && barChart('고속 주행 (m)', r('hsr', 1), dn(D10), 900), gps && barChart('최고 속도 (km/h)', r('top', 10), dn(D10), 36)),
-        any && h('p', { cls: 'note' }, `${gps ? 'GPS는 선수가 앱에 올린 기록입니다.' : '올린 GPS가 없어 훈련 시간만 보입니다.'} 막대가 없는 날은 쉬었거나 기록이 없는 날입니다.`));
+      return wrap('훈련 시간과 부하', h('p', { cls: 'lead' }, y.min == null && y.rpe != null ? `${y.title} RPE ${G.num(Math.round(y.rpe * 10) / 10)} · 훈련 시간이 없어 sRPE를 계산하지 못했습니다.` : !any ? '최근 훈련 기록이 없습니다. 선수가 앱에서 훈련 시간과 RPE를 넣으면 보입니다.' : y.min == null ? '어제 기록이 없습니다.' : [`${y.title} ${Math.round(y.min)}분`, y.rpe != null && `RPE ${G.num(Math.round(y.rpe * 10) / 10)}`, y.srpe != null && `sRPE ${Math.round(y.srpe)}`, y.km != null && `${G.num(Math.round(y.km * 10) / 10)}km`, y.hsr != null && `고속 주행 ${Math.round(y.hsr)}m`].filter(Boolean).join(' · ')),
+        any && h('div', { cls: 'charts' }, barChart('훈련 시간 (분)', r('min', 1), dn(D10), 120), barChart('sRPE (RPE × 분)', r('srpe', 1), dn(D10), 900), gps && barChart('총 거리 (km)', r('km', 10), dn(D10), 11), gps && barChart('고속 주행 (m)', r('hsr', 1), dn(D10), 900), gps && barChart('최고 속도 (km/h)', r('top', 10), dn(D10), 36)),
+        any && h('p', { cls: 'note' }, `${gps ? 'GPS는 선수가 앱에 올린 기록입니다.' : '올린 GPS가 없어 훈련 시간과 sRPE만 보입니다.'} 막대가 없는 날은 쉬었거나 기록이 없는 날입니다.`));
     }
     const gi = wk.days.map((z, i) => (z.type === 'match' ? i : -1)).filter((i) => i >= 0), L = S.lesson;
     const lessonForm = L && h('div', { cls: 'adder' }, h('div', { cls: 'hdr' }, h('h4', {}, L.id ? '레슨 바꾸기' : '레슨 추가'), txt('접기', () => set({ lesson: null, msg: null }))),

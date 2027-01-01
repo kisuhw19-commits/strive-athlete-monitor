@@ -164,7 +164,7 @@ git push -f origin HEAD:claude/app-check   # 결과는 gh run list -b claude/app
 cd apps/strive-sync-ios && xcodegen generate
 ```
 
-**코드의 빌드 번호는 두 앱 모두 58이다. 54는 쓰지 않았다**(2026-12-28, 소유자). Xcode가 올리면서 번호를 1 올린 적이 있어 TestFlight에 이미 54가 있다. 번호를 정하기 전에 TestFlight의 마지막 번호를 확인한다.
+**코드의 빌드 번호는 두 앱 모두 59다. 54는 쓰지 않았다**(2026-12-28, 소유자). Xcode가 올리면서 번호를 1 올린 적이 있어 TestFlight에 이미 54가 있다. 번호를 정하기 전에 TestFlight의 마지막 번호를 확인한다.
 
 **앱 빌드 번호를 올리면 답변에 소유자가 Mac에서 실행할 명령을 항상 함께 적는다**(2026-12-28, 소유자). 번호를 채워 그대로 복사할 수 있게 준다.
 

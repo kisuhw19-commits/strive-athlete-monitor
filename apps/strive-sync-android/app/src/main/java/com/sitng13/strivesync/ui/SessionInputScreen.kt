@@ -34,6 +34,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.sitng13.strivesync.config.Config
 import com.sitng13.strivesync.StriveSyncApp
 import com.sitng13.strivesync.net.UserText
 import com.sitng13.strivesync.session.PlayerGpsService
@@ -45,7 +46,7 @@ import kotlinx.coroutines.launch
 
 /**
  * "오늘" 카드에서 여는 입력 화면 — iOS SessionInputView 와 같은 동작.
- * 오전/오후/야간 + RPE 1~10 + 특이사항. 개인 선수는 그 시간대 GPS 가 없을 때 훈련 시간도 넣는다.
+ * 오전/오후/야간 + RPE 1~10 + 특이사항. 센터 회원과 개인 선수는 그 시간대 GPS 가 없을 때 훈련 시간도 넣는다.
  */
 enum class ConditionMode(val label: String) {
     WELLNESS("🌅 아침 컨디션"),
@@ -94,14 +95,14 @@ fun SessionInputScreen(app: StriveSyncApp, start: ConditionMode, onClose: () -> 
     val busy = isSubmitting || gpsUploading
     androidx.activity.compose.BackHandler { if (!busy) onClose() }
 
-    // 세션 입력을 열 때와 GPS 를 저장한 뒤에 다시 읽는다. 실패하면 묻지 않는다 (RPE 저장을 막지 않게)
+    // 세션 입력을 열 때와 GPS 를 저장한 뒤에 다시 읽는다. 실패하면 개인 선수에게는 묻지 않는다 (RPE 저장을 막지 않게)
     LaunchedEffect(mode, statsTick) {
         if (mode != ConditionMode.SESSION) return@LaunchedEffect
         val s = try { loadStats() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
         todayGps = s?.today?.gps_sessions
         s?.player?.team_id?.let { myTeam = it }
     }
-    val askDuration = SessionTime.shouldAsk(myTeam, todayGps, period?.raw)
+    val askDuration = SessionTime.shouldAsk(myTeam, Config.isCenter, todayGps, period?.raw)
 
     val canSubmit = period != null && rpe > 0 && (!askDuration || durationMin != null) && !isSubmitting
 
@@ -172,7 +173,7 @@ fun SessionInputScreen(app: StriveSyncApp, start: ConditionMode, onClose: () -> 
             }
         }
 
-        // ③ 훈련 시간 (개인 선수, GPS 없을 때)
+        // ③ 훈련 시간 (센터 회원·개인 선수, GPS 없을 때)
         if (askDuration) DurationCard(durationMin) { durationMin = it }
 
         // ④ 특이사항

@@ -114,6 +114,22 @@ describe("ACWR", () => {
   it("기록이 14일 안 되면 이유를 보여준다", () => { const r = C.acwr({ inputs: days.slice(-9).map((d) => row(d, 80)), events: [], plan_days: [] }, T).rpe; expect([r.v, r.why]).toEqual([null, "기록이 9일입니다. 14일부터 계산합니다."]); });
 });
 
+describe("sRPE", () => {
+  const load = (...rpe_sessions: any[]) => C.dayLoad([{ date: T, payload: { rpe_sessions } }], T);
+  it("RPE × 훈련 시간. 두 번 훈련한 날은 더한다", () => {
+    expect(load({ period: "afternoon", rpe: 7, duration_min: 75 })).toMatchObject({ min: 75, rpe: 7, srpe: 525 });
+    expect(load({ period: "morning", rpe: 4, duration_min: 25 }, { period: "afternoon", rpe: 7, duration_min: 75 })).toMatchObject({ min: 100, srpe: 625 });
+  });
+  it("시간을 모르면 계산하지 않는다", () => {
+    expect(load({ period: "afternoon", rpe: 7 })).toMatchObject({ min: null, rpe: 7, srpe: null });
+    expect(load({ period: "morning", rpe: 4, duration_min: 25 }, { period: "afternoon", rpe: 7 })).toMatchObject({ min: null, srpe: null });
+  });
+  it("GPS에 시간이 있으면 그 시간을 쓴다", () => {
+    const p = { rpe_sessions: [{ period: "afternoon", rpe: 6 }], gps_sessions: [{ period: "afternoon", source: "player_manual", duration_min: 80 }] };
+    expect(C.dayLoad([{ date: T, payload: p }], T)).toMatchObject({ min: 80, srpe: 480 });
+  });
+});
+
 describe("통증 이력", () => {
   it("이어진 신고는 하나로, 없음이라고 답한 날까지 센다", async () => {
     const h = C.painHistory((await by("b")).inputs, T); expect(h.map((x: any) => [x.from, x.area, x.days])).toEqual([[T, "햄스트링", null], ["2026-12-13", "햄스트링", 3], ["2026-10-25", "햄스트링", 5]]);

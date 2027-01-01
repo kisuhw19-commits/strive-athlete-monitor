@@ -37,7 +37,7 @@ data class SessionInputResponse(
 
 /**
  * 선수 세션 입력 — submit_my_daily_input RPC.
- * iOS SessionInputService 와 동일 구조. durationMin 은 GPS 가 없는 개인 선수만 보낸다.
+ * iOS SessionInputService 와 동일 구조. durationMin 은 GPS 가 없는 센터 회원과 개인 선수만 보낸다.
  */
 class SessionInputService(private val auth: SupabaseAuth) {
 

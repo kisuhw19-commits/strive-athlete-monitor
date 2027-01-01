@@ -143,9 +143,9 @@ object SessionTime {
     val range = 5..240
     val presets = listOf(45, 60, 75, 90, 105, 120)
 
-    /** 훈련 시간을 물어볼지. 개인 선수이고 그 시간대의 GPS 시간이 없을 때만 (팀 선수는 코치가 GPS 를 올린다) */
-    fun shouldAsk(teamId: String?, gps: List<GpsPeriod>?, period: String?): Boolean =
-        teamId == "personal" && period != null &&
+    /** 훈련 시간을 물어볼지. 센터 회원과 개인 선수이고 그 시간대의 GPS 시간이 없을 때만 (구단 선수는 코치가 GPS 를 올린다) */
+    fun shouldAsk(teamId: String?, center: Boolean, gps: List<GpsPeriod>?, period: String?): Boolean =
+        (center || teamId == "personal") && period != null &&
             gps.orEmpty().none { (it.duration_min ?: 0.0) > 0 && (it.period == null || it.period == period) }
 }
 

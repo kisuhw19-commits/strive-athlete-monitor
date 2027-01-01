@@ -572,6 +572,17 @@ class ScreenTest {
         ui.onNodeWithText("훈련 시간 (준비운동 포함)").performScrollTo(); save("duration")
     }
 
+    @Test fun `센터 회원도 훈련 시간을 골라야 저장된다`() {
+        com.sitng13.strivesync.config.Config.server = Server.CENTER
+        openSession("shlab", listOf(GpsPeriod("morning", 82.0)))
+        ui.onNodeWithText("오후").performClick(); waitFor("훈련 시간 (준비운동 포함)")
+        ui.onNodeWithText("7").performScrollTo().performClick()
+        ui.onNodeWithText("저장").performScrollTo().assertIsNotEnabled()
+        ui.onNodeWithText("75분").performScrollTo().performClick()
+        ui.onNodeWithText("저장").performScrollTo().assertIsEnabled()
+        ui.onNodeWithText("오전").performScrollTo().performClick(); ui.waitForIdle(); assertFalse(hasDuration())   // 오전은 GPS 시간을 쓴다
+    }
+
     @Test fun `그 시간대 GPS 가 있으면 훈련 시간을 묻지 않는다`() {
         openSession("personal", listOf(GpsPeriod("afternoon", 82.0)))
         ui.onNodeWithText("오후").performClick(); ui.waitForIdle(); assertFalse(hasDuration())

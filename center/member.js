@@ -89,8 +89,10 @@
   // ───── 어제 훈련 ─────
   function dayLoad(inputs, d) {
     const p = inputs.find((i) => i.date === d)?.payload, gps = S.counted(p?.gps_sessions);
-    const t = S.day(S.list(p?.rpe_sessions, gps)), n = (k, f) => { const v = gps.map((g) => Number(g?.[k])).filter((x) => x > 0); return v.length ? f(v) : null; }, sum = (v) => v.reduce((a, b) => a + b, 0);
-    return { min: t.duration_min ?? n('duration_min', sum), rpe: t.rpe, km: n('total_distance_m', sum) == null ? null : n('total_distance_m', sum) / 1000, hsr: n('hsr_distance_m', sum), top: n('max_velocity_kmh', (v) => Math.max(...v)) };
+    const l = S.list(p?.rpe_sessions, gps), t = S.day(l), n = (k, f) => { const v = gps.map((g) => Number(g?.[k])).filter((x) => x > 0); return v.length ? f(v) : null; }, sum = (v) => v.reduce((a, b) => a + b, 0);
+    const min = t.duration_min ?? n('duration_min', sum);
+    // sRPE = RPE × 훈련 시간(분). 두 번 훈련한 날은 시간을 모두 알 때만 더한다
+    return { min, rpe: t.rpe, srpe: t.srpe ?? (l.length === 1 && min ? t.rpe * min : null), km: n('total_distance_m', sum) == null ? null : n('total_distance_m', sum) / 1000, hsr: n('hsr_distance_m', sum), top: n('max_velocity_kmh', (v) => Math.max(...v)) };
   }
   function yesterday(inputs, events, today) {
     const d = add(today, -1), x = dayLoad(inputs, d), on = (events || []).filter((e) => e.date === d), match = on.some((e) => e.kind === 'match'), lesson = on.some((e) => e.kind === 'lesson'), team = on.some((e) => !['match', 'lesson', 'rest', 'other', 'travel'].includes(e.kind));

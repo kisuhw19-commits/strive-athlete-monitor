@@ -1,5 +1,5 @@
 // SessionInputService.swift — 선수 본인 세션 입력 (간소화 버전).
-// 입력: 오전/오후/야간, RPE (1-10), 특이사항. 개인 선수는 그 시간대 GPS 가 없을 때 훈련 시간도 넣는다.
+// 입력: 오전/오후/야간, RPE (1-10), 특이사항. 센터 회원과 개인 선수는 그 시간대 GPS 가 없을 때 훈련 시간도 넣는다.
 // RPC: submit_my_daily_input(p_date, p_payload, ...)
 
 import Foundation
@@ -52,7 +52,7 @@ final class SessionInputService {
     }
 
     /// 선수가 오늘 세션 저장. 날짜는 기기 로컬 TZ 기준.
-    /// durationMin 은 GPS 가 없는 개인 선수만 보낸다. GPS 가 올라오면 분석은 GPS 시간을 먼저 쓴다.
+    /// durationMin 은 GPS 가 없는 센터 회원과 개인 선수만 보낸다. GPS 가 올라오면 분석은 GPS 시간을 먼저 쓴다.
     func submit(
         date: Date,
         period: SessionPeriod,

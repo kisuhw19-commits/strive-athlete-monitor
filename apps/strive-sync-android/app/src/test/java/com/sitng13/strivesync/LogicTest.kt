@@ -145,8 +145,14 @@ class LogicTest {
         }
     }
 
-    @Test fun `훈련 시간은 개인 선수에게, 그 시간대 GPS 시간이 없을 때만 묻는다`() {
-        val ask = { t: String?, g: List<GpsPeriod>?, p: String? -> SessionTime.shouldAsk(t, g, p) }
+    @Test fun `훈련 시간은 센터 회원과 개인 선수에게, 그 시간대 GPS 시간이 없을 때만 묻는다`() {
+        val ask = { t: String?, g: List<GpsPeriod>?, p: String? -> SessionTime.shouldAsk(t, false, g, p) }
+        val member = { g: List<GpsPeriod>?, p: String? -> SessionTime.shouldAsk("shlab", true, g, p) }
+        assertTrue(member(null, "afternoon"))
+        assertTrue(member(listOf(GpsPeriod("morning", 80.0)), "afternoon"))
+        assertFalse(member(listOf(GpsPeriod("afternoon", 80.0)), "afternoon"))
+        assertFalse(member(null, null))
+        assertFalse(ask("shlab", null, "afternoon"))   // 구단 서버라면 묻지 않는다
         assertTrue(ask("personal", null, "morning"))
         assertTrue(ask("personal", listOf(GpsPeriod("afternoon", 80.0)), "morning"))
         assertTrue(ask("personal", listOf(GpsPeriod("morning", null)), "morning"))

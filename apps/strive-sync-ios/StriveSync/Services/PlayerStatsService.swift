@@ -143,9 +143,9 @@ enum SessionTime {
     static let range = 5...240
     static let presets = [45, 60, 75, 90, 105, 120]
 
-    /// 훈련 시간을 물어볼지. 개인 선수이고 그 시간대의 GPS 시간이 없을 때만 (팀 선수는 코치가 GPS 를 올린다)
-    static func shouldAsk(teamId: String?, gps: [GpsPeriod]?, period: String?) -> Bool {
-        guard teamId == "personal", let period else { return false }
+    /// 훈련 시간을 물어볼지. 센터 회원과 개인 선수이고 그 시간대의 GPS 시간이 없을 때만 (구단 선수는 코치가 GPS 를 올린다)
+    static func shouldAsk(teamId: String?, center: Bool, gps: [GpsPeriod]?, period: String?) -> Bool {
+        guard center || teamId == "personal", let period else { return false }
         return !(gps ?? []).contains { ($0.duration_min ?? 0) > 0 && ($0.period == nil || $0.period == period) }
     }
 }

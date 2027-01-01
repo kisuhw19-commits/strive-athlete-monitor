@@ -1,7 +1,7 @@
 // SessionInputView.swift — "오늘" 카드에서 여는 입력 창.
 // 상단 토글: [아침 컨디션] / [운동 후]
 //   · 웰니스: 수면·피로·근육통·스트레스·기분 + 체중 + 특이사항 → submit_my_wellness
-//   · 세션:  오전/오후/야간 · RPE 1-10 · (개인 선수, GPS 없을 때) 훈련 시간 · 특이사항 + GPS 선택 → submit_my_daily_input / submit_my_gps_session
+//   · 세션:  오전/오후/야간 · RPE 1-10 · (센터 회원·개인 선수, GPS 없을 때) 훈련 시간 · 특이사항 + GPS 선택 → submit_my_daily_input / submit_my_gps_session
 
 import SwiftUI
 import PhotosUI
@@ -21,7 +21,7 @@ struct SessionInputView: View {
     @State private var period: SessionPeriod? = nil
     @State private var rpe: Int = 0           // 0 = 미선택
     @State private var note: String = ""
-    @State private var durationMin: Int? = nil   // nil = 미선택. 개인 선수가 GPS 없이 입력할 때만 쓴다
+    @State private var durationMin: Int? = nil   // nil = 미선택. 센터 회원과 개인 선수가 GPS 없이 입력할 때만 쓴다
     @State private var myTeam: String? = nil
     @State private var todayGps: [GpsPeriod]? = nil
 
@@ -67,7 +67,7 @@ struct SessionInputView: View {
         return [.note] + (gpsOpen && gpsMode == .manual ? Self.gpsLabels.map { .gps($0) } : [])
     }
 
-    private var askDuration: Bool { SessionTime.shouldAsk(teamId: myTeam, gps: todayGps, period: period?.rawValue) }
+    private var askDuration: Bool { SessionTime.shouldAsk(teamId: myTeam, center: Config.isCenter, gps: todayGps, period: period?.rawValue) }
     private var canSubmit: Bool { period != nil && rpe > 0 && (!askDuration || durationMin != nil) && !isSubmitting }
 
     enum GpsInputMode: String, CaseIterable, Identifiable {
@@ -427,7 +427,7 @@ struct SessionInputView: View {
                         }
                     }
 
-                    // ──────────── ③ 훈련 시간 (개인 선수, GPS 없을 때) ────────────
+                    // ──────────── ③ 훈련 시간 (센터 회원·개인 선수, GPS 없을 때) ────────────
                     if askDuration {
                         durationCard()
                     }
