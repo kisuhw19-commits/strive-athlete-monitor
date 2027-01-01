@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
 <!--
   코치가 공유하는 가입 안내 (?code=초대코드). 가입은 앱 안에서만 한다.
-  안드로이드 새 버전을 올리면 이 파일의 APK 주소와 docs/u16-player-onboarding.html 을 함께 바꾼다.
+  안드로이드 새 버전을 올리면 이 파일의 APK 주소와 guide.html 을 함께 바꾼다.
 -->
 <style>
   * { box-sizing: border-box; }
@@ -65,13 +65,14 @@
     </ol>
   </section>
 
-  <a class="guide" href="https://kisuhw19-commits.github.io/strive-athlete-monitor/docs/u16-player-onboarding.html">자세한 설치 안내 보기</a>
+  <a class="guide" href="./guide.html">자세한 설치와 워치 연결 안내</a>
 </main>
 <script>
   const code = new URLSearchParams(location.search).get('code');
   if (code) {
     document.getElementById('code').textContent = code.slice(0, 40);
     document.getElementById('codeCard').hidden = false;
+    document.querySelector('.guide').href += '?code=' + encodeURIComponent(code);
     document.getElementById('copy').onclick = async (e) => {
       try { await navigator.clipboard.writeText(code); e.target.textContent = '복사됨'; }
       catch { getSelection().selectAllChildren(document.getElementById('code')); }
