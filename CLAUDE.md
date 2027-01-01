@@ -54,6 +54,7 @@
 - **운동 요청·코치 알림·운동 도착 알림은 구단용과 센터용이 같은 것을 쓴다**(2027-01-01, 소유자. 앱은 빌드 58). SQL은 `supabase/workout-requests.sql`(센터는 그 뒤에 `center/supabase/06-requests.sql`), 함수는 `workout-push`(두 프로젝트에 모두 배포). 요청이 와도 AI를 부르지 않고, 코치가 저장하거나 보내야 선수에게 간다. 도착 알림은 구단은 `workout_prescriptions`, 센터는 `workouts`에 저장될 때 트리거가 부르며 5분에 한 번이다. 요청 글은 코치에게만 보인다(구단 관계자·의무 트레이너 제외). 알림에는 이름만 넣고 요청 글·운동 내용·건강 정보는 넣지 않는다. 시험은 `python3 supabase/install/workout-requests-check.py`
 - 알림 켜기는 `frontend/notify.js` 공통(iPhone은 홈 화면에 저장한 아이콘으로 열어야 켤 수 있다). 알림만 받는 서비스 워커는 센터 `center/notify-sw.js`, 구단 `frontend/push/notify-sw.js`이고 화면 파일을 저장하지 않는다. 구단 것은 선수용 `sw.js`와 섞이지 않게 `push/` 폴더에 둔다. 구단 화면의 요청 카드는 `frontend/workout-requests.js`(HOME `#wrCard`)이고 "AI 처방 만들기"는 `openRxFor()`가 처방 창을 채워 연다. 시험은 `bun test ./frontend/tests/workout-requests.test.ts`
 - 센터 운동 목록 `center/exercises.js`(59개)의 부위와 세트는 구단용 `_shared/rx-areas.ts`와 같다(시험이 어긋남을 잡는다). 고치면 `node center/tools/build-exercises.cjs`
+- 센터 회원 앱은 받은 운동과 레슨 기록의 운동을 누르면 구단과 같은 "운동 크게 보기"로 하는 방법과 영상 찾기를 보여준다(2027-01-01, 소유자. 빌드 61). 글과 검색어는 `exercises.how_to`·`video_query`를 `center_workout_json`이 보낸다. 모양은 iPhone `CenterItem.rx`와 안드로이드 `CenterItem.rx`가 같다
 - 센터의 통증 확인: 홈 카드와 회원 차트의 "괜찮아요, 확인했습니다"(`fit`)·"지켜볼게요"(`watch`)가 `medical_review_pain`을 부른다(2026-12-31, 소유자). 확인해도 신고한 당일과 지켜보는 동안에는 그 부위 운동을 제안에서 뺀다(`member.js`의 `avoidOf()`, 당일은 서버 `center_risk`도 막는다). 부상 등록과 복귀 단계는 센터 화면에 없다
 - `medical.js`: MEDICAL 탭(통증 분류, 부상 등록, 복귀 5단계). 시험은 `bun test ./frontend/tests/medical.test.ts`
 - `admin.html`: 구단·코치 관리. 엠블럼은 저장할 때 `team-emblem.js`가 PNG 512px로 바꿔 `team-logos`에 올린다(앱은 SVG를 그리지 못함)
@@ -165,7 +166,7 @@ git push -f origin HEAD:claude/app-check   # 결과는 gh run list -b claude/app
 cd apps/strive-sync-ios && xcodegen generate
 ```
 
-**코드의 빌드 번호는 두 앱 모두 60이다. 54는 쓰지 않았다**(2026-12-28, 소유자). Xcode가 올리면서 번호를 1 올린 적이 있어 TestFlight에 이미 54가 있다. 번호를 정하기 전에 TestFlight의 마지막 번호를 확인한다.
+**코드의 빌드 번호는 두 앱 모두 61이다. 54는 쓰지 않았다**(2026-12-28, 소유자). Xcode가 올리면서 번호를 1 올린 적이 있어 TestFlight에 이미 54가 있다. 번호를 정하기 전에 TestFlight의 마지막 번호를 확인한다.
 
 **앱 빌드 번호를 올리면 답변에 소유자가 Mac에서 실행할 명령을 항상 함께 적는다**(2026-12-28, 소유자). 번호를 채워 그대로 복사할 수 있게 준다.
 
