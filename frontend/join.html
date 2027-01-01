@@ -26,6 +26,7 @@
   button { padding: 10px 14px; border: 1px solid #475569; border-radius: 10px; background: none; color: inherit; font: 700 14px/1.2 inherit; font-family: inherit; cursor: pointer; }
   .get { display: grid; gap: 10px; }
   .get a.app { display: block; padding: 14px; border-radius: 11px; background: #B4FF39; color: #0F172A; font-size: 16px; font-weight: 800; text-align: center; text-decoration: none; }
+  .get a.app + a.app { margin-top: 10px; }
   .get p { margin: -4px 0 6px; font-size: 13px; color: #CBD5E1; }
   .get img { display: none; width: 150px; height: 150px; margin: 0 auto 4px; border-radius: 8px; background: #fff; }
   @media (min-width: 700px) { .get img { display: block; } } /* 컴퓨터에서 열면 휴대폰으로 스캔 */
@@ -45,10 +46,11 @@
 
   <section class="card get">
     <div id="ios">
-      <a class="app" href="https://testflight.apple.com/join/BwM4j5Hp">iPhone 앱 설치</a>
+      <a class="app" href="https://apps.apple.com/app/testflight/id899247664">1. TestFlight 설치</a>
+      <a class="app" href="https://testflight.apple.com/join/BwM4j5Hp">2. SH PERFORMANCE LAB 설치</a>
       <img alt="iPhone 앱 설치 QR" />
     </div>
-    <p>TestFlight 앱이 먼저 필요합니다. 없으면 설치 안내가 나옵니다.</p>
+    <p>iPhone은 TestFlight를 먼저 설치하고, 이 화면으로 돌아와 2번을 누릅니다. TestFlight에서 코드를 넣으라고 나오면 넣지 말고 2번을 다시 누르세요.</p>
     <div id="android">
       <a class="app" href="https://github.com/kisuhw19-commits/strive-athlete-monitor/releases/download/android-alpha-61/sh_lab-alpha-61.apk">안드로이드 앱 다운로드</a>
       <img alt="안드로이드 앱 다운로드 QR" />
