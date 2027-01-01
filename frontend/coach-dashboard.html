@@ -246,6 +246,12 @@
     body.has-bg-emblem .topnav .live-controls { margin-right: 136px; }
     body.has-bg-emblem .topnav.stack .live-controls { margin-right: 150px; }
     body.has-bg-emblem .topnav.stack::after { background-position: right -50px top -60px; background-size: 230px 230px; }
+    /* 본문 오른쪽 아래에도 같은 엠블럼을 크게, 가장자리에서 잘리게(2027-01-01, 소유자). 카드 뒤에만 깔린다. 휴대폰은 카드가 화면을 채워 넣지 않는다 */
+    @media (min-width: 701px) {
+      body.has-bg-emblem { isolation: isolate; } body.has-bg-emblem :is(.app, main, .main, #main-content) { background: transparent !important; } /* 바탕색은 body 가 칠한다 */
+      body.has-bg-emblem :is(#pmTable, #gmTable) { background: var(--bg-page); } /* 선수 명단과 GPS 관리 표는 바탕이 없어 글자가 엠블럼과 겹친다 */
+      body.has-bg-emblem .app::before { --d: min(680px, 68vh, 46vw); content: ''; position: fixed; z-index: -1; right: calc(var(--d) * -.13); bottom: calc(var(--d) * -.16); width: var(--d); height: var(--d); pointer-events: none; opacity: 0.18; background: var(--th-bg-emblem) center / contain no-repeat; }
+    }
     @media (max-width: 1100px) {
       .ctx-select-wrap { margin-left: 4px; } .ctx-select { min-width: 140px; }
       .topnav.stack .strive-auth-userchip > span, .topnav.stack .brand .subtitle { display: none; }
