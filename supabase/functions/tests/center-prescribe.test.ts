@@ -47,4 +47,12 @@ describe("센터 AI 처방", () => {
     const p = promptOf({ ...x, today: T, request: "상체 30분", say: "코어도 넣어", alias: "P01" }); expect(p).not.toContain("한샘플"); expect(p).not.toContain("비밀고");
     for (const w of ["P01", "상체 30분", "코어도 넣어", "발목", "2027-01-02: 경기", "[고를 수 있는 운동]"]) expect(p.includes(w) || w).toBe(true); expect(p).not.toContain("박스 점프");
   });
+  it("점수의 방향과 판정을 함께 보내고, 시간을 비운 날도 RPE 를 보낸다", () => {
+    const d = S.members.find((m: any) => m.id === "a"), y = "2026-12-28", w = { fatigue_1_10: 4, soreness_1_10: 4, pain: false };
+    const inputs = [...structuredClone(d.inputs).filter((i: any) => i.date !== y && i.date !== T), { date: y, payload: { rpe_sessions: [{ period: "afternoon", rpe: 7 }] } }, { date: T, payload: { wellness_self_report: w } }];
+    const x = get("a", null, { raw: { inputs } }), p = promptOf({ ...x, today: T, request: "", say: "", alias: "P01" });
+    expect(p).toContain("높을수록 나쁨): 피로 4"); expect(p).toContain("근육통 4"); expect(p).toContain("컨디션 판정: "); expect(p).not.toContain("판정: 답 없음"); expect(promptOf({ ...get("d", { done: true, pain: "n", tired: "m" }), today: T, request: "", say: "", alias: "P01" })).toContain("컨디션 판정: 많이 피곤하지 않음");
+    expect(p).toContain("어제 훈련 시간 모름, RPE 7"); expect(p).toContain(`${y}: 시간 모름, RPE 7`);
+    const none = get("a", null, { raw: { inputs: inputs.filter((i: any) => i.date !== y) } }); expect(promptOf({ ...none, today: T, request: "", say: "", alias: "P01" })).toContain("- 어제: 기록 없음");
+  });
 });
