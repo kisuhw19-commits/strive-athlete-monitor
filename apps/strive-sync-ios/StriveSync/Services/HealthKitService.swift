@@ -32,6 +32,12 @@ final class HealthKitService {
         return status == .shouldRequest
     }
 
+    /// 지난 7일 안에 읽을 수 있는 수면이 있는지. 허용을 껐는지 기록이 없는지는 iOS 가 구분해 주지 않는다
+    func hasRecentSleep() async throws -> Bool {
+        let now = Date()
+        return try await !asleepIntervals(from: now.addingTimeInterval(-7 * 86_400), to: now).isEmpty
+    }
+
     private func sampleTypes() -> [HKObjectType] {
         var types: [HKObjectType] = []
         if let t = HKQuantityType.quantityType(forIdentifier: .heartRateVariabilitySDNN) { types.append(t) }

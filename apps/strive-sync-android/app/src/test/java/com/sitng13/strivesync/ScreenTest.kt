@@ -244,6 +244,15 @@ class ScreenTest {
         ui.onNodeWithText("WHOOP 연결하기").performClick(); waitFor("사이트 데이터에서 whoop")
     }
 
+    @Test fun `허용 창이 더 나오지 않으면 직접 켜는 방법을 보여 준다`() {
+        var opened = 0; var closed = 0
+        ui.setContent { HealthHelpDialog(onOpen = { opened++ }, onClose = { closed++ }) }
+        waitFor("Health Connect에서 직접 켜 주세요")
+        ui.onNodeWithText("모두 허용을 켜고", substring = true).assertExists()
+        ui.onNodeWithText("Health Connect 열기").performClick(); ui.onNodeWithText("닫기").performClick()
+        assertEquals(1, opened); assertEquals(1, closed)
+    }
+
     @Test fun `동기화 탭과 WHOOP`() {
         ui.setContent { SyncScreen(app) }
         waitFor("WHOOP 연결됨")

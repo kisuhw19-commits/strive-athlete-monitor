@@ -5,6 +5,11 @@ import SwiftUI
 import AuthenticationServices
 
 struct MainView: View {
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
+    @State private var healthNote: String?
+    @State private var showHealthHelp = false
+    @State private var isAskingHealth = false
     @EnvironmentObject var auth: SupabaseAuth
     @State private var whoopStatus: WhoopConnectionStatus?
     @State private var whoopLoading = false
@@ -60,6 +65,17 @@ struct MainView: View {
                         Task { await requestHealthAuth() }
                     } label: {
                         Label("🏥 Health 접근 허용 / 다시 읽기", systemImage: "heart.text.square")
+                    }
+                    .disabled(isAskingHealth)
+                    // iPhone 은 허용 창을 한 번만 보여 준다. 그 뒤에는 건강 앱에서 직접 켜야 한다
+                    .alert("건강 앱에서 직접 켜 주세요", isPresented: $showHealthHelp) {
+                        Button("건강 앱 열기") { if let u = URL(string: "x-apple-health://") { openURL(u) } }
+                        Button("닫기", role: .cancel) { }
+                    } message: {
+                        Text("최근 7일의 수면 기록을 읽지 못했어요. iPhone은 허용 창을 처음 한 번만 보여 줍니다.\n\n1. 건강 앱 오른쪽 위 내 프로필을 누릅니다.\n2. 앱 → SH PERFORMANCE LAB을 누릅니다.\n3. 모두 켜기를 누르고 이 앱으로 돌아옵니다.\n\n이미 모두 켜져 있으면 건강 앱에 수면 기록이 있는지 확인해 주세요.")
+                    }
+                    if let healthNote {
+                        Text(healthNote).font(.caption).foregroundStyle(healthNote.hasPrefix("✓") ? Theme.good : Theme.warn)
                     }
                 }
 
@@ -214,6 +230,8 @@ struct MainView: View {
                 }
             }
             .themedHeader("내 정보")
+            // 건강 앱에서 켜고 돌아오면 바로 다시 읽는다
+            .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await refreshHealth() } } }
             .task {
                 await refreshHealth()
                 lastSyncDate = UserDefaults.standard.object(forKey: "lastSyncDate") as? Date
@@ -224,12 +242,25 @@ struct MainView: View {
     }
 
     private func requestHealthAuth() async {
+        isAskingHealth = true
+        defer { isAskingHealth = false }
+        healthNote = nil
+        let health = HealthKitService.shared
         do {
-            try await HealthKitService.shared.requestAuthorization()
+            let firstTime = await health.needsAuthorizationRequest()
+            try await health.requestAuthorization()
+            if await health.needsAuthorizationRequest() {
+                healthNote = "허용 창이 열리지 않았어요. 앱을 완전히 닫았다가 다시 열고 눌러 주세요."
+                return
+            }
             await refreshHealth()
             await AutoSync.shared.run(force: true)
+            // 읽기 권한을 껐어도 iOS 는 알려 주지 않는다. 수면이 하나도 없을 때만 켜는 방법을 보여 준다
+            if try await health.hasRecentSleep() { healthNote = "✓ 건강 앱 기록을 읽었어요." }
+            else if firstTime { healthNote = "아직 읽을 수면 기록이 없어요. 워치를 차고 잔 다음 날 다시 확인해 주세요." }
+            else { showHealthHelp = true }
         } catch {
-            lastResult = "❌ 건강 앱 권한을 확인하지 못했어요. 다시 눌러 주세요."
+            healthNote = "건강 앱 기록을 확인하지 못했어요. 다시 눌러 주세요."
         }
     }
 

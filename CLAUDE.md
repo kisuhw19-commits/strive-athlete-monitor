@@ -111,6 +111,7 @@
 - 컨디션 점수(명세 §6.2.2)는 `supabase/functions/my-condition/score.ts` 한 곳에서 계산하고 앱은 보여주기만 한다. 코치 화면의 `morning-check.js`를 그대로 불러 쓰므로 그 파일의 기준을 고치면 이 함수도 다시 배포한다. 기준값은 `qa/fixtures/condition-score.yaml`, 시험은 `bun test supabase/functions/tests/condition-score.test.ts`. 답 14일 전에는 점수 대신 남은 날 수, 통증·재활 중에는 숨긴다. 처방·선발·순위에 쓰지 않는다.
 - 선수 앱은 하나로 구단용과 센터용을 함께 쓴다(2026-12-28, 소유자. 빌드 53). 로그인 화면에서 "구단/센터"를 고르고, 고른 서버는 로그인 정보와 함께 저장한다. 서버 주소는 iPhone `Config.swift`와 안드로이드 `config/Config.kt`의 `Server` 한 곳에만 둔다. 센터 회원에게만 보이는 화면은 iPhone `Views/CenterView.swift`와 안드로이드 `ui/CenterScreens.kt`·`center/CenterService.kt`가 같은 동작이며 `Config.isCenter`일 때만 그린다.
 - **가입은 초대 코드가 전부 정한다**(2026-12-29, 소유자. 빌드 55): 선수는 구단/센터를 고르지 않는다. 앱이 두 서버에 `resolve_invite_code`를 함께 묻고 맞는 서버로 가입시키며, `alpha_self_register`에 `p_code`를 보내면 서버가 기한과 인원을 다시 확인한다. "구단/센터" 선택은 로그인할 때만 쓴다. 규칙은 iPhone `Services/InviteCode.swift`와 안드로이드 `signup/InviteCode.kt`가 같다. 가입이 끊기거나 거절된 계정은 같은 화면에서 다시 신청한다. **코드 없는 가입을 서버에서 완전히 막는 일은 선수들이 55로 바꾼 뒤 소유자에게 확인받는다.** 시험은 `python3 supabase/install/signup-check.py`
+- 건강 기록 허용 창은 iPhone은 처음 한 번, 안드로이드는 두 번 거절할 때까지만 뜬다(2027-01-01, 빌드 60). iPhone은 읽기 거절 여부를 알려 주지 않으므로 최근 7일 수면이 없을 때 켜는 방법을 보여 준다: iPhone `Views/MainView.swift`, 안드로이드 `ui/SyncScreen.kt`의 `HealthHelpDialog`. "허용됨"이라고 단정하는 글은 iPhone에 쓰지 않는다
 - 선수 GPS 사진(`gps-screenshots`)의 폴더는 로그인 계정 ID다. 선수 ID에는 한글이 있어 저장 공간이 받지 않는다
 - 선수 앱의 피로도·근육통은 선수가 답한 숫자 그대로 보인다(`11 - 서버 값`, 2026-12-26, 소유자). 코치 웹은 "높을수록 좋음" 점수를 쓴다. 오늘 답이 없으면 "아직 입력하지 않았어요"라고 하고 "좋은 하루"처럼 상태를 말하지 않는다.
 - 앱 화면에 서버 오류 원문, 영어 코드, 선수·팀 ID를 보이지 않는다. iPhone `RootView.swift`의 `UserText`와 안드로이드 `net/UserText.kt`를 거친다. 두 파일은 같은 규칙이다.
@@ -164,7 +165,7 @@ git push -f origin HEAD:claude/app-check   # 결과는 gh run list -b claude/app
 cd apps/strive-sync-ios && xcodegen generate
 ```
 
-**코드의 빌드 번호는 두 앱 모두 59다. 54는 쓰지 않았다**(2026-12-28, 소유자). Xcode가 올리면서 번호를 1 올린 적이 있어 TestFlight에 이미 54가 있다. 번호를 정하기 전에 TestFlight의 마지막 번호를 확인한다.
+**코드의 빌드 번호는 두 앱 모두 60이다. 54는 쓰지 않았다**(2026-12-28, 소유자). Xcode가 올리면서 번호를 1 올린 적이 있어 TestFlight에 이미 54가 있다. 번호를 정하기 전에 TestFlight의 마지막 번호를 확인한다.
 
 **앱 빌드 번호를 올리면 답변에 소유자가 Mac에서 실행할 명령을 항상 함께 적는다**(2026-12-28, 소유자). 번호를 채워 그대로 복사할 수 있게 준다.
 

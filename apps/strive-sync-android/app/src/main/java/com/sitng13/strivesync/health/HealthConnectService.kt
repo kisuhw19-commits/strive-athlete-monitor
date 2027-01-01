@@ -1,6 +1,7 @@
 package com.sitng13.strivesync.health
 
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.util.Log
 import androidx.health.connect.client.HealthConnectClient
@@ -49,6 +50,15 @@ class HealthConnectService(private val context: Context) {
             else PERMISSIONS
 
         fun availabilityStatus(context: Context): Int = HealthConnectClient.getSdkStatus(context)
+
+        /** Health Connect 의 권한 화면. Android 14 부터는 이 앱의 권한으로 바로 간다 */
+        fun openPermissionSettings(context: Context) {
+            val app = Intent("android.health.connect.action.MANAGE_HEALTH_PERMISSIONS").putExtra(Intent.EXTRA_PACKAGE_NAME, context.packageName)
+            val home = Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)
+            for (i in if (Build.VERSION.SDK_INT >= 34) listOf(app, home) else listOf(home)) {
+                try { context.startActivity(i); return } catch (e: Exception) { Log.w(TAG, "open settings: ${e.javaClass.simpleName}") }
+            }
+        }
 
         fun isAvailable(context: Context): Boolean =
             availabilityStatus(context) == HealthConnectClient.SDK_AVAILABLE

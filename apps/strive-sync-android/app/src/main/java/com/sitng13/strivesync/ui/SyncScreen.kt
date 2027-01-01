@@ -26,6 +26,16 @@ import com.sitng13.strivesync.sync.SyncScheduler
 import com.sitng13.strivesync.sync.SyncService
 import kotlinx.coroutines.launch
 
+/** 두 번 거절하면 Android 가 허용 창을 더 보여 주지 않는다. 그때 직접 켜는 방법을 알려 준다 (iPhone 도 같은 안내) */
+@Composable
+fun HealthHelpDialog(onOpen: () -> Unit, onClose: () -> Unit) = AlertDialog(
+    onDismissRequest = onClose,
+    title = { Text("Health Connect에서 직접 켜 주세요") },
+    text = { Text("아직 모두 허용되지 않았어요. 허용 창이 나오지 않으면 직접 켜야 합니다.\n\n1. 아래 Health Connect 열기를 누릅니다.\n2. 앱 권한에서 SH PERFORMANCE LAB을 누릅니다. 바로 열렸으면 넘어갑니다.\n3. 모두 허용을 켜고 이 앱으로 돌아옵니다.") },
+    confirmButton = { LinkButton(onClick = onOpen) { Text("Health Connect 열기") } },
+    dismissButton = { LinkButton(onClick = onClose) { Text("닫기") } }
+)
+
 @Composable
 fun SyncScreen(app: StriveSyncApp) {
     val context = LocalContext.current
@@ -53,6 +63,7 @@ fun SyncScreen(app: StriveSyncApp) {
 
     val hcStatus = remember { mutableStateOf(HealthConnectService.availabilityStatus(context)) }
     var hasPerms by remember { mutableStateOf(false) }
+    var healthHelp by remember { mutableStateOf(false) }
 
     val permContract = remember {
         PermissionController.createRequestPermissionResultContract()
@@ -60,7 +71,15 @@ fun SyncScreen(app: StriveSyncApp) {
     val permissionLauncher = rememberLauncherForActivityResult(permContract) { granted ->
         hasPerms = granted.containsAll(HealthConnectService.PERMISSIONS)
         app.autoSync.markPermissionAsked()
-        if (hasPerms) scope.launch { app.autoSync.run(force = true) }
+        if (hasPerms) scope.launch { app.autoSync.run(force = true) } else healthHelp = true
+    }
+    if (healthHelp) HealthHelpDialog(onOpen = { healthHelp = false; HealthConnectService.openPermissionSettings(context) }, onClose = { healthHelp = false })
+    // Health Connect 에서 켜고 돌아오면 바로 반영한다
+    OnResume {
+        if (!hasPerms && hcStatus.value == HealthConnectClient.SDK_AVAILABLE) scope.launch {
+            hasPerms = app.health.hasAllPermissions()
+            if (hasPerms) { healthHelp = false; app.autoSync.run(force = true); refreshLatest(app) { h, r, s -> latestHrv = h; latestRhr = r; latestSleep = s } }
+        }
     }
 
     LaunchedEffect(session) {
