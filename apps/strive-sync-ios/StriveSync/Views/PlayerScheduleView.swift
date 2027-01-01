@@ -1,6 +1,6 @@
-// PlayerScheduleView.swift — 선수 주간 일정 (구단 월~일, 센터 일~토. Services/WeekRule.swift).
-// 각 요일 작은 카드 + 탭하면 세션 시간/장소 상세 노출.
-// "일정" 탭은 주간 전체, "오늘" 탭은 오늘 하루만 (todayOnly).
+// PlayerScheduleView.swift — 선수 일정. 구단은 한 달 달력(월~일), 센터는 한 주(일~토). Services/WeekRule.swift.
+// 날짜마다 작은 카드 + 탭하면 세션 시간/장소 상세 노출.
+// "일정" 탭은 전체, "오늘" 탭은 오늘 하루만 (todayOnly).
 
 import SwiftUI
 import UIKit
@@ -13,7 +13,7 @@ struct PlayerScheduleCompactSection: View {
     var todayOnly = false
     var openAll: () -> Void = {}
     var onLoaded: (WeekData) -> Void = { _ in }
-    @State private var weekOffset: Int = 0
+    @State private var weekOffset: Int = 0          // 구단 "일정" 탭에서는 달 수
     @State private var week: WeekData?
     @State private var isLoading = true
     @State private var errorMessage: String?
@@ -21,15 +21,20 @@ struct PlayerScheduleCompactSection: View {
     @State private var showAddSheet = false
     @State private var addSheetDate: Date = Date()
 
+    private var monthly: Bool { !todayOnly && !Config.isCenter }
+    private var month: (month: String, starts: [String])? { WeekRule.month(today: week?.today ?? WeekRule.iso(Date()), offset: weekOffset) }
+    /// 지금 가진 일정이 보고 있는 달의 것인지. 달을 넘기는 동안 앞 달 일정이 새 달 것처럼 보이지 않게 한다
+    private var monthReady: Bool { monthly && week != nil && week?.week_start == month?.starts.first }
+
     var body: some View {
         VStack(spacing: 12) {
-            if todayOnly { todayHeader } else { weekNavigator }
-            if isLoading && !(todayOnly && week != nil) {
-                ProgressView().padding(.vertical, 20)
+            if todayOnly { todayHeader } else if monthly { monthNavigator } else { weekNavigator }
+            if monthly ? !monthReady && errorMessage == nil : isLoading && !(todayOnly && week != nil) {
+                ProgressView().padding(.vertical, 20).frame(minHeight: monthly ? 320 : nil)
             } else if let errorMessage {
                 errorCard(errorMessage)
             } else if let week {
-                if !todayOnly { dayGrid(week) }
+                if monthly { monthGrid(week); monthHint } else if !todayOnly { dayGrid(week) }
                 if let idx = selectedIdx, idx < week.days.count {
                     dayDetail(week.days[idx])
                 }
@@ -49,10 +54,64 @@ struct PlayerScheduleCompactSection: View {
             Text("오늘 일정").font(.headline)
             Spacer()
             Button(action: openAll) {
-                Text("이번 주 보기").font(.subheadline).fontWeight(.semibold).frame(minHeight: 44).contentShape(Rectangle())
+                Text(Config.isCenter ? "이번 주 보기" : "달력 보기").font(.subheadline).fontWeight(.semibold).frame(minHeight: 44).contentShape(Rectangle())
             }
             .foregroundStyle(Theme.link)
         }
+    }
+
+    private var monthNavigator: some View {
+        HStack(spacing: 10) {
+            weekArrow("chevron.left", label: "이전 달") { weekOffset -= 1 }
+            Text(monthTitle).font(.headline).fontWeight(.bold).frame(maxWidth: .infinity)
+            weekArrow("chevron.right", label: "다음 달") { weekOffset += 1 }
+        }
+    }
+
+    private var monthTitle: String {
+        let p = (month?.month ?? "").split(separator: "-").compactMap { Int($0) }
+        return p.count == 2 ? "\(String(p[0]))년 \(p[1])월" : ""
+    }
+
+    /// 한 달 달력. 요일 줄은 맨 위에 한 번, 일정이 없는 날은 비워 둔다 (안드로이드 MonthGrid 와 동일)
+    private func monthGrid(_ week: WeekData) -> some View {
+        let days = Array(week.days.enumerated()), name = month?.month ?? ""
+        return VStack(spacing: 4) {
+            HStack(spacing: 4) {
+                ForEach(days.prefix(7), id: \.offset) { _, d in
+                    Text(d.korDowShort).font(.system(size: 12)).foregroundStyle(dowColor(d)).frame(maxWidth: .infinity)
+                }
+            }
+            .accessibilityHidden(true)
+            ForEach(Array(stride(from: 0, to: days.count, by: 7)), id: \.self) { i in
+                HStack(alignment: .top, spacing: 4) {
+                    ForEach(days[i..<min(i + 7, days.count)], id: \.offset) { idx, day in
+                        dayCard(idx: idx, day: day, isToday: day.date == week.today, month: name)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var monthHint: some View {
+        if weekOffset != 0 || selectedIdx == nil {
+            HStack {
+                if selectedIdx == nil { Text("날짜를 누르면 그날 일정이 나와요.").font(.caption).foregroundStyle(Theme.muted) }
+                Spacer()
+                if weekOffset != 0 {
+                    Button { weekOffset = 0 } label: {
+                        Text("이번 달로").font(.subheadline).fontWeight(.semibold).frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .foregroundStyle(Theme.link)
+                }
+            }
+        }
+    }
+
+    private func dowColor(_ day: DayData) -> Color {
+        day.korDowShort == "일" ? Theme.danger : day.korDowShort == "토" ? Theme.info : Theme.muted
     }
 
     @ViewBuilder
@@ -107,28 +166,28 @@ struct PlayerScheduleCompactSection: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
+    /// month: 한 달 달력의 칸이면 그 달("2027-01"). 요일을 빼고, 다른 달의 날은 흐리게
     @ViewBuilder
-    private func dayCard(idx: Int, day: DayData, isToday: Bool) -> some View {
+    private func dayCard(idx: Int, day: DayData, isToday: Bool, month: String? = nil) -> some View {
         let isSelected = selectedIdx == idx
+        let outside = month.map { !day.date.hasPrefix($0) } ?? false
+        let number = month == nil ? day.dayOfMonth : String(Int(day.dayOfMonth) ?? 0)
+        let name = month == nil ? "\(day.korDowShort)요일 \(number)일" : "\(Int(day.date.dropFirst(5).prefix(2)) ?? 0)월 \(number)일 \(day.korDowShort)요일"
         Button {
             withAnimation(.easeInOut(duration: 0.15)) {
                 selectedIdx = isSelected ? nil : idx
             }
         } label: {
             VStack(spacing: 4) {
-                Text(day.korDowShort)
-                    .font(.system(size: 12))
-                    .foregroundStyle(day.korDowShort == "일" ? Theme.danger
-                                     : day.korDowShort == "토" ? Theme.info
-                                     : Theme.muted)
-                Text(day.dayOfMonth)
+                if month == nil { Text(day.korDowShort).font(.system(size: 12)).foregroundStyle(dowColor(day)) }
+                Text(number)
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(isToday ? Theme.onAccent : Theme.text)
                     .frame(width: 24, height: 24)
                     .background(isToday ? Theme.accent : Color.clear)
                     .clipShape(Circle())
                 if day.shown.kind == "none" {
-                    Text(day.shown.label).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.muted).padding(.vertical, 2)
+                    if month == nil { Text(day.shown.label).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.muted).padding(.vertical, 2) }
                 } else if day.shown.kind == "other" {
                     Text(WeekRule.wrapped(day.shown.label))
                         .font(.system(size: 12, weight: .semibold))
@@ -148,8 +207,8 @@ struct PlayerScheduleCompactSection: View {
                         .clipShape(Capsule())
                 }
             }
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .padding(.vertical, month == nil ? 8 : 4)
+            .frame(maxWidth: .infinity, minHeight: month == nil ? nil : 56, maxHeight: .infinity, alignment: .top)
             .background(isSelected ? day.typeColor.opacity(0.22) : Theme.input)
             .overlay(
                 RoundedRectangle(cornerRadius: 8)
@@ -158,8 +217,9 @@ struct PlayerScheduleCompactSection: View {
             .cornerRadius(8)
         }
         .buttonStyle(.plain)
+        .opacity(outside ? 0.45 : 1)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(day.korDowShort)요일 \(day.dayOfMonth)일\(isToday ? ", 오늘" : ""), \(day.shown.read)")
+        .accessibilityLabel("\(name)\(isToday ? ", 오늘" : ""), \(day.shown.read)")
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
@@ -280,7 +340,7 @@ struct PlayerScheduleCompactSection: View {
         }
     }
 
-    /// base: 오늘 날짜. 휴대폰 날짜로 먼저 부르고, 서버가 아는 오늘(선수 활동 지역)이 그 주에 없으면 그날로 한 번 더 부른다
+    /// base: 오늘 날짜. 휴대폰 날짜로 먼저 부르고, 서버가 아는 오늘(선수 활동 지역)이 그 주(달력은 그 달)에 없으면 그날로 한 번 더 부른다
     private func reload(base: String? = nil) async {
         isLoading = true
         errorMessage = nil
@@ -289,41 +349,61 @@ struct PlayerScheduleCompactSection: View {
         guard let token = await SupabaseAuth.shared.validAccessToken() else {
             errorMessage = "로그인이 만료됐어요. 다시 로그인해 주세요."; return
         }
-        guard let url = URL(string: "\(Config.supabaseURL)/rest/v1/rpc/get_my_week_schedule") else {
-            errorMessage = UserText.load; return
+        let offset = weekOffset, monthly = self.monthly
+        let today = base ?? (offset == 0 ? nil : week?.today) ?? WeekRule.iso(Date())
+        do {
+            let w: WeekData
+            if monthly {
+                // 달력에 놓일 주를 함께 불러 하나로 잇는다. 한 주라도 못 읽으면 보여주지 않는다 (빈 날로 잘못 보이지 않게)
+                guard let starts = WeekRule.month(today: today, offset: offset)?.starts else { errorMessage = UserText.load; return }
+                let parts = try await withThrowingTaskGroup(of: WeekData.self) { group in
+                    for s in starts { group.addTask { try await Self.fetch(s, token: token) } }
+                    var all: [WeekData] = []
+                    for try await p in group { all.append(p) }
+                    return all.sorted { $0.weekStart < $1.weekStart }
+                }
+                w = parts.first { !$0.ok } ?? WeekData(
+                    ok: true, error: nil, week_start: parts.first?.week_start, week_end: parts.last?.week_end, today: parts.first?.today,
+                    team_id: parts.first?.team_id, player_id: parts.first?.player_id, days: parts.flatMap(\.days))
+            } else {
+                w = try await Self.fetch(WeekRule.start(today: today, offset: offset, center: Config.isCenter), token: token)
+            }
+            guard offset == weekOffset else { return }     // 읽는 사이 다른 주·달로 넘긴 경우
+            if w.ok {
+                if offset == 0, base == nil, let now = w.today,
+                   monthly ? now.prefix(7) != today.prefix(7) : !w.days.contains(where: { $0.date == now }) {
+                    await reload(base: now); return
+                }
+                // 같은 달을 다시 읽은 것이면 (일정 추가, 당겨서 새로고침) 보던 날을 그대로 둔다
+                let keep = monthly && week?.week_start == w.week_start ? selectedIdx : nil
+                self.week = w
+                onLoaded(w)
+                self.selectedIdx = keep ?? w.days.firstIndex(where: { $0.date == w.today && (!monthly || offset == 0) })
+            } else {
+                errorMessage = UserText.clean(w.error, UserText.load)
+            }
+        } catch is BadReply {
+            if offset == weekOffset { errorMessage = UserText.load }
+        } catch {
+            if offset == weekOffset { errorMessage = UserText.failure(error, UserText.load) }
         }
+    }
+
+    private struct BadReply: Error {}
+
+    /// 그날부터 7일. start 가 없으면 서버 기본 주
+    private static func fetch(_ start: String?, token: String) async throws -> WeekData {
+        guard let url = URL(string: "\(Config.supabaseURL)/rest/v1/rpc/get_my_week_schedule") else { throw BadReply() }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
         req.setValue(Config.anonKey, forHTTPHeaderField: "apikey")
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-
-        let offset = weekOffset
-        let today = base ?? (offset == 0 ? nil : week?.today) ?? WeekRule.iso(Date())
-        let start = WeekRule.start(today: today, offset: offset, center: Config.isCenter)
         let body: [String: Any] = start.map { ["p_week_start": $0] } ?? [:]
         req.httpBody = try? JSONSerialization.data(withJSONObject: body)
-
-        do {
-            let (data, resp) = try await URLSession.shared.data(for: req)
-            guard let http = resp as? HTTPURLResponse, http.statusCode == 200 else {
-                errorMessage = UserText.load; return
-            }
-            let w = try JSONDecoder().decode(WeekData.self, from: data)
-            guard offset == weekOffset else { return }     // 읽는 사이 다른 주로 넘긴 경우
-            if w.ok {
-                if offset == 0, base == nil, let now = w.today, !w.days.contains(where: { $0.date == now }) {
-                    await reload(base: now); return
-                }
-                self.week = w
-                onLoaded(w)
-                self.selectedIdx = w.days.firstIndex(where: { $0.date == w.today })
-            } else {
-                errorMessage = UserText.clean(w.error, UserText.load)
-            }
-        } catch {
-            errorMessage = UserText.failure(error, UserText.load)
-        }
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw BadReply() }
+        return try JSONDecoder().decode(WeekData.self, from: data)
     }
 
     private func formatShort(_ iso: String) -> String {

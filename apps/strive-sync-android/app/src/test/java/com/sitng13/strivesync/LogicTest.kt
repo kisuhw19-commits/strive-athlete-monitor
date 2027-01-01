@@ -220,6 +220,10 @@ class LogicTest {
             val got = com.sitng13.strivesync.schedule.WeekRule.start(java.time.LocalDate.parse(r[0].text()), r[1].text()!!.toInt(), r[2].text() == "true")
             assertEquals(r.toString(), r[3].text(), got?.toString())
         }
+        for (r in t["month"]!!.jsonArray.map { it.jsonArray }) {
+            val m = com.sitng13.strivesync.schedule.WeekRule.month(java.time.LocalDate.parse(r[0].text()), r[1].text()!!.toInt())
+            assertEquals(r.toString(), r[2].text() to r[3].jsonArray.map { it.text() }, m.month.toString() to m.starts.map { it.toString() })
+        }
         for (r in t["day"]!!.jsonArray.map { it.jsonObject }) {
             val d = com.sitng13.strivesync.schedule.WeekRule.day(r["type"].text()!!, r["sessions"]!!.jsonArray.map { it.jsonArray }.map { it[0].text() to it[1].text() }, r["center"].text() == "true")
             assertEquals(r.toString(), listOf(r["kind"].text(), r["label"].text(), r["read"].text()), listOf(d.kind, d.label, d.read))

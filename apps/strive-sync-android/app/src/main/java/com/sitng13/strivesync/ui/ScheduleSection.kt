@@ -16,11 +16,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -33,6 +35,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sitng13.strivesync.StriveSyncApp
+import com.sitng13.strivesync.config.Config
 import com.sitng13.strivesync.net.UserText
 import com.sitng13.strivesync.schedule.DayData
 import com.sitng13.strivesync.schedule.ScheduleInput
@@ -49,7 +52,7 @@ private fun typeColor(type: String?): Color = when (type) {
     "match" -> colorRed; "training" -> colorMint; "recovery" -> colorBlue; "other" -> colorOrange; else -> Color.Gray
 }
 
-/** 주간 일정 (구단 월~일, 센터 일~토. schedule/WeekRule.kt). 요일을 누르면 상세와 일정 추가가 열린다. todayOnly 는 "오늘" 탭용으로 오늘 하루만 — iOS PlayerScheduleCompactSection 과 동일. */
+/** 일정. 구단은 한 달 달력(월~일), 센터는 한 주(일~토). schedule/WeekRule.kt. 날짜를 누르면 상세와 일정 추가가 열린다. todayOnly 는 "오늘" 탭용으로 오늘 하루만 — iOS PlayerScheduleCompactSection 과 동일. */
 @Composable
 fun WeekScheduleSection(app: StriveSyncApp, refreshToken: Int, todayOnly: Boolean = false, openAll: () -> Unit = {}, onLoaded: (WeekData) -> Unit = {}) {
     var offset by remember { mutableStateOf(0) }
@@ -59,13 +62,15 @@ fun WeekScheduleSection(app: StriveSyncApp, refreshToken: Int, todayOnly: Boolea
     var selected by remember { mutableStateOf<String?>(null) }
     var addOn by remember { mutableStateOf<LocalDate?>(null) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val monthly = !todayOnly && !Config.isCenter
+    val month = WeekRule.month(week?.today?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: LocalDate.now(), offset)
 
     LaunchedEffect(offset, refreshToken, tick) {
         error = null
         try {
-            val w = app.schedule.week(offset, known = week?.today)
+            val w = if (monthly) app.schedule.month(offset, known = week?.today) else app.schedule.week(offset, known = week?.today)
             if (w.ok) {
-                if (w.week_start != week?.week_start) selected = w.days.firstOrNull { it.date == w.today }?.date
+                if (w.week_start != week?.week_start) selected = w.days.firstOrNull { it.date == w.today && (!monthly || offset == 0) }?.date
                 week = w
                 onLoaded(w)
             } else { week = null; error = UserText.clean(w.error, UserText.LOAD) }
@@ -83,7 +88,12 @@ fun WeekScheduleSection(app: StriveSyncApp, refreshToken: Int, todayOnly: Boolea
     ) {
         if (todayOnly) Row(verticalAlignment = Alignment.CenterVertically) {
             Text("오늘 일정", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            LinkButton(onClick = openAll) { Text("이번 주 보기", fontWeight = FontWeight.SemiBold) }
+            LinkButton(onClick = openAll) { Text(if (Config.isCenter) "이번 주 보기" else "달력 보기", fontWeight = FontWeight.SemiBold) }
+        }
+        else if (monthly) Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { offset--; addOn = null }) { Icon(Icons.Filled.ChevronLeft, contentDescription = "이전 달") }
+            Text("${month.month.year}년 ${month.month.monthValue}월", fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+            IconButton(onClick = { offset++; addOn = null }) { Icon(Icons.Filled.ChevronRight, contentDescription = "다음 달") }
         }
         else Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { offset-- }) { Icon(Icons.Filled.ChevronLeft, contentDescription = "이전 주") }
@@ -108,23 +118,29 @@ fun WeekScheduleSection(app: StriveSyncApp, refreshToken: Int, todayOnly: Boolea
                 Text(error!!, fontSize = 12.sp, color = muted, modifier = Modifier.weight(1f))
                 LinkButton(onClick = { tick++ }) { Text("다시 시도") }
             }
+            // 달을 넘기는 동안 앞 달 일정이 새 달 것처럼 보이지 않게 비운다. 높이는 달력만큼 잡아 둔다
+            monthly && w?.week_start != month.starts.first().toString() -> Box(Modifier.fillMaxWidth().height(320.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             w == null -> Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             todayOnly -> w.days.firstOrNull { it.date == w.today }?.let { DayDetail(app, it, adding = true) {} }
             else -> {
                 // 한 줄에 7칸이라 휴대폰 글자를 크게 해도 여기는 1.15배까지만 키운다. 더 크면 날짜가 잘린다
                 val density = LocalDensity.current
                 CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.15f))) {
+                    val pick = { d: DayData -> selected = if (selected == d.date) null else d.date; addOn = null }
+                    if (monthly) MonthGrid(w, month.month.toString(), selected, pick)
                     // 기타 내용이 두 줄인 날이 있어도 7칸의 높이와 날짜 줄을 맞춘다
-                    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    else Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         w.days.forEach { d ->
-                            DayCard(d, d.date == w.today, d.date == selected, Modifier.weight(1f).fillMaxHeight()) {
-                                selected = if (selected == d.date) null else d.date
-                                addOn = null
-                            }
+                            DayCard(d, d.date == w.today, d.date == selected, Modifier.weight(1f).fillMaxHeight()) { pick(d) }
                         }
                     }
                 }
-                w.days.firstOrNull { it.date == selected }?.let { d ->
+                val day = w.days.firstOrNull { it.date == selected }
+                if (monthly && (offset != 0 || day == null)) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (day == null) "날짜를 누르면 그날 일정이 나와요." else "", fontSize = 12.sp, color = muted, modifier = Modifier.weight(1f))
+                    if (offset != 0) LinkButton(onClick = { offset = 0; addOn = null }) { Text("이번 달로", fontWeight = FontWeight.SemiBold) }
+                }
+                day?.let { d ->
                     DayDetail(app, d, adding = addOn != null) { addOn = runCatching { LocalDate.parse(d.date) }.getOrDefault(LocalDate.now()) }
                     addOn?.let { day ->
                         key(day) { AddScheduleForm(app, day, onClose = { addOn = null }, onSaved = { addOn = null; tick++ }) }
@@ -137,27 +153,47 @@ fun WeekScheduleSection(app: StriveSyncApp, refreshToken: Int, todayOnly: Boolea
 
 private fun short(iso: String?): String = if (iso != null && iso.length >= 10) iso.substring(5, 10).replace('-', '.') else ""
 
+/** 한 달 달력. 요일 줄은 맨 위에 한 번, 일정이 없는 날은 비워 둔다 — iOS monthGrid 와 동일 */
 @Composable
-private fun DayCard(d: DayData, today: Boolean, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun MonthGrid(w: WeekData, month: String, selected: String?, onPick: (DayData) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            w.days.take(7).forEach { Text(it.dowLabel, fontSize = 12.sp, color = dowColor(it.dow), textAlign = TextAlign.Center, modifier = Modifier.weight(1f)) }
+        }
+        w.days.chunked(7).forEach { row ->
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                row.forEach { d -> DayCard(d, d.date == w.today, d.date == selected, Modifier.weight(1f).fillMaxHeight().heightIn(min = 56.dp), month) { onPick(d) } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun dowColor(dow: String): Color = when (dow) { "sun" -> appColors.danger; "sat" -> appColors.info; else -> MaterialTheme.colorScheme.onSurfaceVariant }
+
+/** month: 한 달 달력의 칸이면 그 달("2027-01"). 요일을 빼고, 다른 달의 날은 흐리게 */
+@Composable
+private fun DayCard(d: DayData, today: Boolean, selected: Boolean, modifier: Modifier, month: String? = null, onClick: () -> Unit) {
+    val outside = month != null && !d.date.startsWith(month)
+    val number = if (month == null) d.date.takeLast(2) else d.date.takeLast(2).trimStart('0')
+    val name = if (month == null) "${d.dowLabel}요일 ${number}일" else "${d.date.substring(5, 7).trimStart('0')}월 ${number}일 ${d.dowLabel}요일"
     val shown = d.shown; val color = typeColor(shown.kind)
     Column(
-        modifier.clip(RoundedCornerShape(8.dp))
+        modifier.alpha(if (outside) 0.45f else 1f).clip(RoundedCornerShape(8.dp))
             .background(if (selected) color.copy(alpha = 0.22f).compositeOver(appColors.input) else appColors.input)
             .border(1.5.dp, if (selected) appColors.visible(color) else Color.Transparent, RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
-            .semantics { contentDescription = "${d.dowLabel}요일 ${d.date.takeLast(2)}일${if (today) ", 오늘" else ""}, ${shown.read}"; this.selected = selected }.padding(vertical = 8.dp),
+            .semantics { contentDescription = "$name${if (today) ", 오늘" else ""}, ${shown.read}"; this.selected = selected }.padding(vertical = if (month == null) 8.dp else 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(d.dowLabel, fontSize = 12.sp, color = when (d.dow) {
-            "sun" -> appColors.danger; "sat" -> appColors.info; else -> MaterialTheme.colorScheme.onSurfaceVariant
-        })
+        if (month == null) Text(d.dowLabel, fontSize = 12.sp, color = dowColor(d.dow))
         Box(
             Modifier.size(26.dp).clip(CircleShape).background(if (today) MaterialTheme.colorScheme.primary else Color.Transparent),
             contentAlignment = Alignment.Center
-        ) { Text(d.date.takeLast(2), fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, color = if (today) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface) }
+        ) { Text(number, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, color = if (today) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface) }
         // 색은 배경으로만 쓰고 글자는 기본 글자색 (대비 4.5 이상)
         when (shown.kind) {
-            "none" -> Text(shown.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 1.dp))
+            "none" -> if (month == null) Text(shown.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 1.dp))
             "other" -> OtherLabel(shown.label, color)
             else -> Text(
                 shown.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false,

@@ -3,12 +3,16 @@ package com.sitng13.strivesync.schedule
 import com.sitng13.strivesync.config.Config
 import com.sitng13.strivesync.net.SupabaseRpc
 import com.sitng13.strivesync.net.UserText
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
@@ -116,7 +120,6 @@ class ScheduleService(private val rpc: SupabaseRpc) {
      * 휴대폰 날짜로 먼저 부르고, 서버가 아는 오늘(선수 활동 지역)이 그 주에 없으면 그날로 한 번 더 부른다
      */
     suspend fun week(weekOffset: Int, known: String? = null, phone: LocalDate = LocalDate.now()): WeekData {
-        fun date(iso: String?) = iso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
         suspend fun load(today: LocalDate): WeekData = rpc.json.decodeFromString(rpc.rpc("get_my_week_schedule", buildJsonObject {
             WeekRule.start(today, weekOffset, Config.isCenter)?.let { put("p_week_start", it.toString()) }
         }))
@@ -124,6 +127,21 @@ class ScheduleService(private val rpc: SupabaseRpc) {
         val today = date(w.today)
         return if (weekOffset == 0 && w.ok && today != null && w.days.none { it.date == w.today }) load(today) else w
     }
+
+    /** monthOffset 0 = 이번 달. 달력에 놓일 주를 함께 불러 하나로 잇는다. 한 주라도 못 읽으면 달력을 보여주지 않는다 (빈 날로 잘못 보이지 않게) */
+    suspend fun month(monthOffset: Int, known: String? = null, phone: LocalDate = LocalDate.now()): WeekData {
+        suspend fun load(today: LocalDate): WeekData = coroutineScope {
+            val parts = WeekRule.month(today, monthOffset).starts.map { s ->
+                async { rpc.json.decodeFromString<WeekData>(rpc.rpc("get_my_week_schedule", buildJsonObject { put("p_week_start", s.toString()) })) }
+            }.awaitAll()
+            parts.firstOrNull { !it.ok } ?: parts.first().copy(week_end = parts.last().week_end, days = parts.flatMap { it.days })
+        }
+        val w = load((if (monthOffset == 0) null else date(known)) ?: phone)
+        val today = date(w.today)
+        return if (monthOffset == 0 && w.ok && today != null && YearMonth.from(today) != YearMonth.from(phone)) load(today) else w
+    }
+
+    private fun date(iso: String?): LocalDate? = iso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 
     /** 그날부터 7일. 센터 회원의 한 주 일정 입력에 쓴다 */
     suspend fun from(start: LocalDate): List<DayData> {

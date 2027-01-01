@@ -77,11 +77,11 @@ class ScreenTest {
             override suspend fun rpc(name: String, body: JsonObject): String {
                 sent += name to body
                 return when (name) {
-                    "get_my_week_schedule" -> weekReply?.invoke(body) ?: """{"ok":true,"week_start":"2026-12-20","week_end":"2026-12-26","today":"2026-12-23","days":[
+                    "get_my_week_schedule" -> weekReply?.invoke(body) ?: fromStart(body, """{"ok":true,"week_start":"2026-12-20","week_end":"2026-12-26","today":"2026-12-23","days":[
                         {"date":"2026-12-20","dow":"sun","type":"rest","sessions":[]},
                         {"date":"2026-12-21","dow":"mon","type":"recovery","sessions":[]},{"date":"2026-12-22","dow":"tue","type":"rest","sessions":[]},
                         {"date":"2026-12-23","dow":"wed","type":"training","sessions":[{"kind":"training","time":"10:00","title":"기술 훈련","venue":"구장","duration_min":90,"planned_rpe":6,"timezone":null,"log_paths":["t/a.jpg","t/b.jpg"],"extra":1},{"kind":"training","title":"일지 없는 훈련","log_paths":[]}]},
-                        {"date":"2026-12-24","dow":"thu","type":"other","sessions":$thursday},{"date":"2026-12-25","dow":"fri","type":"rest","sessions":[]},{"date":"2026-12-26","dow":"sat","type":"match","sessions":[]}]}"""
+                        {"date":"2026-12-24","dow":"thu","type":"other","sessions":$thursday},{"date":"2026-12-25","dow":"fri","type":"rest","sessions":[]},{"date":"2026-12-26","dow":"sat","type":"match","sessions":[]}]}""")
                     "is_my_whoop_connected" -> if (whoopOn) """{"ok":true,"connected":true,"last_pull_at":"2026-12-23T08:00:00Z"}""" else """{"ok":true,"connected":false}"""
                     "start_my_whoop_link" -> whoopLink
                     "get_team_roster" -> """{"ok":true,"players":[{"id":"p1","display_name":"가나다"},{"id":"p2","display_name":"라마바"}]}"""
@@ -165,7 +165,7 @@ class ScreenTest {
     @Test fun `보강 처방은 운동마다 나누고 누르면 크게 보인다`() {
         thursday = rx
         ui.setContent { AppTheme(brand) { Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) { WeekScheduleSection(app, 0) } } }
-        waitFor("이번 주"); waitFor("24"); ui.onNodeWithText("24").performClick()
+        waitFor("2026년 12월"); waitFor("24"); ui.onNodeWithText("24").performClick()
         waitFor("가급적 오전에"); ui.onNodeWithText("한 덩어리 글").assertDoesNotExist()
         ui.onNodeWithText("1세트 × 5회").assertExists(); ui.onNodeWithText("양쪽 · 맨몸, 천천히").assertExists()
         ui.onNodeWithText("왼쪽").assertExists()
@@ -365,14 +365,14 @@ class ScreenTest {
         waitFor("오늘 입력 완료"); ui.onNodeWithText("점수는 지금 불러오지 못했어요", substring = true).assertExists(); ui.onNodeWithText("다시 입력").assertExists()
     }
 
-    @Test fun `훈련이 끝나면 RPE 를 물어보고 이번 주 보기는 일정으로 간다`() {
+    @Test fun `훈련이 끝나면 RPE 를 물어보고 달력 보기는 일정으로 간다`() {
         var moved = false
         java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Seoul"))
         openToday(null, now = java.time.Instant.parse("2026-12-23T02:31:00Z")) { moved = true }   // 10:00 + 90분 뒤
         waitFor("오전 운동이 끝났어요"); save("today-due")
         ui.onNodeWithText("RPE 입력하기").performScrollTo().performClick(); waitFor("세션 시간대")
-        ui.onNodeWithContentDescription("뒤로").performClick(); waitFor("이번 주 보기")
-        ui.onNodeWithText("이번 주 보기").performScrollTo().performClick(); assertTrue(moved)
+        ui.onNodeWithContentDescription("뒤로").performClick(); waitFor("달력 보기")
+        ui.onNodeWithText("달력 보기").performScrollTo().performClick(); assertTrue(moved)
     }
 
     @Test fun `입력 위치 안내는 한 번만`() {
@@ -478,12 +478,20 @@ class ScreenTest {
         org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
         ui.setContent { AppTheme { Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) { WeekScheduleSection(app, 0) } } }
         waitFor("10:00  기술 훈련"); save("schedule-large")
-        for (t in listOf("20", "23", "26", "–", "훈련", "경기")) {       // 7칸 안에서 잘리지 않는다
+        for (t in listOf("20", "23", "27", "회복", "훈련", "경기")) {       // 7칸 안에서 잘리지 않는다
             val layout = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
             ui.onAllNodesWithText(t, useUnmergedTree = true)[0].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layout) }
             val l = layout.single(); val end = l.getBoundingBox(t.length - 1)
             assertTrue("$t 줄 ${l.lineCount} 칸 ${l.size} 마지막 글자 $end", l.lineCount == 1 && end.right <= l.size.width + 1 && end.bottom <= l.size.height + 1)
         }
+    }
+
+    /** 시작 날짜를 받으면 그날부터 7일. 적어 둔 날이 아니면 빈 날 */
+    private fun fromStart(body: JsonObject, reply: String): String {
+        val start = body["p_week_start"]?.jsonPrimitive?.content?.let { java.time.LocalDate.parse(it) } ?: return reply
+        val known = kotlinx.serialization.json.Json.parseToJsonElement(reply).jsonObject["days"]!!.jsonArray.associateBy { it.jsonObject["date"]!!.jsonPrimitive.content }
+        val days = (0L..6L).map { start.plusDays(it) }.joinToString(",") { d -> known[d.toString()]?.toString() ?: """{"date":"$d","dow":"${d.dayOfWeek.name.take(3).lowercase()}","type":"rest","sessions":[]}""" }
+        return """{"ok":true,"week_start":"$start","week_end":"${start.plusDays(6)}","today":"2026-12-23","days":[$days]}"""
     }
 
     /** 서버처럼 받은 날짜부터 7일을 준다 */
@@ -496,24 +504,40 @@ class ScreenTest {
         "{\"ok\":true,\"week_start\":\"$start\",\"week_end\":\"${start.plusDays(6)}\",\"today\":\"$today\",\"days\":[$days]}"
     }
 
-    @Test fun `구단 일정은 월요일부터, 빈 날과 휴식과 기타를 구분한다`() {
-        // 서버의 오늘은 해를 넘기는 주의 일요일. 휴대폰 날짜와 달라도 오늘이 든 주를 보여준다
+    @Test fun `구단 일정은 월요일부터 시작하는 한 달 달력, 빈 날과 휴식과 기타를 구분한다`() {
         weekReply = serverWeek("2027-01-03", mapOf(
-            "2026-12-28" to ("other" to """[{"kind":"other","time":"09:00","title":"원정 이동"}]"""), "2026-12-29" to ("rest" to """[{"kind":"rest","title":null}]"""),
-            "2026-12-30" to ("rest" to """[{"kind":"other","title":"스폰서 사인회 행사"}]"""), "2027-01-03" to ("match" to """[{"kind":"match","opponent":"가상 시티","time":"14:00"}]""")))
+            "2026-12-28" to ("other" to """[{"kind":"other","time":"09:00","title":"원정 이동"}]"""), "2027-01-05" to ("rest" to """[{"kind":"rest","title":null}]"""),
+            "2027-01-06" to ("rest" to """[{"kind":"other","title":"스폰서 사인회 행사"}]"""), "2027-01-03" to ("match" to """[{"kind":"match","opponent":"가상 시티","time":"14:00"}]"""),
+            "2027-01-07" to ("training" to """[{"kind":"training","time":"10:00","title":"전술 훈련"}]"""), "2027-01-08" to ("recovery" to """[{"kind":"recovery","title":"회복"}]""")))
         ui.setContent { AppTheme { Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) { WeekScheduleSection(app, 0) } } }
-        waitFor("12.28 ~ 01.03"); waitFor("vs 가상 시티"); save("week-club")
-        assertEquals("2026-12-28", args("get_my_week_schedule").last()["p_week_start"]!!.jsonPrimitive.content)
-        ui.onNodeWithContentDescription("일요일 03일, 오늘, 경기").assertIsSelected()
-        ui.onNodeWithContentDescription("목요일 31일, 등록된 일정 없음").performClick(); ui.onNodeWithText("등록된 일정 없음").assertExists()
-        ui.onNodeWithContentDescription("화요일 29일, 휴식").performClick(); ui.onNodeWithText("등록된 일정 없음").assertDoesNotExist()
-        ui.onNodeWithContentDescription("수요일 30일, 스폰서 사인회 행사").performClick(); ui.onNodeWithText("스폰서 사인회 행사").assertExists()
-        ui.onNodeWithContentDescription("월요일 28일, 원정 이동").performClick(); ui.onNodeWithText("09:00  원정 이동").assertExists()
-        val tall = ui.onAllNodes(hasContentDescription("요일 ", substring = true)).fetchSemanticsNodes().map { it.size.height }
-        assertEquals(7, tall.size); assertEquals("7칸 높이 $tall", 1, tall.toSet().size)
-        ui.onNodeWithContentDescription("다음 주").performClick(); waitFor("01.04 ~ 01.10")
-        ui.onNodeWithContentDescription("이전 주").performClick(); waitFor("12.28 ~ 01.03")
-        ui.onNodeWithContentDescription("이전 주").performClick(); waitFor("12.21 ~ 12.27")
+        waitFor("2027년 1월"); waitFor("vs 가상 시티"); save("month-club")
+        // 12월 28일(월)부터 1월 31일(일)까지 다섯 주를 월요일 날짜로 부른다
+        assertEquals(listOf("2026-12-28", "2027-01-04", "2027-01-11", "2027-01-18", "2027-01-25"), args("get_my_week_schedule").takeLast(5).map { it["p_week_start"]!!.jsonPrimitive.content }.sorted())
+        fun cells() = ui.onAllNodes(hasContentDescription("요일", substring = true)).fetchSemanticsNodes()
+        assertEquals(35, cells().size)
+        for (week in cells().sortedBy { it.positionInRoot.y }.chunked(7)) assertEquals("한 줄의 7칸 높이", 1, week.map { it.size.height }.toSet().size)
+        assertEquals("맨 앞 칸은 월요일", "12월 28일 월요일, 원정 이동", cells().minWith(compareBy({ it.positionInRoot.y }, { it.positionInRoot.x })).config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].single())
+        ui.onNodeWithContentDescription("1월 3일 일요일, 오늘, 경기").assertIsSelected()
+        fun tap(name: String) = ui.onNodeWithContentDescription(name).performScrollTo().performClick()
+        tap("1월 1일 금요일, 등록된 일정 없음"); ui.onNodeWithText("등록된 일정 없음").assertExists()
+        tap("1월 5일 화요일, 휴식"); ui.onNodeWithText("등록된 일정 없음").assertDoesNotExist()
+        tap("1월 6일 수요일, 스폰서 사인회 행사"); ui.onNodeWithText("스폰서 사인회 행사").assertExists()
+        tap("12월 28일 월요일, 원정 이동"); ui.onNodeWithText("09:00  원정 이동").assertExists()
+        tap("12월 28일 월요일, 원정 이동"); waitFor("날짜를 누르면 그날 일정이 나와요.")
+        ui.onNodeWithText("이번 달로").assertDoesNotExist()
+        ui.onNodeWithContentDescription("다음 달").performScrollTo().performClick(); waitFor("2027년 2월"); waitFor("날짜를 누르면 그날 일정이 나와요.")
+        assertEquals(28, cells().size); save("month-next")                       // 2027년 2월은 네 주
+        ui.onNodeWithText("이번 달로").performScrollTo().performClick(); waitFor("2027년 1월"); waitFor("vs 가상 시티")
+        ui.onNodeWithContentDescription("이전 달").performScrollTo().performClick(); waitFor("2026년 12월"); waitFor("날짜를 누르면 그날 일정이 나와요."); assertEquals(35, cells().size)
+    }
+
+    @Test fun `한 주라도 못 읽으면 빈 달력 대신 다시 시도를 보여준다`() {
+        val good = serverWeek("2027-01-03", emptyMap()); var broken = true
+        weekReply = { b -> if (broken && b["p_week_start"]!!.jsonPrimitive.content == "2027-01-18") """{"ok":false,"error":"x"}""" else good(b) }
+        ui.setContent { AppTheme { WeekScheduleSection(app, 0) } }
+        waitFor("다시 시도"); ui.onAllNodes(hasContentDescription("요일", substring = true)).assertCountEquals(0)
+        broken = false; ui.onNodeWithText("다시 시도").performClick(); waitFor("2027년 1월")
+        ui.waitUntil(5_000) { ui.onAllNodes(hasContentDescription("요일", substring = true)).fetchSemanticsNodes().size == 35 }
     }
 
     @Test fun `센터 일정은 전과 같이 서버 기본 주를 쓴다`() {
@@ -545,7 +569,7 @@ class ScreenTest {
         ui.onNodeWithText("내 정보").assertDoesNotExist()   // 입력하는 동안에는 탭을 숨긴다
         ui.onAllNodesWithText("3")[0].performClick(); save("team-input")
         ui.onNodeWithContentDescription("뒤로").performClick(); waitFor("내 정보")
-        ui.onNodeWithText("일정").performClick(); waitFor("이번 주 일정"); save("team-schedule")
+        ui.onNodeWithText("일정").performClick(); waitFor("2026년 12월"); save("team-schedule")
         ui.onNodeWithText("내 정보").performClick(); waitFor("WHOOP 연결됨"); save("team-sync")
     }
 

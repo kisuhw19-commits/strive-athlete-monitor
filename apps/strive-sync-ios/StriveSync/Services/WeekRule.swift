@@ -24,6 +24,19 @@ enum WeekRule {
         return calendar.date(byAdding: .day, value: 7 * offset - back, to: day).map(f.string(from:))
     }
 
+    /// 구단 "일정" 탭의 한 달. month: "2027-01", starts: 달력에 놓일 주의 월요일들 (4~6주). 서버는 월요일마다 7일씩 준다
+    static func month(today: String, offset: Int) -> (month: String, starts: [String])? {
+        let f = formatter(calendar.timeZone)
+        guard let day = f.date(from: today),
+              let this = calendar.date(from: calendar.dateComponents([.year, .month], from: day)),
+              let first = calendar.date(byAdding: .month, value: offset, to: this),
+              let next = calendar.date(byAdding: .month, value: 1, to: first) else { return nil }
+        var starts: [String] = []
+        var monday = calendar.date(byAdding: .day, value: -((calendar.component(.weekday, from: first) + 5) % 7), to: first)!
+        while monday < next { starts.append(f.string(from: monday)); monday = calendar.date(byAdding: .day, value: 7, to: monday)! }
+        return (String(f.string(from: first).prefix(7)), starts)
+    }
+
     /// 하루의 종류와 표시. 일정을 넣지 않은 날("등록된 일정 없음")과 코치가 넣은 휴식을 구분한다
     struct Day: Equatable {
         let kind: String     // match | training | recovery | other | rest | none

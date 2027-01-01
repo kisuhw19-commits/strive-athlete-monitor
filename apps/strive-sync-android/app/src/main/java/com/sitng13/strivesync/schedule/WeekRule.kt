@@ -1,6 +1,7 @@
 package com.sitng13.strivesync.schedule
 
 import java.time.LocalDate
+import java.time.YearMonth
 
 /** 선수 앱 일정의 한 주와 하루 표시 규칙. iPhone Services/WeekRule.swift 와 같은 규칙. 기준표: qa/fixtures/app-week.json */
 object WeekRule {
@@ -12,6 +13,13 @@ object WeekRule {
         if (center && offset == 0) return null
         val back = if (center) today.dayOfWeek.value % 7 else today.dayOfWeek.value - 1
         return today.plusWeeks(offset.toLong()).minusDays(back.toLong())
+    }
+
+    /** 구단 "일정" 탭의 한 달. starts: 달력에 놓일 주의 월요일들 (4~6주). 서버는 월요일마다 7일씩 준다 */
+    data class Month(val month: YearMonth, val starts: List<LocalDate>)
+    fun month(today: LocalDate, offset: Int): Month {
+        val m = YearMonth.from(today).plusMonths(offset.toLong()); val first = m.atDay(1)
+        return Month(m, generateSequence(first.minusDays(first.dayOfWeek.value - 1L)) { it.plusWeeks(1) }.takeWhile { it <= m.atEndOfMonth() }.toList())
     }
 
     /** kind: match | training | recovery | other | rest | none. label 은 7칸 카드의 글, read 는 화면 읽어 주기 */
