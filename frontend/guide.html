@@ -39,6 +39,7 @@
   a.app { display: block; margin: 8px 0 4px; padding: 14px; border-radius: 11px; background: var(--key); color: var(--on); font-size: 17px; font-weight: 800; text-align: center; text-decoration: none; }
   .code { display: flex; align-items: center; gap: 10px; } .code b { flex: 1; font: 700 20px/1.3 ui-monospace, Menlo, Consolas, monospace; color: var(--key); word-break: break-all; user-select: all; } .copy { padding: 8px 16px; }
   .note { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 15px; }
+  .wear { border: 2px solid var(--key); border-radius: 12px; padding: 14px 16px; margin: 0 0 16px; } .wear b { display: block; font-size: 19px; margin-bottom: 4px; }
   details { border-top: 1px solid var(--line); } details:last-of-type { border-bottom: 1px solid var(--line); } summary { min-height: 48px; padding: 12px 0; font-weight: 700; cursor: pointer; } details > :not(summary) { margin: 0 0 14px; color: var(--sub); } details ul { color: var(--sub); }
   .share { display: none; } .phone { display: none; font-size: 16px; margin: 0 0 8px; }
   .os { display: grid; gap: 12px; } .os a { display: block; padding: 20px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: inherit; font-size: 20px; font-weight: 800; text-decoration: none; } .os small { display: block; margin-top: 2px; font-size: 14px; font-weight: 400; color: var(--sub); }
@@ -48,6 +49,7 @@
   @media (min-width: 700px) { .share { display: flex; gap: 18px; align-items: center; } .share p { margin: 0; } .qr { width: 132px; flex: none; border-radius: 8px; } }
   @media print {
     @page { size: A4; margin: 12mm; }
+    .wear { border-color: #000; break-inside: avoid; }
     :root { --bg: #fff; --card: #fff; --ink: #000; --sub: #333; --line: #888; --key: #fff; --on: #000; }
     body { padding: 0; font-size: 11pt; line-height: 1.5; } main { max-width: none; } section { padding: 0; margin-bottom: 7mm; border-radius: 0; } .brand, .code b { color: #000; } .for + .for { margin-top: 6mm; }
     .pick, .copy, .other { display: none !important; } .phone { display: block; } .share { display: flex; gap: 18px; align-items: center; } .share p { margin: 0; } .qr { width: 30mm; flex: none; }
@@ -110,6 +112,7 @@
   <section>
     <h2>3. 워치 연결</h2>
     <p>워치가 없으면 이 단계는 넘어가세요. 앱은 그대로 쓸 수 있습니다.</p>
+    <p class="wear"><b>잘 때 꼭 워치를 차 주세요</b>수면과 회복 기록은 자는 동안 만들어집니다. 풀고 자면 그날 기록이 비어 있습니다. 충전은 자기 전이나 씻을 때 해 주세요.</p>
     <div class="pick" role="group" aria-label="내 워치">
       <button type="button" data-set="watch" data-value="main"><span class="for ios">Apple Watch</span><span class="for android">갤럭시 워치</span></button>
       <button type="button" data-set="watch" data-value="whoop">WHOOP</button>
@@ -176,7 +179,7 @@
   <section>
     <h2>4. 다음 날 아침에 확인</h2>
     <ol>
-      <li>워치를 차고 잡니다.<small>HRV는 3시간 이상 자야 나옵니다.</small></li>
+      <li><b>워치를 차고 잡니다.</b><small>HRV는 3시간 이상 자야 나옵니다.</small></li>
       <li>아침에 워치 회사 앱을 한 번 열어 어젯밤 수면이 보이는지 확인합니다.<small><span class="for ios">Apple Watch는 건강 앱, WHOOP은 WHOOP 앱입니다.</span><span class="for android">갤럭시 워치는 삼성 헬스, WHOOP은 WHOOP 앱입니다.</span></small></li>
       <li>SH PERFORMANCE LAB 앱을 엽니다. 기록은 자동으로 전송됩니다.</li>
       <li><span class="path">기록</span> 탭의 "수면과 심박"에 어젯밤 수면이 보이면 끝입니다.</li>
@@ -186,6 +189,7 @@
   <section>
     <h2>매일 할 일</h2>
     <ul>
+      <li><b>자기 전:</b> 워치를 충분히 충전하고 <b>차고 잡니다.</b></li>
       <li><b>아침:</b> "오늘" 탭에서 <span class="btn">컨디션 입력하기</span></li>
       <li><b>훈련·경기 뒤:</b> "오늘" 탭에서 <span class="btn">RPE 입력하기</span></li>
       <li>아픈 곳이 있으면 컨디션을 입력할 때 꼭 적어 주세요.</li>
