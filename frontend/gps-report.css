@@ -1,5 +1,5 @@
 /* PHYSICAL > GPS > REPORT (gps-report.js). 창과 버튼은 구단 테마를 따르고, 종이(.gr-paper)는 항상 흰 바탕이다 */
-.gr-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+.gr-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; margin-bottom: 14px; }
 .gr-seg { display: flex; border: 1px solid var(--slate-300); border-radius: 8px; overflow: hidden; }
 .gr-seg button { min-height: 44px; padding: 0 18px; border: 0; background: none; color: var(--slate-700); font-size: 14px; font-weight: 600; cursor: pointer; }
 .gr-seg button[aria-pressed=true] { background: var(--slate-900); color: var(--bg-card); }
