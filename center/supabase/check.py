@@ -71,7 +71,7 @@ m=q("select center_my_lessons()",A1)[1]; t('본인 레슨 무게','85' in m and 
 for f in("center_workout_json('"+lid+"')","center_pain_codes('p2','"+T+"')"): no('안쪽 함수 '+f[:20],q('select '+f,A1),'permission')
 no('로그인 전',q("set role anon; select center_my_today()"),'permission')
 # 한 주 일정: 기타와 경기 내용 (앱 빌드 63). 앞 시험의 자료에 영향을 주지 않게 p2 로 본다
-q("delete from player_plan_days where player_id='p2'"); sv=lambda *x,u=A2:q(f"select center_save_week({lit(list(x))})",u); wk=lambda n=0,u=A2:json.loads(q(f"select center_my_week('{D(n)}')",u)[1]); one=lambda s:q(s)[1]; W2=lambda c:one(f"select string_agg(title,',' order by title) from training_plan where player_id='p2' and {c}")
+q("delete from player_plan_days where player_id='p2'"); sv=lambda *x,u=A2:q(f"select center_save_week({lit(list(x))})",u); wk=lambda n=0,u=A2:json.loads(q(f"select center_my_week('{D(n)}')",u)[1]); one=lambda s:q(s)[1]; W2=lambda c:one(f"select string_agg(title,',' order by title collate \"C\") from training_plan where player_id='p2' and {c}")
 M=dict(date=D(1),kind='match',home_away='away',time='14:00',opponent='가상고'); O=dict(date=D(2),kind='other',title='  학교 시험 ')
 t('기타와 경기 저장',sv(dict(date=D(0),kind='none'),M,O,dict(date=D(3),kind='training'))==(True,'4')); w=wk()
 t('경기 읽기',len(w)==7 and w[1]=={'date':D(1),'kind':'match','time':'14:00','home_away':'away','opponent':'가상고'},w); t('기타 읽기',w[2]['kind']=='other' and w[2]['title']=='학교 시험',w[2]); t('안 넣은 날','kind' not in w[4]); oid=w[2]['other_id']
