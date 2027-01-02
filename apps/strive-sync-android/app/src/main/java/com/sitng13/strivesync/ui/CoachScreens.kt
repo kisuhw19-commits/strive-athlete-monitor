@@ -216,6 +216,7 @@ internal fun GpsMatchingScreen(
                             }
                             // 성공한 연결을 기억해 다음 업로드부터 자동으로 맞춘다
                             app.roster.remember(out.filterValues { it == null }.keys.associate { sessions[it].rawName to mapping.getValue(it) })
+                            app.roster.notifyUploaded(teamId, date, out.filterValues { it == null }.keys.map { mapping.getValue(it) })
                             uploading = false
                             results = out
                         }

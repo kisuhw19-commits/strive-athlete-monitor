@@ -1,0 +1,312 @@
+{
+ "ok": true,
+ "vs": {
+  "hs": 6,
+  "sp": -1,
+  "td": 15,
+  "act": 16,
+  "srpe": -5
+ },
+ "day": {
+  "hs": 400,
+  "sp": 53,
+  "td": 8960,
+  "acc": 39,
+  "act": 83,
+  "dec": 44,
+  "gps": [
+   {
+    "hs": 90,
+    "sp": 8,
+    "td": 3120,
+    "acc": 15,
+    "act": 31,
+    "dec": 16,
+    "maxv": 27.0,
+    "mins": 56,
+    "type": "training",
+    "period": "morning"
+   },
+   {
+    "hs": 310,
+    "sp": 45,
+    "td": 5840,
+    "acc": 24,
+    "act": 52,
+    "dec": 28,
+    "maxv": 29.4,
+    "mins": 82,
+    "type": "training",
+    "period": "afternoon"
+   }
+  ],
+  "rpe": [
+   {
+    "rpe": 4,
+    "mins": 56,
+    "srpe": 224,
+    "period": "morning"
+   },
+   {
+    "rpe": 6,
+    "mins": 82,
+    "srpe": 492,
+    "period": "afternoon"
+   }
+  ],
+  "maxv": 29.4,
+  "mins": 138,
+  "srpe": 716,
+  "no_rpe": []
+ },
+ "date": "2027-01-07",
+ "plan": "work",
+ "week": [
+  {
+   "day": {
+    "hs": 288,
+    "sp": 48,
+    "td": 5120,
+    "acc": 24,
+    "act": 46,
+    "dec": 22,
+    "gps": [
+     {
+      "hs": 288,
+      "sp": 48,
+      "td": 5120,
+      "acc": 24,
+      "act": 46,
+      "dec": 22,
+      "maxv": 27.5,
+      "mins": 80,
+      "type": "training",
+      "period": "afternoon"
+     }
+    ],
+    "rpe": [
+     {
+      "rpe": 5,
+      "mins": 80,
+      "srpe": 400,
+      "period": "afternoon"
+     }
+    ],
+    "maxv": 27.5,
+    "mins": 80,
+    "srpe": 400,
+    "no_rpe": []
+   },
+   "date": "2027-01-04",
+   "plan": null
+  },
+  {
+   "day": {
+    "hs": 360,
+    "sp": 60,
+    "td": 6400,
+    "acc": 30,
+    "act": 58,
+    "dec": 28,
+    "gps": [
+     {
+      "hs": 360,
+      "sp": 60,
+      "td": 6400,
+      "acc": 30,
+      "act": 58,
+      "dec": 28,
+      "maxv": 27.5,
+      "mins": 80,
+      "type": "training",
+      "period": "afternoon"
+     }
+    ],
+    "rpe": [],
+    "maxv": 27.5,
+    "mins": 80,
+    "srpe": null,
+    "no_rpe": [
+     "afternoon"
+    ]
+   },
+   "date": "2027-01-05",
+   "plan": null
+  },
+  {
+   "day": {
+    "hs": 216,
+    "sp": 36,
+    "td": 3840,
+    "acc": 18,
+    "act": 35,
+    "dec": 17,
+    "gps": [
+     {
+      "hs": 216,
+      "sp": 36,
+      "td": 3840,
+      "acc": 18,
+      "act": 35,
+      "dec": 17,
+      "maxv": 27.5,
+      "mins": 80,
+      "type": "training",
+      "period": "afternoon"
+     }
+    ],
+    "rpe": [
+     {
+      "rpe": 5,
+      "mins": 80,
+      "srpe": 400,
+      "period": "afternoon"
+     }
+    ],
+    "maxv": 27.5,
+    "mins": 80,
+    "srpe": 400,
+    "no_rpe": []
+   },
+   "date": "2027-01-06",
+   "plan": null
+  },
+  {
+   "day": {
+    "hs": 400,
+    "sp": 53,
+    "td": 8960,
+    "acc": 39,
+    "act": 83,
+    "dec": 44,
+    "gps": [
+     {
+      "hs": 90,
+      "sp": 8,
+      "td": 3120,
+      "acc": 15,
+      "act": 31,
+      "dec": 16,
+      "maxv": 27.0,
+      "mins": 56,
+      "type": "training",
+      "period": "morning"
+     },
+     {
+      "hs": 310,
+      "sp": 45,
+      "td": 5840,
+      "acc": 24,
+      "act": 52,
+      "dec": 28,
+      "maxv": 29.4,
+      "mins": 82,
+      "type": "training",
+      "period": "afternoon"
+     }
+    ],
+    "rpe": [
+     {
+      "rpe": 4,
+      "mins": 56,
+      "srpe": 224,
+      "period": "morning"
+     },
+     {
+      "rpe": 6,
+      "mins": 82,
+      "srpe": 492,
+      "period": "afternoon"
+     }
+    ],
+    "maxv": 29.4,
+    "mins": 138,
+    "srpe": 716,
+    "no_rpe": []
+   },
+   "date": "2027-01-07",
+   "plan": null
+  },
+  {
+   "day": null,
+   "date": "2027-01-08",
+   "plan": null
+  },
+  {
+   "day": null,
+   "date": "2027-01-09",
+   "plan": null
+  },
+  {
+   "day": null,
+   "date": "2027-01-10",
+   "plan": null
+  }
+ ],
+ "first": "2026-10-09",
+ "today": "2027-01-07",
+ "total": {
+  "hs": 1264,
+  "sp": 197,
+  "td": 24320,
+  "act": 222,
+  "srpe": 1516
+ },
+ "weeks": [
+  {
+   "hs": 2188,
+   "sp": 316,
+   "td": 31190,
+   "act": 279,
+   "rpe": 5.6,
+   "srpe": 2336,
+   "start": "2026-12-14"
+  },
+  {
+   "hs": 2188,
+   "sp": 316,
+   "td": 31190,
+   "act": 279,
+   "rpe": 5.6,
+   "srpe": 2336,
+   "start": "2026-12-21"
+  },
+  {
+   "hs": 2188,
+   "sp": 316,
+   "td": 31190,
+   "act": 279,
+   "rpe": 5.6,
+   "srpe": 2336,
+   "start": "2026-12-28"
+  },
+  {
+   "hs": 1264,
+   "sp": 197,
+   "td": 24320,
+   "act": 222,
+   "rpe": 5.0,
+   "srpe": 1516,
+   "start": "2027-01-04"
+  }
+ ],
+ "matches": 3,
+ "maxv_pct": 97,
+ "match_avg": {
+  "hs": 1000.0,
+  "sp": 118.0,
+  "td": 10070.0,
+  "act": 88.0,
+  "srpe": 736.0
+ },
+ "match_pct": {
+  "hs": 40,
+  "sp": 45,
+  "td": 89,
+  "act": 94,
+  "srpe": 97
+ },
+ "maxv_best": false,
+ "team_plan": true,
+ "total_no_rpe": 1
+}

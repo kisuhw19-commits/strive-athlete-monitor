@@ -17,6 +17,7 @@ import com.sitng13.strivesync.session.PlayerGpsService
 import com.sitng13.strivesync.session.SessionInputService
 import com.sitng13.strivesync.session.WellnessService
 import com.sitng13.strivesync.stats.PlayerStatsService
+import com.sitng13.strivesync.stats.TrainingService
 import com.sitng13.strivesync.sync.SyncService
 import com.sitng13.strivesync.sync.AutoSync
 import com.sitng13.strivesync.sync.TimezoneReporter
@@ -25,6 +26,7 @@ import com.sitng13.strivesync.whoop.WhoopService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -39,6 +41,9 @@ class StriveSyncApp : Application() {
     lateinit var health: HealthConnectService
     lateinit var sync: SyncService
     lateinit var stats: PlayerStatsService
+    lateinit var training: TrainingService
+    /** 눌러서 들어온 훈련 데이터 알림의 날짜. 선수 탭이 열고 나서 비운다 */
+    val openTraining = MutableStateFlow<String?>(null)
     lateinit var sessionInput: SessionInputService
     lateinit var playerGps: PlayerGpsService
     lateinit var wellness: WellnessService
@@ -78,6 +83,7 @@ class StriveSyncApp : Application() {
         roster = TeamRosterService(applicationContext, rpc)
         center = CenterService(rpc)
         stats = PlayerStatsService(auth)
+        training = TrainingService(rpc)
         sessionInput = SessionInputService(auth)
         playerGps = PlayerGpsService(auth, applicationContext)
         wellness = WellnessService(auth)

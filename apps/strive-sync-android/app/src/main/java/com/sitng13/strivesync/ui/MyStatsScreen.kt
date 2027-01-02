@@ -35,16 +35,19 @@ import kotlinx.coroutines.launch
  * §6.2 Q8: 처방 노출 X (Tier/raw/추세만).
  */
 @Composable
-fun MyStatsScreen(app: StriveSyncApp, model: StatsModel) {
+fun MyStatsScreen(app: StriveSyncApp, model: StatsModel, training: TrainingModel = remember { TrainingModel { app.training.fetch(it) } }, onInputOpen: (Boolean) -> Unit = {}) {
     val scope = rememberCoroutineScope()
-    var openedSection by remember { mutableStateOf<SectionKey?>(null) }
+    var input by remember { mutableStateOf(false) }
     var showBody by remember { mutableStateOf(false) }
     var showLessons by remember { mutableStateOf(false) }
     val stats = model.stats
     val errorMessage = model.errorMessage
-    val reload: () -> Unit = { scope.launch { model.reload() } }
+    val reload: () -> Unit = { scope.launch { model.reload() }; scope.launch { training.reload() } }
 
     LaunchedEffect(Unit) { if (model.stats?.ok != true) model.reload() }
+    LaunchedEffect(Unit) { training.reload() }
+    LaunchedEffect(input) { onInputOpen(input) }
+    if (input) { SessionInputScreen(app, ConditionMode.SESSION, onClose = { input = false; reload() }); return }
 
     if (showBody) {
         BodyCompositionScreen(app, onClose = { showBody = false })
@@ -70,22 +73,23 @@ fun MyStatsScreen(app: StriveSyncApp, model: StatsModel) {
                 if (model.refreshFailed) Text("새로고침하지 못했어요. 마지막으로 불러온 기록입니다.", fontSize = 13.sp, color = appColors.muted)
 
                 AccordionSection(
-                    title = "운동 지표 (GPS · RPE)",
+                    title = "훈련 데이터",
+                    detail = "GPS · RPE · 훈련 부하",
                     icon = Icons.Filled.DirectionsRun,
-                    isOpen = openedSection == SectionKey.WORKOUT,
+                    isOpen = training.section == SectionKey.TRAINING,
                     onToggle = {
-                        openedSection = if (openedSection == SectionKey.WORKOUT) null else SectionKey.WORKOUT
+                        training.section = if (training.section == SectionKey.TRAINING) null else SectionKey.TRAINING
                     }
                 ) {
-                    if (days.isEmpty()) EmptyHint("최근 데이터 없음") else TrendSection(days, today, TrendMetric.WORKOUT)
+                    TrainingSection(training, Config.isCenter, onDate = { scope.launch { training.go(it) } }, onRetry = { scope.launch { training.reload() } }, onInput = { input = true })
                 }
 
                 AccordionSection(
                     title = "컨디션 (피로도 · 근육통)",
                     icon = Icons.Filled.Favorite,
-                    isOpen = openedSection == SectionKey.WELLNESS,
+                    isOpen = training.section == SectionKey.WELLNESS,
                     onToggle = {
-                        openedSection = if (openedSection == SectionKey.WELLNESS) null else SectionKey.WELLNESS
+                        training.section = if (training.section == SectionKey.WELLNESS) null else SectionKey.WELLNESS
                     }
                 ) {
                     if (days.isEmpty()) EmptyHint("최근 데이터 없음") else TrendSection(days, today, TrendMetric.WELLNESS)
@@ -94,9 +98,9 @@ fun MyStatsScreen(app: StriveSyncApp, model: StatsModel) {
                 AccordionSection(
                     title = "수면과 심박 (HRV · 안정시 심박)",
                     icon = Icons.Filled.Watch,
-                    isOpen = openedSection == SectionKey.WEARABLE,
+                    isOpen = training.section == SectionKey.WEARABLE,
                     onToggle = {
-                        openedSection = if (openedSection == SectionKey.WEARABLE) null else SectionKey.WEARABLE
+                        training.section = if (training.section == SectionKey.WEARABLE) null else SectionKey.WEARABLE
                     }
                 ) {
                     if (days.isEmpty()) EmptyHint("최근 데이터 없음") else TrendSection(days, today, TrendMetric.WEARABLE)
@@ -122,7 +126,7 @@ fun MyStatsScreen(app: StriveSyncApp, model: StatsModel) {
     }
 }
 
-enum class SectionKey { WORKOUT, WELLNESS, WEARABLE }
+enum class SectionKey { TRAINING, WELLNESS, WEARABLE }
 
 // 색상 상수 (iOS 와 동기화)
 val colorPink = Color(0xFFEC4899)
@@ -144,6 +148,7 @@ private fun AccordionSection(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     isOpen: Boolean,
     onToggle: () -> Unit,
+    detail: String? = null,
     content: @Composable () -> Unit,
 ) {
     val rotation by animateFloatAsState(targetValue = if (isOpen) 180f else 0f, label = "caret")
@@ -162,8 +167,10 @@ private fun AccordionSection(
         ) {
             Icon(icon, contentDescription = null, tint = appColors.link)
             Spacer(Modifier.width(10.dp))
-            Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                detail?.let { Text(it, fontSize = 13.sp, color = appColors.muted) }
+            }
             Icon(
                 Icons.Filled.KeyboardArrowDown,
                 contentDescription = if (isOpen) "접기" else "펼치기",

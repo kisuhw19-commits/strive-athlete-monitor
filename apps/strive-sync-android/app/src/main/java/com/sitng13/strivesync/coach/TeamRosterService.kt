@@ -4,6 +4,10 @@ import android.content.Context
 import com.sitng13.strivesync.net.SupabaseRpc
 import com.sitng13.strivesync.net.UserText
 import kotlinx.serialization.Serializable
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.time.LocalDate
@@ -32,6 +36,17 @@ class TeamRosterService(context: Context, private val rpc: SupabaseRpc) {
         val r = rpc.json.decodeFromString<Roster>(rpc.rpc("get_team_roster", buildJsonObject { put("p_team_id", teamId) }))
         if (!r.ok) throw SupabaseRpc.RpcException(UserText.clean(r.error, "명단을 불러오지 못했습니다."))
         return r.players.orEmpty()
+    }
+
+    /** 파일 하나를 다 올린 뒤 저장된 선수들에게 한 번 알린다. 알리지 못해도 저장은 그대로 성공이다 (supabase/training-data.sql) */
+    suspend fun notifyUploaded(teamId: String, date: LocalDate, playerIds: List<String>) {
+        if (playerIds.isEmpty()) return
+        try {
+            rpc.rpc("notify_gps_uploaded", buildJsonObject {
+                put("p_team_id", teamId); put("p_date", date.toString()); put("p_period", JsonNull)
+                put("p_player_ids", JsonArray(playerIds.map(::JsonPrimitive)))
+            })
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { }
     }
 
     /** 성공하면 null, 실패하면 이유 */

@@ -53,6 +53,7 @@ class ScreenTest {
     private var centerToday = """{"date":"2026-12-20","acked":true,"messages":[]}"""
     private var centerRequest = "null"
     private var failAsk = false
+    private var trainingReply: (String?) -> String = { """{"ok":false,"error":"no_player_mapping"}""" }
     private var thursday = "[]"
     private var weekReply: ((JsonObject) -> String)? = null
     private var brand = TeamBrand()
@@ -78,6 +79,7 @@ class ScreenTest {
             override suspend fun rpc(name: String, body: JsonObject): String {
                 sent += name to body
                 return when (name) {
+                    "get_my_training" -> trainingReply(body["p_date"]?.jsonPrimitive?.content)
                     "get_my_week_schedule" -> weekReply?.invoke(body) ?: fromStart(body, """{"ok":true,"week_start":"2026-12-20","week_end":"2026-12-26","today":"2026-12-23","days":[
                         {"date":"2026-12-20","dow":"sun","type":"rest","sessions":[]},
                         {"date":"2026-12-21","dow":"mon","type":"recovery","sessions":[]},{"date":"2026-12-22","dow":"tue","type":"rest","sessions":[]},
@@ -112,6 +114,7 @@ class ScreenTest {
         app.schedule = ScheduleService(fake)
         app.whoop = WhoopService(app.auth, fake)
         app.condition = com.sitng13.strivesync.condition.ConditionService(fake)
+        app.training = com.sitng13.strivesync.stats.TrainingService(fake)
         app.getSharedPreferences("ui", 0).edit().putBoolean("tabGuideSeen", true).commit()
         app.roster = TeamRosterService(app, fake)
     }
@@ -645,7 +648,7 @@ class ScreenTest {
         ui.setContent {
             AppTheme {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
-                    TrendSection(days, "2026-12-23", listOf(TrendMetric.WORKOUT[0], TrendMetric.WORKOUT[3], TrendMetric.WELLNESS[0], TrendMetric.WEARABLE[2], TrendMetric.WELLNESS[5]))
+                    TrendSection(days, "2026-12-23", listOf(TrendMetric("총 거리", "m", colorGreen, bar = true) { it.total_distance_m }, TrendMetric("최고 속도", "km/h", colorYellow, bar = false, decimals = 1) { it.max_velocity_kmh }, TrendMetric.WELLNESS[0], TrendMetric.WEARABLE[2], TrendMetric.WELLNESS[5]))
                 }
             }
         }
@@ -656,6 +659,80 @@ class ScreenTest {
         ui.onNodeWithText("6,120").assertExists(); ui.onNodeWithText("12/17 (목)").assertExists()   // 첫 칸 = 6일 전
         ui.onNodeWithText("28일").performClick()
         save("month")
+    }
+
+    // ───── 훈련 데이터 (명세 §5.5 D-11) ─────
+    private val trainingJson = java.io.File("../../../qa/fixtures/app-training.json").readText()
+    private fun training(edit: (MutableMap<String, kotlinx.serialization.json.JsonElement>) -> Unit = {}) =
+        JsonObject(kotlinx.serialization.json.Json.parseToJsonElement(trainingJson).jsonObject.toMutableMap().also(edit)).toString()
+    private fun part(s: String) = kotlinx.serialization.json.Json.parseToJsonElement(s)
+    private fun openTraining() { val m = StatsModel { stats(null) }; ui.setContent { AppTheme(brand) { MyStatsScreen(app, m) } }; waitFor("운동 강도 (RPE)") }
+
+    @Test fun `기록 탭은 훈련 데이터가 펼쳐져 있고 두 번 훈련한 날을 합쳐 보여준다`() {
+        trainingReply = { training() }; openTraining()
+        ui.onNodeWithText("1월 7일 (목) · 오늘").assertExists(); ui.onNodeWithText("오전 + 오후 · 138분").assertExists()
+        listOf("3,120 + 5,840", "224 + 492", "29.4km/h", "최고의 97%").forEach { ui.onNodeWithText(it, substring = true, useUnmergedTree = true).assertExists() }
+        ui.onAllNodesWithText("8,960m", useUnmergedTree = true).assertCountEquals(1); ui.onAllNodesWithText("89%", useUnmergedTree = true).assertCountEquals(1)
+        ui.onNodeWithContentDescription("다음 날").assertIsNotEnabled(); save("training-top")
+        ui.onNodeWithText("이번 주 총 누적").performScrollTo(); save("training-chart")
+        ui.onNodeWithText("4주 평균 대비 ⬆ 15%", useUnmergedTree = true).assertExists(); ui.onNodeWithText("4주 평균 대비 ⬇ 5%", useUnmergedTree = true).assertExists()
+        ui.onNodeWithText("RPE 없는 훈련 1번", useUnmergedTree = true).performScrollTo(); save("training-total")
+        ui.onNodeWithText("RPE").performScrollTo().performClick(); ui.onNodeWithContentDescription("목 RPE 4·6").assertExists(); save("training-rpe")
+        ui.onNodeWithText("4주").performClick(); ui.onNodeWithText("한 주 평균").assertExists(); save("training-weeks")
+        // 한 번에 하나만 펼쳐진다
+        ui.onNodeWithText("컨디션 (피로도 · 근육통)").performScrollTo().performClick(); ui.waitForIdle(); ui.onNodeWithText("운동 강도 (RPE)").assertDoesNotExist()
+        ui.onNodeWithText("컨디션 (피로도 · 근육통)").performClick(); ui.onNodeWithText("훈련 데이터").performScrollTo().performClick(); waitFor("운동 강도 (RPE)")
+    }
+
+    @Test fun `전날로 넘기고 돌아온다`() {
+        trainingReply = { d -> if (d == null) training() else training { it["date"] = part("\"$d\""); it["day"] = part("null"); it["plan"] = part("\"rest\"") } }
+        openTraining(); ui.onNodeWithContentDescription("전날").performClick(); waitFor("1월 6일 (수)"); ui.onNodeWithText("휴식").assertExists()
+        assertEquals("2027-01-06", args("get_my_training").last()["p_date"]!!.jsonPrimitive.content)
+        ui.onNodeWithContentDescription("다음 날").performClick(); waitFor("1월 7일 (목) · 오늘"); assertNull(args("get_my_training").last()["p_date"])
+    }
+
+    @Test fun `GPS 와 RPE 중 먼저 들어온 것부터 보인다`() {
+        trainingReply = { training { it["day"] = part("""{"gps":[],"rpe":[{"period":"afternoon","rpe":6,"mins":null,"srpe":null}],"no_rpe":[]}""") ; it["match_pct"] = part("null") } }
+        openTraining(); ui.onNodeWithText("GPS는 아직 업로드되지 않았어요").assertExists(); ui.onNodeWithText("GPS가 올라오면 계산돼요").assertExists()
+    }
+
+    @Test fun `RPE 를 안 넣었으면 입력 버튼이 나오고, 경기가 적으면 비교하지 않는다`() {
+        trainingReply = { training { it["day"] = part("""{"gps":[{"period":"afternoon","td":5840,"hs":310,"sp":45,"act":null,"maxv":29.4,"mins":82}],"rpe":[],"no_rpe":["afternoon"],"td":5840,"hs":310,"sp":45,"act":null,"maxv":29.4,"mins":82}""")
+            it["matches"] = part("2"); it["match_pct"] = part("""{"td":null,"hs":null}""") } }
+        openTraining(); ui.onNodeWithText("경기 기록이 3번 쌓이면 내 경기와 비교해 드려요").assertExists(); ui.onAllNodesWithText("89%", useUnmergedTree = true).assertCountEquals(0)
+        ui.onAllNodesWithText("—", useUnmergedTree = true).assertCountEquals(2)      // 고강도 액션, sRPE
+        ui.onNodeWithText("RPE 입력하기").performScrollTo().performClick(); waitFor("세션 시간대")
+    }
+
+    @Test fun `오늘 탭에 요약이 보이고 자세히 보기를 누르면 기록 탭으로 간다`() {
+        trainingReply = { training() }; var went = false
+        val m = StatsModel { stats(null) }
+        ui.setContent { AppTheme(brand) { TodayScreen(app, m, openRecords = { went = true }) { noon } } }
+        waitFor("오늘 훈련 데이터"); ui.onNodeWithText("83회", useUnmergedTree = true).assertExists(); ui.onAllNodesWithText("아직 업로드되지 않았어요", substring = true).assertCountEquals(0); save("training-today")
+        ui.onNodeWithText("자세히 보기").performClick(); assertTrue(went)
+    }
+
+    @Test fun `팀 훈련이 있고 GPS 가 없으면 기다린다고 알린다`() {
+        trainingReply = { training { it["day"] = part("null") } }
+        openToday(null); waitFor("아직 업로드되지 않았어요."); ui.onNodeWithText("자세히 보기").assertDoesNotExist()
+    }
+
+    @Test fun `팀 훈련이 없는 날에는 훈련 데이터 카드가 없다`() {
+        trainingReply = { training { it["day"] = part("null"); it["team_plan"] = part("false") } }
+        openToday(null); ui.onAllNodesWithText("오늘 훈련 데이터").assertCountEquals(0)
+    }
+
+    @Test fun `센터 회원은 GPS 자리가 없고 RPE 와 훈련 부하만 본다`() {
+        com.sitng13.strivesync.config.Config.server = Server.CENTER
+        val day = """{"gps":[],"rpe":[{"period":"afternoon","rpe":6,"mins":60,"srpe":360}],"no_rpe":[],"mins":60,"srpe":360}"""
+        trainingReply = { training { it["day"] = part(day); it["matches"] = part("0"); it["match_pct"] = part("null"); it["week"] = part("""[{"date":"2027-01-07","day":$day}]""") } }
+        openTraining(); ui.onNodeWithText("총거리").assertDoesNotExist(); ui.onAllNodesWithText("업로드되지", substring = true).assertCountEquals(0); ui.onAllNodesWithText("경기 기록이", substring = true).assertCountEquals(0)
+        ui.onNodeWithText("이번 주 총 누적").performScrollTo(); save("training-center")
+    }
+
+    @Test fun `못 불러오면 다시 시도할 수 있다`() {
+        val m = StatsModel { stats(null) }; ui.setContent { AppTheme(brand) { MyStatsScreen(app, m) } }
+        waitFor("훈련 데이터를 불러오지 못했어요."); trainingReply = { training() }; ui.onNodeWithText("다시 시도").performClick(); waitFor("운동 강도 (RPE)")
     }
 
     // ───── 퍼포먼스 센터 회원 ─────

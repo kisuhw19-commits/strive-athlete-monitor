@@ -3,7 +3,7 @@
 import type { FcmResult } from "./fcm.ts";
 
 const b64url = (x: ArrayBuffer | string) => btoa(Array.from(typeof x === "string" ? new TextEncoder().encode(x) : new Uint8Array(x), (b) => String.fromCharCode(b)).join("")).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
-export type ApnsSend = (token: string, bundle: string | null, title: string, body: string) => Promise<FcmResult>;
+export type ApnsSend = (token: string, bundle: string | null, title: string, body: string, data?: Record<string, string>) => Promise<FcmResult>;
 
 /** 한 번 서명하고, 휴대폰 하나에 보내는 함수를 돌려준다. 실패해도 던지지 않는다 */
 export async function apnsSender(env: (k: string) => string | undefined): Promise<ApnsSend> {
@@ -18,12 +18,12 @@ export async function apnsSender(env: (k: string) => string | undefined): Promis
   } catch {
     return never("apns_key");
   }
-  return async (token, bundle, title, body) => {
+  return async (token, bundle, title, body, data = { type: "workout" }) => {
     try {
       const r = await fetch(`https://${host}/3/device/${token}`, {
         method: "POST",
         headers: { authorization: `bearer ${jwt}`, "apns-topic": bundle ?? env("APNS_BUNDLE_ID") ?? "com.sitng13.StriveSync2026", "apns-push-type": "alert", "apns-priority": "10", "content-type": "application/json" },
-        body: JSON.stringify({ aps: { alert: { title, body }, sound: "default" }, data: { type: "workout" } }),
+        body: JSON.stringify({ aps: { alert: { title, body }, sound: "default" }, data }),
       });
       if (r.ok) { await r.body?.cancel(); return { ok: true, status: r.status }; }
       return { ok: false, status: r.status, reason: `apns ${(await r.json().catch(() => ({}))).reason ?? r.status}` };

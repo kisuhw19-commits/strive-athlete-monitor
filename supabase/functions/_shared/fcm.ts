@@ -7,7 +7,7 @@ const b64url = (input: ArrayBuffer | string): string => {
 };
 
 export interface FcmResult { ok: boolean; status?: number; reason?: string }
-export type FcmSend = (token: string, title: string, body: string) => Promise<FcmResult>;
+export type FcmSend = (token: string, title: string, body: string, data?: Record<string, string>) => Promise<FcmResult>;
 
 /** 서비스 계정으로 한 번 로그인하고, 휴대폰 하나에 보내는 함수를 돌려준다. 실패해도 던지지 않는다 */
 export async function fcmSender(serviceAccountJson: string | undefined): Promise<FcmSend> {
@@ -32,11 +32,11 @@ export async function fcmSender(serviceAccountJson: string | undefined): Promise
   } catch {
     return never("fcm_login");
   }
-  return async (token, title, body) => {
+  return async (token, title, body, data = { kind: "coach_message" }) => {
     try {
       const r = await fetch(`https://fcm.googleapis.com/v1/projects/${project}/messages:send`, {
         method: "POST", headers: { authorization: `Bearer ${access}`, "content-type": "application/json" },
-        body: JSON.stringify({ message: { token, notification: { title, body }, data: { kind: "coach_message" }, android: { priority: "HIGH" } } }),
+        body: JSON.stringify({ message: { token, notification: { title, body }, data, android: { priority: "HIGH" } } }),
       });
       return r.ok ? { ok: true, status: r.status } : { ok: false, status: r.status, reason: `fcm ${r.status}` };
     } catch {

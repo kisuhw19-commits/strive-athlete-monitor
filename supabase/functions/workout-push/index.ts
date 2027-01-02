@@ -3,6 +3,7 @@
 //   DB 가 부름 (x-cron-secret, supabase/workout-requests.sql)
 //     { request_id }  선수가 운동을 요청함 → 그 팀 코치가 알림을 켠 기기로
 //     { player_id }   코치가 운동을 보냄   → 그 선수의 휴대폰으로 (iPhone, 안드로이드)
+//     { player_id, kind: "training", date }  코치가 GPS 를 올림 (supabase/training-data.sql) → 그 선수의 휴대폰으로
 //   코치 화면이 부름 (로그인)
 //     { action: "key" }  → 알림 등록에 쓰는 공개 열쇠
 //     { action: "test" } → 내 기기에 시험 알림
@@ -18,6 +19,7 @@ import { newVapid, send, type Sub, type Vapid } from "./webpush.ts";
 const headers = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, apikey, content-type", "access-control-allow-methods": "POST, OPTIONS" };
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers });
 const SENT = ["운동이 도착했어요", "코치가 보낸 운동을 앱에서 확인해 주세요."];
+const TRAINING = ["SH PERFORMANCE LAB", "훈련 데이터가 업로드 되었습니다"]; // 숫자와 이름은 넣지 않는다 (2027-01-02, 성환)
 const fail = (status: number, message: string) => reply({ ok: false, message }, status);
 
 Deno.serve(async (req: Request): Promise<Response> => {
@@ -38,18 +40,19 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return r.filter((x) => x === "ok").length;
   }
 
-  async function toPlayer(player: string) {
+  async function toPlayer(player: string, kind?: string, date?: string) {
+    const training = kind === "training" && /^\d{4}-\d{2}-\d{2}$/.test(date ?? ""), [title, text] = training ? TRAINING : SENT;
     const { data, error } = await db.rpc("workout_player_devices", { p_player: player }); if (error) throw new Error("devices");
     const list = data as { type: string; token: string; bundle: string | null }[]; if (!list.length) return 0;
-    const env = (k: string) => Deno.env.get(k), [ios, android] = await Promise.all([apnsSender(env), fcmSender(env("FCM_SERVICE_ACCOUNT_JSON"))]), [title, text] = SENT;
-    const r = await Promise.all(list.map((d) => d.type === "android" ? android(d.token, title, text) : ios(d.token, d.bundle, title, text)));
+    const env = (k: string) => Deno.env.get(k), [ios, android] = await Promise.all([apnsSender(env), fcmSender(env("FCM_SERVICE_ACCOUNT_JSON"))]);
+    const r = await Promise.all(list.map((d) => d.type === "android" ? android(d.token, title, text, training ? { kind: "training", date: date! } : undefined) : ios(d.token, d.bundle, title, text, training ? { type: "training", date: date! } : undefined)));
     const why = [...new Set(r.filter((x) => !x.ok).map((x) => x.reason))]; if (why.length) console.warn("workout-push", why.join(", ")); // 까닭만 남긴다
     return r.filter((x) => x.ok).length;
   }
 
   try {
     if (await isServerCaller(req, db, service)) {
-      if (body.player_id) return reply({ ok: true, sent: await toPlayer(body.player_id) });
+      if (body.player_id) return reply({ ok: true, sent: await toPlayer(body.player_id, body.kind, body.date) });
       const { data, error } = await db.rpc("workout_request_targets", { p_request: body.request_id });
       if (error) throw new Error("targets");
       if (!data) return reply({ ok: true, sent: 0 });

@@ -54,15 +54,16 @@ class FcmService : FirebaseMessagingService() {
                 }
             }
         }
-        message.notification?.let { showNotification(it.title, it.body) }
+        message.notification?.let { showNotification(it.title, it.body, kind, message.data["date"]) }
     }
 
-    private fun showNotification(title: String?, body: String?) {
+    private fun showNotification(title: String?, body: String?, kind: String?, date: String?) {
         if (body == null || !NotificationManagerCompat.from(this).areNotificationsEnabled()) return
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "알림", NotificationManager.IMPORTANCE_DEFAULT))
         val open = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE
+            this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("kind", kind).putExtra("date", date),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         manager.notify(1, NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher_foreground)

@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.NotificationManagerCompat
 import com.sitng13.strivesync.StriveSyncApp
 import com.sitng13.strivesync.condition.*
 import com.sitng13.strivesync.config.Config
@@ -61,7 +62,8 @@ class StatsModel(private val load: suspend () -> PlayerStats) {
 
 /** "오늘" 탭: 지금 할 일(아침 컨디션, 운동 후 기록)과 오늘 일정 — iOS TodayView 와 같은 동작 */
 @Composable
-fun TodayScreen(app: StriveSyncApp, model: StatsModel, openSchedule: () -> Unit = {}, onInputOpen: (Boolean) -> Unit = {}, now: () -> Instant = Instant::now) {
+fun TodayScreen(app: StriveSyncApp, model: StatsModel, openSchedule: () -> Unit = {}, onInputOpen: (Boolean) -> Unit = {},
+                training: TrainingModel = remember { TrainingModel { app.training.fetch(it) } }, openRecords: () -> Unit = {}, now: () -> Instant = Instant::now) {
     val scope = rememberCoroutineScope()
     val sync by app.autoSync.state.collectAsState()
     var condition by remember { mutableStateOf<MyCondition?>(null) }
@@ -81,7 +83,7 @@ fun TodayScreen(app: StriveSyncApp, model: StatsModel, openSchedule: () -> Unit 
         if (c != null) { condition = c; conditionDay = today; failed = false }
         else { if (conditionDay != today) condition = null; failed = true }   // 어제 점수를 오늘 것처럼 두지 않는다
     }
-    fun reload() { tick++; scope.launch { model.reload() }; scope.launch { loadCondition() } }
+    fun reload() { tick++; scope.launch { model.reload() }; scope.launch { loadCondition() }; scope.launch { training.reloadToday() } }
     OnResume { reload() }
     // 워치 기록이 늦게 도착하면 점수를 다시 받는다
     LaunchedEffect(sync) { if (sync == AutoSync.State.SENT) loadCondition() }
@@ -108,10 +110,14 @@ fun TodayScreen(app: StriveSyncApp, model: StatsModel, openSchedule: () -> Unit 
             LinkButton(onClick = { guideSeen = true; prefs.edit().putBoolean("tabGuideSeen", true).apply() }) { Text("확인", fontWeight = FontWeight.SemiBold) }
         }
         if (model.refreshFailed) Text("새로고침하지 못했어요. 마지막으로 불러온 기록입니다.", fontSize = 13.sp, color = appColors.muted)
+        val hurt = condition?.state == "pain"      // 통증 확인이 먼저다
+        if (!hurt) TrainingTodayCard(training.today, openRecords)
         if (Config.isCenter) CenterTodayCards(app, tick) { planning = true }
         CenterRequestCard(app, tick) { asking = true }
         ConditionCard(condition, failed, answered) { input = ConditionMode.WELLNESS }
+        if (hurt) TrainingTodayCard(training.today, openRecords)
         SessionCard(condition?.sessions.orEmpty(), due) { input = ConditionMode.SESSION }
+        TrainingWaitingCard(training.today, Config.isCenter, NotificationManagerCompat.from(LocalContext.current).areNotificationsEnabled())
         WeekScheduleSection(app, tick, todayOnly = true, openAll = openSchedule) { week = it }
     }
 }

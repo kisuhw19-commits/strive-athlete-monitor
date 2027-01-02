@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.sitng13.strivesync.StriveSyncApp
 import com.sitng13.strivesync.config.Config
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 /** 선수 탭 — 오늘 / 일정 / 기록 / 내 정보. 입력은 "오늘"의 카드에서 연다 (2026-12-27, 소유자) */
 @Composable
@@ -29,6 +30,17 @@ fun MainTabScreen(app: StriveSyncApp) {
     var inputOpen by remember { mutableStateOf(false) }
     val typing = LocalTyping.current?.open == true   // 키보드가 올라와 있으면 탭을 숨겨 자리를 넓힌다
     val model = remember { StatsModel { app.stats.fetch() } }
+    val training = remember { TrainingModel { app.training.fetch(it) } }
+    // 훈련 데이터 알림을 눌렀을 때: 오늘 것이면 "오늘", 지난 날이면 "기록"의 그 날짜
+    val pushed by app.openTraining.collectAsState()
+    LaunchedEffect(pushed) {
+        val date = pushed ?: return@LaunchedEffect
+        val today = LocalDate.now().toString()
+        training.open(date.takeIf { it != today })
+        inputOpen = false
+        selectedTab = if (date == today) 0 else 2
+        app.openTraining.value = null
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),   // 위쪽 여백은 각 화면의 맨 위 띠가 갖는다
@@ -48,9 +60,9 @@ fun MainTabScreen(app: StriveSyncApp) {
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             when (selectedTab) {
                 1 -> ScheduleTab(app)
-                2 -> MyStatsScreen(app, model)
+                2 -> MyStatsScreen(app, model, training, onInputOpen = { inputOpen = it })
                 3 -> SyncScreen(app)
-                else -> TodayScreen(app, model, openSchedule = { selectedTab = 1 }, onInputOpen = { inputOpen = it })
+                else -> TodayScreen(app, model, openSchedule = { selectedTab = 1 }, onInputOpen = { inputOpen = it }, training = training, openRecords = { training.open(); selectedTab = 2 })
             }
         }
     }

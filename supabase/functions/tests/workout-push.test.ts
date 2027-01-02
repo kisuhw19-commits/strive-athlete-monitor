@@ -34,7 +34,8 @@ describe("선수 휴대폰 알림 (iPhone)", () => {
   it("애플 서버로 서명해서 보내고, 글자와 앱 이름이 맞다", async () => {
     const { k, p8 } = await pem(); let got: any; globalThis.fetch = (async (u: string, i: any) => { got = { u, i }; return new Response(null, { status: 200 }); }) as any;
     const send = await apnsSender(env({ APNS_TEAM_ID: "T", APNS_KEY_ID: "K", APNS_P8_KEY: p8 })); expect(await send("tok", "b.app", "운동이 도착했어요", "글")).toEqual({ ok: true, status: 200 });
-    expect(got.u).toBe("https://api.push.apple.com/3/device/tok"); expect(got.i.headers["apns-topic"]).toBe("b.app"); expect(JSON.parse(got.i.body).aps.alert).toEqual({ title: "운동이 도착했어요", body: "글" });
+    expect(got.u).toBe("https://api.push.apple.com/3/device/tok"); expect(got.i.headers["apns-topic"]).toBe("b.app"); expect(JSON.parse(got.i.body).aps.alert).toEqual({ title: "운동이 도착했어요", body: "글" }); expect(JSON.parse(got.i.body).data).toEqual({ type: "workout" });
+    await send("tok", "b.app", "앱", "훈련 데이터가 업로드 되었습니다", { type: "training", date: "2027-01-02" }); expect(JSON.parse(got.i.body).data).toEqual({ type: "training", date: "2027-01-02" });
     const [h, b, s] = got.i.headers.authorization.replace("bearer ", "").split("."); expect(JSON.parse(new TextDecoder().decode(un64(h)))).toMatchObject({ alg: "ES256", kid: "K" });
     expect(await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, k.publicKey, un64(s), new TextEncoder().encode(`${h}.${b}`))).toBe(true);
   });

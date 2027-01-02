@@ -65,14 +65,6 @@ class TrendMetric(
 
     companion object {
         private const val GOOD = "높을수록 좋음"
-        val WORKOUT = listOf(
-            TrendMetric("총 거리", "m", Color(0xFF84CC16), bar = true) { it.total_distance_m },
-            TrendMetric("고속 주행 (HSR)", "m", colorOrange, bar = true) { it.hsr_distance_m },
-            TrendMetric("스프린트", "m", colorRed, bar = true) { it.sprint_distance_m },
-            TrendMetric("최고 속도", "km/h", colorYellow, bar = false, decimals = 1) { it.max_velocity_kmh },
-            TrendMetric("운동 강도 (RPE)", "/10", colorGreen, bar = true, fixedMax = 10.0) { it.rpe },
-            TrendMetric("훈련 부하 (sRPE)", "AU", colorMint, bar = true) { it.srpe_au },
-        )
         // 서버는 모든 웰니스 항목을 "높을수록 좋음"으로 바꿔 보낸다 (get_my_stats).
         // 피로도·근육통은 선수가 답한 숫자 그대로 보이게 되돌린다 (2026-12-26, 소유자). 코치 웹은 서버 값을 쓴다
         val WELLNESS = listOf(

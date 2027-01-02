@@ -277,4 +277,27 @@ class LogicTest {
         assertEquals("가상FC로 가입됩니다", InviteRule.joins("가상FC", false)); assertEquals("서울로 가입됩니다", InviteRule.joins("서울", false)); assertEquals("대전으로 가입됩니다", InviteRule.joins("대전", false))
         assertEquals("SH LAB 센터로 가입됩니다", InviteRule.joins("SH LAB", true)); assertEquals("강남센터로 가입됩니다", InviteRule.joins("강남센터", true))
     }
+
+    // ───── 훈련 데이터 ─────
+    private val td get() = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString<com.sitng13.strivesync.stats.TrainingData>(java.io.File("../../../qa/fixtures/app-training.json").readText())
+
+    @Test fun `훈련 데이터의 나눈 값과 글자`() {
+        val R = com.sitng13.strivesync.stats.TrainingRule; val M = com.sitng13.strivesync.stats.TrainingMetric.TD; val day = td.day!!
+        assertEquals(listOf("morning" to 3120.0, "afternoon" to 5840.0), M.parts(day)); assertEquals("3,120 + 5,840", R.split(M.parts(day)))
+        assertEquals(listOf<Pair<String?, Double>>(null to 8960.0), M.parts(day.copy(gps = day.gps.map { it.copy(period = null) })))   // 시간대를 모르면 한 색
+        assertEquals("오전 + 오후 · 138분", R.head(day)); assertEquals("오전 · 56분", R.head(day.copy(gps = day.gps.take(1), rpe = emptyList(), mins = 56.0)))
+        assertEquals("—", R.value(M, null)); assertEquals("0m", R.value(M, 0.0))
+        assertEquals("4주 평균과 같음", R.versus(0.0)); assertEquals("4주 평균 대비 ⬆ 7%", R.versus(7.0)); assertEquals("4주 평균 대비 ⬇ 12%", R.versus(-12.0)); assertNull(R.versus(null))
+    }
+
+    @Test fun `오전 색은 구단 강조색과 겹치지 않는다`() {
+        val R = com.sitng13.strivesync.stats.TrainingRule
+        assertEquals("#3b82f6", R.morning("#a3e635")); assertEquals("#f97316", R.morning("#2563eb")); assertEquals("#14b8a6", R.evening("#9333ea"))
+    }
+
+    @Test fun `알림에서 온 값은 종류와 날짜가 맞을 때만 쓴다`() {
+        val S = com.sitng13.strivesync.stats.TrainingService
+        assertEquals("2027-01-02", S.pushDate("training", "2027-01-02"))
+        listOf("coach_message" to "2027-01-02", "training" to "어제", "training" to null, null to "2027-01-02").forEach { (k, d) -> assertNull(S.pushDate(k, d)) }
+    }
 }
