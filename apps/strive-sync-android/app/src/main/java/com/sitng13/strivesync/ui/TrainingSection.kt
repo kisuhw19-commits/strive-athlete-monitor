@@ -137,6 +137,7 @@ fun TrainingSection(model: TrainingModel, center: Boolean, onDate: (String) -> U
         }
         if (day != null) { Rpe(day, isToday, onInput); Srpe(d, day, isToday) }
         if (day != null && d.matches < 3 && (day.gps.isNotEmpty() || day.srpe != null) && !center) Small("경기 기록이 3번 쌓이면 내 경기와 비교해 드려요")
+        if (day != null && d.matches >= 3) Small("%는 60분 이상 뛴 내 최근 ${d.matches}경기 평균과 비교한 값이에요")
 
         HorizontalDivider(color = appColors.input)
         Chart(d, if (showGps) TrainingMetric.entries else listOf(TrainingMetric.RPE, TrainingMetric.SRPE))

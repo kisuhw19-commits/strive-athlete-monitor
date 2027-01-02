@@ -172,6 +172,7 @@ struct TrainingSection: View {
                 rpe(day, isToday)
                 srpe(d, day, isToday)
                 if (d.matches ?? 0) < 3, !day.gps.isEmpty || day.srpe != nil, !Config.isCenter { small("경기 기록이 3번 쌓이면 내 경기와 비교해 드려요") }
+                if let n = d.matches, n >= 3 { small("%는 60분 이상 뛴 내 최근 \(n)경기 평균과 비교한 값이에요") }
             }
             rule
             TrainingChart(data: d, metrics: showGps ? TrainingMetric.allCases : [.rpe, .srpe])

@@ -673,7 +673,7 @@ class ScreenTest {
         ui.onNodeWithText("1월 7일 (목) · 오늘").assertExists(); ui.onNodeWithText("오전 + 오후 · 138분").assertExists()
         listOf("3,120 + 5,840", "224 + 492", "29.4km/h", "최고의 97%").forEach { ui.onNodeWithText(it, substring = true, useUnmergedTree = true).assertExists() }
         ui.onAllNodesWithText("8,960m", useUnmergedTree = true).assertCountEquals(1); ui.onAllNodesWithText("89%", useUnmergedTree = true).assertCountEquals(1)
-        ui.onNodeWithContentDescription("다음 날").assertIsNotEnabled(); save("training-top")
+        ui.onNodeWithContentDescription("다음 날").assertIsNotEnabled(); ui.onNodeWithText("%는 60분 이상 뛴 내 최근 3경기 평균과 비교한 값이에요").assertExists(); save("training-top")
         ui.onNodeWithText("이번 주 총 누적").performScrollTo(); save("training-chart")
         ui.onNodeWithText("4주 평균 대비 ⬆ 15%", useUnmergedTree = true).assertExists(); ui.onNodeWithText("4주 평균 대비 ⬇ 5%", useUnmergedTree = true).assertExists()
         ui.onNodeWithText("RPE 없는 훈련 1번", useUnmergedTree = true).performScrollTo(); save("training-total")
