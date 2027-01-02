@@ -42,13 +42,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         completionHandler([.banner, .sound, .badge])
     }
 
-    // 알림 탭 핸들러 (지금은 로그만 — 향후 특정 탭으로 이동 가능)
+    // 훈련 데이터 알림을 누르면 그 날짜를 연다 (MainTabView)
     func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
-        // response.notification.request.content.userInfo 에서 data 꺼내서 라우팅 가능
+        let data = response.notification.request.content.userInfo["data"] as? [String: Any]
+        if let date = TrainingRule.pushDate(data?["type"], data?["date"]) { Task { @MainActor in TrainingPush.shared.date = date } }
         completionHandler()
     }
 

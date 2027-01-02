@@ -133,6 +133,8 @@ struct MainTabView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var tab = 0
     @StateObject private var model = StatsModel()
+    @StateObject private var training = TrainingModel()
+    @ObservedObject private var push = TrainingPush.shared
 
     var body: some View {
         ThemedTabs(selection: $tab, entries: [
@@ -141,16 +143,32 @@ struct MainTabView: View {
             .init(label: "기록", icon: "chart.bar.fill"),
             .init(label: "내 정보", icon: "person.fill"),
         ]) {
-            TodayView(model: model, openSchedule: { tab = 1 }).tag(0)
+            TodayView(model: model, training: training, openSchedule: { tab = 1 }, openRecords: { openRecords(nil) }).tag(0)
             PlayerScheduleView().tag(1)
-            MyStatsView(model: model).tag(2)
+            MyStatsView(model: model, training: training).tag(2)
             MainView().tag(3)
         }
         // 선수가 앱을 열거나 다시 돌아올 때 오늘 워치 데이터를 자동으로 보낸다 (5분 간격 제한)
         .task { await AutoSync.shared.run() }
+        .task { openPushed(push.date) }
+        .onChange(of: push.date) { _, date in openPushed(date) }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await AutoSync.shared.run() } }
         }
+    }
+
+    private func openRecords(_ date: String?) {
+        training.open(date)
+        tab = 2
+        Task { await training.reload() }
+    }
+    /// 훈련 데이터 알림을 눌렀을 때: 오늘 것이면 "오늘", 지난 날이면 "기록"의 그 날짜
+    private func openPushed(_ date: String?) {
+        guard let date else { return }
+        push.date = nil
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
+        if date == f.string(from: Date()) { training.open(); tab = 0; Task { await training.reload() } } else { openRecords(date) }
     }
 }
 

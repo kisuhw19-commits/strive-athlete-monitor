@@ -6,9 +6,10 @@ import SwiftUI
 
 struct MyStatsView: View {
     @ObservedObject var model: StatsModel
-    @State private var openedSection: SectionKey? = nil
+    @ObservedObject var training: TrainingModel
+    @State private var input: ConditionMode?
 
-    enum SectionKey: String, Hashable { case workout, wellness, wearable }
+    enum SectionKey: String, Hashable { case training, wellness, wearable }
 
     var body: some View {
         NavigationStack {
@@ -38,7 +39,11 @@ struct MyStatsView: View {
             }
             .themedHeader("기록")
             .task { if model.stats == nil { await model.reload() } }
-            .refreshable { await model.reload() }
+            .task { await training.reload() }
+            .refreshable { async let a: Void = model.reload(); async let b: Void = training.reload(); _ = await (a, b) }
+            .fullScreenCover(item: $input, onDismiss: { Task { await training.reload(); await model.reload() } }) { mode in
+                SessionInputView(mode: mode).themed()
+            }
         }
     }
 
@@ -68,22 +73,19 @@ struct MyStatsView: View {
         let today = stats.today_iso ?? DateFormatter.yyyyMMddSeoul.string(from: Date())
 
         AccordionSection(
-            title: "운동 지표 (GPS · RPE)",
+            title: "훈련 데이터",
+            detail: "GPS · RPE · 훈련 부하",
             icon: "figure.run",
-            isOpen: openedSection == .workout,
-            onToggle: { toggle(.workout) }
+            isOpen: training.section == .training,
+            onToggle: { toggle(.training) }
         ) {
-            if days.isEmpty {
-                emptyHint("최근 데이터 없음")
-            } else {
-                TrendSection(days: days, today: today, metrics: TrendMetric.workout)
-            }
+            TrainingSection(model: training) { input = .session }
         }
 
         AccordionSection(
             title: "컨디션 (피로도 · 근육통)",
             icon: "heart.text.square.fill",
-            isOpen: openedSection == .wellness,
+            isOpen: training.section == .wellness,
             onToggle: { toggle(.wellness) }
         ) {
             if days.isEmpty {
@@ -96,7 +98,7 @@ struct MyStatsView: View {
         AccordionSection(
             title: "수면과 심박 (HRV · 안정시 심박)",
             icon: "applewatch",
-            isOpen: openedSection == .wearable,
+            isOpen: training.section == .wearable,
             onToggle: { toggle(.wearable) }
         ) {
             if days.isEmpty {
@@ -109,7 +111,7 @@ struct MyStatsView: View {
 
     private func toggle(_ sec: SectionKey) {
         withAnimation(.easeInOut(duration: 0.2)) {
-            openedSection = (openedSection == sec) ? nil : sec
+            training.section = (training.section == sec) ? nil : sec
         }
     }
 
@@ -183,6 +185,7 @@ struct MyStatsView: View {
 
 struct AccordionSection<Content: View>: View {
     let title: String
+    var detail: String? = nil
     let icon: String
     let isOpen: Bool
     let onToggle: () -> Void
@@ -193,7 +196,10 @@ struct AccordionSection<Content: View>: View {
             Button(action: onToggle) {
                 HStack(spacing: 10) {
                     Image(systemName: icon).foregroundStyle(Theme.link).font(.system(size: 18))
-                    Text(title).font(.headline).foregroundStyle(Theme.text)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).font(.headline).foregroundStyle(Theme.text)
+                        if let detail { Text(detail).font(.footnote).foregroundStyle(Theme.muted) }
+                    }
                     Spacer()
                     Image(systemName: "chevron.down")
                         .font(.system(size: 13, weight: .semibold))

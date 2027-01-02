@@ -258,6 +258,7 @@ struct GpsMatchingView: View {
         // 성공한 매핑을 캐시에 저장 → 다음 업로드부터 자동 복원
         if !cachePairs.isEmpty {
             MappingCache.shared.setMany(cachePairs)
+            await TeamRosterService.shared.notifyUploaded(teamId: teamId, date: sessionDate, playerIds: cachePairs.map(\.playerId))
         }
         isUploading = false
         resultSummary = "성공 \(successCount)명 · 실패 \(failCount)명 · Skip \(sessions.count - items.count)명"

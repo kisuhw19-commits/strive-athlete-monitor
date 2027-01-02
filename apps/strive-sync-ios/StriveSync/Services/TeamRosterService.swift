@@ -70,6 +70,20 @@ final class TeamRosterService {
         return decoded.players ?? []
     }
 
+    /// 파일 하나를 다 올린 뒤 저장된 선수들에게 한 번 알린다. 알리지 못해도 저장은 그대로 성공이다 (supabase/training-data.sql)
+    func notifyUploaded(teamId: String, date: Date, playerIds: [String]) async {
+        guard !playerIds.isEmpty, let token = await SupabaseAuth.shared.validAccessToken(),
+              let url = URL(string: "\(Config.supabaseURL)/rest/v1/rpc/notify_gps_uploaded") else { return }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue(Config.anonKey, forHTTPHeaderField: "apikey")
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let body: [String: Any] = ["p_team_id": teamId, "p_date": DateFormatter.yyyyMMddSeoul.string(from: date), "p_period": NSNull(), "p_player_ids": playerIds]
+        req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        _ = try? await URLSession.shared.data(for: req)
+    }
+
     // MARK: - GPS 세션 제출
 
     func submitGpsSession(

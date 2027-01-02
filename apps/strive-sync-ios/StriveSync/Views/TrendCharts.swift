@@ -28,15 +28,6 @@ struct TrendMetric: Identifiable {
         return v.formatted(.number.precision(.fractionLength(decimals)).locale(Locale(identifier: "ko_KR")))
     }
 
-    static let workout: [TrendMetric] = [
-        .init(title: "총 거리", unit: "m", color: Color(red: 132/255, green: 204/255, blue: 22/255), style: .bar) { $0.total_distance_m },
-        .init(title: "고속 주행 (HSR)", unit: "m", color: Color(red: 249/255, green: 115/255, blue: 22/255), style: .bar) { $0.hsr_distance_m },
-        .init(title: "스프린트", unit: "m", color: Color(red: 239/255, green: 68/255, blue: 68/255), style: .bar) { $0.sprint_distance_m },
-        .init(title: "최고 속도", unit: "km/h", color: Color(red: 234/255, green: 179/255, blue: 8/255), style: .line, decimals: 1) { $0.max_velocity_kmh },
-        .init(title: "운동 강도 (RPE)", unit: "/10", color: Color(red: 34/255, green: 197/255, blue: 94/255), style: .bar, fixedMax: 10) { $0.rpe },
-        .init(title: "훈련 부하 (sRPE)", unit: "AU", color: Color(red: 20/255, green: 184/255, blue: 166/255), style: .bar) { $0.srpe_au },
-    ]
-
     // 서버는 모든 웰니스 항목을 "높을수록 좋음"으로 바꿔 보낸다 (get_my_stats).
     // 피로도·근육통은 선수가 답한 숫자 그대로 보이게 되돌린다 (2026-12-26, 소유자). 코치 웹은 서버 값을 쓴다
     static let wellness: [TrendMetric] = [

@@ -29,6 +29,11 @@ jobs:
           mkdir -p /tmp/week && cp qa/app-week/check.swift /tmp/week/main.swift
           swiftc apps/strive-sync-ios/StriveSync/Services/WeekRule.swift /tmp/week/main.swift -o /tmp/week/check
           /tmp/week/check qa/fixtures/app-week.json
+      - name: 훈련 데이터 글자와 나눈 값이 안드로이드와 같은지
+        run: |
+          mkdir -p /tmp/training && cp qa/app-training/check.swift /tmp/training/main.swift
+          swiftc apps/strive-sync-ios/StriveSync/Services/TrainingRule.swift /tmp/training/main.swift -o /tmp/training/check
+          /tmp/training/check qa/fixtures/app-training.json
   android:
     runs-on: ubuntu-latest
     steps:

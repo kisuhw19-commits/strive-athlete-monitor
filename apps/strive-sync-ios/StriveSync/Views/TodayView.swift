@@ -35,7 +35,9 @@ final class StatsModel: ObservableObject {
 
 struct TodayView: View {
     @ObservedObject var model: StatsModel
+    @ObservedObject var training: TrainingModel
     var openSchedule: () -> Void
+    var openRecords: () -> Void
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var autoSync = AutoSync.shared
     @State private var condition: MyCondition?
@@ -55,10 +57,13 @@ struct TodayView: View {
                         Text("새로고침하지 못했어요. 마지막으로 불러온 기록입니다.")
                             .font(.footnote).foregroundStyle(Theme.muted)
                     }
+                    if !hurt { TrainingTodayCard(data: training.today, onMore: openRecords) }
                     if Config.isCenter { CenterTodayCard(refreshToken: refreshToken) { refreshToken &+= 1 } }
                     CenterRequestCard(refreshToken: refreshToken)
                     ConditionCard(condition: condition, failed: conditionFailed, answered: answered) { input = .wellness }
+                    if hurt { TrainingTodayCard(data: training.today, onMore: openRecords) }
                     SessionCard(sessions: condition?.sessions ?? [], due: duePeriod) { input = .session }
+                    TrainingWaitingCard(data: training.today)
                     PlayerScheduleCompactSection(refreshToken: refreshToken, todayOnly: true, openAll: openSchedule) { week = $0 }
                 }
                 .frame(maxWidth: .infinity)
@@ -77,6 +82,9 @@ struct TodayView: View {
         }
     }
 
+    /// 통증 확인이 먼저다
+    private var hurt: Bool { condition?.state == "pain" }
+
     /// 점수를 못 읽어도 오늘 답했는지는 내 기록으로 안다. 둘 다 모르면 nil
     private var answered: Bool? {
         if let condition { return condition.isAnswered }
@@ -94,7 +102,8 @@ struct TodayView: View {
         refreshToken &+= 1
         async let a: Void = model.reload()
         async let b: Void = loadCondition()
-        _ = await (a, b)
+        async let c: Void = training.reloadToday()
+        _ = await (a, b, c)
     }
 
     private func loadCondition() async {
