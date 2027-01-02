@@ -5,7 +5,7 @@
 
 ## 작업 규칙
 
-1. **기준은 GitHub `main`이다.** 작업은 클로드에서만 한다. 시작할 때 `git fetch` 후 최신 `main`인지 확인하고, 소유자의 Mac 폴더 파일은 직접 고치지 않는다.
+1. **기준은 GitHub `main`이다.** 시작할 때 `git fetch` 후 최신 `main`인지 확인한다. 코드를 고치는 곳은 한 번에 한 군데다(아래 "작업하는 곳").
 2. 요청받은 웹 화면 수정은 시험을 통과하면 바로 `main`에 푸시한다. 시험에서 문제가 나오면 푸시하지 않고 먼저 알린다.
 3. 아래는 진행 전에 승인받는다: 데이터 삭제, 로그인·권한 변경, DB 수정, 요청 범위 밖의 파일 변경. DB SQL은 소유자가 Supabase SQL Editor에서 실행하고, 보안 관련 SQL은 실행이 끝난 뒤 푸시한다.
 4. `git add .` / `git add -A` 금지. 파일을 하나씩 지정한다. **이 저장소는 공개다.**
@@ -17,6 +17,24 @@
    - 적용하면 그날 바로 상태, 커밋 번호, 남은 것을 고친다. 일부만 했으면 "3 일부"다. 앱 작업은 빌드 번호를 적고, 스토어에 올리기 전에는 "선수에게 보임"이라고 쓰지 않는다.
    - 소유자가 할 일이 생기거나 끝나면 맨 위 표를 고친다. "5 확인"은 소유자가 직접 보았거나 실제 기록으로 확인했을 때만 쓴다.
    - 다른 파트도 고치므로 고치기 직전에 다시 읽고 바꿀 줄만 고친다. 선수 이름과 건강 정보는 적지 않는다.
+   - 프로젝트 문서를 열 수 없는 곳(Mac의 클로드 코드 등)에서는 시작할 때 소유자에게 현황판의 그 줄과 요청서를 붙여 달라고 하고, 끝나면 현황판에서 바꿀 줄을 그대로 복사할 수 있게 답변에 적는다.
+
+## 작업하는 곳
+
+대화(claude.ai 프로젝트)와 Mac의 클로드 코드 어느 쪽에서든 이어서 할 수 있다. 두 곳에서 동시에 고치지 않고, 옮기기 전에 하던 일을 `main`이나 GitHub 브랜치에 올린다.
+
+| | 대화(클라우드) | Mac의 클로드 코드 |
+|---|---|---|
+| 코드 | 자기 복사본에서 고치고 푸시한다. 소유자의 Mac 폴더는 고치지 않는다 | `~/Desktop/strive-athlete-monitor`에서 바로 고친다. 시작할 때 `git status`가 깨끗한지 보고 `git pull --ff-only origin main` |
+| 앱 확인 | `claude/app-check`로 GitHub에서 빌드 | Mac에서 직접 빌드하고 iPhone 시뮬레이터로 화면을 본다. 안드로이드 시험은 `./gradlew :app:testDebugUnitTest` |
+| 앱 올리기 | 소유자에게 Mac 명령을 준다 | APK 만들기와 Release 올리기는 소유자가 시키면 직접 한다. TestFlight 올리기(Archive → Distribute)는 소유자가 Xcode에서 한다 |
+| 함수 배포 | Supabase 연결로 배포 | `supabase functions deploy <이름> --project-ref <구단 또는 센터>`. 배포 전에 어느 쪽인지 밝히고 승인받는다 |
+
+- Mac에서 `xcodegen generate`를 돌리면 `project.yml`의 빈 `DEVELOPMENT_TEAM`이 서명 팀을 지운다. 돌린 뒤 `git diff`로 `project.pbxproj`의 팀 값 두 줄이 남아 있는지 보고, 지워졌으면 되돌린다.
+- DB를 바꿀 때: 시험용 DB에서 함수 본문의 `md5(regexp_replace(prosrc,'\s+','','g'))`를 구해 적용 SQL 끝의 `do` 블록에서 비교한다. 다르면 예외를 내서 전부 취소되게 한다.
+- SQL 시험은 로컬 PostgreSQL(17 권장)에서 `PGHOST`·`PGPORT`·`PGUSER`를 정하고 돌린다. Mac에 없으면 GitHub의 `DB install check`·`Center check`로 확인한다.
+- 아직 `main`에 넣지 않은 브랜치: `training-notify`(코치 웹의 GPS 업로드 알림. 선수들이 63을 받은 뒤 소유자가 켜 달라고 하면), `personal-activity`(08번 개인 운동. DB 승인 뒤).
+- 선수 공지 이미지는 `qa/guide/notice.py`, 설치 안내 확인과 PDF는 `qa/guide/check.py`로 만든다.
 
 ## 구조
 
