@@ -89,21 +89,13 @@ begin
       (di.payload->'wearable'->>'sleep_hours')::numeric     as sleep_wearable,
       di.payload->'session'->>'session_type'                as session_type,
       di.payload->'session'->>'session_period'              as session_period,
-      coalesce(
-        nullif(di.payload->'internal_load'->>'rpe','')::numeric,
-        nullif(di.payload->'session'->>'rpe','')::numeric
-      ) as rpe,
+      (select x.rpe from public.payload_day_load(di.payload) x) as rpe,
       coalesce(
         (public.agg_gps_day(di.payload)->>'duration_min')::numeric,   -- GPS CSV (Total Duration) 우선
         nullif(di.payload->'internal_load'->>'duration_min','')::numeric,
         nullif(di.payload->'session'->>'duration_min','')::numeric
       ) as duration_min,
-      coalesce(
-        di.srpe_au,  -- generated: internal_load.rpe × internal_load.duration_min
-        -- 폴백: iOS 는 duration 안 보내므로 GPS CSV duration 으로 계산
-        nullif(di.payload->'internal_load'->>'rpe','')::numeric
-          * (public.agg_gps_day(di.payload)->>'duration_min')::numeric
-      ) as srpe_au,
+      (select x.srpe from public.payload_day_load(di.payload) x) as srpe_au,
       di.injury_reported,
       (di.payload->'pain_areas') as pain_areas,
       -- GPS (gps_sessions 배열 집계)
@@ -158,22 +150,14 @@ begin
         (di.payload->'samsung_health'->>'sleep_hours')::numeric,
         (di.payload->'wearable'->>'sleep_hours')::numeric
       ) as sleep,
-      coalesce(
-        nullif(di.payload->'internal_load'->>'rpe','')::numeric,
-        nullif(di.payload->'session'->>'rpe','')::numeric
-      ) as rpe,
+      (select x.rpe from public.payload_day_load(di.payload) x) as rpe,
       coalesce(
         (public.agg_gps_day(di.payload)->>'duration_min')::numeric,   -- GPS CSV (Total Duration) 우선
         nullif(di.payload->'internal_load'->>'duration_min','')::numeric,
         nullif(di.payload->'session'->>'duration_min','')::numeric
       ) as duration_min,
       nullif(di.payload->'session'->>'session_period', '') as session_period,
-      coalesce(
-        di.srpe_au,  -- generated: internal_load.rpe × internal_load.duration_min
-        -- 폴백: iOS 는 duration 안 보내므로 GPS CSV duration 으로 계산
-        nullif(di.payload->'internal_load'->>'rpe','')::numeric
-          * (public.agg_gps_day(di.payload)->>'duration_min')::numeric
-      ) as srpe_au,
+      (select x.srpe from public.payload_day_load(di.payload) x) as srpe_au,
       -- GPS 추세
       (public.agg_gps_day(di.payload)->>'total_distance_m')::numeric   as total_distance_m,
       (public.agg_gps_day(di.payload)->>'hsr_distance_m')::numeric     as hsr_distance_m,

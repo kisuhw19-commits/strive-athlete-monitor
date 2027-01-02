@@ -46,16 +46,9 @@ begin
              nullif(di.payload->'session'->>'session_type', '')
            ) as session_type,
            sl.list as rpe_sessions,
-           case when dl.sessions > 1 then dl.rpe else coalesce(
-             nullif(di.payload->'internal_load'->>'rpe', '')::numeric,
-             nullif(di.payload->'session'->>'rpe', '')::numeric
-           ) end as rpe,
-           case when dl.sessions > 1 then dl.duration_min else coalesce(
-             nullif(di.payload->'internal_load'->>'duration_min', '')::numeric,
-             nullif(di.payload->'session'->>'duration_min', '')::numeric,
-             nullif(di.payload->'gps'->>'duration_min', '')::numeric
-           ) end as duration_min,
-           case when dl.sessions > 1 then dl.srpe else di.srpe_au end as training_load,
+           pd.rpe,
+           pd.duration_min,
+           pd.srpe as training_load,
            -- GPS (gps_sessions 배열 → agg_gps_day 집계. 레거시 external_load.* 폴백)
            coalesce(
              (public.agg_gps_day(di.payload)->>'total_distance_m')::numeric,
@@ -134,7 +127,7 @@ begin
            di.injury_reported
       from public.daily_inputs di
       cross join lateral (select public.session_loads(di.payload) as list) sl
-      cross join lateral public.session_day_load(sl.list) dl
+      cross join lateral public.payload_day_load(di.payload) pd
      where di.player_id = p_player
        and di.date between v_from and v_today
   ),

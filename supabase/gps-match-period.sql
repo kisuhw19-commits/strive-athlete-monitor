@@ -57,22 +57,25 @@ begin
            di.player_id,
            tp.display_name,
            tp.position,
-           coalesce((public.agg_gps_day(di.payload)->>'total_distance_m')::numeric, nullif(di.payload->'external_load'->>'total_distance_m','')::numeric) as td_m,
-           coalesce((public.agg_gps_day(di.payload)->>'hsr_distance_m')::numeric, nullif(di.payload->'external_load'->>'hsr_distance_m','')::numeric) as hsr_m,
-           coalesce((public.agg_gps_day(di.payload)->>'sprint_distance_m')::numeric, nullif(di.payload->'external_load'->>'sprint_distance_m','')::numeric) as sprint_m,
-           coalesce((public.agg_gps_day(di.payload)->>'max_velocity_kmh')::numeric, nullif(di.payload->'external_load'->>'max_velocity_kph','')::numeric) as max_v_kph,
-           coalesce((public.agg_gps_day(di.payload)->>'accel_b3_efforts')::numeric, nullif(di.payload->'external_load'->>'acc_count','')::numeric) as acc_count,
-           coalesce((public.agg_gps_day(di.payload)->>'decel_b3_efforts')::numeric, nullif(di.payload->'external_load'->>'dec_count','')::numeric) as dec_count,
-           (di.payload->'internal_load'->>'rpe')::numeric          as rpe,
-           (di.payload->'internal_load'->>'duration_min')::numeric as duration_min,
-           di.srpe_au as training_load
+           coalesce((gd.g->>'total_distance_m')::numeric, nullif(di.payload->'external_load'->>'total_distance_m','')::numeric) as td_m,
+           coalesce((gd.g->>'hsr_distance_m')::numeric, nullif(di.payload->'external_load'->>'hsr_distance_m','')::numeric) as hsr_m,
+           coalesce((gd.g->>'sprint_distance_m')::numeric, nullif(di.payload->'external_load'->>'sprint_distance_m','')::numeric) as sprint_m,
+           coalesce((gd.g->>'max_velocity_kmh')::numeric, nullif(di.payload->'external_load'->>'max_velocity_kph','')::numeric) as max_v_kph,
+           coalesce((gd.g->>'accel_b3_efforts')::numeric, nullif(di.payload->'external_load'->>'acc_count','')::numeric) as acc_count,
+           coalesce((gd.g->>'decel_b3_efforts')::numeric, nullif(di.payload->'external_load'->>'dec_count','')::numeric) as dec_count,
+           dl.rpe,
+           dl.duration_min,
+           dl.srpe as training_load
       from matches m
       join public.daily_inputs di on di.date = m.match_date
       join team_players tp         on tp.player_id = di.player_id
+     cross join lateral (select public.agg_gps_day(di.payload) as g offset 0) gd
+     cross join lateral public.payload_day_load(di.payload) dl
      where coalesce(
              nullif(di.payload->'internal_load'->>'session_type', ''),
              nullif(di.payload->'session'->>'session_type', '')
            ) = 'match'
+        or exists (select 1 from jsonb_array_elements(public.gps_sessions_counted(di.payload)) as e(x) where e.x->>'session_type' = 'match')
   ),
   by_match as (
     select m.id as match_id, m.match_date, m.opponent, m.home_away, m.competition,
@@ -197,12 +200,12 @@ begin
   series as (
     select di.player_id,
            di.date,
-           coalesce((public.agg_gps_day(di.payload)->>'total_distance_m')::numeric, nullif(di.payload->'external_load'->>'total_distance_m','')::numeric) as td_m,
-           coalesce((public.agg_gps_day(di.payload)->>'hsr_distance_m')::numeric, nullif(di.payload->'external_load'->>'hsr_distance_m','')::numeric) as hsr_m,
-           coalesce((public.agg_gps_day(di.payload)->>'sprint_distance_m')::numeric, nullif(di.payload->'external_load'->>'sprint_distance_m','')::numeric) as sprint_m,
-           (di.payload->'internal_load'->>'rpe')::numeric          as rpe,
-           (di.payload->'internal_load'->>'duration_min')::numeric as duration_min,
-           di.srpe_au as training_load,
+           coalesce((gd.g->>'total_distance_m')::numeric, nullif(di.payload->'external_load'->>'total_distance_m','')::numeric) as td_m,
+           coalesce((gd.g->>'hsr_distance_m')::numeric, nullif(di.payload->'external_load'->>'hsr_distance_m','')::numeric) as hsr_m,
+           coalesce((gd.g->>'sprint_distance_m')::numeric, nullif(di.payload->'external_load'->>'sprint_distance_m','')::numeric) as sprint_m,
+           dl.rpe,
+           dl.duration_min,
+           dl.srpe as training_load,
            -- 가장 가까운 경기 대비 상대일 (MD-N / MD / MD+N) + 그 경기 결과
            (
              select jsonb_build_object(
@@ -214,6 +217,8 @@ begin
               limit 1
            ) as md_info
       from public.daily_inputs di
+     cross join lateral (select public.agg_gps_day(di.payload) as g offset 0) gd
+     cross join lateral public.payload_day_load(di.payload) dl
      where di.player_id in (select player_id from team_players)
        and di.date between v_from and v_today
   ),

@@ -51,3 +51,18 @@ revoke all on function public.session_loads(jsonb)     from public, anon;
 revoke all on function public.session_day_load(jsonb)  from public, anon;
 grant execute on function public.session_loads(jsonb)    to authenticated, service_role;
 grant execute on function public.session_day_load(jsonb) to authenticated, service_role;
+
+-- 하루 RPE·시간·sRPE. 세션별 RPE 가 있으면 session_day_load 를 쓰고, 시간대를 모르는 RPE 하나뿐이면 하루 GPS 시간을 쓴다
+create or replace function public.payload_day_load(p jsonb) returns table (rpe numeric, duration_min numeric, srpe numeric)
+language sql immutable set search_path = public as $f$
+  with l as (select session_loads(p) as list), d as (select x.* from l, session_day_load(l.list) x),
+       g as (select (agg_gps_day(p)->>'duration_min')::numeric as m),
+       o as (select coalesce(nullif(p->'internal_load'->>'rpe',''), nullif(p->'session'->>'rpe',''))::numeric as r,
+                    coalesce(nullif(p->'internal_load'->>'duration_min',''), nullif(p->'session'->>'duration_min',''))::numeric as m)
+  select case when d.sessions > 0 then d.rpe else o.r end,
+         coalesce(g.m, d.duration_min, o.m),
+         case when d.sessions = 0 then o.r * coalesce(o.m, g.m)
+              when d.sessions = 1 and d.srpe is null and l.list->0->>'period' is null then d.rpe * g.m
+              else d.srpe end
+    from l, d, g, o $f$;
+revoke all on function public.payload_day_load(jsonb) from public, anon; grant execute on function public.payload_day_load(jsonb) to authenticated, service_role;
