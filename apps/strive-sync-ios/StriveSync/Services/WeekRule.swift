@@ -51,12 +51,10 @@ enum WeekRule {
             case "training": v = (type, "훈련", "훈련")
             case "recovery": v = (type, "회복", "회복")
             default:
-                if center {
-                    v = type == "other" ? ("other", "기타", "기타") : ("rest", "휴식", "휴식")
-                } else if let other {
+                if let other {
                     let title = (other.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines), name = title.isEmpty ? "기타" : title
                     v = ("other", name, name)
-                } else if sessions.isEmpty {
+                } else if sessions.isEmpty && !center {
                     v = ("none", "–", "등록된 일정 없음")
                 } else {
                     v = ("rest", "휴식", "휴식")

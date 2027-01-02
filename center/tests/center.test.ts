@@ -33,6 +33,13 @@ describe("컨디션 상태", () => {
     const h = await home(), w = (id: string) => C.week(h.find((m: any) => m.id === id), T);
     expect([w("m").entered, w("m").empty]).toEqual([false, false]); expect([w("u").entered, w("u").empty]).toEqual([true, true]);
   });
+  it("기타는 적은 내용을 보이고 훈련으로 세지 않는다. 경기는 시각과 홈·원정을 적는다", async () => {
+    const m = structuredClone(await by("u")), next = C.week(m, T).days[1].date;
+    m.events.push({ id: "o", date: next, kind: "other", title: "학교 시험" }); const w = C.week(m, T), d = w.days[1];
+    expect([d.type, d.others.map((e: any) => e.title), w.empty]).toEqual(["", ["학교 시험"], true]);
+    expect(C.matchLabel({ time: "14:00:00", home_away: "away", title: "상대 미정" })).toBe("경기 14:00 원정");
+    expect(C.matchLabel({ home_away: "home", title: "가상고" })).toBe("경기 홈 vs 가상고"); expect(C.matchLabel({ title: "상대 미정" })).toBe("경기");
+  });
   it("챙길 차례: 7일 넘게 레슨도 한마디도 없던 회원. 오늘 레슨이 있으면 뺀다. 확인했어요만으로는 없어지지 않는다", async () => {
     const api = demo(), due = async () => (await home(api)).filter((m: any) => C.careDue(m, T)).map((m: any) => m.id);
     expect(await due()).toEqual(["h", "i", "u"]); await api.ack("i"); expect(await due()).toContain("i"); await api.sendMessage("i", "note", "잘 지내요?"); expect(await due()).toEqual(["h", "u"]);

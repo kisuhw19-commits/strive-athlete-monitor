@@ -33,9 +33,8 @@ object WeekRule {
             type == "match" -> same(type, "경기")
             type == "training" -> same(type, "훈련")
             type == "recovery" -> same(type, "회복")
-            center -> if (type == "other") same("other", "기타") else same("rest", "휴식")
             other != null -> same("other", other.second?.trim()?.ifEmpty { null } ?: "기타")
-            sessions.isEmpty() -> Day("none", "–", "등록된 일정 없음")
+            sessions.isEmpty() && !center -> Day("none", "–", "등록된 일정 없음")
             else -> same("rest", "휴식")
         }
     }

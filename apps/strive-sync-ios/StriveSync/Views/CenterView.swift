@@ -126,26 +126,44 @@ enum CenterAsk {
     }
 }
 
-enum CenterPlan: String, CaseIterable {
-    case training, match, none
+/// 회원이 고르는 하루 일정
+enum CenterPlan: String, CaseIterable, Codable {
+    case training, match, other, none
+    var label: String { switch self { case .training: "훈련"; case .match: "경기"; case .other: "기타"; case .none: "없음" } }
+}
 
-    var label: String { self == .training ? "훈련" : self == .match ? "경기" : "없음" }
+/// 한 주 입력 화면의 하루 (center_my_week). kind 가 없으면 아직 고르지 않은 날. 안드로이드 CenterDay 와 같은 규칙
+struct CenterDay: Codable, Equatable {
+    let date: String
+    var kind: CenterPlan?
+    var time: String?           // 경기 시작 "HH:MM". 모르면 nil
+    var home_away: String?      // home | away
+    var opponent: String?
+    var title: String?          // 기타 내용
+    var other_id: String?       // 이 날짜에 저장돼 있던 기타 한 줄. 종류를 바꿔도 함께 보낸다
+    var lesson: String?
 
-    /// 회원이 직접 넣은 훈련과 경기만 읽는다. 코치가 넣은 레슨은 회원이 고르는 값이 아니다
-    static func of(_ day: DayData) -> CenterPlan? {
-        if day.sessions.contains(where: { $0.kind == "match" }) { return .match }
-        if day.sessions.contains(where: { $0.session_type == "training" && $0.isIndividual }) { return .training }
-        return nil
+    var missingTitle: Bool { kind == .other && Self.text(title) == nil }
+    private static func text(_ s: String?) -> String? {
+        let t = (s ?? "").trimmingCharacters(in: .whitespacesAndNewlines); return t.isEmpty ? nil : t
     }
+
     /// 고르지 않은 날은 "없음"으로 보낸다. 입력하지 않은 것과 쉬는 것을 서버가 구분하게 한다
-    static func payload(_ dates: [String], _ picked: [String: CenterPlan]) -> [[String: String]] {
-        dates.map { ["date": $0, "kind": (picked[$0] ?? CenterPlan.none).rawValue] }
-    }
-    /// 지난주 같은 요일의 값
-    static func shifted(_ dates: [String], from last: [DayData]) -> [String: CenterPlan] {
-        var out: [String: CenterPlan] = [:]
-        for (date, day) in zip(dates, last) { if let k = of(day) { out[date] = k } }
+    var payload: [String: Any] {
+        var out: [String: Any] = ["date": date, "kind": (kind ?? CenterPlan.none).rawValue]
+        if kind == .match {
+            out["time"] = time as Any? ?? NSNull(); out["home_away"] = home_away as Any? ?? NSNull(); out["opponent"] = Self.text(opponent) as Any? ?? NSNull()
+        }
+        if kind == .other { out["title"] = Self.text(title) ?? "" }
+        if let other_id { out["other_id"] = other_id }
         return out
+    }
+    /// 지난주 같은 요일의 값. 경기는 "경기"만 가져온다. 지난주에 넣은 것이 없으면 nil
+    static func shifted(_ days: [CenterDay], from last: [CenterDay]) -> [CenterDay]? {
+        guard last.contains(where: { $0.kind != nil }) else { return nil }
+        return zip(days, last).map { d, l in
+            CenterDay(date: d.date, kind: l.kind, title: l.kind == .other ? l.title : nil, other_id: d.other_id, lesson: d.lesson)
+        }
     }
     static func add(_ iso: String, _ days: Int) -> String {
         let f = DateFormatter.yyyyMMddSeoul
@@ -166,12 +184,8 @@ final class CenterService {
     func ask(_ body: String) async throws { _ = try await call("request_workout", ["p_body": body]) }
     func cancelRequest() async throws { _ = try await call("cancel_workout_request") }
     func markRead(_ ids: [String]) async { if !ids.isEmpty { _ = try? await call("center_mark_read", ["p_ids": ids]) } }
-    func saveWeek(_ days: [[String: String]]) async throws { _ = try await call("center_save_week", ["p_days": days]) }
-    func week(from start: String) async throws -> [DayData] {
-        let w = try JSONDecoder().decode(WeekData.self, from: try await call("get_my_week_schedule", ["p_week_start": start]))
-        guard w.ok else { throw URLError(.badServerResponse) }
-        return w.days
-    }
+    func saveWeek(_ days: [CenterDay]) async throws { _ = try await call("center_save_week", ["p_days": days.map(\.payload)]) }
+    func week(from start: String) async throws -> [CenterDay] { try JSONDecoder().decode([CenterDay].self, from: try await call("center_my_week", ["p_start": start])) }
 
     private func call(_ rpc: String, _ body: [String: Any] = [:]) async throws -> Data {
         guard let token = await SupabaseAuth.shared.validAccessToken() else {
@@ -471,19 +485,25 @@ struct CenterWeekButton: View {
 struct CenterWeekSheet: View {
     let onSaved: () -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var dates: [String] = []
-    @State private var lessons: [String: String] = [:]
-    @State private var picked: [String: CenterPlan] = [:]
+    @State private var days: [CenterDay] = []
+    @State private var loaded: [CenterDay] = []
     @State private var busy = false
     @State private var error: String?
+    @State private var showMissing = false
+    @FocusState private var focused: Field?
+
+    private enum Field: Hashable { case opponent(String), title(String) }
+    private var fields: [Field] {
+        days.compactMap { $0.kind == .match ? .opponent($0.date) : $0.kind == .other ? .title($0.date) : nil }
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("소속팀 훈련과 경기를 골라 주세요. 경기 날에 맞춰 코치가 운동을 준비합니다. 시각과 상대팀은 나중에 일정에서 넣어도 돼요.")
+                    Text("소속팀 훈련과 경기를 골라 주세요. 경기 날에 맞춰 코치가 운동을 준비합니다. 아직 모르는 것은 비워 두고 나중에 넣어도 돼요.")
                         .font(.subheadline).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
-                    if dates.isEmpty {
+                    if days.isEmpty {
                         if error == nil { ProgressView().frame(maxWidth: .infinity).padding(.vertical, 30) }
                         else { Button("다시 불러오기") { Task { await load() } }.buttonStyle(.bordered) }
                     } else {
@@ -492,48 +512,94 @@ struct CenterWeekSheet: View {
                                 .background(RoundedRectangle(cornerRadius: 12).fill(Theme.input))
                         }
                         .buttonStyle(.plain).disabled(busy)
-                        ForEach(dates, id: \.self) { row($0) }
+                        ForEach($days, id: \.date) { row($0) }
+                        if let error { Text(error).font(.footnote).foregroundStyle(Theme.danger) }
                         Button { Task { await save() } } label: {
-                            Text(busy ? "저장하는 중…" : picked.values.contains { $0 != .none } ? "이대로 저장" : "7일 모두 일정 없음으로 저장").frame(maxWidth: .infinity, minHeight: 28)
+                            Text(busy ? "저장하는 중…" : days.contains { ($0.kind ?? CenterPlan.none) != CenterPlan.none } ? "이대로 저장" : "7일 모두 일정 없음으로 저장").frame(maxWidth: .infinity, minHeight: 28)
                         }
                         .buttonStyle(ThemeButtonStyle()).disabled(busy)
                     }
-                    if let error { Text(error).font(.footnote).foregroundStyle(Theme.danger) }
+                    if days.isEmpty, let error { Text(error).font(.footnote).foregroundStyle(Theme.danger) }
                 }
                 .padding(16)
             }
+            .keyboardBar($focused, fields)
             .background(Theme.page)
             .navigationTitle("한 주 일정")
             .themedBar()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("닫기") { dismiss() }.buttonStyle(BarButtonStyle()) } }
         }
+        .interactiveDismissDisabled(days != loaded)      // 적던 내용을 아래로 밀어 잃지 않게
         .task { await load() }
     }
 
-    private func row(_ date: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+    private func row(_ day: Binding<CenterDay>) -> some View {
+        let d = day.wrappedValue, name = Self.title(d.date)
+        return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(Self.title(date)).font(.subheadline.weight(.semibold))
+                Text(name).font(.subheadline.weight(.semibold))
                 Spacer()
-                if let l = lessons[date] { Text(l).font(.footnote).foregroundStyle(Theme.muted) }
+                if let l = d.lesson { Text("레슨 \(l)").font(.footnote).foregroundStyle(Theme.muted) }
             }
             HStack(spacing: 8) {
                 ForEach(CenterPlan.allCases, id: \.self) { k in
-                    let on = picked[date] == k
-                    Button { picked[date] = on ? nil : k } label: {
-                        Text(k.label).font(.subheadline.weight(.semibold)).foregroundStyle(on ? Theme.onAccent : Theme.text)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .background(RoundedRectangle(cornerRadius: 10).fill(on ? Theme.accent : Theme.input))
-                    }
-                    .buttonStyle(.plain).disabled(busy)
-                    .accessibilityLabel("\(Self.title(date)) \(k.label)")
-                    .accessibilityAddTraits(on ? .isSelected : [])
+                    choice(k.label, on: d.kind == k, label: "\(name) \(k.label)") { day.wrappedValue.kind = d.kind == k ? nil : k }
                 }
+            }
+            if d.kind == .match {
+                HStack(spacing: 8) {
+                    ForEach([("home", "홈"), ("away", "원정")], id: \.0) { v, l in
+                        choice(l, on: d.home_away == v, label: "\(name) \(l)") { day.wrappedValue.home_away = d.home_away == v ? nil : v }
+                    }
+                }
+                HStack {
+                    Text("시작 시각").font(.subheadline)
+                    Spacer()
+                    if d.time == nil {
+                        Button("모름") { day.wrappedValue.time = "14:00" }.buttonStyle(.bordered).frame(minHeight: 44)
+                            .accessibilityLabel("\(name) 시작 시각 모름. 누르면 시각을 고릅니다")
+                    } else {
+                        DatePicker("\(name) 시작 시각", selection: Binding(
+                            get: { Self.clock.date(from: d.time ?? "") ?? Date() },
+                            set: { day.wrappedValue.time = Self.clock.string(from: $0) }), displayedComponents: .hourAndMinute).labelsHidden()
+                        Button("지우기") { day.wrappedValue.time = nil }.frame(minHeight: 44).foregroundStyle(Theme.link)
+                    }
+                }
+                input("상대팀 (선택)", day.opponent, 30, .opponent(d.date), wrong: false)
+            }
+            if d.kind == .other {
+                let wrong = showMissing && d.missingTitle
+                input("내용 (예: 학교 시험, 가족 행사)", day.title, 40, .title(d.date), wrong: wrong)
+                if wrong { Text("내용을 적어 주세요.").font(.footnote).foregroundStyle(Theme.danger) }
             }
         }
         .cardBox()
+        .disabled(busy)
     }
+
+    private func choice(_ text: String, on: Bool, label: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(text).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(on ? Theme.onAccent : Theme.text)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(RoundedRectangle(cornerRadius: 10).fill(on ? Theme.accent : Theme.input))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private func input(_ hint: String, _ text: Binding<String?>, _ limit: Int, _ field: Field, wrong: Bool) -> some View {
+        TextField(hint, text: Binding(get: { text.wrappedValue ?? "" }, set: { text.wrappedValue = String($0.prefix(limit)) }), prompt: hintText(hint))
+            .typing($focused, field)
+            .padding(.horizontal, 12).frame(minHeight: 44)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Theme.input))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(wrong ? Theme.danger : .clear, lineWidth: 2))
+    }
+
+    private static let clock: DateFormatter = {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "HH:mm"; return f
+    }()
 
     static func title(_ iso: String) -> String {
         guard let d = DateFormatter.yyyyMMddSeoul.date(from: iso) else { return iso }
@@ -546,30 +612,30 @@ struct CenterWeekSheet: View {
         error = nil
         do {
             let start = try await CenterService.shared.today().date
-            let days = try await CenterService.shared.week(from: start)
-            for d in days {
-                if let k = CenterPlan.of(d) { picked[d.date] = k }
-                if let l = d.sessions.first(where: { $0.session_type == "lesson" }) { lessons[d.date] = "레슨 " + (l.time ?? "") }
-            }
-            dates = days.map(\.date)
+            days = try await CenterService.shared.week(from: start); loaded = days
         } catch { self.error = UserText.failure(error, UserText.load) }
     }
 
     private func copyLast() async {
-        guard let first = dates.first else { return }
-        busy = true; error = nil
+        guard let first = days.first?.date else { return }
+        busy = true; error = nil; focused = nil
         defer { busy = false }
         do {
-            let last = CenterPlan.shifted(dates, from: try await CenterService.shared.week(from: CenterPlan.add(first, -7)))
-            if last.isEmpty { error = "지난주에 넣은 일정이 없어요." } else { picked = last }
+            let last = try await CenterService.shared.week(from: CenterDay.add(first, -7))
+            if let next = CenterDay.shifted(days, from: last) { days = next } else { error = "지난주에 넣은 일정이 없어요." }
         } catch { self.error = UserText.failure(error, UserText.load) }
     }
 
     private func save() async {
-        busy = true; error = nil
+        let missing = days.filter(\.missingTitle)
+        guard missing.isEmpty else {
+            showMissing = true; error = "\(missing.map { Self.title($0.date) }.joined(separator: ", ")) 기타 일정의 내용을 적어 주세요."
+            return
+        }
+        busy = true; error = nil; focused = nil
         defer { busy = false }
         do {
-            try await CenterService.shared.saveWeek(CenterPlan.payload(dates, picked))
+            try await CenterService.shared.saveWeek(days)
             onSaved(); dismiss()
         } catch { self.error = UserText.failure(error, UserText.save) }
     }

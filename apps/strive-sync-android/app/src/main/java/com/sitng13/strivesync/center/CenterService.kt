@@ -1,9 +1,9 @@
 package com.sitng13.strivesync.center
 
 import com.sitng13.strivesync.net.SupabaseRpc
-import com.sitng13.strivesync.schedule.DayData
 import com.sitng13.strivesync.schedule.RxExercise
 import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
@@ -130,24 +130,39 @@ object CenterText {
 }
 
 /** 회원이 고르는 하루 일정 */
-enum class CenterPlan(val key: String, val label: String) {
-    TRAINING("training", "훈련"), MATCH("match", "경기"), NONE("none", "없음");
+@Serializable
+enum class CenterPlan(val label: String) {
+    @SerialName("training") TRAINING("훈련"), @SerialName("match") MATCH("경기"), @SerialName("other") OTHER("기타"), @SerialName("none") NONE("없음");
+    val key get() = name.lowercase()
+}
+
+/** 한 주 입력 화면의 하루 (center_my_week). kind 가 없으면 아직 고르지 않은 날. iPhone CenterDay 와 같은 규칙 */
+@Serializable
+data class CenterDay(
+    val date: String,
+    val kind: CenterPlan? = null,
+    val time: String? = null,           // 경기 시작 "HH:MM". 모르면 null
+    val home_away: String? = null,      // home | away
+    val opponent: String? = null,
+    val title: String? = null,          // 기타 내용
+    val other_id: String? = null,       // 이 날짜에 저장돼 있던 기타 한 줄. 종류를 바꿔도 함께 보낸다
+    val lesson: String? = null
+) {
+    val missingTitle get() = kind == CenterPlan.OTHER && title.isNullOrBlank()
+
+    /** 고르지 않은 날은 "없음"으로 보낸다. 입력하지 않은 것과 쉬는 것을 서버가 구분하게 한다 */
+    val payload get() = buildJsonObject {
+        put("date", date); put("kind", (kind ?: CenterPlan.NONE).key)
+        if (kind == CenterPlan.MATCH) { put("time", time); put("home_away", home_away); put("opponent", opponent?.trim()?.ifEmpty { null }) }
+        if (kind == CenterPlan.OTHER) put("title", title.orEmpty().trim())
+        other_id?.let { put("other_id", it) }
+    }
 
     companion object {
-        /** 회원이 직접 넣은 훈련과 경기만 읽는다. 코치가 넣은 레슨은 회원이 고르는 값이 아니다 */
-        fun of(day: DayData): CenterPlan? = when {
-            day.sessions.any { it.kind == "match" } -> MATCH
-            day.sessions.any { it.session_type == "training" && it.is_individual == true } -> TRAINING
-            else -> null
-        }
-
-        /** 지난주 같은 요일의 값 */
-        fun shifted(dates: List<String>, last: List<DayData>): Map<String, CenterPlan> =
-            dates.zip(last).mapNotNull { (date, day) -> of(day)?.let { date to it } }.toMap()
-
-        /** 고르지 않은 날은 "없음"으로 보낸다. 입력하지 않은 것과 쉬는 것을 서버가 구분하게 한다 */
-        fun payload(dates: List<String>, picked: Map<String, CenterPlan>) =
-            JsonArray(dates.map { buildJsonObject { put("date", it); put("kind", (picked[it] ?: NONE).key) } })
+        /** 지난주 같은 요일의 값. 경기는 "경기"만 가져온다. 지난주에 넣은 것이 없으면 null */
+        fun shifted(days: List<CenterDay>, last: List<CenterDay>): List<CenterDay>? =
+            if (last.none { it.kind != null }) null
+            else days.zip(last) { d, l -> CenterDay(d.date, l.kind, title = l.title.takeIf { l.kind == CenterPlan.OTHER }, other_id = d.other_id, lesson = d.lesson) }
     }
 }
 
@@ -159,9 +174,8 @@ class CenterService(private val rpc: SupabaseRpc) {
     suspend fun request(): CenterRequest? = rpc.json.decodeFromString(rpc.rpc("get_my_workout_request").ifBlank { "null" })
     suspend fun ask(body: String) { rpc.rpc("request_workout", buildJsonObject { put("p_body", body) }) }
     suspend fun cancelRequest() { rpc.rpc("cancel_workout_request") }
-    suspend fun saveWeek(dates: List<String>, picked: Map<String, CenterPlan>) {
-        rpc.rpc("center_save_week", buildJsonObject { put("p_days", CenterPlan.payload(dates, picked)) })
-    }
+    suspend fun week(start: String): List<CenterDay> = rpc.json.decodeFromString(rpc.rpc("center_my_week", buildJsonObject { put("p_start", start) }))
+    suspend fun saveWeek(days: List<CenterDay>) { rpc.rpc("center_save_week", buildJsonObject { put("p_days", JsonArray(days.map { it.payload })) }) }
 
     /** 읽었다는 표시. 실패해도 화면에는 영향이 없다 */
     suspend fun markRead(ids: List<String>) {

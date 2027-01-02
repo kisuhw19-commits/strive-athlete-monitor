@@ -70,6 +70,23 @@ h=json.loads(q(f"select center_home('CA','{T}')",C1)[1]); t('홈 2명',len(h)==2
 m=q("select center_my_lessons()",A1)[1]; t('본인 레슨 무게','85' in m and '트랩바' in m and '고침' not in m,m); t('운동 방법과 영상 검색어',any(i['name']=='트랩바' and i['how_to']=='바닥을 밀어 일어납니다.' and i['video']=='trap bar deadlift' for l in json.loads(m) for i in l['items']),m); t('남의 레슨 안 보임',q("select center_my_lessons()",A2)[1]=='[]'); y=json.loads(q("select center_my_today()",A1)[1]); t('오늘 화면',y['acked'] and all(x['id']!=mid for x in y['messages']),y); t('메모 직접 읽기 0',q("select count(*) from workout_private",A1)[1]=='0' and q("select count(*) from workout_private",OF)[1]=='0'); t('레슨 표 직접 읽기는 본인만',q("select count(*) from workouts",A2)[1]=='2' and int(q("select count(*) from workouts where channel='lesson'",A1)[1])==2)
 for f in("center_workout_json('"+lid+"')","center_pain_codes('p2','"+T+"')"): no('안쪽 함수 '+f[:20],q('select '+f,A1),'permission')
 no('로그인 전',q("set role anon; select center_my_today()"),'permission')
+# 한 주 일정: 기타와 경기 내용 (앱 빌드 63). 앞 시험의 자료에 영향을 주지 않게 p2 로 본다
+q("delete from player_plan_days where player_id='p2'"); sv=lambda *x,u=A2:q(f"select center_save_week({lit(list(x))})",u); wk=lambda n=0,u=A2:json.loads(q(f"select center_my_week('{D(n)}')",u)[1]); one=lambda s:q(s)[1]; W2=lambda c:one(f"select string_agg(title,',' order by title) from training_plan where player_id='p2' and {c}")
+M=dict(date=D(1),kind='match',home_away='away',time='14:00',opponent='가상고'); O=dict(date=D(2),kind='other',title='  학교 시험 ')
+t('기타와 경기 저장',sv(dict(date=D(0),kind='none'),M,O,dict(date=D(3),kind='training'))==(True,'4')); w=wk()
+t('경기 읽기',len(w)==7 and w[1]=={'date':D(1),'kind':'match','time':'14:00','home_away':'away','opponent':'가상고'},w); t('기타 읽기',w[2]['kind']=='other' and w[2]['title']=='학교 시험',w[2]); t('안 넣은 날','kind' not in w[4]); oid=w[2]['other_id']
+t('코치 홈에 홈·원정과 기타',{(e['kind'],e.get('home_away'),e['title']) for e in [x for x in json.loads(q(f"select center_home('CA','{T}')",C1)[1]) if x['id']=='p2'][0]['events']}>={('match','away','가상고'),('other',None,'학교 시험')})
+W3=json.loads(q(f"select get_my_week_schedule('{T}')",A2)[1])['days']; t('일정 탭: 기타만 있는 날',W3[2]['type']=='other',W3[2])
+sv(dict(date=D(1),kind='match')); t('옛 앱은 경기 내용을 지우지 않음',wk()[1]==w[1]); sv(dict(date=D(2),kind='none')); t('옛 앱은 기타를 지우지 않음',wk()[2]==w[2])
+sv({**M,'time':None,'home_away':None,'opponent':None}); t('비우면 비워짐',wk()[1]=={'date':D(1),'kind':'match'},wk()[1]); t('빈 상대팀은 상대 미정',one("select opponent from match_schedule where owner_player_id='p2'")=='상대 미정')
+sv({**O,'title':'치과','other_id':oid}); sv({**O,'title':'치과'}); t('기타 고치기, 늘지 않음',W2("session_type='other'")=='치과')
+q(f"select submit_my_schedule('{D(2)}','other','가족 행사')",A2); sv(dict(date=D(2),kind='training',other_id=oid)); t('기타→훈련: 그 줄만 지움',W2(f"plan_date='{D(2)}'")=='가족 행사,소속팀 훈련',W2(f"plan_date='{D(2)}'"))
+sv({**O,'date':D(1),'title':'이동'}); t('경기→기타',wk()[1]['title']=='이동' and one("select count(*) from match_schedule where owner_player_id='p2'")=='0')
+no('빈 기타',sv({**O,'title':' '}),'내용을'); no('홈·원정 값',sv({**M,'home_away':'x'}),'홈과 원정'); no('틀린 시각',sv({**M,'time':'25:00'})); no('너무 먼 주',q(f"select center_my_week('{D(60)}')",A2),'기간')
+sig=lambda:one("select md5(string_agg(x::text,'' order by id)) from training_plan x"); b4=sig(); no('하나가 틀리면',sv(dict(date=D(5),kind='training'),{**O,'title':''}),'내용을'); t('모두 취소',b4==sig())
+sv(dict(date=D(1),kind='none',other_id=wk()[1]['other_id']),u=A1); t('남의 기타를 못 지움',wk()[1]['title']=='이동'); no('코치가 회원 함수',q(f"select center_my_week('{T}')",C1),'회원 계정'); no('로그인 전 한 주',q(f"set role anon; select center_my_week('{T}')"),'permission')
+q("insert into player_configs(player_id,config) values('p2','{\"timezone\":\"Asia/Kuala_Lumpur\"}') on conflict(player_id) do update set config=excluded.config"); sv({**M,'date':D(6)}); t('해외 시간대',one("select timezone from match_schedule where owner_player_id='p2'")=='Asia/Kuala_Lumpur')
+q("delete from match_schedule where owner_player_id='p2'; delete from training_plan where player_id='p2'; delete from player_plan_days where player_id='p2'; delete from player_configs where player_id='p2'")
 print('02 까지: 통과',P,'실패',F); P0=P
 
 # ===== 03: 회원 상세, 운동 목록 읽기, 레슨 일정 =====

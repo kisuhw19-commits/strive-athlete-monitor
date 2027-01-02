@@ -294,8 +294,8 @@ struct PlayerScheduleCompactSection: View {
                     }
                     if let title = s.title, !title.isEmpty {
                         Text(title).font(.subheadline).fontWeight(.semibold)
-                    } else if let opponent = s.opponent {
-                        Text("vs \(opponent)").font(.subheadline).fontWeight(.semibold)
+                    } else if let match = s.matchName(center: Config.isCenter) {
+                        Text(match).font(.subheadline).fontWeight(.semibold)
                     } else if s.kind == "rest" {
                         Text("휴식").font(.subheadline).fontWeight(.semibold)
                     }
@@ -513,6 +513,13 @@ struct SessionItem: Codable {
     let log_paths: [String]?     // 훈련일지 사진 경로. 옛 서버는 보내지 않는다
     let player_note: String?     // 보강 처방: 코치가 선수에게 보낸 메모
     let exercises: [RxExercise]? // 보강 처방: 운동 목록. 옛 서버는 보내지 않는다
+
+    /// 경기 이름. 센터는 회원이 넣은 홈·원정도 보이고, 정하지 않은 상대팀은 "경기"라고만 쓴다
+    func matchName(center: Bool) -> String? {
+        guard let opponent else { return nil }
+        guard center else { return "vs \(opponent)" }
+        return [opponent == "상대 미정" ? "경기" : "vs \(opponent)", home_away == "home" ? "홈" : home_away == "away" ? "원정" : nil].compactMap { $0 }.joined(separator: " · ")
+    }
 
     /// 일정 장소와 휴대폰의 시간대가 다르면 두 시각을 함께 보여준다.
     func timeLabel(on date: String, phone: TimeZone = .current) -> String? {

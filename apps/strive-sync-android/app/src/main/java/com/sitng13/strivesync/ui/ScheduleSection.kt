@@ -239,7 +239,7 @@ private fun SessionRow(app: StriveSyncApp, s: SessionItem, date: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.padding(top = 5.dp).size(8.dp).clip(CircleShape).background(appColors.visible(typeColor(s.kind))))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            val name = s.title?.takeIf { it.isNotEmpty() } ?: s.opponent?.let { "vs $it" } ?: if (s.kind == "rest") "휴식" else null
+            val name = s.title?.takeIf { it.isNotEmpty() } ?: s.matchName(Config.isCenter) ?: if (s.kind == "rest") "휴식" else null
             Text(
                 listOfNotNull(s.timeLabel(date), name, if (s.is_individual == true) "[개별]" else null).joinToString("  "),
                 fontSize = 14.sp, fontWeight = FontWeight.SemiBold

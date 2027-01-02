@@ -6,7 +6,9 @@ import com.sitng13.strivesync.signup.InviteMatch
 import com.sitng13.strivesync.signup.InviteResult
 import com.sitng13.strivesync.signup.InviteRule
 import com.sitng13.strivesync.center.CenterMessage
+import com.sitng13.strivesync.center.CenterDay
 import com.sitng13.strivesync.center.CenterItem
+import com.sitng13.strivesync.center.CenterPlan
 import com.sitng13.strivesync.center.CenterText
 import com.sitng13.strivesync.center.CenterToday
 import com.sitng13.strivesync.coach.GpsCsvParser
@@ -72,6 +74,15 @@ class LogicTest {
         val min = CenterItem("누워서 복식 호흡", "min", listOf(listOf(3.0, null))).rx
         assertNull(min.sets); assertEquals("3분", min.amount)
         val none = CenterItem("플랭크", "time").rx; assertNull(none.sets); assertNull(none.amount); assertEquals("", none.detail)
+    }
+
+    @Test fun `한 주 일정의 지난주와 같게, 경기 이름`() {
+        val days = listOf(CenterDay("2030-01-08", CenterPlan.NONE, other_id = "o9", lesson = "16:00"), CenterDay("2030-01-09"), CenterDay("2030-01-10"))
+        val last = listOf(CenterDay("2030-01-01", CenterPlan.OTHER, title = "학교 시험", other_id = "o1"), CenterDay("2030-01-02", CenterPlan.MATCH, time = "14:00", home_away = "home", opponent = "가상고"), CenterDay("2030-01-03"))
+        assertEquals(listOf(CenterDay("2030-01-08", CenterPlan.OTHER, title = "학교 시험", other_id = "o9", lesson = "16:00"), CenterDay("2030-01-09", CenterPlan.MATCH), CenterDay("2030-01-10")), CenterDay.shifted(days, last))
+        assertNull(CenterDay.shifted(days, days.map { CenterDay(it.date) })); assertTrue(CenterDay("2030-01-08", CenterPlan.OTHER, title = "  ").missingTitle)
+        fun name(o: String?, h: String?, c: Boolean) = com.sitng13.strivesync.schedule.SessionItem(kind = "match", opponent = o, home_away = h).matchName(c)
+        assertEquals(listOf("경기 · 원정", "vs 가상고 · 홈", "경기", "vs 상대 미정", null), listOf(name("상대 미정", "away", true), name("가상고", "home", true), name("상대 미정", null, true), name("상대 미정", "away", false), name(null, "home", true)))
     }
 
     @Test fun `센터에서 받은 것은 오늘 것만, 없으면 답하지 않은 마지막 것`() {

@@ -22,6 +22,6 @@
     { "type": "match", "sessions": [["match", null]], "kind": "match", "label": "경기", "read": "경기" },
     { "type": "recovery", "sessions": [["recovery", null]], "kind": "recovery", "label": "회복", "read": "회복" },
     { "center": true, "type": "rest", "sessions": [], "kind": "rest", "label": "휴식", "read": "휴식" },
-    { "center": true, "type": "other", "sessions": [["other", "팀 미팅"]], "kind": "other", "label": "기타", "read": "기타" }
+    { "center": true, "type": "other", "sessions": [["other", "학교 시험"]], "kind": "other", "label": "학교 시험", "read": "학교 시험" }
   ]
 }

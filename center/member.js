@@ -76,11 +76,13 @@
     const ev = m.events || [], plan = new Set(m.plan_days || []);
     const days = Array.from({ length: 7 }, (_, i) => {
       const d = add(today, i), on = ev.filter((e) => e.date === d), match = on.find((e) => e.kind === 'match'), team = on.find((e) => !['match', 'lesson', 'rest', 'other', 'travel'].includes(e.kind)), les = on.filter((e) => e.kind === 'lesson');
-      return { date: d, label: i ? dow(d) : '오늘', type: match ? 'match' : team ? 'training' : '', known: plan.has(d) || !!match || !!team, match, team, lessons: les };
+      return { date: d, label: i ? dow(d) : '오늘', type: match ? 'match' : team ? 'training' : '', known: plan.has(d) || !!match || !!team, match, team, lessons: les, others: on.filter((e) => e.kind === 'other') };
     });
     const entered = days.some((d) => d.known), i = days.findIndex((d) => d.type === 'match');
     return { days, entered, empty: entered && days.every((d) => d.known && !d.type), md: i < 0 ? undefined : i, matchText: i < 0 ? '' : i === 0 ? '오늘 경기' : i === 1 ? '내일 경기' : `${dow(days[i].date)}요일 경기` };
   }
+  // 일정 칸에 적는 경기 글. 정하지 않은 상대팀("상대 미정")은 쓰지 않는다
+  const matchLabel = (e) => ['경기', hhmm(e?.time), { home: '홈', away: '원정' }[e?.home_away], e?.title && e.title !== '상대 미정' && `vs ${e.title}`].filter(Boolean).join(' ');
   const nextLesson = (m, today) => (m.next_lesson ? `${gap(today, m.next_lesson.date) === 0 ? '오늘' : gap(today, m.next_lesson.date) === 1 ? '내일' : `${md(m.next_lesson.date)}(${dow(m.next_lesson.date)})`} ${hhmm(m.next_lesson.time)}`.trim() : '없음');
   const lessonToday = (m, today) => (m.events || []).filter((e) => e.kind === 'lesson' && e.date === today).sort((a, b) => hhmm(a.time).localeCompare(hhmm(b.time)))[0] || null;
   const careDays = (m, today) => (m.last_care ? Math.max(0, gap(m.last_care, today)) : null);
@@ -147,5 +149,5 @@
     return c;
   }
 
-  root.CenterMember = { CARE_DAYS, score, add, gap, dow, md, kdate, hhmm, dayName, slim, assess, answer, usualFatigue, deviceOf, sleepOf, painOf, avoidOf, status, silentDays, week, nextLesson, lessonToday, careDays, careDue, dayLoad, yesterday, schedule, acwr, painHistory, context };
+  root.CenterMember = { CARE_DAYS, score, add, gap, dow, md, kdate, hhmm, dayName, slim, assess, answer, usualFatigue, deviceOf, sleepOf, painOf, avoidOf, status, silentDays, week, matchLabel, nextLesson, lessonToday, careDays, careDue, dayLoad, yesterday, schedule, acwr, painHistory, context };
 })(typeof window === 'undefined' ? globalThis : window);

@@ -57,6 +57,7 @@ class ScreenTest {
     private var weekReply: ((JsonObject) -> String)? = null
     private var brand = TeamBrand()
     private var conditionReply = 200 to """{"ok":true,"state":"no_answer","sessions":[]}"""
+    private var centerWeek: (JsonObject) -> String = { b -> weekRows()(b) }
     private var passwordReply = 200 to """{"ok":true}"""
 
     private val invites = mutableMapOf<Server, Pair<Int, String>>()
@@ -86,6 +87,7 @@ class ScreenTest {
                     "start_my_whoop_link" -> whoopLink
                     "get_team_roster" -> """{"ok":true,"players":[{"id":"p1","display_name":"가나다"},{"id":"p2","display_name":"라마바"}]}"""
                     "center_my_today" -> centerToday
+                    "center_my_week" -> centerWeek(body)
                     "get_my_workout_request" -> centerRequest
                     "request_workout" -> { if (failAsk) throw RpcException("이미 보낸 요청이 있습니다. 코치가 확인하면 운동이 옵니다."); centerRequest = """{"id":"q1","body":"상체 위주로 30분","status":"open","created_at":"2026-12-20T01:00:00+00:00"}"""; centerRequest }
                     "cancel_workout_request" -> { centerRequest = "null"; "" }
@@ -726,19 +728,41 @@ class ScreenTest {
         waitFor("다 했어요")
     }
 
+    private fun weekRows(vararg extra: Pair<String, String>) = { body: JsonObject ->
+        val start = LocalDate.parse(body["p_start"]!!.jsonPrimitive.content); val m = extra.toMap()
+        (0L..6L).joinToString(",", "[", "]") { val d = start.plusDays(it).toString(); """{"date":"$d"${m[d]?.let { x -> ",$x" }.orEmpty()}}""" }
+    }
+    private fun savedWeek() = args("center_save_week").single()["p_days"]!!.jsonArray.map { it.jsonObject }
+
     @Test fun `센터 회원은 한 주 일정을 한 번에 넣는다`() {
-        thursday = """[{"kind":"training","session_type":"training","title":"소속팀 훈련","is_individual":true},{"kind":"training","session_type":"lesson","title":"레슨","time":"16:00","is_individual":true}]"""
+        centerWeek = weekRows("2026-12-20" to """"kind":"training","lesson":"16:00"""")
         var closed = false
         ui.setContent { AppTheme { CenterWeekScreen(app) { closed = true } } }
         waitFor("이대로 저장")
         ui.onNodeWithText("레슨 16:00").assertExists()
-        ui.onNodeWithContentDescription("12월 24일 (목) 훈련").performScrollTo().assertIsSelected()
-        ui.onNodeWithContentDescription("12월 26일 (토) 경기").performScrollTo().performClick()
-        save("center-week")
+        ui.onNodeWithContentDescription("12월 20일 (일) 훈련").performScrollTo().assertIsSelected()
+        ui.onNodeWithContentDescription("12월 22일 (화) 경기").performScrollTo().performClick()
+        ui.onNodeWithContentDescription("12월 22일 (화) 원정").performScrollTo().performClick()
+        ui.onNodeWithText("시작 시각: 모름").assertExists(); ui.onNodeWithText("상대팀 (선택)").performScrollTo().performTextInput("가상고")
+        ui.onNodeWithContentDescription("12월 23일 (수) 기타").performScrollTo().performClick()
+        ui.onNodeWithText("이대로 저장").performScrollTo().performClick()
+        waitFor("12월 23일 (수) 기타 일정의 내용을 적어 주세요."); ui.onNodeWithText("내용을 적어 주세요.").assertExists(); assertTrue(args("center_save_week").isEmpty())
+        ui.onNodeWithText("내용 (예: 학교 시험, 가족 행사)").performScrollTo().performTextInput("학교 시험"); save("center-week")
         ui.onNodeWithText("이대로 저장").performScrollTo().performClick()
         ui.waitUntil(10_000) { closed }
-        val days = args("center_save_week").single()["p_days"]!!.jsonArray.map { it.jsonObject["kind"]!!.jsonPrimitive.content }
-        assertEquals(listOf("none", "none", "none", "none", "training", "none", "match"), days)
+        val days = savedWeek()
+        assertEquals(listOf("training", "none", "match", "other", "none", "none", "none"), days.map { it["kind"]!!.jsonPrimitive.content })
+        assertEquals("""{"date":"2026-12-22","kind":"match","time":null,"home_away":"away","opponent":"가상고"}""", days[2].toString())
+        assertEquals("""{"date":"2026-12-23","kind":"other","title":"학교 시험"}""", days[3].toString())
+    }
+
+    @Test fun `저장한 기타를 훈련으로 바꾸면 그 줄을 함께 보낸다`() {
+        centerWeek = weekRows("2026-12-21" to """"kind":"other","title":"치과","other_id":"o1"""")
+        var closed = false
+        ui.setContent { AppTheme { CenterWeekScreen(app) { closed = true } } }
+        waitFor("치과"); ui.onNodeWithContentDescription("12월 21일 (월) 훈련").performScrollTo().performClick(); ui.onNodeWithText("치과").assertDoesNotExist()
+        ui.onNodeWithText("이대로 저장").performScrollTo().performClick(); ui.waitUntil(10_000) { closed }
+        assertEquals("""{"date":"2026-12-21","kind":"training","other_id":"o1"}""", savedWeek()[1].toString())
     }
 
     @Test fun `지난주에 넣은 일정이 없으면 알려준다`() {
@@ -746,7 +770,7 @@ class ScreenTest {
         waitFor("7일 모두 일정 없음으로 저장")
         ui.onNodeWithText("지난주와 같게").performScrollTo().performClick()
         waitFor("지난주에 넣은 일정이 없어요.")
-        assertEquals("2026-12-13", args("get_my_week_schedule").last()["p_week_start"]!!.jsonPrimitive.content)
+        assertEquals("2026-12-13", args("center_my_week").last()["p_start"]!!.jsonPrimitive.content)
     }
 
     @Test fun `레슨 기록에는 운동과 무게만 보인다`() {

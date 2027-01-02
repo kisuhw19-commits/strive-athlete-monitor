@@ -187,7 +187,7 @@
   function dayStrip(wk) {
     const head = wk.days.map((d, i) => h('span', { cls: i ? '' : 'd0' }, d.label)), bars = wk.days.map((d) => h('span', { cls: `l${d.lessons.length ? ' on' : ''}` }));
     const mid = !wk.entered ? h('span', { cls: 'wide no' }, '소속팀 일정 입력 안 함') : wk.empty ? h('span', { cls: 'wide' }, '이번 주 소속팀 일정 없음')
-      : wk.days.map((d) => h('span', { cls: `c ${d.type || (d.known ? '' : 'unknown')}` }, d.type === 'match' ? '경기' : d.type === 'training' ? '훈련' : ''));
+      : wk.days.map((d) => h('span', { cls: `c ${d.type || (d.known ? '' : 'unknown')}` }, d.type === 'match' ? '경기' : d.type === 'training' ? '훈련' : d.others.length ? '기타' : ''));
     return h('span', { cls: 'days' }, head, mid, bars);
   }
   // 회원 한 줄: 이름, 포지션, 상태만. 누르면 그 자리에서 펼쳐진다. 한 번에 한 명만 펼친다 (2026-12-31, 소유자)
@@ -283,8 +283,8 @@
         L.id ? btn('레슨 지우기', () => askSure('이 레슨 일정을 지울까요?', '지우기', () => run('lesson', () => api.deleteLesson(S.id, L.id), async () => { S.lesson = null; await reload(); Object.assign(S, tell('레슨 일정을 지웠습니다.')); })), 'danger') : btn('취소', () => set({ lesson: null }), 'quiet')), S.msg && h('p', { cls: 'badbox' }, S.msg.t));
     return wrap('이번 주 일정', !wk.entered && h('p', { cls: 'lead' }, '소속팀 일정을 아직 입력하지 않았습니다. 지금은 레슨만 보입니다.'),
       h('div', {}, wk.days.map((z, i) => { const g = gi.find((k) => k >= i); return h('div', { cls: 'wk' }, h('b', {}, `${z.label} `, h('span', {}, C.md(z.date))), h('i', {}, g === i ? '경기 날' : g > i ? `경기 ${g - i}일 전` : i && wk.days[i - 1].type === 'match' ? '경기 다음 날' : wk.entered && !z.known ? '입력 안 함' : ''),
-        z.type && h('span', { cls: `pill ${z.type}` }, `${z.type === 'match' ? '경기' : '훈련'}${(z.match || z.team)?.time ? ` ${C.hhmm((z.match || z.team).time)}` : ''}`), z.lessons.map((e) => h('span', { cls: 'pill lesson' }, `레슨 ${C.hhmm(e.time)}`))); })),
-      h('p', { cls: 'note' }, '훈련과 경기는 선수가, 레슨은 코치가 넣습니다.'),
+        z.type && h('span', { cls: `pill ${z.type}` }, z.match ? C.matchLabel(z.match) : `훈련${z.team?.time ? ` ${C.hhmm(z.team.time)}` : ''}`), z.others.map((e) => h('span', { cls: 'pill' }, `기타: ${e.title || '내용 없음'}`)), z.lessons.map((e) => h('span', { cls: 'pill lesson' }, `레슨 ${C.hhmm(e.time)}`))); })),
+      h('p', { cls: 'note' }, '훈련, 경기, 기타는 선수가, 레슨은 코치가 넣습니다.'),
       x.edit && h('div', {}, (m.coming_lessons || []).map((e) => h('div', { cls: 'row' }, h('div', {}, h('b', {}, `레슨 ${C.md(e.date)}(${C.dow(e.date)}) ${C.hhmm(e.time)}`), h('small', {}, [e.duration_min && `${e.duration_min}분`, e.recorded && '기록함'].filter(Boolean).join(' · '))), !e.recorded && btn('바꾸기', () => set({ lesson: { id: e.id, date: e.date, time: C.hhmm(e.time), min: String(e.duration_min || '') }, msg: null }), 'sm', { 'aria-label': `${C.md(e.date)} 레슨 바꾸기` })))),
       x.edit && (lessonForm || btn('+ 레슨 추가', () => set({ lesson: { id: null, date: t, time: '', min: '60' }, msg: null }))));
   }

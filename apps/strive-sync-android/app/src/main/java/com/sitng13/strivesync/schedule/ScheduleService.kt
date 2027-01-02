@@ -48,6 +48,7 @@ data class SessionItem(
     val kind: String? = null,
     val time: String? = null,            // "HH:MM"
     val opponent: String? = null,
+    val home_away: String? = null,
     val venue: String? = null,
     val title: String? = null,
     val duration_min: Double? = null,
@@ -60,6 +61,13 @@ data class SessionItem(
     val player_note: String? = null,     // 보강 처방: 코치가 선수에게 보낸 메모
     val exercises: List<RxExercise>? = null // 보강 처방: 운동 목록. 옛 서버는 보내지 않는다
 ) {
+    /** 경기 이름. 센터는 회원이 넣은 홈·원정도 보이고, 정하지 않은 상대팀은 "경기"라고만 쓴다 */
+    fun matchName(center: Boolean): String? = when {
+        opponent == null -> null
+        !center -> "vs $opponent"
+        else -> listOfNotNull(if (opponent == "상대 미정") "경기" else "vs $opponent", when (home_away) { "home" -> "홈"; "away" -> "원정"; else -> null }).joinToString(" · ")
+    }
+
     /** 일정 장소와 휴대폰의 시간대가 다르면 두 시각을 함께 보여준다. */
     fun timeLabel(date: String, phone: ZoneId = ZoneId.systemDefault()): String? {
         if (time.isNullOrEmpty()) return null
@@ -142,13 +150,6 @@ class ScheduleService(private val rpc: SupabaseRpc) {
     }
 
     private fun date(iso: String?): LocalDate? = iso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-
-    /** 그날부터 7일. 센터 회원의 한 주 일정 입력에 쓴다 */
-    suspend fun from(start: LocalDate): List<DayData> {
-        val w = rpc.json.decodeFromString<WeekData>(rpc.rpc("get_my_week_schedule", buildJsonObject { put("p_week_start", start.toString()) }))
-        if (!w.ok) throw SupabaseRpc.RpcException(UserText.LOAD)
-        return w.days
-    }
 
     /** 훈련일지 사진. 비공개 저장 공간이라 로그인한 선수의 권한으로 받는다 */
     suspend fun logImage(path: String): ByteArray = rpc.file("training-logs", path)

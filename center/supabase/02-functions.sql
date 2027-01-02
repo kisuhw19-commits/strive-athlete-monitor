@@ -189,27 +189,61 @@ end $$;
 create function public.center_mark_read(p_ids uuid[]) returns void language sql security definer set search_path = public as $$
   update coach_messages set read_at = now() where id = any(p_ids) and player_id = center_need_player() and read_at is null and cancelled_at is null $$;
 
--- p_days = [{date, kind: training | match | none}]. 같은 종류가 이미 있으면 시각과 상대팀을 그대로 둔다. 레슨은 건드리지 않는다
+-- 한 주 입력 화면을 채울 값. 하루에 하나만 준다 (경기 > 훈련 > 기타). 앱 빌드 63 부터 쓴다
+create function public.center_my_week(p_start date) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare v text := center_need_player(); t date := (now() at time zone app_timezone())::date;
+begin
+  if p_start is null or p_start not between t - 31 and t + 31 then raise exception '볼 수 있는 기간이 아닙니다.'; end if;
+  return (select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('date', g.d::date, 'kind', case when m.id is not null then 'match' when r.id is not null then 'training' when o.id is not null then 'other' end,
+      'time', case when m.id is not null then to_char(m.kickoff_time, 'HH24:MI') end, 'home_away', m.home_away, 'opponent', nullif(m.opponent, '상대 미정'),
+      'title', case when m.id is null and r.id is null then o.title end, 'other_id', case when m.id is null and r.id is null then o.id end, 'lesson', to_char(l.session_time, 'HH24:MI'))) order by g.d)
+    from generate_series(p_start::timestamp, p_start + 6, interval '1 day') g(d)
+    left join lateral (select * from match_schedule where owner_player_id = v and match_date = g.d::date order by created_at, id limit 1) m on true
+    left join lateral (select id from training_plan where player_id = v and plan_date = g.d::date and session_type = 'training' order by created_at, id limit 1) r on true
+    left join lateral (select id, title from training_plan where player_id = v and plan_date = g.d::date and session_type = 'other' order by created_at, id limit 1) o on true
+    left join lateral (select session_time from training_plan where player_id = v and plan_date = g.d::date and session_type = 'lesson' order by session_time limit 1) l on true);
+end $$;
+
+-- 저장. p_days = [{date, kind: training | match | other | none}]. 경기는 time·home_away·opponent, 기타는 title 을 더한다. 레슨은 건드리지 않는다
+-- 62 까지의 앱이 보내는 {date, kind} 는 전과 똑같이 동작한다. 보낸 칸만 바꾼다
 create function public.center_save_week(p_days jsonb) returns int language plpgsql security definer set search_path = public as $$
-declare v text := center_need_player(); t text; d jsonb; dt date; k text; n int := 0; today date;
+declare v text := center_need_player(); t text; d jsonb; dt date; k text; n int := 0; today date; tz text; c text; h text; tm time; o uuid; m uuid;
 begin
   select team_id into t from players where id = v;
+  select coalesce(config->>'phone_timezone', config->>'timezone') into tz from player_configs where player_id = v;
   today := (now() at time zone app_timezone())::date;
   if jsonb_array_length(coalesce(p_days, '[]')) not between 1 and 14 then raise exception '1일부터 14일까지 저장할 수 있습니다.'; end if;
   for d in select * from jsonb_array_elements(p_days) loop
-    dt := (d->>'date')::date; k := d->>'kind';
-    if dt is null or k is null or k not in ('training', 'match', 'none') then raise exception '일정 종류가 맞지 않습니다.'; end if;
+    dt := (d->>'date')::date; k := d->>'kind'; o := nullif(d->>'other_id', '')::uuid;
+    if dt is null or k is null or k not in ('training', 'match', 'other', 'none') then raise exception '일정 종류가 맞지 않습니다.'; end if;
     if dt < today then raise exception '지난 날의 일정은 바꿀 수 없습니다.'; end if;
+    -- 화면이 "기타"로 보여 준 그 한 줄만 다룬다. 따로 더한 다른 기타는 건드리지 않는다
+    if o is not null and k <> 'other' then delete from training_plan where id = o and player_id = v and plan_date = dt and session_type = 'other'; end if;
     if k = 'match' then
-      if not exists (select 1 from match_schedule where owner_player_id = v and match_date = dt) then
+      h := nullif(d->>'home_away', ''); c := left(btrim(coalesce(d->>'opponent', '')), 30); tm := nullif(d->>'time', '')::time;
+      if h is not null and h not in ('home', 'away') then raise exception '홈과 원정 가운데 골라 주세요.'; end if;
+      select id into m from match_schedule where owner_player_id = v and match_date = dt order by created_at, id limit 1;
+      if m is null then
         delete from training_plan where player_id = v and plan_date = dt and session_type in ('training', 'rest');
-        insert into match_schedule(team_id, owner_player_id, match_date, opponent) values (t, v, dt, '상대 미정');
+        insert into match_schedule(team_id, owner_player_id, match_date, opponent, home_away, kickoff_time, timezone) values (t, v, dt, coalesce(nullif(c, ''), '상대 미정'), h, tm, case when tm is not null then tz end);
+      else
+        update match_schedule set home_away = case when d ? 'home_away' then h else home_away end,
+          opponent = case when d ? 'opponent' then coalesce(nullif(c, ''), '상대 미정') else opponent end,
+          timezone = case when d ? 'time' and tm is distinct from kickoff_time then tz else timezone end,
+          kickoff_time = case when d ? 'time' then tm else kickoff_time end where id = m;
       end if;
     else
       delete from match_schedule where owner_player_id = v and match_date = dt;
-      delete from training_plan where player_id = v and plan_date = dt and session_type = any(case k when 'none' then array['training'] else array['rest'] end);
+      delete from training_plan where player_id = v and plan_date = dt and session_type = any(case k when 'none' then array['training'] when 'other' then array['training', 'rest'] else array['rest'] end);
       if k = 'training' and not exists (select 1 from training_plan where player_id = v and plan_date = dt and session_type = 'training') then
         insert into training_plan(team_id, player_id, plan_date, session_type, title) values (t, v, dt, 'training', '소속팀 훈련');
+      elsif k = 'other' then
+        c := left(btrim(coalesce(d->>'title', '')), 40);
+        if c = '' then raise exception '기타 일정의 내용을 적어 주세요.'; end if;
+        update training_plan set title = c where id = o and player_id = v and plan_date = dt and session_type = 'other';
+        if not found and not exists (select 1 from training_plan where player_id = v and plan_date = dt and session_type = 'other' and title = c) then
+          insert into training_plan(team_id, player_id, plan_date, session_type, title) values (t, v, dt, 'other', c);
+        end if;
       end if;
     end if;
     insert into player_plan_days(player_id, plan_date) values (v, dt) on conflict (player_id, plan_date) do update set confirmed_at = now(); n := n + 1;
@@ -231,7 +265,7 @@ begin
     'plan_days', (select jsonb_agg(plan_date order by plan_date) from player_plan_days where player_id = p.id and plan_date between p_date and p_date + 6),
     'events', (select jsonb_agg(x order by x->>'date') from (
       select jsonb_build_object('date', plan_date, 'kind', session_type, 'time', session_time, 'title', title, 'id', id) x from training_plan where player_id = p.id and plan_date between p_date - 1 and p_date + 6
-      union all select jsonb_build_object('date', match_date, 'kind', 'match', 'time', kickoff_time, 'title', opponent, 'id', id) from match_schedule where owner_player_id = p.id and match_date between p_date - 1 and p_date + 6) e),
+      union all select jsonb_build_object('date', match_date, 'kind', 'match', 'time', kickoff_time, 'title', opponent, 'home_away', home_away, 'id', id) from match_schedule where owner_player_id = p.id and match_date between p_date - 1 and p_date + 6) e),
     'next_lesson', (select jsonb_build_object('date', plan_date, 'time', session_time) from training_plan where player_id = p.id and session_type = 'lesson' and plan_date >= p_date order by plan_date, session_time nulls last limit 1),
     'acked', exists (select 1 from morning_acks where player_id = p.id and answer_date = p_date),
     'last_care', greatest((select max(workout_date) from workouts where player_id = p.id and status = 'saved' and workout_date <= p_date), (select max((sent_at at time zone app_timezone())::date) from coach_messages where player_id = p.id and kind <> 'plan_request' and cancelled_at is null)),

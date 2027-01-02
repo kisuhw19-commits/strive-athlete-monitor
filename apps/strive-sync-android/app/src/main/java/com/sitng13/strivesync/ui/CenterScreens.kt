@@ -1,5 +1,6 @@
 package com.sitng13.strivesync.ui
 
+import android.app.TimePickerDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -16,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -31,6 +33,7 @@ import com.sitng13.strivesync.net.UserText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.LocalTime
 
 // 퍼포먼스 센터 회원에게만 보이는 화면. "오늘": 코치 한마디·보낸 운동과 답, "일정": 한 주 일정, "기록": 레슨 기록.
 // iOS Views/CenterView.swift 와 같은 동작.
@@ -198,65 +201,83 @@ private fun CenterItems(title: String, items: List<CenterItem>) = Column {
 fun CenterWeekScreen(app: StriveSyncApp, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
     val scope = rememberCoroutineScope()
-    var dates by remember { mutableStateOf<List<String>>(emptyList()) }
-    var lessons by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var picked by remember { mutableStateOf<Map<String, CenterPlan>>(emptyMap()) }
+    var days by remember { mutableStateOf<List<CenterDay>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var showMissing by remember { mutableStateOf(false) }
     var tick by remember { mutableStateOf(0) }
 
-    LaunchedEffect(tick) {
-        error = attempt(UserText.LOAD) {
-            val days = app.schedule.from(LocalDate.parse(app.center.today().date))
-            picked = days.mapNotNull { d -> CenterPlan.of(d)?.let { d.date to it } }.toMap()
-            lessons = days.mapNotNull { d -> d.sessions.firstOrNull { it.session_type == "lesson" }?.let { d.date to "레슨 ${it.time.orEmpty()}" } }.toMap()
-            dates = days.map { it.date }
-        }
-    }
+    LaunchedEffect(tick) { error = attempt(UserText.LOAD) { days = app.center.week(app.center.today().date) } }
     fun run(fallback: String, block: suspend () -> Unit) {
         busy = true; error = null
         scope.launch { error = attempt(fallback, block); busy = false }
     }
 
     ScreenColumn("한 주 일정", 14.dp, onBack = onClose) {
-        Text("소속팀 훈련과 경기를 골라 주세요. 경기 날에 맞춰 코치가 운동을 준비합니다. 시각과 상대팀은 나중에 일정에서 넣어도 돼요.", fontSize = 14.sp, color = appColors.muted)
-        if (dates.isEmpty()) {
+        Text("소속팀 훈련과 경기를 골라 주세요. 경기 날에 맞춰 코치가 운동을 준비합니다. 아직 모르는 것은 비워 두고 나중에 넣어도 돼요.", fontSize = 14.sp, color = appColors.muted)
+        if (days.isEmpty()) {
             if (error == null) Box(Modifier.fillMaxWidth().padding(30.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             else LineButton(onClick = { tick++ }) { Text("다시 불러오기") }
         } else {
             LineButton(enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
                 run(UserText.LOAD) {
-                    val last = CenterPlan.shifted(dates, app.schedule.from(LocalDate.parse(dates.first()).minusDays(7)))
-                    if (last.isEmpty()) throw Exception("지난주에 넣은 일정이 없어요.")
-                    picked = last
+                    val last = app.center.week(LocalDate.parse(days.first().date).minusDays(7).toString())
+                    days = CenterDay.shifted(days, last) ?: throw Exception("지난주에 넣은 일정이 없어요.")
                 }
             }) { Text("지난주와 같게", fontWeight = FontWeight.SemiBold) }
-            dates.forEach { date ->
-                CardBox {
-                    Row {
-                        Text(CenterText.title(date), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        lessons[date]?.let { Text(it, fontSize = 13.sp, color = appColors.muted) }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CenterPlan.entries.forEach { k ->
-                            val on = picked[date] == k
-                            Box(
-                                Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).background(if (on) appColors.accent else appColors.input)
-                                    .selectable(selected = on, enabled = !busy, role = Role.RadioButton) { picked = if (on) picked - date else picked + (date to k) }
-                                    .semantics { contentDescription = "${CenterText.title(date)} ${k.label}" },
-                                contentAlignment = Alignment.Center
-                            ) { Text(k.label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (on) appColors.onAccent else appColors.text, textAlign = TextAlign.Center) }
-                        }
-                    }
-                }
-            }
-            Button(enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), onClick = { run(UserText.SAVE) { app.center.saveWeek(dates, picked); onClose() } }) {
-                Text(if (busy) "저장하는 중…" else if (picked.values.any { it != CenterPlan.NONE }) "이대로 저장" else "7일 모두 일정 없음으로 저장", fontWeight = FontWeight.SemiBold)
+            days.forEach { d -> key(d.date) { CenterDayCard(d, busy, showMissing) { n -> days = days.map { if (it.date == n.date) n else it } } } }
+            error?.let { Text(it, fontSize = 13.sp, color = appColors.danger) }
+            Button(enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), onClick = {
+                val missing = days.filter { it.missingTitle }
+                if (missing.isNotEmpty()) { showMissing = true; error = missing.joinToString(", ") { CenterText.title(it.date) } + " 기타 일정의 내용을 적어 주세요." }
+                else run(UserText.SAVE) { app.center.saveWeek(days); onClose() }
+            }) {
+                Text(if (busy) "저장하는 중…" else if (days.any { (it.kind ?: CenterPlan.NONE) != CenterPlan.NONE }) "이대로 저장" else "7일 모두 일정 없음으로 저장", fontWeight = FontWeight.SemiBold)
             }
         }
-        error?.let { Text(it, fontSize = 13.sp, color = appColors.danger) }
+        if (days.isEmpty()) error?.let { Text(it, fontSize = 13.sp, color = appColors.danger) }
     }
 }
+
+@Composable
+private fun CenterDayCard(d: CenterDay, busy: Boolean, showMissing: Boolean, onChange: (CenterDay) -> Unit) = CardBox {
+    val context = LocalContext.current
+    val name = CenterText.title(d.date)
+    Row {
+        Text(name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        d.lesson?.let { Text("레슨 $it", fontSize = 13.sp, color = appColors.muted) }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CenterPlan.entries.forEach { k -> Choice(k.label, d.kind == k, !busy, "$name ${k.label}") { onChange(d.copy(kind = k.takeIf { d.kind != k })) } }
+    }
+    if (d.kind == CenterPlan.MATCH) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("home" to "홈", "away" to "원정").forEach { (v, l) -> Choice(l, d.home_away == v, !busy, "$name $l") { onChange(d.copy(home_away = v.takeIf { d.home_away != v })) } }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LineButton(enabled = !busy, modifier = Modifier.weight(1f).heightIn(min = 48.dp), onClick = {
+                val t = LocalTime.parse(d.time ?: "14:00")
+                TimePickerDialog(context, { _, h, m -> onChange(d.copy(time = "%02d:%02d".format(java.util.Locale.ROOT, h, m))) }, t.hour, t.minute, true).show()
+            }) { Text("시작 시각: ${d.time ?: "모름"}") }
+            if (d.time != null) LinkButton(enabled = !busy, onClick = { onChange(d.copy(time = null)) }) { Text("지우기") }
+        }
+        OutlinedTextField(d.opponent.orEmpty(), { onChange(d.copy(opponent = it.take(30))) }, enabled = !busy, label = { Text("상대팀 (선택)") }, singleLine = true, modifier = Modifier.fillMaxWidth().typing())
+    }
+    if (d.kind == CenterPlan.OTHER) {
+        val wrong = showMissing && d.missingTitle
+        OutlinedTextField(
+            d.title.orEmpty(), { onChange(d.copy(title = it.take(40))) }, enabled = !busy, isError = wrong, label = { Text("내용 (예: 학교 시험, 가족 행사)") },
+            supportingText = if (wrong) ({ Text("내용을 적어 주세요.") }) else null, singleLine = true, modifier = Modifier.fillMaxWidth().typing()
+        )
+    }
+}
+
+@Composable
+private fun RowScope.Choice(text: String, on: Boolean, enabled: Boolean, label: String, onClick: () -> Unit) = Box(
+    Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).background(if (on) appColors.accent else appColors.input)
+        .selectable(selected = on, enabled = enabled, role = Role.RadioButton, onClick = onClick).semantics { contentDescription = label },
+    contentAlignment = Alignment.Center
+) { Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (on) appColors.onAccent else appColors.text, textAlign = TextAlign.Center) }
 
 @Composable
 fun CenterLessonsScreen(app: StriveSyncApp, onClose: () -> Unit) {

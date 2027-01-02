@@ -14,7 +14,7 @@ begin
     'plan_days', (select coalesce(jsonb_agg(plan_date order by plan_date), '[]') from player_plan_days where player_id = p.id and plan_date between p_date - 62 and p_date + 6),
     'events', (select coalesce(jsonb_agg(x order by x->>'date', x->>'time'), '[]') from (
       select jsonb_build_object('date', plan_date, 'kind', session_type, 'time', session_time, 'title', title, 'id', id, 'duration_min', duration_min) x from training_plan where player_id = p.id and plan_date between p_date - 62 and p_date + 6
-      union all select jsonb_build_object('date', match_date, 'kind', 'match', 'time', kickoff_time, 'title', opponent, 'id', id) from match_schedule where owner_player_id = p.id and match_date between p_date - 62 and p_date + 6) e),
+      union all select jsonb_build_object('date', match_date, 'kind', 'match', 'time', kickoff_time, 'title', opponent, 'home_away', home_away, 'id', id) from match_schedule where owner_player_id = p.id and match_date between p_date - 62 and p_date + 6) e),
     'coming_lessons', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'date', plan_date, 'time', session_time, 'duration_min', duration_min, 'title', title,
         'recorded', exists (select 1 from workouts w where w.plan_id = t.id and w.status = 'saved')) order by plan_date, session_time nulls last), '[]')
       from training_plan t where player_id = p.id and session_type = 'lesson' and plan_date between p_date and p_date + 60),
