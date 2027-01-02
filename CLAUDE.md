@@ -55,6 +55,7 @@
 - 알림 켜기는 `frontend/notify.js` 공통(iPhone은 홈 화면에 저장한 아이콘으로 열어야 켤 수 있다). 알림만 받는 서비스 워커는 센터 `center/notify-sw.js`, 구단 `frontend/push/notify-sw.js`이고 화면 파일을 저장하지 않는다. 구단 것은 선수용 `sw.js`와 섞이지 않게 `push/` 폴더에 둔다. 구단 화면의 요청 카드는 `frontend/workout-requests.js`(HOME `#wrCard`)이고 "AI 처방 만들기"는 `openRxFor()`가 처방 창을 채워 연다. 시험은 `bun test ./frontend/tests/workout-requests.test.ts`
 - 센터 운동 목록 `center/exercises.js`(59개)의 부위와 세트는 구단용 `_shared/rx-areas.ts`와 같다(시험이 어긋남을 잡는다). 고치면 `node center/tools/build-exercises.cjs`
 - 센터 회원 앱은 받은 운동과 레슨 기록의 운동을 누르면 구단과 같은 "운동 크게 보기"로 하는 방법과 영상 찾기를 보여준다(2027-01-01, 소유자. 빌드 61). 글과 검색어는 `exercises.how_to`·`video_query`를 `center_workout_json`이 보낸다. 모양은 iPhone `CenterItem.rx`와 안드로이드 `CenterItem.rx`가 같다
+- 센터 회원의 "한 주 일정"(2027-01-02, 소유자. 빌드 63): 훈련 / 경기 / 기타 / 없음. 경기는 홈·원정, 시작 시각, 상대팀(모두 비워도 됨), 기타는 내용(꼭 적음). 화면은 `center_my_week`로 채우고 `center_save_week`로 저장한다. 62까지의 앱이 보내는 `{date, kind}`는 적어 둔 내용을 지우지 않는다. 기타는 ACWR과 훈련 판정에 넣지 않고, 기타 내용과 상대팀은 AI에 보내지 않는다. 규칙은 iPhone `CenterDay`와 안드로이드 `CenterDay`가 같다
 - 센터의 통증 확인: 홈 카드와 회원 차트의 "괜찮아요, 확인했습니다"(`fit`)·"지켜볼게요"(`watch`)가 `medical_review_pain`을 부른다(2026-12-31, 소유자). 확인해도 신고한 당일과 지켜보는 동안에는 그 부위 운동을 제안에서 뺀다(`member.js`의 `avoidOf()`, 당일은 서버 `center_risk`도 막는다). 부상 등록과 복귀 단계는 센터 화면에 없다
 - `medical.js`: MEDICAL 탭(통증 분류, 부상 등록, 복귀 5단계). 시험은 `bun test ./frontend/tests/medical.test.ts`
 - `admin.html`: 구단·코치 관리. 엠블럼은 저장할 때 `team-emblem.js`가 PNG 512px로 바꿔 `team-logos`에 올린다(앱은 SVG를 그리지 못함)
@@ -120,6 +121,7 @@
 - 앱에 입력칸을 더하면 키패드 위 "이전·다음·완료" 띠에 넣는다: iPhone은 화면에 `.keyboardBar($focused, 순서)`, 칸에 `.typing($focused, .이름)`(Form 한 줄에 이름과 함께 있으면 칸에 `.focused`, 줄에 `.id`). 안드로이드는 칸에 `.typing()`, 전체 화면 창(Dialog)은 `KeyboardFrame`으로 감싼다. iPhone 시스템 키패드 툴바는 쓰지 않는다
 - 앱 "기록" 탭 지표 차트는 iPhone `Views/TrendCharts.swift`와 안드로이드 `ui/TrendCharts.kt`가 같은 규칙을 쓴다. 가로축은 달력 날짜(빠진 날도 칸 유지), 막대·점·날짜는 같은 칸 가운데. 한쪽을 고치면 다른 쪽도 고친다.
 - 비밀번호 변경·선수 초기화는 `account-password` 함수가 한다. 초기화 권한 확인과 기록은 `begin_player_password_reset`(`supabase/password-reset.sql`), 임시 비밀번호는 응답으로 한 번만 돌려주고 저장하지 않는다. 임시 비밀번호로 로그인한 계정은 `app_metadata.must_change_password` 가 true 이고, 세 화면(웹 `auth-client.js`, iPhone, 안드로이드) 모두 새 비밀번호를 정하기 전에는 못 쓴다.
+- 하루 RPE·훈련 시간·sRPE는 DB의 `payload_day_load` 한 곳에서 낸다(선수 앱, PERSONAL DATA, 경기·주기 탭이 함께 쓴다, 2027-01-02). 마지막 RPE에 하루 전체 시간을 곱하지 않는다. 시험은 `supabase/install/check.sh` 뒤 `python3 supabase/install/training-load-check.py`
 - 세션 입력은 하루에 오전·오후·야간 1건씩(`morning`·`afternoon`·`evening`, 2026-12-28, 소유자. 빌드 52). 같은 시간대에 다시 넣으면 교체된다. 화면에는 "저녁"이 아니라 "야간"이라고 쓴다. 앱이 RPE를 물어볼 때는 시작 시각 12시 전 오전, 19시 전 오후, 그 뒤 야간(2026-12-28, 소유자)으로 본다(iPhone·안드로이드 `SessionDue`가 같은 규칙). `session_heart_rates.period`는 오전·오후뿐이다.
 - 일정 시간대(`supabase/player-timezone.sql`): `match_schedule`·`training_plan`의 날짜·시각은 `timezone`(일정 장소)의 현지 시각이다. null이면 개인 일정은 선수 활동 지역, 팀 일정은 한국. 활동 지역은 `player_configs.config.timezone`이며 선수 앱이 휴대폰 시간대로 갱신하고, `timezone_source`가 `manual`이면 코치가 고정한 값을 유지한다. 코치 화면 폼은 한국 시각으로 받아 장소 시각으로 바꿔 저장한다.
 
@@ -166,7 +168,7 @@ git push -f origin HEAD:claude/app-check   # 결과는 gh run list -b claude/app
 cd apps/strive-sync-ios && xcodegen generate
 ```
 
-**코드의 빌드 번호는 두 앱 모두 62다. 54는 쓰지 않았다**(2026-12-28, 소유자). Xcode가 올리면서 번호를 1 올린 적이 있어 TestFlight에 이미 54가 있다. 번호를 정하기 전에 TestFlight의 마지막 번호를 확인한다.
+**코드의 빌드 번호는 두 앱 모두 63이다. 54는 쓰지 않았다**(2026-12-28, 소유자). Xcode가 올리면서 번호를 1 올린 적이 있어 TestFlight에 이미 54가 있다. 번호를 정하기 전에 TestFlight의 마지막 번호를 확인한다.
 
 **앱 빌드 번호를 올리면 답변에 소유자가 Mac에서 실행할 명령을 항상 함께 적는다**(2026-12-28, 소유자). 번호를 채워 그대로 복사할 수 있게 준다.
 
