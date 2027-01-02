@@ -3266,7 +3266,7 @@
 <!-- Markdown 렌더링 (AI 응답 표시용) -->
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.11/dist/purify.min.js"></script>
-<script src="./staff-role.js?v=4"></script>
+<script src="./staff-role.js?v=5"></script>
 <script src="./theme-colors.js?v=5"></script>
 <script src="./home-calendar.js?v=2"></script>
 <div id="pageBar" aria-hidden="true" hidden></div>
@@ -15603,6 +15603,11 @@
     fillEl.style.width = '100%';
     textEl.textContent = `완료 — 성공 ${success} · 실패 ${fail}`;
     if (cachePairs.length > 0) gupSetCache(cachePairs);
+    // 저장된 선수에게 한 번 알린다. 알리지 못해도 저장은 그대로 성공이다 (supabase/training-data.sql)
+    if (cachePairs.length > 0) fetch(`${LIVE_SUPABASE_URL}/rest/v1/rpc/notify_gps_uploaded`, {
+      method: 'POST', headers: { apikey: LIVE_ANON_KEY, Authorization: `Bearer ${jwt}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_team_id: currentLiveTeamId(), p_date: GUP_STATE.sessionDate, p_period: GUP_STATE.sessionPeriod || null, p_player_ids: [...new Set(cachePairs.map((c) => c.playerId))] }),
+    }).catch(() => {});
 
     document.getElementById('gupStep3Back').disabled = false;
     renderGupResult(success, fail, total);
